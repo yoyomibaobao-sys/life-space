@@ -135,7 +135,7 @@ function ownerReadable(viewerId, ownerId, isPublic) {
 
 async function resolveBusinessMedia(admin, input, viewerId) {
   const { businessType, businessId, variant } = input;
-  if (!viewerId && (businessType === "media" || businessType === "record")) return null;
+  if (!viewerId && (businessType === "media" || businessType === "record") && !(businessType === "media" && input.publicCardId)) return null;
   let ownerId = null;
   let recordId = null;
   let path = null;
@@ -321,8 +321,10 @@ export async function handleR2BusinessUserReadRequest(request, env, dependencies
       typeof env.R2_BUSINESS_MEDIA_SERVICE.fetch !== "function" ||
       typeof env.R2_MEDIA_SERVICE_AUTH_SECRET !== "string" ||
       new TextEncoder().encode(env.R2_MEDIA_SERVICE_AUTH_SECRET).byteLength < 32)) return imageError(503);
-  if ((request.headers.get("sec-fetch-site") || "").toLowerCase() === "cross-site") return imageError(403);
-  if ([...url.searchParams.keys()].some((key) => !["id", "variant"].includes(key))) return imageError(400);
+  const cardId = url.searchParams.get("card") || null;
+  if (cardId && !UUID.test(cardId)) return imageError(400);
+  if ((request.headers.get("sec-fetch-site") || "").toLowerCase() === "cross-site" && !cardId) return imageError(403);
+  if ([...url.searchParams.keys()].some((key) => !["id", "variant", "card"].includes(key))) return imageError(400);
   const businessId = url.searchParams.get("id") || "";
   const variant = url.searchParams.get("variant") || "full";
   if (!UUID.test(businessId) || !["full", "thumb"].includes(variant)) return imageError(400);
@@ -337,10 +339,15 @@ export async function handleR2BusinessUserReadRequest(request, env, dependencies
     if (request.headers.has("authorization") && (!viewerId || result.error)) return reply(imageError(401));
     const admin = await (dependencies.createAdminClient || createAdminClient)(env);
     const input = { businessType: "media", businessId, variant,
-      legacySourceOrigin: safeConfig(env)?.url || null };
+      legacySourceOrigin: safeConfig(env)?.url || null, publicCardId: cardId };
     const source = await resolveBusinessMedia(admin, input, viewerId);
     if (!source) return reply(imageError(404));
-    if (!await recordReadableForViewer(auth.supabase, source.recordId)) return reply(imageError(403));
+    const mayRead = async (recordId) => {
+      if (!cardId) return recordReadableForViewer(auth.supabase, recordId);
+      const { data, error } = await auth.supabase.rpc("can_read_public_experience_card_media", { p_card_id: cardId, p_media_id: businessId });
+      return !error && data === true;
+    };
+    if (!await mayRead(source.recordId)) return reply(imageError(403));
 
     let blob;
     let mediaSource;
@@ -386,10 +393,11 @@ export async function handleR2BusinessUserReadRequest(request, env, dependencies
     if (!current || current.ownerId !== source.ownerId || current.path !== source.path) {
       return reply(imageError(404));
     }
-    if (!await recordReadableForViewer(auth.supabase, current.recordId)) return reply(imageError(403));
+    if (!await mayRead(current.recordId)) return reply(imageError(403));
     return reply(new Response(blob, { status: 200,
       headers: {
         ...R2_READ_HEADERS,
+        ...(cardId ? { "Cross-Origin-Resource-Policy": "cross-origin" } : {}),
         "Content-Type": blob.type,
         "X-LS-Media-Source": mediaSource,
       } }));

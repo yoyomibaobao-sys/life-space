@@ -385,7 +385,7 @@ test("the Android author detail expands its editor without a Next router", async
                   return chain;
                 }
                 export const supabase = {
-                  auth: { getUser: async () => ({ data: { user: { id: "user-1" } } }) },
+                  auth: { getUser: async () => ({ data: { user: { id: "user-1" } } }), getSession: async () => ({ data: { session: { user: { id: "user-1" } } } }) },
                   from: builder,
                   rpc: async (name) => name === "get_my_membership"
                     ? { data: { can_create_content: true }, error: null }

@@ -13,12 +13,12 @@ async function load(name) {
   bundle:true,platform:"node",format:"esm",write:false,alias:{"@":root}});
  return import("data:text/javascript;base64,"+Buffer.from(result.outputFiles[0].text).toString("base64"));
 }
-test("guest sees no records or cards; registered users see every entry",async()=>{
+test("guest sees public cards, not ordinary records; registered users see every entry",async()=>{
  const {guideAssociationPreview}=await load("lib/guide-association-limits.ts");
  for (const quantity of [0,1,2,3]) for (const category of ["records","cards"]){
   const rows=Array.from({length:quantity},(_,i)=>({id:category+"-"+i}));
-  const guest=guideAssociationPreview(rows,false);
-  assert.equal(guest.items.length,0);
+  const guest=guideAssociationPreview(rows,category==="cards");
+  assert.equal(guest.items.length,category==="cards"?quantity:0);
   assert.equal(guest.hasMore,false);
   const free=guideAssociationPreview(rows,true);
   assert.equal(free.items.length,quantity);

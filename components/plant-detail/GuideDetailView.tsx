@@ -253,7 +253,7 @@ async function loadRelatedGuideContent(
     return { relatedArchives, experienceCards: [] as ExperienceCardListItem[], records: [] as GuideRecordRow[], hasMoreCards: false, hasMoreRecords: false };
   }
   const archiveIds = archiveRows.map((archive) => archive.id);
-  const recordScan = await scanGuidePages<GuideRecordRow>({
+  const recordScan = fullAccess ? await scanGuidePages<GuideRecordRow>({
     loadPage: async (from, to) => {
       const result = await (supabase as any).from("public_guide_record_projection")
         .select("id, archive_id, note, record_time, visibility, created_at")
@@ -263,7 +263,7 @@ async function loadRelatedGuideContent(
         .order("id", { ascending: true }).range(from, to);
       return { data: result.data as GuideRecordRow[], error: result.error };
     },
-  });
+  }) : { items: [] as GuideRecordRow[] };
   const publicRecords = recordScan.items;
 
   const cardScan = await scanGuidePages<{ id: string }>({
@@ -279,7 +279,7 @@ async function loadRelatedGuideContent(
       return !error && Boolean(Array.isArray(data) ? data[0] : data);
     },
   });
-  const previews = guideAssociationPreview(cardScan.items, fullAccess);
+  const previews = guideAssociationPreview(cardScan.items, true);
   const publicCards: ExperienceCardRow[] = [];
   for (let i = 0; i < previews.items.length; i += RELATED_LIMIT) {
     const batch = previews.items.slice(i, i + RELATED_LIMIT).map((card) => card.id);
@@ -449,7 +449,12 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
         const missingSession = typeof authResult.error === "object" && authResult.error !== null &&
           "name" in authResult.error && authResult.error.name === "AuthSessionMissingError";
         setMemberState(authResult.error && !missingSession ? "unavailable" : "guest");
-        setRelatedState("ready");
+        const related = await loadRelatedGuideContent(row, null, language, false);
+        if (!cancelled) {
+          setExperienceCards(related.experienceCards);
+          setHasMoreCards(related.hasMoreCards);
+          setRelatedState("ready");
+        }
         return;
       }
       void Promise.resolve(supabase.from("user_guide_interests").select("guide_id").eq("user_id", user.id).eq("guide_id", row.id).maybeSingle())
@@ -794,11 +799,10 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
           offline ? <div className={styles.stateCard}>{language === "zh" ? "联网后查看经验卡" : "Connect to view experience cards"}</div> : (
             <>
               {experienceCards.length ? <section className={styles.relatedList}>
-                {experienceCards.slice(0, canReadFull ? visibleCards : undefined).map((card) => <ExperienceCardListCard
+                {experienceCards.slice(0, visibleCards).map((card) => <ExperienceCardListCard
                   key={card.id} item={card} dateValue={card.published_at} showAuthor />)}
               </section> : <div className={styles.stateCard}>{relatedState === "loading" ? copy.loading : relatedState === "unavailable" ? (language === "zh" ? "暂未加载成功，请重试" : "Unable to load; try again") : copy.noExperienceCards}{relatedState === "unavailable" ? <button type="button" className={styles.saveButton} onClick={() => setRetryRevision((value) => value + 1)}>{language === "zh" ? "重试" : "Retry"}</button> : null}</div>}
-              {hasMoreCards && !canReadFull ? <AccessNotice /> : null}
-              {canReadFull && experienceCards.length > visibleCards ? <button type="button" className={styles.saveButton}
+              {experienceCards.length > visibleCards ? <button type="button" className={styles.saveButton}
                 onClick={() => setVisibleCards((n) => n + RELATED_LIMIT)}>{language === "zh" ? "加载更多经验卡" : "Load more experience cards"}</button> : null}
             </>
           )

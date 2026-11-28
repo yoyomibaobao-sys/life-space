@@ -91,6 +91,33 @@ function joinExperienceCardRegion(profile?: ExperienceCardListProfileRow) {
     .join(" · ");
 }
 
+// Guest reads are scoped to a published card and never select the records/media tables.
+async function loadGuestExperienceSources(cardIds: string[]) {
+  const result = new Map<string, ExperienceCardSourceRecord[]>();
+  for (let offset = 0; offset < cardIds.length; offset += 100) {
+    const { data, error } = await supabase.rpc("get_public_experience_card_sources", {
+      p_card_ids: cardIds.slice(offset, offset + 100),
+    });
+    if (error) throw error;
+    for (const row of (data || []) as Array<{card_id: string; record: ExperienceCardSourceRecord}>) {
+      const records = result.get(row.card_id) || [];
+      const url = (id: string, variant: string) =>
+        "https://life-space.uk/api/media/record-image?id=" + encodeURIComponent(id) +
+        "&variant=" + variant + "&card=" + encodeURIComponent(row.card_id);
+      records.push({ ...row.record, media: (row.record.media || []).map(media => ({
+        ...media, display_url: url(media.id, "full"), display_thumb_url: url(media.id, "thumb"),
+      })) });
+      result.set(row.card_id, records);
+    }
+  }
+  return result;
+}
+
+async function isGuestExperienceViewer() {
+  const { data } = await supabase.auth.getSession();
+  return !data.session;
+}
+
 export async function hydrateExperienceCardListItems(
   rows: ExperienceCardRow[],
   language: Language = "zh"
@@ -138,7 +165,16 @@ export async function hydrateExperienceCardListItems(
   const recordTimeById = new Map<string, string>();
   const recordNoteById = new Map<string, string>();
 
-  if (recordIds.length > 0) {
+  const guest = await isGuestExperienceViewer();
+  const guestSources = guest ? await loadGuestExperienceSources(cardIds) : null;
+  if (guestSources) {
+    for (const records of guestSources.values()) {
+      for (const record of records) {
+        if (record.record_time) recordTimeById.set(record.id, record.record_time);
+        recordNoteById.set(record.id, record.note || "");
+      }
+    }
+  } else if (recordIds.length > 0) {
     const [{ data: recordTimeData }, { data: mediaData }] = await Promise.all([
       supabase
         .from("records")
@@ -169,7 +205,7 @@ export async function hydrateExperienceCardListItems(
 
   const archiveCoverRows = await attachMediaDisplayUrls(
     supabase,
-    archives.map((archive) => ({
+    (guest ? [] : archives).map((archive) => ({
       id: archive.id,
       url: archive.cover_image_url,
       storage_path: archive.cover_image_path,
@@ -202,14 +238,17 @@ export async function hydrateExperienceCardListItems(
         : "missing";
     const profile = profileById.get(row.user_id);
     const relatedRecordIds = recordIdsByCard.get(row.id) || [];
+    const cardGuestRecords = guestSources?.get(row.id) || [];
+    const cardGuestMedia = new Map(cardGuestRecords.map(record => [record.id, record.media]));
+    const cardMediaByRecord = guest ? cardGuestMedia : mediaByRecord;
     const relatedMedia = relatedRecordIds.flatMap(
-      (recordId) => mediaByRecord.get(recordId) || []
+      (recordId) => cardMediaByRecord.get(recordId) || []
     );
     const preferredCover = row.cover_media_id
       ? relatedMedia.find((media) => media.id === row.cover_media_id)
       : null;
     const firstSourceCover = relatedRecordIds
-      .map((recordId) => mediaByRecord.get(recordId)?.[0])
+      .map((recordId) => cardMediaByRecord.get(recordId)?.[0])
       .find(Boolean);
     const cover = preferredCover || firstSourceCover;
     const sortedRecordTimes = relatedRecordIds
@@ -225,7 +264,7 @@ export async function hydrateExperienceCardListItems(
     const playbackDurationSeconds = estimateExperienceCardPlaybackSeconds(
       relatedRecordIds.map((recordId) => ({
         note: recordNoteById.get(recordId) || "",
-        imageCount: (mediaByRecord.get(recordId) || []).filter(
+        imageCount: (cardMediaByRecord.get(recordId) || []).filter(
           (media) => !selectedPlaybackMediaIds || selectedPlaybackMediaIds.has(media.id),
         ).length,
       })),
@@ -252,7 +291,7 @@ export async function hydrateExperienceCardListItems(
       coverUrl:
         cover?.display_thumb_url ||
         cover?.display_url ||
-        archiveCoverById.get(row.archive_id) ||
+        (!guest ? archiveCoverById.get(row.archive_id) : null) ||
         null,
       authorName: profile?.username?.trim() || (language === "en" ? "User" : "用户"),
       authorAvatarUrl: profile?.avatar_url || null,
@@ -451,8 +490,12 @@ export async function loadExperienceCard(
     .map((row) => row.record_id)
     .filter((id): id is string => typeof id === "string" && Boolean(id));
 
+  const guest = await isGuestExperienceViewer();
   let records: ExperienceCardSourceRecord[] = [];
-  if (recordIds.length > 0) {
+  if (guest) {
+    if (publicResult.error || !firstBoolean(publicResult.data)) return null;
+    records = (await loadGuestExperienceSources([card.id])).get(card.id) || [];
+  } else if (recordIds.length > 0) {
     const { data: recordData } = await supabase
       .from("records")
       .select(CARD_RECORD_SELECT)

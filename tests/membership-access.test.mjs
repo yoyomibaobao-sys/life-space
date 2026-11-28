@@ -515,13 +515,13 @@ test("market activation is serialized for inserts and reactivation", async () =>
 test("the approved matrix and transition rules are documented", async () => {
   const docs = await source("docs/membership-access.md");
 
-  assert.match(docs, /\| 游客 \| 注册免费 \| 有效云体验 \| 有效 Plus \|/);
-  assert.match(docs, /植物基础概要与少量核心静态参数 \| ✓ \| ✓ \| ✓ \| ✓/);
-  assert.match(docs, /云空间容量 \| 0 \| 0 \| 30MB \| 1GB/);
-  assert.match(docs, /已提供的完整参数、生长周期与养护指引 \| — \| — \| ✓ \| ✓/);
-  assert.match(docs, /创建经验卡及社区评论、回复、点赞、关注 \| — \| — \| ✓ \| ✓/);
-  assert.match(docs, /集市咨询联系发布者 \| — \| ✓ \| ✓ \| ✓/);
-  assert.match(docs, /作者主动公开的单张经验卡直接链接 \| ✓ \| ✓ \| ✓ \| ✓/);
+  assert.match(docs, /\| 游客 \| Free \| Plus \|/);
+  assert.match(docs, /指引简化概要 \| ✓ \| ✓ \| ✓/);
+  assert.match(docs, /云空间容量 \| 0 \| 30MB \| 1GB/);
+  assert.match(docs, /完整种植参数、生长周期与养护指引 \| — \| ✓ \| ✓/);
+  assert.match(docs, /评论、回复、关注、收藏、有帮助 \| — \| ✓ \| ✓/);
+  assert.match(docs, /创建经验卡、视频卡 \| — \| — \| ✓/);
+  assert.match(docs, /公开经验卡、公开视频卡 \| ✓ \| ✓ \| ✓/);
   assert.match(docs, /只有报名时仍有效的云会员可以申请试用／试种/);
   assert.match(docs, /商社会员面向个人经营者、苗圃、农场、工作室、小型商家和协作团队/);
   assert.match(docs, /商社空间＋成员账号/);

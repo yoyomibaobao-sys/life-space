@@ -610,7 +610,9 @@ test("plant detail exposes guide, experience cards, and records as peer tabs", a
   assert.match(detail, /`\$\{copy\.growing_records\} \(\$\{plantingRecordTabCount\}\)`/);
   assert.match(detail, /activeTab === "experience"/);
   assert.match(detail, /<PlantExperienceCardsSection[\s\S]*?cards=\{relatedExperienceCards\.slice\(0, visibleCards\)\}[\s\S]*?currentUserId=\{currentUserId\}/);
-  assert.match(detail, /<PlantExperienceCardsSection cards=\{relatedExperienceCards\} currentUserId=\{null\}/);
+  assert.match(detail, /activeTab === "experience" \? \([\s\S]*?!offline \? \([\s\S]*?<PlantExperienceCardsSection/);
+  assert.match(detail, /const records = user \? await scanGuidePages/);
+  assert.match(detail, /if \(publicRows\.length\) \{/);
   assert.match(detail, /setVisibleCards\(\(n\) => n \+ RELATED_ARCHIVE_LIMIT\)/);
   assert.match(detail, /title=\{copy\.my_experience_cards\}/);
   assert.match(detail, /title=\{copy\.others_experience_cards\}/);

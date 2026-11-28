@@ -474,7 +474,9 @@ test("experience card lists use a shared cover with source and archive fallbacks
   assert.match(searchCardStyles, /\.media \{[\s\S]*?position: relative;[\s\S]*?width: 108px;[\s\S]*?height: 108px;[\s\S]*?border-radius: 10px;/);
   assert.doesNotMatch(searchCardStyles, /min-height: 100%/);
   assert.match(loader, /row\.cover_media_id/);
-  assert.match(loader, /mediaByRecord\.get\(recordId\)\?\.\[0\]/);
+  assert.match(loader, /cardMediaByRecord\.get\(recordId\)\?\.\[0\]/);
+  assert.match(loader, /guest \? cardGuestMedia : mediaByRecord/);
+  assert.match(loader, /!guest \? archiveCoverById\.get\(row\.archive_id\) : null/);
   assert.doesNotMatch(loader, /cover_thumb_url/);
   assert.match(loader, /archive\.cover_thumb_path/);
   assert.match(loader, /thumb_url: null/);

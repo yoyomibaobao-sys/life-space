@@ -95,7 +95,7 @@ export default function UserSpacePage() {
   const router = useRouter();
   const userId = params.id as string;
   const [section, setSection] = useState<"projects" | "experience" | "videos">("projects");
-  const [authorCards, setAuthorCards] = useState<{owner:string; viewer:string; cards:ExperienceCardListItem[]} | null>(null);
+  const [authorCards, setAuthorCards] = useState<{owner:string; viewer:string | null; cards:ExperienceCardListItem[]} | null>(null);
   const [publicVideos, setPublicVideos] = useState<{ owner: string; cards: VideoCardListItem[] } | null>(null);
   useEffect(() => {
     let active = true;
@@ -109,7 +109,7 @@ export default function UserSpacePage() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [viewerId, setViewerId] = useState<string | null>(null);
   useEffect(() => {
-    if (!viewerId || section !== "experience") return;
+    if (section !== "experience") return;
     let active = true;
     void (async () => {
       const {data, error} = await supabase.from("experience_cards").select("*").eq("user_id",userId).eq("status","published").order("updated_at",{ascending:false});
@@ -462,7 +462,6 @@ export default function UserSpacePage() {
         categoryDepths={categoryDepths}
       />
       </> : section === "experience" ? (
-        !viewerId ? <button type="button" onClick={() => router.push(buildLoginHref(getCurrentInternalPath()))}>{language === "zh" ? "登录后查看经验卡" : "Sign in to view cards"}</button> :
         authorCards?.owner === userId && authorCards.viewer === viewerId ? <PublicExperienceGallery items={authorCards.cards} showCategoryBadge /> : <p>{language === "zh" ? "加载中…" : "Loading…"}</p>
       ) : publicVideos?.owner === userId ? <PublicVideoCardGallery language={language} items={publicVideos.cards} /> : <p>{language === "zh" ? "加载中…" : "Loading…"}</p>}
     </main>

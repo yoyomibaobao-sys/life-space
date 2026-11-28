@@ -51,6 +51,10 @@ function fixture(options = {}) {
       id: ARCHIVE, user_id: OWNER, is_public: false, trashed_at: null,
     },
   };
+  if (options.publicCard) {
+    rows.records.visibility = "public";
+    rows.archives.is_public = true;
+  }
   const env = {
     R2_BUSINESS_MEDIA_MODE: "isolated",
     R2_MEDIA_READ_ENABLED: readEnabled ? "true" : "false",
@@ -98,6 +102,10 @@ function fixture(options = {}) {
           },
           async rpc(name, args) {
             rpcCalls.push({ name, args });
+            if (name === "can_read_public_experience_card_media") {
+              assert.deepEqual(args, { p_card_id: ARCHIVE, p_media_id: MEDIA });
+              return { data: Boolean(options.cardAllowed) && !(options.revokeCard && rpcCalls.length > 1), error: null };
+            }
             assert.equal(name, "can_access_record");
             assert.equal(args.p_record_id, RECORD);
             return { data: viewerId === OWNER, error: null };
@@ -212,6 +220,30 @@ test("another Owner cannot read private full or thumbnail through the proxy", as
     assert.equal(response.headers.get("x-ls-media-source"), null);
     assert.equal(f.internalRequests.length, 0);
     assert.equal(f.storagePaths.length, 0);
+  }
+});
+
+test("guest can read a selected public experience image only through a verified card scope", async () => {
+  const f = fixture({ viewerId: null, publicCard: true, cardAllowed: true, readEnabled: true, r2Status: 200 });
+  const plain = await handleR2BusinessUserReadRequest(request("full", null), f.env, f.dependencies);
+  assert.notEqual(plain.status, 200);
+  assert.equal(f.internalRequests.length, 0);
+  const scoped = new Request(request("full", null).url + "&card=" + ARCHIVE, { headers: { "sec-fetch-site": "cross-site" } });
+  const response = await handleR2BusinessUserReadRequest(scoped, f.env, f.dependencies);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cross-origin-resource-policy"), "cross-origin");
+  assert.equal(f.rpcCalls.length, 2);
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), JPEG);
+});
+
+test("guest card authorization denies unrelated, private and newly revoked media", async () => {
+  for (const options of [{ publicCard: true }, { cardAllowed: true }, { publicCard: true, cardAllowed: true, revokeCard: true }]) {
+    const f = fixture({ viewerId: null, readEnabled: true, r2Status: 200, ...options });
+    const scoped = new Request(request("thumb", null).url + "&card=" + ARCHIVE);
+    const response = await handleR2BusinessUserReadRequest(scoped, f.env, f.dependencies);
+    assert.notEqual(response.status, 200);
+    assert.equal(response.headers.get("x-ls-media-source"), null);
+    if (!options.revokeCard) assert.equal(f.internalRequests.length, 0);
   }
 });
 

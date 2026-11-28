@@ -1476,10 +1476,10 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
         setOwnArchives([]);
       }
 
-      if (user && publicRows.length) {
+      if (publicRows.length) {
         const publicIds = publicRows.map((archive) => archive.id);
         const target = Infinity;
-        const records = await scanGuidePages<{ id: string; archive_id: string; note: string | null }>({
+        const records = user ? await scanGuidePages<{ id: string; archive_id: string; note: string | null }>({
           target,
           loadPage: async (from, to) => {
             const result = await (supabase as any).from("public_guide_record_projection").select("id, archive_id, note")
@@ -1489,7 +1489,7 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
               .order("id", { ascending: true }).range(from, to);
             return { data: result.data, error: result.error };
           },
-        });
+        }) : { items: [] as { id: string; archive_id: string; note: string | null }[] };
         const cards = await scanGuidePages<{ id: string }>({
           target,
           loadPage: async (from, to) => {
@@ -2132,7 +2132,7 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
       ) : null}
 
       {activeTab === "experience" ? (
-        isSignedIn && !offline ? (
+        !offline ? (
           <>
             <PlantExperienceCardsSection
               cards={relatedExperienceCards.slice(0, visibleCards)}
@@ -2144,12 +2144,7 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
               {language === "zh" ? "加载更多经验卡" : "Load more experience cards"}
             </button> : null}
           </>
-        ) : offline ? <PlantTabAccessNotice label={copy.related_experience_cards} copy={copy} /> : (
-          <>
-            <PlantExperienceCardsSection cards={relatedExperienceCards} currentUserId={null} copy={copy} />
-            {moreFreeCards ? <PlantTabAccessNotice label={copy.related_experience_cards} copy={copy} /> : null}
-          </>
-        )
+        ) : <PlantTabAccessNotice label={copy.related_experience_cards} copy={copy} />
       ) : null}
 
       {activeTab === "records" ? (
