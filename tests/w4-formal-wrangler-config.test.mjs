@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { mergeFormalWranglerConfig } from "../scripts/prepare-w4-formal-wrangler.mjs";
+import { mergeFormalWranglerConfig, withFormalSupabaseRuntimeVars } from "../scripts/prepare-w4-formal-wrangler.mjs";
 
 const overlay = JSON.parse(fs.readFileSync(
   new URL("../wrangler.site-formal-candidate.jsonc", import.meta.url), "utf8"
@@ -111,6 +111,22 @@ test("formal site overlay refuses a conflicting service target or disabled gate"
   assert.throws(() => mergeFormalWranglerConfig(baseConfig({
     vars: { R2_MEDIA_READ_ENABLED: "false" },
   }), overlay), /existing_media_gate_mismatch/);
+});
+
+test("formal runtime binds validated public Supabase values without exposing service credentials", () => {
+  const input = mergeFormalWranglerConfig(baseConfig(), overlay);
+  const env = { NEXT_PUBLIC_SUPABASE_URL: "https://eidltoikfpnrzxruvawf.supabase.co",
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test", SUPABASE_SERVICE_ROLE_KEY: "private" };
+  const out = withFormalSupabaseRuntimeVars(input, env);
+  assert.equal(out.vars.SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_URL);
+  assert.equal(out.vars.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_URL);
+  assert.equal(out.vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+  assert.equal(out.vars.SUPABASE_SERVICE_ROLE_KEY, undefined);
+  assert.deepEqual(withFormalSupabaseRuntimeVars(out, env), out);
+  assert.throws(() => withFormalSupabaseRuntimeVars(input, {}), /formal_supabase_runtime_config_invalid/);
+  assert.throws(() => withFormalSupabaseRuntimeVars(input, {...env, NEXT_PUBLIC_SUPABASE_URL:"https://other.supabase.co"}), /formal_supabase_runtime_config_invalid/);
+  assert.throws(() => withFormalSupabaseRuntimeVars(input, {...env, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:"sb_secret_test"}), /formal_supabase_runtime_config_invalid/);
+  assert.throws(() => withFormalSupabaseRuntimeVars({...input, vars:{...input.vars,SUPABASE_URL:"https://other.supabase.co"}},env), /conflicting_formal_supabase_runtime_binding/);
 });
 
 test("media Worker candidate is private and preserves live production R2 gates", () => {

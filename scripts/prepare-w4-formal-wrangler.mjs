@@ -129,6 +129,26 @@ export function mergeFormalWranglerConfig(base, overlay) {
   return { ...base, keep_vars: true, services, vars, ratelimits };
 }
 
+// The media gateway reads Worker env bindings, not browser build-time constants.
+export function withFormalSupabaseRuntimeVars(config, env) {
+  const url = env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (url !== "https://eidltoikfpnrzxruvawf.supabase.co" ||
+      typeof key !== "string" || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) {
+    throw new Error("formal_supabase_runtime_config_invalid");
+  }
+  const required = { SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_URL: url,
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key };
+  const vars = { ...config.vars };
+  for (const [name, value] of Object.entries(required)) {
+    if (vars[name] !== undefined && vars[name] !== value) {
+      throw new Error("conflicting_formal_supabase_runtime_binding:" + name);
+    }
+    vars[name] = value;
+  }
+  return { ...config, vars };
+}
+
 function prepareFormalWranglerConfig() {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const basePath = path.join(root, "dist", "server", "wrangler.json");
@@ -142,7 +162,7 @@ function prepareFormalWranglerConfig() {
 
   const base = JSON.parse(fs.readFileSync(basePath, "utf8"));
   const overlay = JSON.parse(fs.readFileSync(overlayPath, "utf8"));
-  const prepared = mergeFormalWranglerConfig(base, overlay);
+  const prepared = withFormalSupabaseRuntimeVars(mergeFormalWranglerConfig(base, overlay), process.env);
   const bytes = Buffer.from(JSON.stringify(prepared, null, 2) + "\n", "utf8");
   fs.writeFileSync(basePath, bytes);
   const sha256 = crypto.createHash("sha256").update(bytes).digest("hex");

@@ -141,6 +141,9 @@ jobs:
             namespace_id: "2026111801",
             simple: { limit: 60, period: 60 },
           }]);
+          assert.equal(cfg.vars?.SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_URL);
+          assert.equal(cfg.vars?.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_URL);
+          assert.equal(cfg.vars?.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
           // build-vinext.mjs separately verifies the Supabase host and publishable key in the browser bundle.
           assert.ok(cfg.services?.some(s => s.binding === "R2_BUSINESS_MEDIA_SERVICE" && s.service === "life-space-business-media"));
           assert.ok(cfg.r2_buckets?.some(b => b.binding === "R2_MEDIA_CANARY" && b.bucket_name === "life-space-media-canary"));
@@ -189,9 +192,9 @@ jobs:
           assert.ok(Array.isArray(deployments.deployments) && deployments.deployments.length > 0, "active_deployment_missing");
           assert.ok(Array.isArray(versions.items), "worker_versions_missing");
           const latest = deployments.deployments[0];
-          assert.equal(latest.id, "34360f6b-ddbe-4c6a-9b26-fd40f10ea884", "unexpected_active_deployment_before_stage");
+          assert.equal(latest.id, "aad4ab05-4118-4e54-95e4-45ad0b38f491", "unexpected_active_deployment_before_stage");
           assert.deepEqual(latest.versions, [{
-            version_id: "df6b5080-665a-4fcc-b7ba-e07817f4ffa9",
+            version_id: "e51017c8-bb64-482a-a91b-805a803c69ba",
             percentage: 100,
           }], "unexpected_active_worker_version_before_stage");
           assert.equal(latest.versions.reduce((sum, item) => sum + item.percentage, 0), 100, "active_traffic_not_100_percent");
@@ -252,6 +255,13 @@ jobs:
           const candidates = newVersions.filter(item => !activeIds.has(item.id));
           assert.ok(candidates.length >= 1, "uploaded_version_is_in_active_deployment");
           const candidate = candidates[0];
+          const staged = await read("/versions/" + candidate.id);
+          const runtime = new Map((staged.resources?.bindings || []).map(b => [b.name,b]));
+          for (const name of ["SUPABASE_URL","NEXT_PUBLIC_SUPABASE_URL","NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"]) {
+            const expected = name === "SUPABASE_URL" ? process.env.NEXT_PUBLIC_SUPABASE_URL : process.env[name];
+            assert.ok(runtime.get(name)?.type === "plain_text" && runtime.get(name)?.text === expected, "formal_runtime_binding_missing_or_mismatched:" + name);
+          }
+          console.log("FORMAL_RUNTIME_SUPABASE_BINDINGS=PASS");
           console.log("STAGED_VERSION_ID=" + candidate.id);
           console.log("STAGED_VERSION_NUMBER=" + candidate.number);
           console.log("ACTIVE_DEPLOYMENT_UNCHANGED=PASS");
