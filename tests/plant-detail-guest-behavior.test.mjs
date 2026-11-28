@@ -51,7 +51,7 @@ test("a visitor sees the plant basic overview while Android auth never resolves"
     "@/lib/i18n/useLanguage": { useLanguage: () => ({ language: "zh", t: { nav: { back: "返回" }, archive: { categories: { plant_label: "植物" } }, plant: { detail: copy, categories: {}, subcategories: {} } } }) },
     "@/lib/use-guide-interest-refresh": { useGuideInterestRefresh() {} },
     "@/lib/plant-guide-compat": { loadPublicPlantCatalogDetail: () => supabase.rpc("get_public_plant_catalog") },
-    "@/lib/offline-guide-directory": { getOfflineGuideOverview: () => "" },
+    "@/lib/offline-guide-directory": { getOfflineGuideOverview: () => "", rememberGuideDirectory() {} },
     "@/lib/plant-env": { getEnvironmentDetailItems: () => [], getEnvironmentTags: () => [] },
     "@/lib/plant-shared": { getPlantGrowthTypeLabel: () => "" },
     "@/lib/supabase-schema-compat": { isMissingDatabaseFunction: () => false },

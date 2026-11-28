@@ -311,3 +311,94 @@ const actionsStyle: CSSProperties = {
   gap: 3,
   flexShrink: 0,
 };
+
+function personalSpaceIdentityStyle(mobile: boolean): CSSProperties {
+  return {
+    position: "static",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: mobile ? 8 : 14,
+    marginBottom: mobile ? 8 : 12,
+    marginTop: 0,
+    marginLeft: 0,
+    marginRight: 0,
+    padding: mobile
+      ? "7px 2px"
+      : "0 0 10px",
+    borderBottom: "1px solid #edf1ea",
+    background: "transparent",
+  };
+}
+
+const personalSpaceIdentityMainStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 10,
+  minWidth: 0,
+};
+
+const personalSpaceAvatarStyle: CSSProperties = {
+  width: 42,
+  height: 42,
+  borderRadius: 999,
+  objectFit: "cover",
+  background: "#edf3ea",
+  flexShrink: 0,
+};
+
+const personalSpaceAvatarFallbackStyle: CSSProperties = {
+  width: 42,
+  height: 42,
+  display: "grid",
+  placeItems: "center",
+  borderRadius: 999,
+  background: "#edf3ea",
+  color: "#587155",
+  flexShrink: 0,
+};
+
+const personalSpaceTitleStyle: CSSProperties = {
+  margin: 0,
+  color: "#1f2d1f",
+  fontSize: 20,
+  fontWeight: 700,
+};
+
+const personalSpaceUsernameStyle: CSSProperties = {
+  marginTop: 2,
+  overflow: "hidden",
+  color: "#768272",
+  fontSize: 13,
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+};
+
+export const personalSpaceCreateProjectStyle: CSSProperties = {
+  minHeight: 34,
+  display: "inline-flex",
+  alignItems: "center",
+  padding: "0 10px",
+  border: "1px solid #d8e5d4",
+  borderRadius: 999,
+  background: "#f4f9f1",
+  color: "#3e703c",
+  textDecoration: "none",
+  fontSize: 13,
+  fontWeight: 750,
+  whiteSpace: "nowrap",
+};
+
+
+export function PersonalSpaceDesktopIdentity({ avatarUrl, username, title }: { avatarUrl?: string | null; username: string; title: string }) {
+  return <section style={personalSpaceIdentityStyle(false)}>
+    <div style={personalSpaceIdentityMainStyle}>
+      {avatarUrl ? <img src={avatarUrl} alt={username || title} style={personalSpaceAvatarStyle} /> :
+        <span style={personalSpaceAvatarFallbackStyle}><UiIcon name="user" size={20} /></span>}
+      <div style={{ minWidth: 0 }}>
+        <h1 style={personalSpaceTitleStyle}>{title}</h1>
+        <div style={personalSpaceUsernameStyle}>{username}</div>
+      </div>
+    </div>
+  </section>;
+}

@@ -28,7 +28,7 @@ import ArchiveLightbox from "@/components/archive-detail/ArchiveLightbox";
 import ArchivePrivateState from "@/components/archive-detail/ArchivePrivateState";
 import ArchiveRecordCard from "@/components/archive-detail/ArchiveRecordCard";
 import ArchiveProjectDetailTabs from "@/components/archive-ui/ArchiveProjectDetailTabs";
-import ArchiveProjectDetailView, { archiveProjectDetailNoticeLinkStyle } from "@/components/archive-ui/ArchiveProjectDetailView";
+import ArchiveProjectDetailView from "@/components/archive-ui/ArchiveProjectDetailView";
 import InternalLink from "@/components/navigation/InternalLink";
 import {
   archiveProjectDetailEmptyStateStyle,
@@ -37,7 +37,6 @@ import {
   archiveProjectDetailHeaderProjectStyle,
   archiveProjectDetailHeaderTitleStyle,
   archiveProjectDetailMainStyle,
-  archiveProjectDetailReadOnlyNoticeStyle,
   archiveProjectDetailStatsStyle,
 } from "@/components/archive-ui/archiveProjectDetailLayout";
 import SystemNameSelector from "@/components/archive/SystemNameSelector";
@@ -2142,20 +2141,6 @@ saveRecentArchiveBrowse({
       isProjectFollowed={isProjectFollowed}
       onToggleFollow={() => void toggleProjectFollow()}
       reportSlot={!isOwner && activeArchive.is_public ? <ProjectRecordReportPicker archiveId={activeArchive.id} records={records} language={language} /> : null}
-      statusNotice={isOwner && !canWriteCloud ? (
-        <div style={archiveProjectDetailReadOnlyNoticeStyle}>
-          <span>
-            {ownerMembership?.plan === "trial"
-              ? archiveCopy.cloud_trial_read_only_notice
-              : ownerMembership
-                ? archiveCopy.cloud_paid_read_only_notice
-                : archiveCopy.cloud_read_only_notice}
-          </span>
-          <InternalLink href="/membership" style={archiveProjectDetailNoticeLinkStyle}>
-            {archiveCopy.view_cloud_membership}
-          </InternalLink>
-        </div>
-      ) : null}
       activeTab={activeDetailTab}
       onTabChange={setActiveDetailTab}
       experienceTabLabel={

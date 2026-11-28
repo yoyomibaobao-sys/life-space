@@ -44,6 +44,7 @@ type Props = {
     label: string;
     onClick: () => void;
     danger?: boolean;
+    disabled?: boolean;
   }>;
 };
 
@@ -162,6 +163,7 @@ export default function MobileArchiveActions({
                 <ActionButton
                   key={action.label}
                   label={action.label}
+                  disabled={action.disabled}
                   onClick={(event) => run(event, action.onClick)}
                 />
               ))}
@@ -169,6 +171,7 @@ export default function MobileArchiveActions({
                 <ActionButton
                   key={action.label}
                   label={action.label}
+                  disabled={action.disabled}
                   danger
                   onClick={(event) => run(event, action.onClick)}
                 />

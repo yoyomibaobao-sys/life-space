@@ -95,7 +95,7 @@ test("profile page remains available offline in the Android shell", () => {
   assert.match(androidProfile, /备份与导出|Backup & export/);
   assert.match(identity, /profileHref/);
   assert.match(identity, /onExperienceClick/);
-  assert.match(shell, /spaceNavigation[\s\S]*?online \? applyShellPath\("\/experience-cards"\) : showToast/);
+  assert.match(shell, /spaceNavigation[\s\S]*?if \(online\) applyShellPath\("\/experience-cards"\); else showToast/);
   assert.match(shell, /联网后可查看经验卡/);
   assert.match(shell, /applyShellPath\("\/video-cards"\)/);
   assert.match(shell, /data-android-shell-page="profile"/);
@@ -124,7 +124,7 @@ test("guide online and offline keep the PlantPage presentation and swap data", (
 
   assert.match(plant, /<HomeSectionTabs\s+active="guide"/);
   assert.match(shell, /<PlantPage/);
-  assert.match(shell, /<PlantPage offline=\{!online \|\| offlineOwnerRead\} offlineDirectory=\{directory\} offlineSignedIn=\{auth\.status === "signed-in"\}/);
+  assert.match(shell, /<PlantPage offline=\{!online \|\| offlineOwnerRead\} offlineDirectory=\{directory\} offlineSignedIn=\{Boolean\(readOwnerContext\?\.userId\)\} cacheOwnerId=\{auth\.explicitSignedOut \? null : readOwnerContext\?\.userId\}/);
   assert.match(plant, /const fallbackEntries = offlineDirectory\.filter/);
   assert.match(plant, /setPlants\(fallbackPlants\)/);
   assert.match(plant, /if \(offline\)[\s\S]*setIsSignedIn\(offlineSignedIn\)[\s\S]*return;/);

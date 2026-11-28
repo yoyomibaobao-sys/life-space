@@ -119,7 +119,7 @@ test("explicit sign-out cannot restore another account from local projects", () 
   assert.match(source, /wasLocalOwnerExplicitlySignedOut\(\)/);
 });
 
-test("offline guides and guests share the simplified tier", () => {
+test("offline guests retain the simplified tier; verified Owners may restore protected guide text", () => {
   const source = read("mobile-offline-src/main.tsx");
   const guideCache = read("lib/offline-guide-directory.ts");
   const plantIndex = read("app/plant/page.tsx");
@@ -136,7 +136,7 @@ test("offline guides and guests share the simplified tier", () => {
   assert.match(guideCache, /LEGACY_KEY/);
   assert.doesNotMatch(guideCache, /cleanParameters\(row\.parametersZh\)/);
   assert.doesNotMatch(guideCache, /getEnvironmentDetailItems\(/);
-  assert.match(plantIndex, /if \(loading \|\| !plants\.length\) return/);
+  assert.match(plantIndex, /if \(offline \|\| loading \|\| !plants\.length\) return/);
   assert.match(plantIndex, /overviewZh: getPublicGuideSummary\(entry, "zh"\)/);
   assert.doesNotMatch(plantIndex, /parametersZh: hasCloudAccess \? zh\.parameters/);
   assert.match(detail, /canReadFull && content\.parameters\.length > 0/);

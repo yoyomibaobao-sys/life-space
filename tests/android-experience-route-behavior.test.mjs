@@ -35,7 +35,7 @@ function renderedExperienceDetail(screen, onBack) {
   const end = shell.indexOf('{screen.kind === "guides" ?', start);
   assert.ok(start > 0 && end > start);
   const fragment = shell.slice(start, end);
-  const transformed = transformSync(`function render(screen, setScreen) { return (<React.Fragment>${fragment}</React.Fragment>); }`, {
+  const transformed = transformSync(`function render(screen, setScreen) { const goBackInShell = setScreen; return (<React.Fragment>${fragment}</React.Fragment>); }`, {
     loader: "tsx", format: "cjs", jsx: "transform", jsxFactory: "React.createElement", jsxFragment: "React.Fragment",
   }).code;
   const ExperienceCardContent = function ExperienceCardContent() {};

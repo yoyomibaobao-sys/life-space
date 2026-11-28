@@ -4,7 +4,7 @@ import InternalLink from "@/components/navigation/InternalLink";
 import UiIcon from "@/components/ui/UiIcon";
 
 type Section = "projects" | "experience" | "videos";
-export default function PersonalSpaceSectionNav({ active, language, projectCount, experienceCount, videoCount, onProjects, onExperience, onVideos, onSearch }: {
+export default function PersonalSpaceSectionNav({ active, language, projectCount, experienceCount, videoCount, onProjects, onExperience, onVideos, onSearch, searchExpanded }: {
   active: Section;
   language: "zh" | "en";
   projectCount?: number;
@@ -14,6 +14,7 @@ export default function PersonalSpaceSectionNav({ active, language, projectCount
   onExperience?: () => void;
   onVideos?: () => void;
   onSearch?: () => void;
+  searchExpanded?: boolean;
 }) {
   const zh = language === "zh";
   const entries = [
@@ -28,6 +29,6 @@ export default function PersonalSpaceSectionNav({ active, language, projectCount
       const content = <>{label}{count === undefined ? "" : " " + count}</>;
       return action ? <button key={key} type="button" aria-current={selected ? "page" : undefined} style={style} onClick={action}>{content}</button> : <InternalLink key={key} href={href} aria-current={selected ? "page" : undefined} style={style}>{content}</InternalLink>;
     })}
-    {onSearch ? <button type="button" aria-label={zh ? "搜索" : "Search"} onClick={onSearch} style={{ border: 0, background: "transparent", color: "inherit", padding: 8 }}><UiIcon name="search" size={18} /></button> : <InternalLink href="/discover/search" aria-label={zh ? "搜索" : "Search"} style={{ color: "inherit", padding: 8 }}><UiIcon name="search" size={18} /></InternalLink>}
+    {onSearch ? <button type="button" aria-label={zh ? "搜索" : "Search"} aria-expanded={searchExpanded} onClick={onSearch} style={{ border: 0, background: "transparent", color: "inherit", padding: 8 }}><UiIcon name="search" size={18} /></button> : <InternalLink href="/discover/search" aria-label={zh ? "搜索" : "Search"} style={{ color: "inherit", padding: 8 }}><UiIcon name="search" size={18} /></InternalLink>}
   </nav>;
 }

@@ -8,8 +8,6 @@ import ArchiveRecordCard from "@/components/archive-detail/ArchiveRecordCard";
 import ArchiveProjectDetailView from "@/components/archive-ui/ArchiveProjectDetailView";
 import {
   archiveProjectDetailEmptyStateStyle,
-  archiveProjectDetailExperienceHintStyle,
-  archiveProjectDetailReadOnlyNoticeStyle,
   type ArchiveProjectDetailTabId,
 } from "@/components/archive-ui/archiveProjectDetailLayout";
 import type { LightboxImage, RecordItem } from "@/lib/archive-detail-types";
@@ -220,10 +218,9 @@ export default function DeviceOwnedProjectDetail({
   }
 
   const pendingRecordCount = detail.records.filter((record) =>
-    isPendingCloudSyncStatus(record.sync.status),
+    isPendingCloudSyncStatus(record.sync.status) ||
+    record.images.some(image => isPendingCloudSyncStatus(image.sync.status)),
   ).length;
-  const archivePending = isPendingCloudSyncStatus(archive.sync.status);
-  const showPendingNotice = archivePending || pendingRecordCount > 0;
   const archiveDisplayName = archive.system_name || archive.species_name || "";
 
   return (
@@ -258,20 +255,9 @@ export default function DeviceOwnedProjectDetail({
       followerCount={0}
       durationDays={ongoingDays}
       statusBadge={projectBadge}
-      statusNotice={
-        <>
-          {isCloudCache && !canEditArchive ? (
-            <div style={archiveProjectDetailReadOnlyNoticeStyle}>
-              <span>{archiveCopy.cloud_read_only_notice}</span>
-            </div>
-          ) : null}
-          {showPendingNotice && !pendingCreate ? (
-            <div style={{ margin: "0 0 10px", color: "#8a5a36", fontSize: 12, lineHeight: 1.4 }}>
-              {archiveCopy.pending_sync_workspace_notice}
-            </div>
-          ) : null}
-        </>
-      }
+      statusDetail={pendingRecordCount > 0
+        ? (language === "zh" ? `${pendingRecordCount}条记录待上传` : `${pendingRecordCount} ${pendingRecordCount === 1 ? "record" : "records"} pending upload`)
+        : null}
       activeTab={activeDetailTab}
       onTabChange={setActiveDetailTab}
       experienceTabLabel={
@@ -282,9 +268,6 @@ export default function DeviceOwnedProjectDetail({
       experienceContent={
         <div style={archiveProjectDetailEmptyStateStyle}>
           <div>{t.experience.no_cards}</div>
-          <div style={archiveProjectDetailExperienceHintStyle}>
-            {archiveCopy.local_experience_cards_hint}
-          </div>
         </div>
       }
       headerFallbackHref="/archive"
@@ -417,6 +400,12 @@ export default function DeviceOwnedProjectDetail({
             item={record}
             index={index}
             mode={editable && !pending ? "owner" : "viewer"}
+            pendingActions={pending && onEditPendingRecord ? [
+              {label: language === "zh" ? "上传" : "Upload", disabled: !onUploadPendingRecord || uploadingPending, onClick: () => void onUploadPendingRecord?.(record.id)},
+              {label: language === "zh" ? "编辑" : "Edit", disabled: !unattempted || uploadingPending, onClick: () => onEditPendingRecord(record.id)},
+              {label: language === "zh" ? "删除" : "Delete", danger: true, disabled: !unattempted || source.sync.operation_kind !== "create-record" || uploadingPending,
+                onClick: () => { setRecordDeleteScope({ archiveId: archive.id, ownerId: currentOwnerId }); setRecordToDelete(source); }}
+            ] : undefined}
             startTime={startTime}
             isHighlighted={false}
             sameTagLinks={[]}
@@ -450,12 +439,6 @@ export default function DeviceOwnedProjectDetail({
               await onChanged();
             } : undefined}
           />
-          {pending && onEditPendingRecord && <div className="action-row pending-record-actions">
-            <button type="button" aria-busy={uploadingPending} disabled={!onUploadPendingRecord || uploadingPending} onClick={() => void onUploadPendingRecord?.(record.id)}>{language === "zh" ? "上传" : "Upload"}</button>
-            <button type="button" disabled={!unattempted || uploadingPending} onClick={() => onEditPendingRecord(record.id)}>{language === "zh" ? "编辑" : "Edit"}</button>
-            <button type="button" disabled={!unattempted || source.sync.operation_kind !== "create-record" || uploadingPending}
-              onClick={() => { setRecordDeleteScope({ archiveId: archive.id, ownerId: currentOwnerId }); setRecordToDelete(source); }}>{language === "zh" ? "删除" : "Delete"}</button>
-          </div>}
         </div>);
       }}
       lightbox={lightboxImages.length > 0 ? {

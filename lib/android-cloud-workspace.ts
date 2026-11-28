@@ -30,6 +30,7 @@ export function buildAndroidCloudWorkspace<L extends LocalArchiveSummary, C exte
   live: C[];
   pending: PendingCloudSyncSummary[];
   preferLive: boolean;
+  confirmedCloudIds?: ReadonlySet<string> | null;
 }) {
   const localById = new Map(input.local.map((row) => [row.id, row]));
   const cacheById = new Map(input.caches.map((row) => [row.id, row]));
@@ -77,7 +78,7 @@ export function buildAndroidCloudWorkspace<L extends LocalArchiveSummary, C exte
   } else {
     for (const row of input.caches) {
       const id = row.source_cloud_archive_id || row.id;
-      if (seenCloud.has(id)) continue;
+      if (row.trashed_at || seenCloud.has(id) || (input.confirmedCloudIds && !input.confirmedCloudIds.has(id))) continue;
       seenCloud.add(id);
       normalCache.push(row);
     }

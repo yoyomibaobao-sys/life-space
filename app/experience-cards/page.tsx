@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import PersonalSpaceWebWorkspace from "@/components/archive-ui/PersonalSpaceWebWorkspace";
 import { useRouter } from "next/navigation";
 import InternalLink from "@/components/navigation/InternalLink";
 import PersonalSpaceSectionNav from "@/components/archive-ui/PersonalSpaceSectionNav";
@@ -28,10 +29,10 @@ type CardListItem = ExperienceCardListItem & {
 
 export default function MyExperienceCardsPage() {
   const router = useRouter();
-  return <MyExperienceCardsContent mineOnly showSpaceNavigation onRequireLogin={() => router.replace(buildLoginHref("/experience-cards"))} />;
+  return <PersonalSpaceWebWorkspace active="experience">{(controls) => <MyExperienceCardsContent mineOnly embeddedSpace spaceControls={controls} onRequireLogin={() => router.replace(buildLoginHref("/experience-cards"))} />}</PersonalSpaceWebWorkspace>;
 }
 
-export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, showSpaceNavigation = false }: { onRequireLogin: () => void; mineOnly?: boolean; showSpaceNavigation?: boolean }) {
+export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, showSpaceNavigation = false, embeddedSpace = false, spaceControls }: { onRequireLogin: () => void; mineOnly?: boolean; showSpaceNavigation?: boolean; embeddedSpace?: boolean; spaceControls?: ReactNode }) {
   const { language, t } = useLanguage();
   const [items, setItems] = useState<CardListItem[]>([]);
   const [savedItems, setSavedItems] = useState<ExperienceCardListItem[]>([]);
@@ -167,17 +168,20 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
 
   const visibleItems = (activeTab === "mine" ? items : savedItems).filter(item => !mineOnly || category === "all" || item.archiveCategory === category);
 
+  const ContentRoot = embeddedSpace ? "div" : "main";
   return (
-    <main style={pageStyle} data-mine-only={mineOnly || undefined}>
-      <header style={headerStyle}>
+    <ContentRoot style={embeddedSpace ? {width: "100%"} : pageStyle} data-mine-only={mineOnly || undefined}>
+      {!embeddedSpace && <header style={headerStyle}>
         <div>
           <InternalLink href="/archive" style={backLinkStyle}>
             <UiIcon name="arrow-left" size={15} /> {t.experience.my_projects}
           </InternalLink>
           <h1 style={titleStyle}>{t.experience.my_cards}</h1>
         </div>
-      </header>
+      </header>}
 
+      <div className={embeddedSpace ? "ls-sticky-workspace-controls" : undefined} data-includes-header={embeddedSpace}>
+      {spaceControls}
       {showSpaceNavigation && <PersonalSpaceSectionNav active="experience" language={language} experienceCount={items.length} />}
       {mineOnly && <nav aria-label={language === "zh" ? "经验卡分类" : "Card categories"} style={{ ...tabRowStyle, display: "grid", gridTemplateColumns: "repeat(5,minmax(0,1fr))" }}>
         <button type="button" aria-pressed={category === "all"} style={tabButtonStyle(category === "all")} onClick={() => setCategory("all")}>{language === "zh" ? "全部" : "All"}</button>
@@ -192,6 +196,7 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
         </button>
       </nav>}
 
+      </div>
       {loading ? (
         <section style={emptyStyle}>{t.experience.reading}</section>
       ) : visibleItems.length === 0 ? (
@@ -301,7 +306,7 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
         }}
         onConfirm={handleDelete}
       />
-    </main>
+    </ContentRoot>
   );
 }
 

@@ -139,7 +139,6 @@ export default function AddRecord({
   const [membership, setMembership] = useState<MyMembership | null>(null);
   const [storageUsedBytes, setStorageUsedBytes] = useState(0);
   const [membershipLoading, setMembershipLoading] = useState(true);
-  const [membershipNotice, setMembershipNotice] = useState("");
   const [restoreNotice, setRestoreNotice] = useState("");
   const [submissionNeedsReview, setSubmissionNeedsReview] = useState(false);
   const [recoveringPhoto, setRecoveringPhoto] = useState(false);
@@ -774,17 +773,13 @@ export default function AddRecord({
           uploadBytes: reservedBytes,
           language,
         });
-        setMembershipNotice(message);
         showToast(message);
       } else if (reserveResult.message === "membership_inactive") {
         const message = getCreateContentBlockedText(membership, language);
-        setMembershipNotice(message);
         showToast(message);
       } else if (reserveResult.message === "upload_maintenance") {
-        setMembershipNotice(copy.maintenance_text_saved);
         showToast(copy.maintenance_text_saved);
       } else {
-        setMembershipNotice(copy.capacity_check_failed);
         showToast(copy.capacity_check_failed);
       }
 
@@ -818,7 +813,6 @@ export default function AddRecord({
       const cancelResult = await cancelStorageUploadReservation(reservation);
       setStorageUsedBytes(cancelResult.storage_used);
       if (await isStorageUploadMaintenance()) {
-        setMembershipNotice(copy.maintenance_text_saved);
         showToast(copy.maintenance_text_saved);
       }
       return 0;
@@ -1021,11 +1015,9 @@ export default function AddRecord({
       authority: publicationAccessRef.current ? getAndroidAuthSnapshot() : null };
     try {
     if (files.length > 0 && (await isStorageUploadMaintenance())) {
-      setMembershipNotice(copy.maintenance_record_not_saved);
       showToast(copy.maintenance_record_not_saved);
       return;
     }
-    setMembershipNotice("");
 
     if (!canCreateMembershipContent(membership)) {
       showToast(getCreateContentBlockedText(membership, language));
@@ -1378,7 +1370,6 @@ export default function AddRecord({
       onSubmitCapture={(event) => { if (membershipScope.current.paused || membershipScope.current.revoked || (publicationAccessRef.current && !publicationAccessRef.current.isCurrent())) { event.preventDefault(); event.stopPropagation(); } }}>
       {membershipUnknown || (publicationAccess && publicationAccess.state !== "allowed" && publicationAccess.state !== "denied") ? (
         <p role="status">
-          {language === "zh" ? "权益暂未核验，编辑内容已保留，暂不能发布。" : "Entitlement is unverified. Your editor is retained; publishing is paused."}{" "}
           <button type="button" onClick={() => { void retryMembership(); }} disabled={membershipLoading}>
             {language === "zh" ? "重新验证" : "Verify again"}
           </button>
@@ -1386,43 +1377,7 @@ export default function AddRecord({
       ) : null}
       {contentBlocked && !membershipLoading && !membershipUnknown &&
         (!publicationAccess || publicationAccess.state === "allowed" || publicationAccess.state === "denied") ? (
-        <div
-          style={{
-            marginBottom: 12,
-            padding: "10px 12px",
-            borderRadius: 12,
-            border: "1px solid #ead9b8",
-            background: "#fff8ea",
-            color: "#7a5c24",
-            fontSize: 13,
-            lineHeight: 1.7,
-          }}
-        >
-          <span>{getCreateContentBlockedText(membership, language)}</span>{" "}
-          <InternalLink href="/membership" style={{ color: "#5d7c2f", fontWeight: 700 }}>
-            {t.archive.learn_cloud_membership}
-          </InternalLink>
-        </div>
-      ) : null}
-
-      {!contentBlocked && membershipNotice ? (
-        <div
-          style={{
-            marginBottom: 12,
-            padding: "10px 12px",
-            borderRadius: 12,
-            border: "1px solid #ead9b8",
-            background: "#fff8ea",
-            color: "#7a5c24",
-            fontSize: 13,
-            lineHeight: 1.7,
-          }}
-        >
-          <span>{membershipNotice}</span>{" "}
-          <InternalLink href="/membership" style={{ color: "#5d7c2f", fontWeight: 700 }}>
-            {t.archive.learn_cloud_membership}
-          </InternalLink>
-        </div>
+          <InternalLink href="/membership" className="secondary-button">{t.archive.learn_cloud_membership}</InternalLink>
       ) : null}
 
       {mobileMode ? (

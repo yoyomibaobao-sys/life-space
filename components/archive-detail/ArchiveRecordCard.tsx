@@ -74,6 +74,7 @@ type ArchiveRecordCardProps = {
   onCycleChange?: (recordId: string, cycleId: string | null) => void | Promise<void>;
   isMobileViewport?: boolean;
   canOpenMediaLightbox?: boolean;
+  pendingActions?: Array<{ label: string; onClick: () => void; disabled?: boolean; danger?: boolean }>;
 };
 
 export default function ArchiveRecordCard({
@@ -105,6 +106,7 @@ export default function ArchiveRecordCard({
   onCycleChange,
   isMobileViewport = false,
   canOpenMediaLightbox = true,
+  pendingActions,
 }: ArchiveRecordCardProps) {
   const { language, t } = useLanguage();
   const copy = t.record;
@@ -333,7 +335,7 @@ export default function ArchiveRecordCard({
                   }
                 />
               </div>
-              {mode === "owner" ? (
+              {mode === "owner" || pendingActions ? (
                 <div style={{ position: "relative", flexShrink: 0 }}>
                   <button
                     type="button"
@@ -346,7 +348,12 @@ export default function ArchiveRecordCard({
                     <UiIcon name="more" size={20} />
                   </button>
 
-                  {menuOpen && isLocalMode ? (
+                  {menuOpen && pendingActions ? <div style={mobileRecordMenuStyle}>
+                    {pendingActions.map(action => <button key={action.label} type="button" disabled={action.disabled}
+                      style={action.danger ? mobileRecordMenuDangerItemStyle : mobileRecordMenuItemStyle}
+                      onClick={() => { setMenuOpen(false); action.onClick(); }}>{action.label}</button>)}
+                  </div> : null}
+                  {menuOpen && isLocalMode && !pendingActions ? (
                     <MobileRecordLocalMenu
                       onEdit={() => {
                         setMenuOpen(false);
@@ -359,7 +366,7 @@ export default function ArchiveRecordCard({
                     />
                   ) : null}
 
-                  {menuOpen && !isLocalMode ? (
+                  {menuOpen && !isLocalMode && !pendingActions ? (
                     <MobileRecordMoreMenu
                       archive={archive}
                       item={item}

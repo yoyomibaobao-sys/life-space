@@ -12,7 +12,9 @@ import UiIcon from "@/components/ui/UiIcon";
 import CategorySortControl from "@/components/ui/CategorySortControl";
 import ArchiveWorkspaceTemplate from "@/components/archive-ui/ArchiveWorkspaceTemplate";
 import PersonalSpaceSectionNav from "@/components/archive-ui/PersonalSpaceSectionNav";
-import PersonalSpaceMobileIdentity from "@/components/archive-ui/PersonalSpaceMobileIdentity";
+import PersonalSpaceMobileIdentity, { PersonalSpaceDesktopIdentity, personalSpaceCreateProjectStyle } from "@/components/archive-ui/PersonalSpaceMobileIdentity";
+import { readCompleteOwnerCloudCatalog, rememberConfirmedCloudCatalog, readConfirmedCloudArchiveIds } from "@/lib/confirmed-cloud-catalog";
+import PersonalSpaceSearchInput from "@/components/archive-ui/PersonalSpaceSearchInput";
 import { localArchiveToArchiveItem } from "@/components/archive-ui/localArchiveProjectView";
 import ArchiveTaxonomyPanel, {
   type ArchiveTaxonomyChip,
@@ -166,6 +168,7 @@ export default function ArchivePage() {
   const [activeSubTag, setActiveSubTag] = useState<string | null>(null);
   const [activeGroupTag, setActiveGroupTag] = useState<string | null>(null);
   const [searchKeyword, setSearchKeyword] = useState("");
+  const [spaceSearchOpen, setSpaceSearchOpen] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>("updated");
   const [deleteArchiveTarget, setDeleteArchiveTarget] = useState<ArchiveItem | null>(null);
   const [deletingArchiveId, setDeletingArchiveId] = useState<string | null>(null);
@@ -380,7 +383,7 @@ export default function ArchivePage() {
         videoCardCountResult,
         profileResult,
       ] = await Promise.all([
-        supabase.from("archives").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
+        readCompleteOwnerCloudCatalog(user.id, (from, to) => supabase.from("archives").select("*", { count: "exact" }).eq("user_id", user.id).is("trashed_at", null).order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to)),
         supabase.from("group_tags").select("*").eq("user_id", user.id),
         supabase.from("sub_tags").select("*").eq("user_id", user.id),
         supabase
@@ -418,6 +421,7 @@ export default function ArchivePage() {
       if (archivesResult.error) {
         console.error("load archives error:", archivesResult.error);
       } else if (isCapacitorAndroid() && ownerContext?.userId) {
+        rememberConfirmedCloudCatalog(user.id, archivesData || [], archivesResult.count);
         void logLifespaceStorageDiagnostic(ownerContext);
         void refreshCloudOfflineCaches(
           (archivesData || []) as CloudOfflineCacheArchiveSource[],
@@ -1321,6 +1325,7 @@ export default function ArchivePage() {
       [...localArchives, ...w5CloudCaches].some((archive) => archive.id === summary.local_archive_id &&
         archive.local_owner_user_id === currentOwnerContext.userId)) : [],
     preferLive: w5Online,
+    confirmedCloudIds: readConfirmedCloudArchiveIds(currentOwnerContext?.userId),
   }), [localArchives, w5CloudCaches, w5Online, authorizedArchives, pendingCloudSyncSummaries, currentOwnerContext?.userId]);
   const decisionOwnerCurrent = Boolean(archiveDecision && archiveDecision.epoch === ownerEpochRef.current &&
     archiveDecision.ownerId === sessionOwnerRef.current && archiveDecision.ownerId === currentOwnerContext?.userId);
@@ -2250,28 +2255,8 @@ export default function ArchivePage() {
 
   const workspaceNoticeSlot = (
     <>
-      {showCloudArchives && archiveCount > 0 && currentOwnerContext?.userId && contentBlocked ? (
-        <div style={localOtherOwnerNoticeStyle}>
-          <span>
-            {membership?.plan === "trial"
-              ? t.archive.cloud_trial_read_only_notice
-              : membership
-                ? t.archive.cloud_paid_read_only_notice
-                : t.archive.cloud_read_only_notice}
-          </span>{" "}
-          <Link href="/membership" style={{ color: "#3f743b", fontWeight: 800 }}>
-            {t.archive.view_cloud_membership}
-          </Link>
-        </div>
-      ) : null}
-      {activeSource === "local" ? (
-        <div style={localOtherOwnerNoticeStyle}>
-          {t.archive_workspace.local_taxonomy_notice}
-        </div>
-      ) : null}
       {showLocalArchives && pendingCloudSyncSummaries.length > 0 ? (
         <div style={pendingCloudSyncNoticeStyle}>
-          <strong>{t.archive.pending_sync_workspace_notice}</strong>
           <div style={pendingCloudSyncLinkRowStyle}>
             {pendingCloudSyncSummaries.map((summary) => (
               <Link
@@ -2577,30 +2562,9 @@ export default function ArchivePage() {
         margin: "0 auto",
       }}
     >
-      {isMobileViewport ? null : (
-        <section style={personalSpaceIdentityStyle(false)}>
-          <div style={personalSpaceIdentityMainStyle}>
-            {spaceProfile?.avatar_url ? (
-              <img
-                src={spaceProfile.avatar_url}
-                alt={spaceProfile.username || t.archive_workspace.my_space}
-                style={personalSpaceAvatarStyle}
-              />
-            ) : (
-              <span style={personalSpaceAvatarFallbackStyle}>
-                <UiIcon name="user" size={20} />
-              </span>
-            )}
-            <div style={{ minWidth: 0 }}>
-              <h1 style={personalSpaceTitleStyle}>{t.archive_workspace.my_space}</h1>
-              <div style={personalSpaceUsernameStyle}>
-                {spaceProfile?.username || t.nav.username_unset}
-              </div>
-            </div>
-          </div>
-
-        </section>
-      )}
+      {isMobileViewport ? null : <PersonalSpaceDesktopIdentity
+        avatarUrl={spaceProfile?.avatar_url} username={spaceProfile?.username || t.nav.username_unset}
+        title={t.archive_workspace.my_space} />}
 
       {currentOwnerContext && !membershipLoading && !membershipFailed && !membership ? <CloudTrialEntry /> : null}
 
@@ -2630,7 +2594,8 @@ export default function ArchivePage() {
         showCreateToolbar={!isMobileViewport && activeSource !== "pending"}
         showSourceSwitcher={isCapacitorAndroid()}
         packVisibleSources={isCapacitorAndroid()}
-        filtersSlot={<><PersonalSpaceSectionNav active="projects" language={language} projectCount={archiveCount} experienceCount={experienceCardCount} videoCount={videoCardCount} />{workspaceFiltersSlot}</>}
+        sectionNavSlot={<><PersonalSpaceSectionNav active="projects" language={language} projectCount={archiveCount} experienceCount={experienceCardCount} videoCount={videoCardCount} onSearch={() => { setSpaceSearchOpen(v => !v); if (spaceSearchOpen) setSearchKeyword(""); }} searchExpanded={spaceSearchOpen} />{spaceSearchOpen && <PersonalSpaceSearchInput language={language} value={searchKeyword} onChange={setSearchKeyword} />}</>}
+        filtersSlot={workspaceFiltersSlot}
         noticeSlot={workspaceNoticeSlot}
       >
         {isCapacitorAndroid() && activeSource === "pending" ? (
@@ -2989,64 +2954,6 @@ const personalSpaceMobileActionsStyle: CSSProperties = {
   alignItems: "center",
   gap: 3,
   flexShrink: 0,
-};
-
-const personalSpaceCreateProjectStyle: CSSProperties = {
-  minHeight: 34,
-  display: "inline-flex",
-  alignItems: "center",
-  padding: "0 10px",
-  border: "1px solid #d8e5d4",
-  borderRadius: 999,
-  background: "#f4f9f1",
-  color: "#3e703c",
-  textDecoration: "none",
-  fontSize: 13,
-  fontWeight: 750,
-  whiteSpace: "nowrap",
-};
-
-const personalSpaceIdentityMainStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 10,
-  minWidth: 0,
-};
-
-const personalSpaceAvatarStyle: CSSProperties = {
-  width: 42,
-  height: 42,
-  borderRadius: 999,
-  objectFit: "cover",
-  background: "#edf3ea",
-  flexShrink: 0,
-};
-
-const personalSpaceAvatarFallbackStyle: CSSProperties = {
-  width: 42,
-  height: 42,
-  display: "grid",
-  placeItems: "center",
-  borderRadius: 999,
-  background: "#edf3ea",
-  color: "#587155",
-  flexShrink: 0,
-};
-
-const personalSpaceTitleStyle: CSSProperties = {
-  margin: 0,
-  color: "#1f2d1f",
-  fontSize: 20,
-  fontWeight: 700,
-};
-
-const personalSpaceUsernameStyle: CSSProperties = {
-  marginTop: 2,
-  overflow: "hidden",
-  color: "#768272",
-  fontSize: 13,
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
 };
 
 const personalInfoLinkStyle: CSSProperties = {

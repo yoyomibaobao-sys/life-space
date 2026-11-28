@@ -306,12 +306,12 @@ test("the plant pages request only data allowed for the current tier", async () 
   );
   assert.doesNotMatch(indexPage, /t\.plant\.visitor_notice|t\.plant\.register_for_summary/);
 
-  assert.match(detailPage, /loadPlantBasicOverviewsCompat\(resolvedPlantId\)/);
+  assert.match(detailPage, /loadPlantBasicOverviewsCompat\(resolvedPlantId, language\)/);
   assert.doesNotMatch(detailPage, /loadPlantCoreParametersCompat\(resolvedPlantId\)/);
   assert.match(detailPage, /\.eq\("slug", id\)/);
   assert.match(detailPage, /\.eq\("common_name", id\)/);
-  assert.match(detailPage, /user\s*\?\s*await Promise\.resolve\(supabase\.rpc\("get_plus_plant_guide"/);
-  assert.match(detailPage, /const canReadFullGuide = Boolean\(plusDetail\)/);
+  assert.match(detailPage, /const plusResult = user && !authResult\.error[\s\S]*?supabase\.rpc\("get_plus_plant_guide"/);
+  assert.match(detailPage, /const canReadFullGuide = Boolean\(usableDetail\)/);
   assert.doesNotMatch(detailPage, /\.from\("plant_parameters"\)|\.from\("plant_growth_cycle"\)|\.from\("plant_care_guides"\)/,
     "full plant-detail tables must be returned only by the protected server RPC");
   assert.doesNotMatch(detailPage, /from\("plant_related_archives_view"\)/);

@@ -259,3 +259,6 @@ button.visibility:focus-visible { outline: 2px solid #6f9b68; outline-offset: 2p
   .media { width: 108px; height: 108px; border-radius: 11px; }
   .body { min-height: 108px; gap: 4px; padding: 1px 1px 0; }
 }
+
+.bottomAction { grid-column: 1 / -1; display: block; min-width: 0; }
+.bottomAction > button { width: 100%; min-height: 34px; box-sizing: border-box; }

@@ -42,14 +42,14 @@ test("Guide list and detail change data within the same formal presentation", ()
   const directory = read("app/plant/page.tsx");
   const detail = read("components/plant-detail/GuideDetailView.tsx");
   const web = read("app/plant/guide/[id]/page.tsx");
-  assert.match(shell, /<PlantPage offline=\{!online \|\| offlineOwnerRead\} offlineDirectory=\{directory\} offlineSignedIn=\{auth\.status === "signed-in"\}/);
+  assert.match(shell, /<PlantPage offline=\{!online \|\| offlineOwnerRead\} offlineDirectory=\{directory\} offlineSignedIn=\{Boolean\(readOwnerContext\?\.userId\)\} cacheOwnerId=\{auth\.explicitSignedOut \? null : readOwnerContext\?\.userId\}/);
   assert.match(directory, /rememberGuideDirectory\(rows\)/);
   assert.match(directory, /offlineDirectory/);
   assert.match(directory, /<HomeSectionTabs\s+active="guide"/);
   assert.match(web, /<GuideDetailView id=\{params\.id\}/);
   assert.match(shell, /<GuideDetailView key=\{screen\.guideId \|\| screen\.guideKey\} id=\{activeGuide\?\.source === "public_guide" && activeGuide\.id \? activeGuide\.id : screen\.guideId \|\| screen\.guideKey\} offline=\{!online \|\| offlineOwnerRead\}/);
-  assert.match(shell, /offlineGuide=\{activeGuide\} offlineSignedIn=\{Boolean\(readOwnerContext\?\.userId\)\}/);
-  assert.match(shell, /offlineSignedIn=\{auth\.status === "signed-in"\}/);
+  assert.match(shell, /offlineGuide=\{activeGuide\} cacheOwnerId=\{auth\.explicitSignedOut \? null : readOwnerContext\?\.userId\} offlineSignedIn=\{Boolean\(readOwnerContext\?\.userId\)\}/);
+  assert.match(shell, /cacheOwnerId=\{auth\.explicitSignedOut \? null : readOwnerContext\?\.userId\}/);
   assert.doesNotMatch(shell, /function OfflineGuideDetail/);
   assert.match(detail, /getOfflineGuideOverview\(offlineGuide/);
   assert.match(detail, /getOfflineGuideParameters\(offlineGuide/);

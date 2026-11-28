@@ -1,6 +1,7 @@
 import { getDefaultSystemNames, type ArchiveCategory } from "@/lib/archive-categories";
 import type { PlantParameterLite } from "@/lib/plant-env";
 import type { SystemNameCandidate } from "@/lib/system-name-candidates";
+import { findBundledPlantCategory } from "@/lib/offline-plant-category-snapshot";
 
 const KEY = "lifespace:guide-directory:v3";
 const LEGACY_KEYS = ["lifespace:guide-directory:v2", "lifespace:guide-directory:v1"];
@@ -32,6 +33,8 @@ export type OfflineGuideCoreParameters = Pick<
 
 export type OfflineGuideDirectoryEntry = SystemNameCandidate & {
   nameEn?: string;
+  plantCategory?: string;
+  exactAliases?: string[];
   overviewZh?: string;
   overviewEn?: string;
   parametersZh?: OfflineGuideParameter[];
@@ -40,6 +43,7 @@ export type OfflineGuideDirectoryEntry = SystemNameCandidate & {
 };
 
 // Names only: no generated species identifiers or unverified growing advice.
+// Category recovery uses the public plant catalog snapshot, not a new taxonomy.
 const PLANTS = "一品红 茶花 蓝莓 番茄 黄瓜 南瓜 丝瓜 冬瓜 苦瓜 辣椒 茄子 玉米 豌豆 蚕豆 毛豆 豇豆 四季豆 生菜 菠菜 油菜 苋菜 小白菜 萝卜 胡萝卜 土豆 红薯 葱 大蒜 韭菜 芦笋 香菜 罗勒 薄荷 草莓 葡萄 猕猴桃 无花果 石榴 杨梅 金桔 柠檬 月季 绣球 杜鹃 茉莉".split(" ");
 
 export const BUNDLED_GUIDE_DIRECTORY: OfflineGuideDirectoryEntry[] = [
@@ -47,6 +51,7 @@ export const BUNDLED_GUIDE_DIRECTORY: OfflineGuideDirectoryEntry[] = [
     label,
     source: "builtin" as const,
     category: "plant" as const,
+    plantCategory: findBundledPlantCategory(label),
   })),
   ...(["system", "insect_fish", "other"] as ArchiveCategory[]).flatMap(
     (category) =>
@@ -90,31 +95,36 @@ function clean(rows: unknown, legacy = false): OfflineGuideDirectoryEntry[] {
     }
 
     const aliases = cleanAliases(row.aliases);
+    const exactAliases = cleanAliases(row.exactAliases);
     const description = cleanText(row.description, 400);
     const nameEn = cleanText(row.nameEn, 160);
+    const rawPlantCategory = row.category === "plant" ? cleanText(row.plantCategory, 80) : undefined;
+    const plantCategory = rawPlantCategory && rawPlantCategory.toLowerCase() !== "all" ? rawPlantCategory : undefined;
     // The old plant-species overview came from the basic care summary. Other
     // old overviews came from the member-capable client generator.
     // Old public-guide summaries could be member-generated; drop them.
     // The historical plant_species source only carried public BASIC plant
     // overviews, which remain usable offline after the v3 migration.
     const keepOverview = !legacy || row.source === "plant_species";
-    const overviewZh = keepOverview ? cleanText(row.overviewZh, 2_000) : undefined;
-    const overviewEn = keepOverview ? cleanText(row.overviewEn, 2_000) : undefined;
+    const overviewZh = keepOverview && typeof row.overviewZh === "string" && row.overviewZh.trim() ? row.overviewZh : undefined;
+    const overviewEn = keepOverview && typeof row.overviewEn === "string" && row.overviewEn.trim() ? row.overviewEn : undefined;
 
     return [
       {
         label,
         category: row.category as ArchiveCategory,
-        source: row.source as OfflineGuideDirectoryEntry["source"],
-        id: cleanText(row.id, 100),
-        plantId: cleanText(row.plantId, 100),
+        source: row.source === "plant_species" && row.plantId === label && row.id === label ? "builtin" : row.source as OfflineGuideDirectoryEntry["source"],
+        id: row.source === "plant_species" && row.plantId === label && row.id === label ? undefined : cleanText(row.id, 100),
+        plantId: row.source === "plant_species" && row.plantId === label && row.id === label ? undefined : cleanText(row.plantId, 100),
         plantSlug: cleanText(row.plantSlug, 160),
         sectionName: cleanText(row.sectionName, 80),
         sectionNameEn: cleanText(row.sectionNameEn, 80),
         searchText: cleanText(row.searchText, 1_000),
         ...(aliases ? { aliases } : {}),
+        ...(exactAliases ? { exactAliases } : {}),
         ...(description ? { description } : {}),
         ...(nameEn ? { nameEn } : {}),
+        ...(plantCategory ? { plantCategory } : {}),
         ...(overviewZh ? { overviewZh } : {}),
         ...(overviewEn ? { overviewEn } : {}),
       },
@@ -145,9 +155,17 @@ function mergeEntries(rows: OfflineGuideDirectoryEntry[]) {
       aliases: Array.from(
         new Set([...(previous.aliases || []), ...(row.aliases || [])]),
       ),
+      exactAliases: Array.from(new Set([...(previous.exactAliases || []), ...(row.exactAliases || [])])),
     } as OfflineGuideDirectoryEntry);
   });
-  return Array.from(entries.values());
+  const merged = Array.from(entries.values());
+  return merged.filter(row => {
+    if (row.source !== "builtin" || row.category !== "plant") return true;
+    const name = row.label.normalize("NFKC").trim().toLowerCase();
+    const matches = merged.filter(candidate => candidate.source === "plant_species" && candidate.category === "plant" && candidate.plantId &&
+      (candidate.exactAliases || []).some(alias => alias.normalize("NFKC").trim().toLowerCase() === name));
+    return matches.length !== 1;
+  });
 }
 
 export function loadOfflineGuideDirectory(): OfflineGuideDirectoryEntry[] {
@@ -182,7 +200,13 @@ export function findOfflineGuideEntry(rows: OfflineGuideDirectoryEntry[], key: s
     .some((value) => String(value || "").toLocaleLowerCase() === normalized));
 }
 
-export function rememberGuideDirectory(rows: readonly SystemNameCandidate[]) {
+export function getOfflinePlantCategory(entry: OfflineGuideDirectoryEntry): string | undefined {
+  if (entry.category !== "plant") return undefined;
+  const category = entry.plantCategory?.trim();
+  return category && category.toLowerCase() !== "all" ? category : findBundledPlantCategory(entry.label);
+}
+
+export function rememberGuideDirectory(rows: readonly OfflineGuideDirectoryEntry[]) {
   try {
     if (typeof localStorage === "undefined") return;
     const merged = mergeEntries([
@@ -196,6 +220,29 @@ export function rememberGuideDirectory(rows: readonly SystemNameCandidate[]) {
   } catch {
     // Local recording does not depend on the guide cache.
   }
+}
+
+// Only the public catalog projection can populate shared overview metadata.
+// This helper must never receive or copy the protected member-detail payload.
+export function rememberPublicGuideCatalogRows(kind: "plant" | "guide", catalogs: readonly Record<string, unknown>[]) {
+  const text = (value: unknown) => typeof value === "string" && value.trim() ? value : undefined;
+  const rows: OfflineGuideDirectoryEntry[] = [];
+  for (const catalog of catalogs) {
+    const id = text(catalog.id);
+    const label = text(kind === "plant" ? catalog.common_name : catalog.name);
+    const category = kind === "plant" ? "plant" : catalog.category as ArchiveCategory;
+    if (!id || !label || catalog.is_active !== true || !CATEGORIES.has(category)) continue;
+    const aliases = kind === "plant" && Array.isArray(catalog.aliases) ? catalog.aliases.filter(isRecord) : [];
+    rows.push({id, label, category, source: kind === "plant" ? "plant_species" : "public_guide",
+      ...(kind === "plant" ? {plantId:id, plantSlug:text(catalog.slug), plantCategory:text(catalog.category)} : {}),
+      nameEn: text(kind === "plant" ? catalog.scientific_name : catalog.name_en),
+      aliases: aliases.flatMap(alias => text(alias.alias_name) ? [text(alias.alias_name)!] : []),
+      exactAliases: aliases.flatMap(alias => alias.relation_type === "exact" && text(alias.alias_name) ? [text(alias.alias_name)!] : []),
+      overviewZh: text(kind === "plant" ? catalog.summary_zh : catalog.summary),
+      overviewEn: text(catalog.summary_en),
+    });
+  }
+  if (rows.length) rememberGuideDirectory(rows);
 }
 
 export function getOfflineGuideName(

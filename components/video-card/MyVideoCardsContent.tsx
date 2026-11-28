@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "@/components/navigation/InternalLink";
+import FlatCategoryRail from "@/components/archive-ui/FlatCategoryRail";
 import PersonalSpaceSectionNav from "@/components/archive-ui/PersonalSpaceSectionNav";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { showToast } from "@/components/Toast";
@@ -26,7 +27,7 @@ type ConfirmTarget =
   | { kind: "category"; id: string; label: string }
   | null;
 
-export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigation = false }: { onRequireLogin: () => void; showSpaceNavigation?: boolean }) {
+export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigation = false, embeddedSpace = false, spaceControls }: { onRequireLogin: () => void; showSpaceNavigation?: boolean; embeddedSpace?: boolean; spaceControls?: ReactNode }) {
   const { language } = useLanguage();
   const english = language === "en";
   const [userId, setUserId] = useState<string | null>(null);
@@ -36,10 +37,6 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
   const [isPlus, setIsPlus] = useState(false);
   const [membershipReady, setMembershipReady] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [categoryManagerOpen, setCategoryManagerOpen] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState("");
-  const [renamingCategoryId, setRenamingCategoryId] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState("");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState(false);
   const [busyCardId, setBusyCardId] = useState<string | null>(null);
@@ -98,13 +95,12 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
     [cards, categoryFilter],
   );
 
-  async function addCategory(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!userId || !newCategoryName.trim()) return;
+  async function addCategory(newCategoryName: string) {
+    if (!userId || !newCategoryName.trim() || busyAction) return false;
     const name = newCategoryName.trim();
     if (name.length > 30 || name === "全部" || name.toLowerCase() === "all") {
       setErrorText(english ? "Use a custom category name (1–30 characters); All is reserved." : "分类名称为 1–30 个字，且“全部”为固定分类。");
-      return;
+      return false;
     }
     setBusyAction(true);
     setErrorText("");
@@ -115,22 +111,23 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
         sort_order: categories.length,
       });
       if (error) throw error;
-      setNewCategoryName("");
       await refresh(userId);
       showToast(english ? "Category added." : "分类已添加。");
+      return true;
     } catch (error) {
       setErrorText(getVideoCardErrorText(error, english ? "en" : "zh"));
+      return false;
     } finally {
       setBusyAction(false);
     }
   }
 
-  async function saveCategoryName(categoryId: string) {
-    if (!userId || !renameValue.trim()) return;
+  async function saveCategoryName(categoryId: string, renameValue: string) {
+    if (!userId || !renameValue.trim() || busyAction) return false;
     const name = renameValue.trim();
     if (name.length > 30 || name === "全部" || name.toLowerCase() === "all") {
       setErrorText(english ? "Use a custom category name (1–30 characters); All is reserved." : "分类名称为 1–30 个字，且“全部”为固定分类。");
-      return;
+      return false;
     }
     setBusyAction(true);
     setErrorText("");
@@ -140,12 +137,12 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
         .eq("id", categoryId)
         .eq("user_id", userId);
       if (error) throw error;
-      setRenamingCategoryId(null);
-      setRenameValue("");
       await refresh(userId);
       showToast(english ? "Category renamed." : "分类名称已更新。");
+      return true;
     } catch (error) {
       setErrorText(getVideoCardErrorText(error, english ? "en" : "zh"));
+      return false;
     } finally {
       setBusyAction(false);
     }
@@ -224,86 +221,40 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
     deleteCardTitle: english ? "Delete this video card?" : "删除这张视频卡？",
     deleteCategoryTitle: english ? "Delete this category?" : "删除这个分类？",
     deleteCardMessage: english ? "This cannot be undone." : "删除后无法恢复。",
-    deleteCategoryMessage: english ? "The cards will remain and become unclassified." : "分类会被删除，视频卡不会删除，将保留在“全部”中。",
+    deleteCategoryMessage: english ? "The cards will remain and become unclassified." : "删除分类不会删除视频卡；视频卡将保留在“全部”中。",
   };
 
-  if (loading) return <main style={pageStyle}><p>{english ? "Loading…" : "加载中…"}</p></main>;
-
+  const ContentRoot = embeddedSpace ? "div" : "main";
   return (
-    <main style={pageStyle}>
+    <ContentRoot style={embeddedSpace ? {width: "100%"} : pageStyle}>
+      <div className={embeddedSpace ? "ls-sticky-workspace-controls" : undefined} data-includes-header={embeddedSpace}>
+        {spaceControls}
+        {showSpaceNavigation && <PersonalSpaceSectionNav active="videos" language={language} videoCount={cards.length} />}
+      <FlatCategoryRail categories={categories} selected={categoryFilter} language={language}
+        onSelect={setCategoryFilter} onCreate={userId ? addCategory : undefined}
+        onRename={userId ? saveCategoryName : undefined}
+        onDelete={userId ? id => {
+          const category = categories.find(c => c.id === id);
+          if (category) setConfirmTarget({ kind: "category", id, label: category.name });
+        } : undefined} />
+
+      </div>
       <header style={headerStyle}>
-        <div>
+        {!embeddedSpace && <div>
           <p style={{ margin: "0 0 6px" }}><Link href="/archive">{copy.back}</Link></p>
           <h1 style={titleStyle}>{copy.title}</h1>
-        </div>
-        {isPlus ? (
+        </div>}
+        {membershipReady && (isPlus ? (
           <Link href="/video-cards/new" className="primary-button">{copy.create}</Link>
         ) : (
           <Link href="/membership" className="secondary-button">{copy.upgrade}</Link>
-        )}
-      </header>
-      {showSpaceNavigation && <PersonalSpaceSectionNav active="videos" language={language} videoCount={cards.length} />}
-
-      <p style={noticeStyle}>{copy.externalOnly}</p>
-      {!isPlus && membershipReady ? <p style={mutedStyle}>{copy.plusOnly}</p> : null}
-
-      <nav style={categoryRowStyle} aria-label={english ? "Video card categories" : "视频卡分类"}>
-        <button type="button" style={categoryFilter === "all" ? activeChipStyle : chipStyle}
-          aria-pressed={categoryFilter === "all"} onClick={() => setCategoryFilter("all")}>{copy.all}</button>
-        {categories.map((category) => (
-          <button key={category.id} type="button"
-            style={categoryFilter === category.id ? activeChipStyle : chipStyle}
-            aria-pressed={categoryFilter === category.id}
-            onClick={() => setCategoryFilter(category.id)}>{category.name}</button>
         ))}
-        <button type="button" style={manageButtonStyle}
-          aria-expanded={categoryManagerOpen}
-          onClick={() => setCategoryManagerOpen((open) => !open)}>
-          {categoryManagerOpen ? copy.hideManage : copy.manage}
-        </button>
-      </nav>
+      </header>
 
-      {categoryManagerOpen ? (
-        <section style={managerStyle}>
-          <form onSubmit={addCategory} style={addCategoryStyle}>
-            <input value={newCategoryName} onChange={(event) => setNewCategoryName(event.target.value)}
-              maxLength={30} placeholder={copy.newCategory} aria-label={copy.newCategory} />
-            <button className="secondary-button" type="submit" disabled={busyAction || !newCategoryName.trim()}>{copy.add}</button>
-          </form>
-          <p style={managerHintStyle}>{english
-            ? "All is fixed. Custom categories are flat; deleting one never deletes its video cards."
-            : "“全部”为固定分类。自定义分类为平级；删除分类不会删除视频卡。"}
-          </p>
-          {categories.map((category) => (
-            <div key={category.id} style={categoryManagerRowStyle}>
-              {renamingCategoryId === category.id ? (
-                <>
-                  <input value={renameValue} onChange={(event) => setRenameValue(event.target.value)}
-                    maxLength={30} aria-label={copy.rename} />
-                  <button type="button" className="secondary-button" disabled={busyAction || !renameValue.trim()}
-                    onClick={() => void saveCategoryName(category.id)}>{copy.save}</button>
-                  <button type="button" className="text-button"
-                    onClick={() => { setRenamingCategoryId(null); setRenameValue(""); }}>{copy.cancel}</button>
-                </>
-              ) : (
-                <>
-                  <span>{category.name}</span>
-                  <span style={managerActionsStyle}>
-                    <button type="button" className="text-button"
-                      onClick={() => { setRenamingCategoryId(category.id); setRenameValue(category.name); }}>{copy.rename}</button>
-                    <button type="button" className="text-button danger-text"
-                      onClick={() => setConfirmTarget({ kind: "category", id: category.id, label: category.name })}>{copy.remove}</button>
-                  </span>
-                </>
-              )}
-            </div>
-          ))}
-        </section>
-      ) : null}
 
       {errorText ? <p role="alert" style={errorStyle}>{errorText}</p> : null}
 
-      {filteredCards.length === 0 ? (
+      {loading ? <p role="status">{english ? "Loading…" : "加载中…"}</p> : filteredCards.length === 0 ? (
         <section style={emptyStyle}>{cards.length === 0 ? copy.empty : copy.emptyFilter}</section>
       ) : (
         <section style={cardsStyle}>
@@ -364,7 +315,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
         onClose={() => setConfirmTarget(null)}
         onConfirm={confirmDelete}
       />
-    </main>
+    </ContentRoot>
   );
 }
 

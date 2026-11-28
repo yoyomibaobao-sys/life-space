@@ -1,3 +1,4 @@
+import { isConfirmedCloudSourceMissing } from "@/lib/confirmed-cloud-catalog";
 import { normalizePlantingRegion, type PlantingRegion } from "@/lib/planting-region";
 import { loadDefaultRecordLocation, normalizeRecordLocation, type RecordLocation } from "@/lib/record-location";
 import type { ArchiveCategory } from "@/lib/archive-categories";
@@ -2160,7 +2161,8 @@ export async function preparePendingCloudSyncQueue(
   if (scope) {
     const ownerId = getOwnerUserId(ownerContext);
     const archive = targetArchiveId && await getRowById<LocalArchive>(ARCHIVE_STORE, targetArchiveId);
-    if (!ownerId || !archive || archive.local_owner_user_id !== ownerId || archive.trashed_at) {
+    if (!ownerId || !archive || archive.local_owner_user_id !== ownerId || archive.trashed_at ||
+        isConfirmedCloudSourceMissing(ownerId, archive.source_cloud_archive_id)) {
       throw Error("待上传目标或Owner未经确认，队列保持不变。");
     }
     if (targetRecordId) {
@@ -2469,6 +2471,7 @@ export async function listVisibleCloudOfflineArchiveSummaries(
     .filter(
       (archive) =>
         archive.local_role === "cloud-offline-cache" &&
+        !archive.trashed_at &&
         isLocalArchiveVisibleToOwner(archive, ownerContext)
     )
     .map((archive) => buildSummary(archive, records, images))
@@ -4637,7 +4640,7 @@ export async function getCloudOfflineCacheByCloudSource(
   ownerContext?: LocalArchiveOwnerContext | null
 ) {
   const sourceId = normalizeOptionalText(cloudArchiveId);
-  if (!sourceId) return null;
+  if (!sourceId || isConfirmedCloudSourceMissing(ownerContext?.userId, sourceId)) return null;
 
   if (!ownerContext?.snapshotOnly) await ensureCloudSafReadable(ownerContext);
 

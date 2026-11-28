@@ -3,6 +3,7 @@
 import Link, { useInternalNavigate } from "@/components/navigation/InternalLink";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
+import { readMemberGuideLibrary } from "@/lib/member-guide-cache";
 import {
   type EnvironmentFilters,
   type PlantParameterLite,
@@ -17,6 +18,7 @@ import {
 } from "@/lib/plant-guide-compat";
 import {
   rememberGuideDirectory,
+  getOfflinePlantCategory,
   type OfflineGuideDirectoryEntry,
 } from "@/lib/offline-guide-directory";
 import UiIcon from "@/components/ui/UiIcon";
@@ -117,6 +119,7 @@ type PlantItem = {
 type AliasItem = {
   species_id: string;
   alias_name: string;
+  relation_type?: string | null;
 };
 
 type BasicOverview = PlantBasicOverviewCompatRow;
@@ -131,7 +134,7 @@ function normalizePlantCategoryKey(value?: string | null) {
   if (key === "medicinal") return "herb";
   if (key === "field_crop") return "grain";
 
-  return key;
+  return key === "all" ? "" : key;
 }
 
 function categoryLabel(
@@ -245,10 +248,11 @@ function FilterSelect({
 
 const EMPTY_OFFLINE_GUIDE_DIRECTORY: OfflineGuideDirectoryEntry[] = [];
 
-export default function PlantIndexPage({ offline = false, offlineDirectory = EMPTY_OFFLINE_GUIDE_DIRECTORY, offlineSignedIn = false }: {
+export default function PlantIndexPage({ offline = false, offlineDirectory = EMPTY_OFFLINE_GUIDE_DIRECTORY, offlineSignedIn = false, cacheOwnerId }: {
   offline?: boolean;
   offlineDirectory?: OfflineGuideDirectoryEntry[];
   offlineSignedIn?: boolean;
+  cacheOwnerId?: string | null;
 } = {}) {
   const shellNavigate = useInternalNavigate();
   const { language, t } = useLanguage();
@@ -264,7 +268,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
     .filter((entry) => entry.category === "plant")
     .map((entry) => ({ id: entry.id || entry.plantId || entry.label,
       slug: entry.plantSlug, common_name: entry.label,
-      scientific_name: entry.nameEn, category: "all", is_active: true })) as PlantItem[]);
+      scientific_name: entry.nameEn, category: getOfflinePlantCategory(entry), is_active: true })) as PlantItem[]);
   const [guideSection, setGuideSection] = useState<ArchiveCategory>("plant");
   const [publicGuides, setPublicGuides] = useState<PublicGuideEntry[]>([]);
   const [publicGuideSections, setPublicGuideSections] = useState<PublicGuideSection[]>([]);
@@ -439,7 +443,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
       slug: entry.plantSlug,
       common_name: entry.label,
       scientific_name: entry.nameEn,
-      category: "all",
+      category: getOfflinePlantCategory(entry),
       is_active: true,
     })) as PlantItem[];
     const fallbackAliases = fallbackEntries.flatMap((entry) => (entry.aliases || []).map((alias) => ({
@@ -469,7 +473,19 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
       // An offline view may keep the public basics but never inherit
       // an earlier online membership entitlement after connectivity changes.
       setHasCloudAccess(false);
-      return;
+      let cancelled = false;
+      if (offlineSignedIn && cacheOwnerId) void readMemberGuideLibrary(cacheOwnerId,"plant",language).then(rows => {
+        if (cancelled || !rows) return;
+        const catalog = rows.map(row => row.catalog as unknown as PublicPlantCatalogRow);
+        setPlants(catalog);
+        setAliases(catalog.flatMap(row => row.aliases || []));
+        const savedOverviewById = new Map(fallbackEntries.map(row => [row.plantId || row.id || row.label, row]));
+        setBasicOverviews(catalog.map(row => ({species_id:row.id,summary:savedOverviewById.get(row.id)?.overviewZh ?? row.summary_zh})));
+        setBasicOverviewsEn(catalog.map(row => ({species_id:row.id,summary:savedOverviewById.get(row.id)?.overviewEn ?? row.summary_en})));
+        setParameters(rows.flatMap(row => row.detail.parameters ? [row.detail.parameters as PlantParameterLite] : []));
+        setHasCloudAccess(true);
+      });
+      return () => { cancelled = true; };
     }
     let cancelled = false;
     async function load() {
@@ -477,7 +493,11 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
         loadGuideDirectoryRows<PublicPlantCatalogRow>(loadPublicPlantCatalogPage),
       ).then((result) => {
         if (!cancelled && !result?.error && result?.data?.length) {
+          // The catalog supplies names, categories, aliases and public summaries together.
           setPlants(result.data);
+          setAliases(result.data.flatMap(row => row.aliases || []));
+          setBasicOverviews(result.data.map(row => ({species_id: row.id, summary: row.summary_zh})));
+          setBasicOverviewsEn(result.data.map(row => ({species_id: row.id, summary: row.summary_en})));
           setLoading(false);
         }
         return result;
@@ -489,13 +509,13 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
       setIsSignedIn(Boolean(user));
 
       const canReadFullGuide = Boolean(user);
-      setHasCloudAccess(canReadFullGuide);
+      // Enable environment filters only after the corresponding parameter snapshot is ready.
 
       const catalogResult = await catalogRequest;
       if (cancelled) return;
       // Only the not-yet-applied migration uses the legacy column-limited path.
       const legacyCatalog = isMissingDatabaseFunction(catalogResult?.error, "get_public_plant_catalog");
-      const catalogRows = legacyCatalog ? null : catalogResult?.data || [];
+      const catalogRows = legacyCatalog ? null : !catalogResult?.error ? catalogResult?.data || [] : [];
       if (catalogResult?.error && !isMissingDatabaseFunction(catalogResult.error, "get_public_plant_catalog")) {
         console.warn("load public plant catalog failed:", catalogResult.error);
       }
@@ -523,7 +543,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
         catalogRows ? Promise.resolve({ data: catalogRows.flatMap((row) => row.aliases || []), error: null }) :
         withGuideRemoteTimeout(loadGuideDirectoryRows<AliasItem>((from, to) => supabase
           .from("plant_species_aliases")
-          .select("species_id, alias_name")
+          .select("species_id, alias_name, relation_type")
           .order("species_id", { ascending: true })
           .order("alias_name", { ascending: true })
           .range(from, to))),
@@ -560,6 +580,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
       setBasicOverviews((overviewData || []).length ? (overviewData || []) as BasicOverview[] : fallbackOverviews);
       setBasicOverviewsEn((overviewDataEn || []).length ? (overviewDataEn || []) as BasicOverview[] : fallbackOverviewsEn);
       setParameters(parameterData || []);
+      setHasCloudAccess(canReadFullGuide && Boolean(parameterResult && !parameterResult.error && parameterResult.data));
       setInterestCount(interestCountResult);
       setLoading(false);
     }
@@ -570,7 +591,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
       setPlantCatalogError(true);
     });
     return () => { cancelled = true; };
-  }, [offline, offlineDirectory, offlineSignedIn]);
+  }, [offline, offline ? offlineDirectory : null, offlineSignedIn, cacheOwnerId, language]);
 
   useEffect(() => {
     if (offline) {
@@ -747,11 +768,11 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
   }, [parameters]);
 
   useEffect(() => {
-    if (loading || !plants.length) return;
+    if (offline || loading || !plants.length) return;
 
     const rows: OfflineGuideDirectoryEntry[] = plants.flatMap((plant) => {
       const label = String(plant.common_name || plant.scientific_name || "").trim();
-      if (!label) return [];
+      if (!label || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(plant.id)) return [];
       const plantAliases = aliasMap[plant.id] || [];
       const row: OfflineGuideDirectoryEntry = {
         id: plant.id,
@@ -761,7 +782,9 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
         nameEn: plant.scientific_name || undefined,
         source: "plant_species",
         category: "plant",
+        plantCategory: plant.category && plant.category !== "all" ? plant.category : undefined,
         aliases: plantAliases,
+        exactAliases: aliases.filter(alias => alias.species_id === plant.id && alias.relation_type === "exact").map(alias => alias.alias_name),
         description: plant.scientific_name || undefined,
         searchText: [
           plant.common_name,
@@ -780,14 +803,16 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
     rememberGuideDirectory(rows);
   }, [
     aliasMap,
+    aliases,
     guideMap,
     guideMapEn,
     loading,
+    offline,
     plants,
   ]);
 
   useEffect(() => {
-    if (publicGuidesLoading || !publicGuides.length) return;
+    if (offline || publicGuidesLoading || !publicGuides.length) return;
 
     const rows: OfflineGuideDirectoryEntry[] = publicGuides.map((entry) => {
       return {
@@ -804,14 +829,14 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
     });
 
     rememberGuideDirectory(rows);
-  }, [publicGuides, publicGuidesLoading]);
+  }, [offline, publicGuides, publicGuidesLoading]);
 
   const categories = useMemo(() => {
     const existing = Array.from(
       new Set(
         plants
           .map((plant) => normalizePlantCategoryKey(plant.category))
-          .filter(Boolean) as string[]
+          .filter(category => Boolean(category) && category !== "all") as string[]
       )
     );
 
@@ -1527,7 +1552,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
           >
             {visiblePlants.map((plant) => {
               const plantAliases = uniqueTextList(aliasMap[plant.id] || []);
-              const summary = guideMap[plant.id]?.summary;
+              const summary = (language === "en" ? guideMapEn : guideMap)[plant.id]?.summary;
               const envTags = hasCloudAccess
                 ? getEnvironmentTags(
                     parameterMap[plant.id],

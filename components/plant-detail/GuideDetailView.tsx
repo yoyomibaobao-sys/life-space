@@ -2,8 +2,9 @@
 
 import InternalLink from "@/components/navigation/InternalLink";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { readMemberGuideDetail, rememberMemberGuideDetail } from "@/lib/member-guide-cache";
 import type { OfflineGuideDirectoryEntry } from "@/lib/offline-guide-directory";
-import { getOfflineGuideName, getOfflineGuideOverview, getOfflineGuideParameters } from "@/lib/offline-guide-directory";
+import { getOfflineGuideName, getOfflineGuideOverview, getOfflineGuideParameters, rememberPublicGuideCatalogRows } from "@/lib/offline-guide-directory";
 import ExperienceCardListCard from "@/components/experience-card/ExperienceCardListCard";
 import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
 import PlantRelatedArchives from "@/components/plant-detail/PlantRelatedArchives";
@@ -298,12 +299,13 @@ async function loadRelatedGuideContent(
   };
 }
 
-export default function GuideDetailView({ id, search = "", offline = false, offlineGuide, offlineSignedIn = false, onBack, onCreate }: {
+export default function GuideDetailView({ id, search = "", offline = false, offlineGuide, offlineSignedIn = false, onBack, onCreate, cacheOwnerId }: {
   id: string;
   search?: string;
   offline?: boolean;
   offlineGuide?: OfflineGuideDirectoryEntry;
   offlineSignedIn?: boolean;
+  cacheOwnerId?: string | null;
   onBack?: () => void;
   onCreate?: (entry: OfflineGuideDirectoryEntry) => void;
 }) {
@@ -374,6 +376,20 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
       setRelatedRecords([]);
       setVisibleCards(RELATED_LIMIT);
       setVisibleRecords(RELATED_LIMIT);
+      async function restoreCache(owner: string | null | undefined, restorePublicOverview = true) {
+        if (!owner) return null;
+        const result = await readMemberGuideDetail(owner,"guide",language,id);
+        if (!result || cancelled) return null;
+        if (restorePublicOverview) setEntry(result.row.catalog as unknown as PublicGuideEntry);
+        setMemberContent(result.row.detail as unknown as PublicGuideContent);
+        setHasCloudAccess(true);
+        setIsSignedIn(true);
+        setUserId(owner);
+        setMemberState("ready");
+        setLoading(false);
+        basicReady = true;
+        return result;
+      }
       if (offline) {
         const cached = offlineGuide ? {
           id,
@@ -399,12 +415,19 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
         setHasMoreCards(false);
         setHasMoreRecords(false);
         setLoading(false);
+        await restoreCache(cacheOwnerId, !(offlineGuide && (offlineGuide.overviewZh || offlineGuide.overviewEn)));
         return;
       }
       const authPromise = supabase.auth.getUser().catch(() => ({ data: { user: null }, error: true }));
-      const memberRequest = authPromise.then(async ({ data }) => data.user && !cancelled
-        ? await supabase.rpc("get_member_guide_content", { p_id: id, p_language: language })
-        : { data: null, error: null }).catch((error: unknown) => ({ data: null, error }));
+      let cacheIdentity = cacheOwnerId;
+      let localDetail = cacheIdentity ? await restoreCache(cacheIdentity) : null;
+      if (cancelled) return;
+      const memberRequest = authPromise.then(async ({ data, error }) => {
+        if (!data.user || error || cancelled) return {data:null,error:null};
+        if (localDetail?.fresh && data.user.id === cacheIdentity) return {data:localDetail.row.detail,error:null};
+        return await supabase.rpc("get_member_guide_content", { p_id: id, p_language: language });
+      }).catch((error: unknown) => ({ data: null, error }));
+      // The catalog is the single source of the overview, even with cached member text.
       const extended = await supabase.rpc("get_public_guide_catalog", { p_id: id }).maybeSingle();
 
       let row = extended.data as PublicGuideEntry | null;
@@ -422,7 +445,9 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
       }
 
       if (cancelled) return;
+      if (error && localDetail) { row = localDetail.row.catalog as unknown as PublicGuideEntry; error = null; }
       setEntry(error ? null : row);
+      if (!extended.error && row) rememberPublicGuideCatalogRows("guide", [row as unknown as Record<string,unknown>]);
       basicReady = Boolean(row && !error);
       setLoading(false);
       if (!error && row?.section_id) {
@@ -442,13 +467,23 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
       const authResult = await authPromise;
       if (cancelled) return;
       const user = authResult.data.user;
-      if (user) observedOwner.current = user.id;
-      setIsSignedIn(Boolean(user));
+      if (user && !authResult.error) {
+        observedOwner.current = user.id;
+        if (!localDetail || cacheIdentity !== user.id) {
+          cacheIdentity = user.id;
+          localDetail = await restoreCache(user.id, false);
+          if (cancelled) return;
+        }
+      }
+      setIsSignedIn(Boolean(user && !authResult.error));
       setUserId(user?.id || null);
-      if (!user) {
+      if (!user || authResult.error) {
+        setHasCloudAccess(false);
+        setMemberContent(null);
         const missingSession = typeof authResult.error === "object" && authResult.error !== null &&
           "name" in authResult.error && authResult.error.name === "AuthSessionMissingError";
         setMemberState(authResult.error && !missingSession ? "unavailable" : "guest");
+        if (activeTab === "guide") return;
         const related = await loadRelatedGuideContent(row, null, language, false);
         if (!cancelled) {
           setExperienceCards(related.experienceCards);
@@ -467,15 +502,17 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
         && Array.isArray((rawFull as PublicGuideContent).sections)
         && Array.isArray((rawFull as PublicGuideContent).cautions)
         ? rawFull as PublicGuideContent : null;
+      const usableContent = fullContent || (memberResult.error && user.id === cacheIdentity ? localDetail?.row.detail as unknown as PublicGuideContent | undefined : null);
       if (!cancelled) {
         setIsSignedIn(Boolean(user));
         setUserId(user?.id || null);
-        setMemberState(fullContent ? "ready" : "unavailable");
-        setHasCloudAccess(Boolean(fullContent));
-        setMemberContent(fullContent);
+        setMemberState(usableContent ? "ready" : "unavailable");
+        setHasCloudAccess(Boolean(usableContent));
+        setMemberContent(usableContent || null);
+        if (!authResult.error && fullContent && row && !localDetail?.fresh) void rememberMemberGuideDetail(user.id,"guide",language,{id:row.id,catalog:row,detail:fullContent});
       }
 
-      if (!error && row && user && !cancelled) {
+      if (!error && row && user && !cancelled && activeTab !== "guide") {
         const related = await loadRelatedGuideContent(row, user?.id || null, language, true);
         if (!cancelled) {
           setRelatedArchives(related.relatedArchives);
@@ -510,7 +547,7 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
     return () => {
       cancelled = true;
     };
-  }, [language, id, offline, offlineGuide, offlineSignedIn, authRevision, retryRevision]);
+  }, [language, id, offline, offlineGuide, offlineSignedIn, authRevision, retryRevision, cacheOwnerId, activeTab]);
 
   const cachedEntry: PublicGuideEntry | null = offlineGuide ? {
       id,
@@ -521,10 +558,10 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
       summary: getOfflineGuideOverview(offlineGuide, "zh"),
       summary_en: getOfflineGuideOverview(offlineGuide, "en"),
     } : null;
-  const displayEntry: PublicGuideEntry | null = offline ? cachedEntry : entry || cachedEntry;
+  const displayEntry: PublicGuideEntry | null = entry || cachedEntry;
   const displaySection = offline ? null : section;
   const signedIn = offline ? offlineSignedIn : isSignedIn;
-  const canReadFull = !offline && Boolean(entry) && hasCloudAccess;
+  const canReadFull = Boolean(entry) && hasCloudAccess && (!offline || Boolean(cacheOwnerId && userId === cacheOwnerId)) && (cacheOwnerId === undefined || cacheOwnerId === userId);
   const name = displayEntry ? getPublicGuideName(displayEntry, language) : copy.publicLibrary;
   const summary = displayEntry ? getPublicGuideSummary(displayEntry, language) : "";
   const content = useMemo(
@@ -534,17 +571,17 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
       cycle: null,
       sections: [],
       cautions: [],
-    } : displayEntry ? memberContent && !offline ? memberContent : {
+    } : displayEntry ? memberContent && canReadFull ? memberContent : {
       overview: getPublicGuideSummary(displayEntry, language),
       parameters: [], cycle: null, sections: [], cautions: [],
     } : null,
-    [displayEntry, language, offline, offlineGuide, memberContent],
+    [displayEntry, language, offlineGuide, memberContent, canReadFull],
   );
   const fallbackCategory = displayEntry?.category || searchParams.get("from") || "plant";
   const fallbackHref = `/plant?section=${encodeURIComponent(fallbackCategory)}`;
   const returnHref = `/plant/guide/${encodeURIComponent(id)}${searchParams.size ? `?${searchParams.toString()}` : ""}`;
   const rawNewProjectHref = displayEntry
-    ? `/archive/new?category=${encodeURIComponent(displayEntry.category)}&system_name=${encodeURIComponent(displayEntry.name)}`
+    ? `/archive/new?category=${encodeURIComponent(displayEntry.category)}&system_name=${encodeURIComponent(displayEntry.name)}&returnTo=${encodeURIComponent(returnHref)}`
     : "/archive/new";
   const handleCreateProject = displayEntry && onCreate ? (event: React.MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
@@ -675,8 +712,8 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
             ) : null}
           </div>
 
-          {content.overview || summary ? (
-            <p className={styles.summary}>{content.overview || summary || copy.contentPending}</p>
+          {summary ? (
+            <p className={styles.summary}>{summary}</p>
           ) : null}
         </article>
 
@@ -702,10 +739,9 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
                 <h2>{copy.keyParameters}</h2>
                 <div className={styles.parameterGrid}>
                   {content.parameters
-                    .slice(0, canReadFull ? undefined : 3)
-                    .map((item) => (
+                    .map((item, index) => (
                       <div
-                        key={`${item.label}-${item.value}`}
+                        key={index}
                         className={styles.parameterCard}
                       >
                         <span>{item.label}</span>
@@ -724,6 +760,11 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
                 : <section className={styles.stateCard}>{language === "zh" ? "指引暂未加载成功" : "Guide could not be loaded"} <button type="button" className={styles.saveButton} onClick={() => setRetryRevision((value) => value + 1)}>{language === "zh" ? "重试" : "Retry"}</button></section>
             ) : (
               <>
+                {/* Preserve historical member introduction as body text until editorial review.
+                    It may contain information absent from the public overview. */}
+                {content.overview && content.overview !== summary ? (
+                  <section className={styles.sectionCard}><p className={styles.sectionIntro}>{content.overview}</p></section>
+                ) : null}
                 {content.cycle ? (
                   <section className={styles.sectionCard}>
                     <div className={styles.sectionTitleRow}>
@@ -733,7 +774,7 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
                     <div className={styles.cycleTrack}>
                       {content.cycle.stages.map((stage, index) => (
                         <div
-                          key={`${stage.label}-${stage.duration}`}
+                          key={index}
                           className={styles.cycleStage}
                         >
                           <span className={styles.cycleIndex}>{index + 1}</span>
@@ -750,9 +791,9 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
                 ) : null}
 
                 <div className={styles.contentSections}>
-                  {content.sections.map((contentSection) => (
+                  {content.sections.map((contentSection, sectionIndex) => (
                     <section
-                      key={contentSection.title}
+                      key={sectionIndex}
                       className={styles.sectionCard}
                     >
                       <h2>{contentSection.title}</h2>
@@ -762,8 +803,8 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
                         </p>
                       ) : null}
                       <ol className={styles.guideList}>
-                        {contentSection.items.map((item) => (
-                          <li key={item}>{item}</li>
+                        {contentSection.items.map((item, index) => (
+                          <li key={index}>{item}</li>
                         ))}
                       </ol>
                     </section>
@@ -776,8 +817,8 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
                   >
                     <h2>{copy.cautions}</h2>
                     <ul className={styles.cautionList}>
-                      {content.cautions.map((item) => (
-                        <li key={item}>{item}</li>
+                      {content.cautions.map((item, index) => (
+                        <li key={index}>{item}</li>
                       ))}
                     </ul>
                   </section>
@@ -786,8 +827,8 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
                   <details className={styles.references}>
                     <summary>{language === "en" ? "References and further reading" : "参考资料与延伸阅读"}</summary>
                     <ul>
-                      {content.sources.map((source) => (
-                        <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a></li>
+                      {content.sources.map((source, index) => (
+                        <li key={index}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a></li>
                       ))}
                     </ul>
                   </details>

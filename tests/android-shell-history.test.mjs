@@ -111,3 +111,22 @@ test("a finished login or new project drops its own earlier screens and keeps th
   const abandonedLogin = [{ kind: "list" }, { kind: "welcome" }, { kind: "cloud-login" }].slice(0, -1);
   assert.equal(abandonedLogin.at(-1).kind, "welcome");
 });
+
+test("guide new-project cancel and detail back use the actual source", () => {
+  const guide = {kind:"plant-detail", id:"plant-1"};
+  const form = {kind:"new-project", returnGuide:guide};
+  let history = applyPush([], guide, form, 120);
+  assert.deepEqual(history.at(-2).offlineScreen, guide);
+  assert.equal(history.at(-2).scrollY,120);
+  const shell = fs.readFileSync("mobile-offline-src/main.tsx","utf8");
+  assert.match(shell,/returnGuide: screen, destination:/);
+  assert.match(shell,/goBackInShell\(current\.returnGuide\)/);
+  assert.match(shell,/onBack=\{cancelNewProject\}/);
+  assert.match(shell,/onCancel=\{cancelNewProject\}/);
+  assert.match(shell,/onBack=\{\(\) => goBackInShell\(\{ kind: publicDetailBack \}\)\}/);
+  assert.match(shell,/AndroidExperienceCardDetail[^\n]+goBackInShell/);
+  assert.match(shell,/returnFromRecordEditor\(detail\.archive\.id\)/);
+  assert.match(shell,/refreshMemberGuideLibrary\(ownerId,"plant",language,stillCurrent,true\)/);
+  const web = fs.readFileSync("app/archive/new/page.tsx","utf8");
+  assert.match(web,/backHref=\{guideReturn \|\| "\/archive"\}/);
+});

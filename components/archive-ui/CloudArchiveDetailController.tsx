@@ -10,10 +10,6 @@ import ArchiveRecordCard from "@/components/archive-detail/ArchiveRecordCard";
 import ArchiveProjectDetailStatus, { ArchiveProjectDetailLoading } from "@/components/archive-ui/ArchiveProjectDetailStatus";
 import AppConfirmDialog from "@/components/mobile/AppConfirmDialog";
 import {
-  archiveProjectDetailNoticeLinkStyle,
-  archiveProjectDetailReadOnlyNoticeStyle,
-} from "@/components/archive-ui/ArchiveProjectDetailView";
-import {
   type ArchiveProjectDetailTabId,
 } from "@/components/archive-ui/archiveProjectDetailLayout";
 import InternalLink from "@/components/navigation/InternalLink";
@@ -473,16 +469,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       recordCount={Number(archive.record_count || records.length)} durationDays={getDurationDays(archive.created_at || null, archive.status === "ended" ? archive.ended_at || null : null)}
       viewCount={Number(archive.view_count || 0)}
       statusBadge={archive.help_status === "open" ? recordCopy.help_in_progress : archive.help_status === "resolved" ? recordCopy.resolved : null}
-      statusNotice={!canWrite ? (
-        <div style={archiveProjectDetailReadOnlyNoticeStyle}>
-          <span>{membershipState === "checking" || membershipState === "unknown"
-            ? (language === "zh" ? "权益暂未核验，编辑内容已保留，暂不能发布。" : "Entitlement is unverified. Your editor is retained; publishing is paused.")
-            : copy.cloud_read_only_notice}</span>
-          <InternalLink href="/membership" style={archiveProjectDetailNoticeLinkStyle}>
-            {copy.view_cloud_membership}
-          </InternalLink>
-        </div>
-      ) : null}
       activeTab={tab} onTabChange={setTab} experienceTabLabel={
         language === "en"
           ? `${copy.experience_cards} (${experienceCardCount})`

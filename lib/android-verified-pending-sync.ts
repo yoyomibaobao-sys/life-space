@@ -1,3 +1,4 @@
+import { isConfirmedCloudSourceMissing } from "@/lib/confirmed-cloud-catalog";
 import { getAndroidConnectivitySnapshot, isAndroidOnline, recheckAndroidConnectivity } from "@/lib/android-connectivity";
 import {
   getLocalArchiveDetail,
@@ -69,6 +70,9 @@ async function confirmTarget(
   if (!detail || detail.archive.id !== localArchiveId ||
       detail.archive.local_owner_user_id !== owner) {
     throw Error("待上传项目归属不匹配，原件及队列保持不变。");
+  }
+  if (isConfirmedCloudSourceMissing(owner, detail.archive.source_cloud_archive_id)) {
+    throw Error("原云端项目已不可用，待上传资料已保留。");
   }
   verifyQueuedOperation(detail.archive);
   if (targetRecordId &&
@@ -148,20 +152,24 @@ export async function syncAndroidAllPendingCloudArchives(params: {
       listLocalArchiveSummaries(),
       listVisibleCloudOfflineArchiveSummaries(params.ownerContext),
     ]);
+    const blockedPending = pending.filter(item => !item.archive_create_pending && isConfirmedCloudSourceMissing(owner, item.cloud_archive_id));
+    const blockedIds = new Set(blockedPending.map(item => item.local_archive_id));
     const ids = new Set([
-      ...pending.map((item) => item.local_archive_id),
+      ...pending.filter(item => !blockedIds.has(item.local_archive_id)).map((item) => item.local_archive_id),
       ...local.filter((item) =>
-        item.local_owner_user_id === owner &&
+        item.local_owner_user_id === owner && !blockedIds.has(item.id) &&
+        !isConfirmedCloudSourceMissing(owner, item.source_cloud_archive_id) &&
         !(item.local_role === "local-project" && item.source_cloud_saved_at) &&
         (Boolean(item.source_cloud_archive_id) || isPendingCloudCreateArchive(item)))
         .map((item) => item.id),
       // Existing cloud caches may hold fresh local-only records/images which
       // the old full queue legitimately promoted after authentication.
       ...cloudCache.filter((item) =>
-        item.local_owner_user_id === owner && Boolean(item.source_cloud_archive_id))
+        item.local_owner_user_id === owner && Boolean(item.source_cloud_archive_id) &&
+        !isConfirmedCloudSourceMissing(owner, item.source_cloud_archive_id))
         .map((item) => item.id),
     ]);
-    const results: PendingCloudSyncResult[] = [];
+    const results: PendingCloudSyncResult[] = blockedPending.map(() => failure("原云端项目已不可用，待上传资料已保留。"));
     // Preflight all candidates before ANY queue mutation. A foreign or
     // malformed linked row never partially uploads earlier projects.
     for (const localArchiveId of ids) {

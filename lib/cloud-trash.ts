@@ -1,3 +1,4 @@
+import { updateConfirmedCloudSourceVisibility } from "@/lib/confirmed-cloud-catalog";
 import { supabase } from "@/lib/supabase";
 import { Capacitor } from "@capacitor/core";
 import { requestAndroidRemoteApi } from "@/lib/android-remote-api";
@@ -115,7 +116,9 @@ async function syncCloudArchiveTrashCacheState(archiveId: string, trashed: boole
   const user = sessionResult.data.session?.user;
   if (!user?.id) return false;
   const ownerContext: LocalArchiveOwnerContext = { userId: user.id, email: user.email || null };
-  return setCloudOfflineCacheTrashed(archiveId, trashed, ownerContext);
+  const updated = await setCloudOfflineCacheTrashed(archiveId, trashed, ownerContext);
+  if (updated) updateConfirmedCloudSourceVisibility(user.id, archiveId, !trashed);
+  return updated;
 }
 
 async function reconcileCloudArchiveTrashCaches(items: CloudTrashItem[]) {

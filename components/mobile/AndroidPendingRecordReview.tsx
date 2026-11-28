@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import { normalizeLocalImageBlob } from "@/lib/local-image-blob";
 import { supabase } from "@/lib/supabase";
 import AppConfirmDialog from "@/components/mobile/AppConfirmDialog";
+import ArchiveRecordCard from "@/components/archive-detail/ArchiveRecordCard";
+import ArchiveLightbox from "@/components/archive-detail/ArchiveLightbox";
+import { localArchiveToDetailArchive, localRecordToRecordItem } from "@/lib/local-archive-detail-adapters";
+import type { LightboxImage } from "@/lib/archive-detail-types";
 import {
   cancelNeverUploadedCloudRecord,
   getLocalArchiveDetail,
@@ -53,6 +57,7 @@ export default function AndroidPendingRecordReview({
   const [confirmTarget, setConfirmTarget] = useState<{ recordId: string; archiveId: string; ownerId: string } | null>(null);
   const [error, setError] = useState("");
   const [imageUrls, setImageUrls] = useState<Map<string, string>>(() => new Map());
+  const [lightbox, setLightbox] = useState<{ images: LightboxImage[]; index: number; note: string } | null>(null);
 
   useEffect(() => {
     const urls = new Map<string, string>();
@@ -91,7 +96,7 @@ export default function AndroidPendingRecordReview({
     ? pending.find((record) => record.id === confirmTarget.recordId && safelyCancelable(record))
     : undefined;
 
-  useEffect(() => { setConfirmTarget(null); }, [archiveId, owner.userId]);
+  useEffect(() => { setConfirmTarget(null); setLightbox(null); }, [archiveId, owner.userId]);
   async function upload(record: LocalRecordWithImages) {
     if (!onUploadRecord || busyId) return;
     setBusyId(record.id);
@@ -148,7 +153,7 @@ export default function AndroidPendingRecordReview({
           const outstandingPhotos = record.images.filter((image) =>
             isPendingCloudSyncStatus(image.sync.status)).length;
           return <div key={record.id} data-w5-pending-record-id={record.id}
-            style={{ borderTop: "1px solid #dfe7dc", padding: "9px 0" }}>
+            style={focused ? undefined : { borderTop: "1px solid #dfe7dc", padding: "9px 0" }}>
             {!focused && <button type="button" onClick={() => setSelectedId(opened ? null : record.id)}
               aria-expanded={opened} style={{ display: "block", textAlign: "left", width: "100%" }}>
               {(record.note || "").trim().slice(0, 45) ||
@@ -156,46 +161,32 @@ export default function AndroidPendingRecordReview({
               {" · "}{outstandingPhotos}{language === "zh" ? "张照片待上传" : " photos pending"}
               {" · "}{language === "zh" ? "待上传" : "Pending upload"}
             </button>}
-            {opened ? <div style={{ padding: "8px 0" }}>
-              {record.note && <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                {record.note}
-              </p>}
-              <p>{language === "zh" ? "记录时间：" : "Record time: "}{new Date(record.record_time).toLocaleString(language === "zh" ? "zh-CN" : "en")}</p>
-              {record.images.length > 0 ? <div data-w5-pending-photo-preview="true"
-                style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {record.images.map((image) => (
-                  imageUrls.has(image.id) ? <img key={image.id} src={imageUrls.get(image.id)!}
-                    alt={language === "zh" ? "待上传照片" : "Pending photo"}
-                    style={{ maxWidth: 120, maxHeight: 120, objectFit: "contain" }} />
-                    : <span key={image.id}>{language === "zh" ? "照片暂不可预览" : "Photo preview unavailable"}</span>
-                ))}
-              </div> : null}
-              {onEditRecord && record.sync.status === "pending-cloud-sync" && !record.sync.attempt_count ? (
-                <button type="button" disabled={Boolean(busyId)} onClick={() => onEditRecord(record.id)}>{language === "zh" ? "编辑" : "Edit"}</button>
-              ) : null}
-              {onUploadRecord ? (
-                <button type="button" disabled={Boolean(busyId)} onClick={() => void upload(record)}>
-                  {language === "zh" ? "上传" : "Upload"}
-                </button>
-              ) : null}
-              {safelyCancelable(record) ? (
-                <button type="button" disabled={Boolean(busyId)}
-                  onClick={() => {
-                    if (owner.userId && !busyId) setConfirmTarget({ recordId: record.id, archiveId, ownerId: owner.userId });
-                  }}>
-                  {language === "zh" ? "删除" : "Delete"}
-                </button>
-              ) : (
-                <p role="status">{language === "zh"
-                  ? "该记录可能已经尝试上传，或属于云端记录的修改。为保护资料，暂不允许直接删除；需要先核对云端回执。"
-                  : "This entry may have a previous upload attempt or cloud changes. It is protected until receipts are reconciled."}</p>
-              )}
-            </div> : null}
+            {opened && detail ? <ArchiveRecordCard
+              archive={localArchiveToDetailArchive(detail.archive, detail.records.length, detail.archive.title)}
+              item={localRecordToRecordItem(record, record.images.map(image => imageUrls.get(image.id) || ""))}
+              index={pending.indexOf(record)}
+              mode="viewer" variant="local" showLocalStatus={false} isMobileViewport
+              startTime={detail.archive.created_at} isHighlighted={false} sameTagLinks={[]}
+              onOpenLightbox={(media, index, item) => {
+                const images = media.map(m => ({id: m.id, recordId: m.record_id, url: m.display_url || m.url || "", alt: m.original_filename || ""})).filter(m => m.url);
+                if (images.length) setLightbox({images, index, note: item.note || ""});
+              }}
+              onDeleteMedia={async () => {}} onVisibilityChange={async () => {}} onSetHelpStatus={async () => {}}
+              onRemoveTag={() => {}} onAddTag={async () => {}}
+              pendingActions={[
+                {label: language === "zh" ? "上传" : "Upload", disabled: !onUploadRecord || Boolean(busyId), onClick: () => void upload(record)},
+                {label: language === "zh" ? "编辑" : "Edit", disabled: !onEditRecord || record.sync.status !== "pending-cloud-sync" || Boolean(record.sync.attempt_count) || Boolean(busyId), onClick: () => onEditRecord?.(record.id)},
+                {label: language === "zh" ? "删除" : "Delete", danger: true, disabled: !safelyCancelable(record) || Boolean(busyId), onClick: () => {
+                  if (owner.userId && !busyId && safelyCancelable(record)) setConfirmTarget({ recordId: record.id, archiveId, ownerId: owner.userId });
+                }}
+              ]} /> : null}
           </div>;
         })}
         {error ? <p role="alert">{error}</p> : null}
       </div>
     ) : null}
+    {lightbox && <ArchiveLightbox images={lightbox.images} index={lightbox.index} isMobileViewport note={lightbox.note}
+      onChange={index => setLightbox(value => value ? {...value, index} : null)} onClose={() => setLightbox(null)} />}
     <AppConfirmDialog
       open={Boolean(confirmRecord)}
       title={language === "zh" ? "删除待上传记录" : "Delete pending record"}

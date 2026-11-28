@@ -98,6 +98,7 @@ import MobileShellErrorBoundary from "@/components/mobile/MobileShellErrorBounda
 import KeyboardLayoutGuard from "@/components/KeyboardLayoutGuard";
 import { InternalNavigationProvider } from "@/components/navigation/InternalLink";
 import ProjectCategorySettingsView from "@/components/profile/ProjectCategorySettingsView";
+import PersonalSpaceSearchInput from "@/components/archive-ui/PersonalSpaceSearchInput";
 import PersonalSpaceSectionNav from "@/components/archive-ui/PersonalSpaceSectionNav";
 import PersonalSpaceMobileIdentity from "@/components/archive-ui/PersonalSpaceMobileIdentity";
 import ArchiveTaxonomyPanel, { type ArchiveTaxonomyChip } from "@/components/archive-ui/ArchiveTaxonomyPanel";
@@ -114,6 +115,7 @@ import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
 import HomeSectionTabs, { type HomeSection } from "@/components/home/HomeSectionTabs";
 import DiscoverSearchPage from "@/app/discover/search/page";
 import PlantPage from "@/app/plant/page";
+import { refreshMemberGuideLibrary } from "@/lib/member-guide-cache";
 import { PlantDetailContent } from "@/app/plant/[id]/page";
 import { PlantInterestsContent } from "@/app/archive/interests/page";
 import { emptyCloudTrash, fetchCloudTrash, requestCloudTrash, restoreCloudTrashItem, type CloudTrashItem } from "@/lib/cloud-trash";
@@ -149,6 +151,7 @@ import {
   mapLocalProjectTaxonomy, renameCloudProjectTaxonomy, type ProjectTaxonomyEntry,
 } from "@/lib/android-project-taxonomy";
 import { resolveMediaDisplayPairs } from "@/lib/media-urls";
+import { readCompleteOwnerCloudCatalog, rememberConfirmedCloudCatalog, readConfirmedCloudArchiveIds } from "@/lib/confirmed-cloud-catalog";
 import { refreshCloudOfflineCaches, type CloudOfflineCacheArchiveSource } from "@/lib/cloud-offline-cache";
 import {
   syncAndroidAllPendingCloudArchives,
@@ -265,6 +268,7 @@ type ShellIdentityCache = {
   profile: ShellSpaceProfile | null;
   membership: MyMembership | null;
   experienceCardCount: number;
+  videoCardCount: number;
 };
 
 const SHELL_IDENTITY_CACHE_PREFIX = "lifespace_shell_identity_v1:";
@@ -279,6 +283,7 @@ function readShellIdentityCache(userId?: string | null): ShellIdentityCache | nu
       profile: (parsed.profile || null) as ShellSpaceProfile | null,
       membership: (parsed.membership || null) as MyMembership | null,
       experienceCardCount: Math.max(0, Number(parsed.experienceCardCount || 0)),
+      videoCardCount: Math.max(0, Number(parsed.videoCardCount || 0)),
     };
   } catch {
     return null;
@@ -347,13 +352,13 @@ type Screen =
   | { kind: "about" }
   | { kind: "register" }
   | { kind: "check-email"; email: string }
-  | { kind: "new-project"; guide?: SystemNameCandidate; destination?: CreationDestination }
+  | { kind: "new-project"; guide?: SystemNameCandidate; destination?: CreationDestination; returnGuide?: { kind: "plant-detail"; id: string } | { kind: "guide-detail"; guideKey: string; guideId?: string } }
   | { kind: "project-destination" }
   | { kind: "quick-add" }
   | { kind: "cloud-login"; returnTo: "choose-project" | "project-destination" | "list-cloud" | "profile" | "following" | "market-mine" | "market-new" | "interests" | "trash" | "local-transfer" | "membership-payment" | "membership-refund"; archiveId?: string; returnPath?: string }
   | { kind: "local-transfer"; archiveId: string }
   | { kind: "activity" }
-  | { kind: "discover-search" }
+  | { kind: "discover-search"; search?: string; fromSpace?: boolean }
   | { kind: "public-detail" }
   | { kind: "experience" }
   | { kind: "video-cards" }
@@ -806,6 +811,26 @@ function App() {
     }
     setScreen(fallback, true);
   }
+  function returnFromRecordEditor(archiveId: string) {
+    const prior = shellStackRef.current.at(-2);
+    if (prior && ((prior.kind === "detail" && prior.archiveId === archiveId) ||
+        (prior.kind === "cloud-detail" && cloudPendingDetail?.archive.id === archiveId && prior.archiveId === cloudPendingDetail.archive.source_cloud_archive_id))) {
+      goBackInShell(prior);
+      return;
+    }
+    openDetail(archiveId);
+  }
+  function cancelNewProject() {
+    const current = screenRef.current;
+    if (current.kind === "new-project" && current.returnGuide) {
+      const prior = shellStackRef.current.at(-2);
+      if (prior && JSON.stringify(prior) === JSON.stringify(current.returnGuide)) goBackInShell(current.returnGuide);
+      else setScreen(current.returnGuide, true);
+      return;
+    }
+    if (quickAddDraft) setScreen({ kind: "choose-project" });
+    else goList();
+  }
   function openCloudLogin(returnTo: Extract<Screen, { kind: "cloud-login" }>["returnTo"], archiveId?: string, returnPath?: string) {
     if (!online) { showToast(copy.needNetwork); return; }
     setScreen({ kind: "cloud-login", returnTo, archiveId, returnPath });
@@ -904,6 +929,7 @@ function App() {
   const [spaceProfile, setSpaceProfile] = useState<ShellSpaceProfile | null>(null);
   const [membership, setMembership] = useState<MyMembership | null>(null);
   const [experienceCardCount, setExperienceCardCount] = useState(0);
+  const [videoCardCount, setVideoCardCount] = useState(0);
   const [archives, setArchives] = useState<LocalArchiveSummary[]>([]);
   const [cloudCaches, setCloudCaches] = useState<LocalArchiveSummary[]>([]);
   const [sourceFilter, setSourceFilter] = useState<ShellSourceFilter>("cloud");
@@ -1018,6 +1044,7 @@ function App() {
     recordEditorOwnerRef.current?.archiveId === detail.archive.id &&
     recordEditorOwnerRef.current?.ownerId === detail.archive.local_owner_user_id;
   const [projectQuery, setProjectQuery] = useState("");
+  const [projectSearchOpen, setProjectSearchOpen] = useState(false);
   const [projectSort, setProjectSort] = useState("updated");
   const [experienceSort, setExperienceSort] = useState("time");
 
@@ -1030,12 +1057,13 @@ function App() {
       setSpaceProfile(cached.profile);
       setMembership(cached.membership);
       setExperienceCardCount(cached.experienceCardCount);
+      setVideoCardCount(cached.videoCardCount);
     }
 
     if (!isAndroidOnline()) return;
 
     try {
-      const [profileResult, membershipResult, experienceResult, accountResult, trialOfferResult] = await Promise.all([
+      const [profileResult, membershipResult, experienceResult, videoResult, accountResult, trialOfferResult] = await Promise.all([
         supabase
           .from("profiles")
           .select("username, avatar_url, storage_used, storage_limit, location, country_code, country_name, region_name, city_name")
@@ -1046,6 +1074,7 @@ function App() {
           .from("experience_cards")
           .select("id", { count: "exact", head: true })
           .eq("user_id", userId),
+        supabase.from("video_cards").select("id", { count: "exact", head: true }).eq("user_id", userId),
         supabase.from("users").select("account_number").eq("id", userId).maybeSingle(),
         supabase.rpc("get_my_cloud_trial_offer"),
       ]);
@@ -1071,11 +1100,14 @@ function App() {
       setCloudTrialAccess(trialOffer?.lifecycle_status
         ? { userId, lifecycle: trialOffer.lifecycle_status }
         : null);
+      const nextVideoCardCount = videoResult.error ? cached?.videoCardCount || 0 : Math.max(0, Number(videoResult.count || 0));
+      setVideoCardCount(nextVideoCardCount);
       setExperienceCardCount(nextExperienceCardCount);
       writeShellIdentityCache(userId, {
         profile: nextProfile,
         membership: nextMembership,
         experienceCardCount: nextExperienceCardCount,
+        videoCardCount: nextVideoCardCount,
       });
     } catch (error) {
       console.warn("local shell identity", error);
@@ -1195,13 +1227,19 @@ function App() {
     const requestId = ++cloudListRequestRef.current;
     setCloudLoading(true);
     try {
-      const { data, error } = await supabase
+      const { data, error, count } = await readCompleteOwnerCloudCatalog(resolvedUserId, (from, to) => supabase
         .from("archives")
-        .select("*")
+        .select("*", { count: "exact" })
         .eq("user_id", resolvedUserId)
         .is("trashed_at", null)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to));
       if (error) throw error;
+      if (requestId !== cloudListRequestRef.current || !isAndroidOnline() ||
+          getAndroidAuthSnapshot().status !== "signed-in" || getAndroidAuthSnapshot().verification !== "verified" ||
+          getAndroidAuthSnapshot().explicitSignedOut || getAndroidAuthSnapshot().sessionUserId !== resolvedUserId) return false;
+      rememberConfirmedCloudCatalog(resolvedUserId, data || [], count);
       const cloudRows = (data || []) as CloudArchiveSummary[];
       let displayRows = cloudRows;
       try {
@@ -1345,6 +1383,7 @@ function App() {
       setSpaceProfile(identity?.profile || null);
       setMembership(identity?.membership || null);
       setExperienceCardCount(identity?.experienceCardCount || 0);
+      setVideoCardCount(identity?.videoCardCount || 0);
       setOwner(retainedOfflineOwner);
       refreshListSafely({ ...retainedOfflineOwner, snapshotOnly: true });
       return;
@@ -1359,6 +1398,7 @@ function App() {
         setSpaceProfile(null);
         setMembership(null);
         setExperienceCardCount(0);
+        setVideoCardCount(0);
       }
       const nextOwner = auth.rememberedOwner || {
         userId: auth.sessionUserId,
@@ -1378,6 +1418,7 @@ function App() {
     setSpaceProfile(null);
     setMembership(null);
     setExperienceCardCount(0);
+    setVideoCardCount(0);
     refreshListSafely(ownerContext);
   }, [
     auth.email,
@@ -1410,6 +1451,19 @@ function App() {
     void loadCloudList(cloudUserId, { readOnly: true });
     refreshListSafely(authenticatedOwnerContext);
   }, [online, cloudUserId, authenticatedOwnerContext, loadCloudList, refreshListSafely, loadShellIdentity]);
+
+  useEffect(() => {
+    if (!online || auth.status !== "signed-in" || auth.verification !== "verified" || auth.explicitSignedOut || !auth.sessionUserId) return;
+    const ownerId = auth.sessionUserId;
+    let stopped = false;
+    const stillCurrent = () => !stopped && isAndroidOnline() && getAndroidAuthSnapshot().status === "signed-in" && getAndroidAuthSnapshot().verification === "verified" && !getAndroidAuthSnapshot().explicitSignedOut && getAndroidAuthSnapshot().sessionUserId === ownerId;
+    const timer = window.setTimeout(async () => {
+      if (!stillCurrent()) return;
+      await refreshMemberGuideLibrary(ownerId,"plant",language,stillCurrent,true);
+      if (stillCurrent()) await refreshMemberGuideLibrary(ownerId,"guide",language,stillCurrent,true);
+    }, 1800);
+    return () => { stopped = true; window.clearTimeout(timer); };
+  }, [online, auth.status, auth.verification, auth.explicitSignedOut, auth.sessionUserId, language]);
 
   useEffect(() => {
     if (screen.kind !== "activity" || !online) return;
@@ -1726,7 +1780,7 @@ function App() {
       return true;
     }
     if (routed.kind === "discover-search") {
-      setScreen({ kind: "discover-search" });
+      setScreen({ kind: "discover-search", search, fromSpace: ["list", "my-experience", "video-cards"].includes(screen.kind) });
       return true;
     }
     if (routed.kind === "experience") {
@@ -2107,6 +2161,7 @@ function App() {
       [...archives, ...cloudCaches].some((row) => row.id === summary.local_archive_id &&
         row.local_owner_user_id === readOwnerContext.userId)) : [],
     preferLive: liveCloudWorkspace,
+    confirmedCloudIds: readConfirmedCloudArchiveIds(readOwnerContext?.userId),
   });
   function canDiscardProject(item: PendingCloudProject<LocalArchiveSummary, CloudArchiveSummary>) {
     const summary = item.summaries[0];
@@ -2431,26 +2486,29 @@ function App() {
       ? ["项目待上传", item.recordCount ? `${item.recordCount}条记录待上传` : ""].filter(Boolean).join("，")
       : `Project pending · ${item.recordCount} records pending`;
     const uploading = syncingArchiveId === item.key || syncingArchiveId === item.summaries[0]?.local_archive_id;
-    return <div key={item.key}>
-      <ArchiveProjectCard project={{ ...base, href: undefined, latestText: pendingLabel,
+    const uploadLabel = item.recordCount
+      ? (language === "zh" ? (item.creating || item.summaries.some(s => s.archive_update_pending) ? "上传项目及记录" : "上传记录") : (item.creating || item.summaries.some(s => s.archive_update_pending) ? "Upload project and records" : "Upload records"))
+      : (language === "zh" ? "上传项目" : "Upload project");
+    return <ArchiveProjectCard key={item.key} project={{ ...base, href: undefined, latestText: pendingLabel,
         visibilityLabel: local?.migration_visibility === "public" ? (language === "zh" ? "公开" : "Public") : (language === "zh" ? "私密" : "Private") }}
         onClick={() => { if (local) openDetail(local.id); }}
-        mobileMode compactOwnerHeader mobileShowCategoryBadge={false} />
-      <div className="action-row pending-project-actions">
-        <button type="button" className="secondary-button compact-card-action" aria-busy={uploading}
-          disabled={!online || !authenticatedOwnerContext || Boolean(syncingArchiveId)} onClick={() => void uploadPendingProject(item)}>
-          {language === "zh" ? "上传" : "Upload"}
-        </button>
-        <button type="button" className="secondary-button compact-card-action"
-          hidden={!canDiscardProject(item)}
-          disabled={Boolean(syncingArchiveId)}
-          onClick={() => {
-            if (authenticatedOwnerContext?.userId && !syncingArchiveId && canDiscardProject(item)) {
-              setPendingCancelTarget({ key: item.key, creating: item.creating, archiveId: item.summaries[0].local_archive_id, ownerId: authenticatedOwnerContext.userId, screen });
+        mobileMode compactOwnerHeader mobileShowCategoryBadge={false}
+        actionRailSlot={<button type="button" className="secondary-button" aria-busy={uploading} disabled={!online || !authenticatedOwnerContext || Boolean(syncingArchiveId)} onClick={() => void uploadPendingProject(item)}>{uploadLabel}</button>}
+        actionSlot={<div data-no-card-nav="true"><MobileArchiveActions
+          category={(local?.category || item.cloud?.category || "plant") as ArchiveCategory}
+          subTags={[]} groupTags={[]} allowTaxonomyEdit={false}
+          onChangeCategory={() => {}} onChangeGroup={() => {}}
+          extraActions={[
+            {
+              label: item.creating ? (language === "zh" ? "删除" : "Delete") : (language === "zh" ? "放弃修改" : "Discard changes"),
+              danger: true, disabled: !canDiscardProject(item) || Boolean(syncingArchiveId),
+              onClick: () => {
+                if (authenticatedOwnerContext?.userId && !syncingArchiveId && canDiscardProject(item)) {
+                  setPendingCancelTarget({ key: item.key, creating: item.creating, archiveId: item.summaries[0].local_archive_id, ownerId: authenticatedOwnerContext.userId, screen });
+                }
+              }
             }
-          }}>{item.creating ? (language === "zh" ? "删除" : "Delete") : (language === "zh" ? "放弃修改" : "Discard changes")}</button>
-      </div>
-    </div>;
+          ]} /></div>} />;
   }
   function renderProjectActions(archive: CloudArchiveSummary | LocalArchiveSummary, source: "cloud" | "local" | "cache") {
     const category = archive.category as ArchiveCategory;
@@ -2672,12 +2730,14 @@ function App() {
               ) : null}
             />);
   const spaceNavigation = hasAuthenticatedIdentity ? (
-    <PersonalSpaceSectionNav active={screen.kind === "my-experience" ? "experience" : screen.kind === "video-cards" ? "videos" : "projects"} language={language} projectCount={cloudSourceCount} experienceCount={experienceCardCount ?? 0}
-      onProjects={() => setScreen({ kind: "list" })}
-      onExperience={() => online ? applyShellPath("/experience-cards") : showToast(language === "zh" ? "联网后可查看经验卡" : "Connect to view cards")}
-      onVideos={() => applyShellPath("/video-cards")}
-      onSearch={() => applyShellPath("/discover/search")} />
+    <PersonalSpaceSectionNav active={screen.kind === "my-experience" ? "experience" : screen.kind === "video-cards" ? "videos" : "projects"} language={language} projectCount={cloudSourceCount} experienceCount={experienceCardCount ?? 0} videoCount={videoCardCount}
+      onProjects={() => { if (screen.kind !== "list") { setProjectSearchOpen(false); setProjectQuery(""); setScreen({ kind: "list" }); } }}
+      onExperience={() => { if (screen.kind === "my-experience") return; setProjectSearchOpen(false); setProjectQuery(""); if (online) applyShellPath("/experience-cards"); else showToast(language === "zh" ? "联网后可查看经验卡" : "Connect to view cards"); }}
+      onVideos={() => { if (screen.kind === "video-cards") return; setProjectSearchOpen(false); setProjectQuery(""); applyShellPath("/video-cards"); }}
+      onSearch={screen.kind === "list" ? () => { setProjectSearchOpen(v => !v); if (projectSearchOpen) setProjectQuery(""); } : undefined} searchExpanded={screen.kind === "list" && projectSearchOpen} />
   ) : null;
+  const spaceSearch = screen.kind === "list" && projectSearchOpen && <PersonalSpaceSearchInput language={language} value={projectQuery} onChange={setProjectQuery} />;
+  const sharedSpaceControls = <><div className="ls-sticky-workspace-header">{spaceIdentity}</div>{spaceNavigation}{spaceSearch}</>;
   return (
     <InternalNavigationProvider
       onNavigate={(href) => {
@@ -2742,12 +2802,9 @@ function App() {
           onCreateArchive={openNewProjectEntry}
           showCreateToolbar={false}
           showSourceSwitcher={!hasAuthenticatedIdentity}
+          sectionNavSlot={<>{spaceNavigation}{spaceSearch}</>}
           filtersSlot={(
             <>
-            {spaceNavigation}
-            <div className="workspace-tools">
-              <input type="search" placeholder={language === "zh" ? "搜索我的项目" : "Search my projects"} aria-label={language === "zh" ? "搜索我的项目" : "Search my projects"} value={projectQuery} onChange={event => setProjectQuery(event.target.value)} />
-            </div>
             <ArchiveTaxonomyPanel
               sortSlot={<CategorySortControl value={projectSort} language={language} onChange={setProjectSort}
                 options={[
@@ -2902,7 +2959,7 @@ function App() {
               ? "离线新建需要已验证的云端账号，才能暂存为待上传项目。请先联网登录；已有缓存和待上传记录会保留。"
               : "Creating an offline pending-cloud project requires a previously verified cloud account. Connect and sign in first; cached and pending data will be preserved."}</p>
             <button type="button" onClick={() => auth.status === "signed-in"
-              ? setScreen({ kind: "new-project", destination: online ? "live-cloud" : "pending-cloud" })
+              ? setScreen({ ...screen, destination: online ? "live-cloud" : "pending-cloud" }, true)
               : openCloudLogin("list-cloud")}>{copy.login}</button>
           </div>
         ) : (newProjectDestination === "live-cloud" || newProjectDestination === "pending-cloud") &&
@@ -2913,7 +2970,7 @@ function App() {
               titleText={copy.newProject}
               showBack
               ariaLabel={copy.back}
-              onBack={() => quickAddDraft ? setScreen({ kind: "choose-project" }) : goList()}
+              onBack={cancelNewProject}
             />
             {renderCloudAccessOptions()}
           </div>
@@ -2925,7 +2982,7 @@ function App() {
           cloudTaxonomy={online ? cloudTaxonomy : cachedTaxonomy}
           cloudDepths={cloudDepths}
           guide={screen.guide}
-          onCancel={() => quickAddDraft ? setScreen({ kind: "choose-project" }) : goList()}
+          onCancel={cancelNewProject}
           onSaved={async (archive) => {
             try {
               await loadList();
@@ -2975,7 +3032,7 @@ function App() {
           message={language === "zh" ? "页面加载出错。" : "This page failed to render."}
           backLabel={language === "zh" ? "返回我的空间" : "Back to My Space"}
           retryLabel={language === "zh" ? "重试" : "Retry"}
-          onBack={goList}
+          onBack={() => goBackInShell({ kind: "list" })}
           onRetry={() => {
             if ("archiveId" in screen) openDetail(screen.archiveId);
           }}
@@ -2987,10 +3044,11 @@ function App() {
             <>
               <DeviceOwnedProjectDetail
                 view={ArchiveProjectDetailView}
+                showFloatingAdd={false}
                 detail={detail}
                 ownerContext={readOwnerContext}
                 onChanged={async () => { await loadDetail(detail.archive.id); await loadList(); }}
-                onBack={goList}
+                onBack={() => goBackInShell({ kind: "list" })}
                 onAddRecord={() => setScreen({ kind: "new-record", archiveId: detail.archive.id })}
                 onEditPendingRecord={recordId => setScreen({ kind: "edit-record", archiveId: detail.archive.id, recordId })}
                 onUploadPendingRecord={online && authenticatedOwnerContext ? recordId => uploadPendingRecord(recordId, detail.archive.id) : undefined}
@@ -3001,26 +3059,13 @@ function App() {
                   !pendingSync.some((item) => item.local_archive_id === detail.archive.id)
                   ? () => beginLocalTransfer(detail.archive.id) : undefined}
               />
-              {authenticatedOwnerContext && pendingSync.some((item) => item.local_archive_id === detail.archive.id) ? (
-                <section className="notice warning">
-                  <strong>{language === "zh" ? "此项目有内容等待上传" : "This project has pending uploads"}</strong>
-                  {(() => {
-                    const pending = pendingSync.find((item) => item.local_archive_id === detail.archive.id)!;
-                    return <p>{pending.archive_create_pending ? (language === "zh" ? "待创建云项目 · " : "Cloud project to create · ") : ""}
-                      {pending.record_count} {language === "zh" ? "条记录" : "records"} · {pending.image_count} {language === "zh" ? "张照片" : "photos"}
-                      {pending.archive_failed || pending.failed_record_count || pending.failed_image_count ? (language === "zh" ? " · 待重试" : " · Retry") : ""}</p>;
-                  })()}
-                  <div className="action-row">
-                    {online ? <button
-                      type="button"
-                      className="primary-button"
-                      disabled={syncingArchiveId === detail.archive.id}
-                      onClick={() => void uploadPending(detail.archive.id)}
-                    >
-                      {syncingArchiveId === detail.archive.id ? copy.uploading : language === "zh" ? "上传待同步内容" : "Upload pending changes"}
-                    </button> : <p>{language === "zh" ? "联网后可上传" : "Connect to upload"}</p>}
-                  </div>
-                </section>
+              {online && authenticatedOwnerContext && pendingSync.some((item) => item.local_archive_id === detail.archive.id) ? (
+                <div className="action-row">
+                  <button type="button" className="secondary-button" disabled={syncingArchiveId === detail.archive.id}
+                    onClick={() => void uploadPending(detail.archive.id)}>
+                    {syncingArchiveId === detail.archive.id ? copy.uploading : language === "zh" ? "上传待同步内容" : "Upload pending changes"}
+                  </button>
+                </div>
               ) : null}
             </>
           ) : (
@@ -3038,7 +3083,7 @@ function App() {
                   : (language === "zh" ? "项目加载失败，请重试。" : "The project failed to load. Please retry.")}
               backLabel={language === "zh" ? "返回我的空间" : "Back to My Space"}
               retryLabel={language === "zh" ? "重试" : "Retry"}
-              onBack={goList}
+              onBack={() => goBackInShell({ kind: "list" })}
               onRetry={detailStatus === "error" ? () => {
                 if ("archiveId" in screen) openDetail(screen.archiveId);
               } : undefined}
@@ -3051,14 +3096,14 @@ function App() {
         <MobileShellErrorBoundary routeKind="cloud-detail" archiveId={screen.archiveId}
           title={language === "zh" ? "无法打开云项目" : "Could not open cloud project"}
           message={language === "zh" ? "项目详情加载失败。" : "The project failed to render."}
-          backLabel={copy.mySpace} onBack={goList}>
+          backLabel={copy.mySpace} onBack={() => goBackInShell({ kind: "list" })}>
           <CloudProjectRuntime
             key={screen.archiveId}
             archiveId={screen.archiveId}
             online={online && Boolean(authenticatedOwnerContext)}
             readOwnerContext={readOwnerContext}
             authenticatedOwnerContext={authenticatedOwnerContext}
-            onBack={goList}
+            onBack={() => goBackInShell({ kind: "list" })}
             onCacheChanged={async () => {
               if (!authenticatedOwnerContext) return;
               await loadList(authenticatedOwnerContext);
@@ -3091,10 +3136,10 @@ function App() {
         <MobileShellErrorBoundary routeKind="public-cloud-detail" archiveId={screen.archiveId}
           title={language === "zh" ? "无法打开公开项目" : "Could not open public project"}
           message={language === "zh" ? "项目详情加载失败。" : "The project failed to render."}
-          backLabel={copy.mySpace} onBack={() => setScreen({ kind: screen.back })}>
+          backLabel={copy.mySpace} onBack={() => goBackInShell({ kind: screen.back })}>
           <PublicCloudArchiveRouteController key={screen.archiveId}
             archiveId={screen.archiveId} userId={cloudUserId} online={online} language={language}
-            onBack={() => setScreen({ kind: screen.back })}
+            onBack={() => goBackInShell({ kind: screen.back })}
             onOwned={() => setScreen({ kind: "cloud-detail", archiveId: screen.archiveId }, true)} />
         </MobileShellErrorBoundary>
         )
@@ -3109,12 +3154,12 @@ function App() {
           cloudTaxonomy={online ? cloudTaxonomy : cachedTaxonomy}
           cloudDepths={cloudDepths}
           archive={detail.archive}
-          onCancel={() => openDetail(detail.archive.id)}
+          onCancel={() => returnFromRecordEditor(detail.archive.id)}
           onSaved={async () => {
             await loadDetail(detail.archive.id);
             await loadList();
             showToast(copy.updateSuccess);
-            openDetail(detail.archive.id);
+            returnFromRecordEditor(detail.archive.id);
           }}
         />
       ) : null}
@@ -3131,14 +3176,14 @@ function App() {
           initialNote={quickAddDraft?.note}
           onCancel={() => {
             setQuickAddDraft(null);
-            openDetail(detail.archive.id);
+            returnFromRecordEditor(detail.archive.id);
           }}
           onSaved={async () => {
             setQuickAddDraft(null);
             await loadDetail(detail.archive.id);
             await loadList();
             showToast(copy.recordSuccess);
-            openDetail(detail.archive.id);
+            returnFromRecordEditor(detail.archive.id);
           }}
         />
       ) : null}
@@ -3150,12 +3195,12 @@ function App() {
           language={language}
           plusPhotos={membership?.user_id === readOwnerContext?.userId && hasActivePlus(membership)}
           record={detail.records.find((item) => item.id === screen.recordId)}
-          onCancel={() => openDetail(detail.archive.id)}
+          onCancel={() => returnFromRecordEditor(detail.archive.id)}
           onSaved={async () => {
             await loadDetail(detail.archive.id);
             await loadList();
             showToast(copy.updateSuccess);
-            openDetail(detail.archive.id);
+            returnFromRecordEditor(detail.archive.id);
           }}
         />
       ) : null}
@@ -3207,7 +3252,7 @@ function App() {
         !online ? (
           <MobileNetworkUnavailableState onReconnect={reconnect} />
         ) : publicDetailItem ? (
-          <ReadonlyPublicProjectDetail item={publicDetailItem} language={language} onBack={() => setScreen({ kind: publicDetailBack })} />
+          <ReadonlyPublicProjectDetail item={publicDetailItem} language={language} onBack={() => goBackInShell({ kind: publicDetailBack })} />
         ) : null
       ) : null}
 
@@ -3215,7 +3260,7 @@ function App() {
         !online ? (
           <MobileNetworkUnavailableState onReconnect={reconnect} />
         ) : (
-          <DiscoverSearchPage onBack={() => setScreen({ kind: "activity" })} onOpenProject={(item) => openDiscoveryProject(item, "discover-search")} />
+          <DiscoverSearchPage initialSearch={screen.search} onBack={() => screen.fromSpace || screen.search ? goBackInShell({ kind: screen.fromSpace ? "list" : "activity" }) : setScreen({ kind: "activity" })} onOpenProject={(item) => openDiscoveryProject(item, "discover-search")} />
         )
       ) : null}
 
@@ -3334,11 +3379,10 @@ function App() {
       {screen.kind === "market-detail" ? <AndroidMarketDetailController id={screen.id}
         online={online} onBack={backFromMarketDetail} /> : null}
 
-      {screen.kind === "video-cards" || screen.kind === "my-experience" ? <div className="ls-sticky-workspace-controls">{spaceIdentity}{spaceNavigation}</div> : null}
-      {screen.kind === "video-cards" ? <MyVideoCardsContent onRequireLogin={requireVideoLogin} /> : null}
+      {screen.kind === "video-cards" ? <MyVideoCardsContent embeddedSpace spaceControls={sharedSpaceControls} onRequireLogin={requireVideoLogin} /> : null}
       {screen.kind === "video-editor" ? <VideoCardEditorContent key={screen.id || "new"} cardId={screen.id}
-        onRequireLogin={requireVideoLogin} onSaved={() => setScreen({ kind: "video-cards" })} /> : null}
-      {screen.kind === "my-experience" ? <MyExperienceCardsContent mineOnly onRequireLogin={() => openCloudLogin("profile", undefined, "/experience-cards")} /> : null}
+        onRequireLogin={requireVideoLogin} onSaved={() => { if (cloudUserId && online) void loadShellIdentity(cloudUserId); setScreen({ kind: "video-cards" }); }} /> : null}
+      {screen.kind === "my-experience" ? <MyExperienceCardsContent mineOnly embeddedSpace spaceControls={sharedSpaceControls} onRequireLogin={() => openCloudLogin("profile", undefined, "/experience-cards")} /> : null}
       {screen.kind === "experience-new" ? (() => {
         const params = new URLSearchParams((screen.search || "").replace(/^\?/, ""));
         return <div data-android-shell-page="experience-new">
@@ -3358,19 +3402,19 @@ function App() {
       })() : null}
       {screen.kind === "experience-detail" ? screen.returnTo === "my-experience" ? (
         <ExperienceCardContent key={screen.id} id={screen.id} routerless
-          onBack={() => setScreen({ kind: "my-experience" })}
+          onBack={() => goBackInShell({ kind: "my-experience" })}
           onMissingUser={() => openCloudLogin("profile", undefined, "/experience-cards")}
           onOpenHref={(href) => {
             const url = new URL(href, "https://life-space.uk");
             if (!applyShellPath(url.pathname, url.search)) setScreen({ kind: "my-experience" });
           }} />
       ) : (
-        <AndroidExperienceCardDetail key={screen.id} cardId={screen.id} onBack={() => setScreen({ kind: "experience" })} />
+        <AndroidExperienceCardDetail key={screen.id} cardId={screen.id} onBack={() => goBackInShell({ kind: "experience" })} />
       ) : null}
 
       {screen.kind === "guides" ? (
         <div data-android-shell-page="guides">
-          <PlantPage offline={!online || offlineOwnerRead} offlineDirectory={directory} offlineSignedIn={auth.status === "signed-in"} />
+          <PlantPage offline={!online || offlineOwnerRead} offlineDirectory={directory} offlineSignedIn={Boolean(readOwnerContext?.userId)} cacheOwnerId={auth.explicitSignedOut ? null : readOwnerContext?.userId} />
         </div>
       ) : null}
       {screen.kind === "profile" ? (
@@ -3488,12 +3532,13 @@ function App() {
       ) : null}
       {screen.kind === "plant-detail" ? (
         <PlantDetailContent key={screen.id} id={screen.id} offline={!online || offlineOwnerRead}
+          cacheOwnerId={auth.explicitSignedOut ? null : readOwnerContext?.userId}
           offlineGuide={findOfflineGuideEntry(directory, screen.id)}
-          onCreate={guide => readOwnerContext ? setScreen({ kind: "new-project", guide, destination: online ? "live-cloud" : "pending-cloud" }) : openCloudLogin("list-cloud")}
+          onCreate={guide => readOwnerContext ? setScreen({ kind: "new-project", guide, returnGuide: screen, destination: online ? "live-cloud" : "pending-cloud" }) : openCloudLogin("list-cloud")}
           onBack={() => goBackInShell({ kind: "guides" })} />
       ) : null}
-      {screen.kind === "guide-detail" ? <GuideDetailView key={screen.guideId || screen.guideKey} id={activeGuide?.source === "public_guide" && activeGuide.id ? activeGuide.id : screen.guideId || screen.guideKey} offline={!online || offlineOwnerRead} offlineGuide={activeGuide} offlineSignedIn={Boolean(readOwnerContext?.userId)} onBack={() => goBackInShell({ kind: "guides" })} onCreate={(guide) => readOwnerContext
-        ? setScreen({ kind: "new-project", guide, destination: online ? "live-cloud" : "pending-cloud" })
+      {screen.kind === "guide-detail" ? <GuideDetailView key={screen.guideId || screen.guideKey} id={activeGuide?.source === "public_guide" && activeGuide.id ? activeGuide.id : screen.guideId || screen.guideKey} offline={!online || offlineOwnerRead} offlineGuide={activeGuide} cacheOwnerId={auth.explicitSignedOut ? null : readOwnerContext?.userId} offlineSignedIn={Boolean(readOwnerContext?.userId)} onBack={() => goBackInShell({ kind: "guides" })} onCreate={(guide) => readOwnerContext
+        ? setScreen({ kind: "new-project", guide, returnGuide: screen, destination: online ? "live-cloud" : "pending-cloud" })
         : openCloudLogin("list-cloud")} /> : null}
       {screen.kind === "cloud-login" ? <CloudLogin copy={copy} online={online} onBack={() => goBackInShell({ kind: "list" })}
         onRegister={() => setScreen({ kind: "register" })}         onSuccess={(userId) => {

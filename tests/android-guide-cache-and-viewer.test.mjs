@@ -65,7 +65,7 @@ test("paid tier detection and authenticated online guide rendering remain indepe
   assert.doesNotMatch(index, /t\.plant\.visitor_notice|t\.plant\.register_for_summary/);
   assert.doesNotMatch(index + plant, /loadPlantCoreParametersCompat\(/);
   assert.match(plant, /\{basicOverview \? \(/);
-  assert.match(guide, /const canReadFull = !offline && Boolean\(entry\) && hasCloudAccess/);
+  assert.match(guide, /const canReadFull = Boolean\(entry\) && hasCloudAccess && \(!offline \|\| Boolean\(cacheOwnerId && userId === cacheOwnerId\)\)/);
   assert.match(guide, /\{canReadFull && content\.parameters\.length > 0/);
 });
 
@@ -74,4 +74,39 @@ test("public viewer uses the shared record card lightbox without owner controls"
   assert.match(source, /<ArchiveRecordCard[\s\S]*?mode="viewer"[\s\S]*?onOpenLightbox=/);
   assert.match(source, /lightbox=\{lightbox \?/);
   assert.doesNotMatch(source, /<img key=\{image\.id\}/);
+});
+
+test("offline plants retain their real public catalog categories, including legacy rows", async () => {
+  const bundle = await build({
+    entryPoints: [path.join(root, "lib/offline-guide-directory.ts")],
+    absWorkingDir: root, bundle: true, platform: "node", format: "esm", write: false, alias: { "@": root },
+  });
+  const module = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].text).toString("base64"));
+  const values = new Map();
+  const previousStorage = globalThis.localStorage;
+  const previousWindow = globalThis.window;
+  globalThis.localStorage = { getItem: key => values.get(key) ?? null, setItem: (key,value) => values.set(key,value), removeItem: key => values.delete(key) };
+  globalThis.window = { dispatchEvent: () => {} };
+  try {
+    values.set("lifespace:guide-directory:v3", JSON.stringify([
+      {id:"old-tomato", label:"番茄", source:"plant_species", category:"plant"},
+      {id:"old-blueberry", label:"蓝莓", source:"plant_species", category:"plant"},
+      {id:"old-succulent", label:"生石花", source:"plant_species", category:"plant"},
+    ]));
+    let directory = module.loadOfflineGuideDirectory();
+    const categoryOf = label => module.getOfflinePlantCategory(directory.find(row => row.label === label));
+    assert.equal(categoryOf("番茄"), "vegetable");
+    assert.equal(categoryOf("蓝莓"), "fruit");
+    assert.equal(categoryOf("玉米"), "field_crop");
+    assert.equal(categoryOf("一品红"), "houseplant");
+    assert.equal(categoryOf("月季"), "flower");
+    assert.equal(categoryOf("罗勒"), "herb");
+    assert.equal(module.getOfflinePlantCategory({ label:"未知植物", category:"plant", source:"builtin" }), undefined);
+    const newRow = {id:"new-plant", label:"新增测试植物", source:"plant_species", category:"plant", plantCategory:"succulent"};
+    module.rememberGuideDirectory([newRow]);
+    module.rememberGuideDirectory([{ ...newRow, plantCategory:"all" }]);
+    directory = module.loadOfflineGuideDirectory();
+    assert.equal(categoryOf("新增测试植物"), "succulent");
+    assert.equal(module.getOfflinePlantCategory({label:"番茄", category:"plant", source:"plant_species", plantCategory:"fruit"}), "fruit", "Live catalog data takes precedence over snapshot");
+  } finally { globalThis.localStorage = previousStorage; globalThis.window = previousWindow; }
 });

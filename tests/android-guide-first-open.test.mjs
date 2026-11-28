@@ -6,7 +6,9 @@ test("plant guides have bundled first-paint data before cloud membership or cata
   const page = readFileSync("app/plant/page.tsx", "utf8");
   assert.match(page, /const \[plants, setPlants\] = useState<PlantItem\[\]>\(\(\) => offlineDirectory/);
   assert.match(page, /offlineDirectory[\s\S]*\.filter\(\(entry\) => entry\.category === "plant"\)/);
-  assert.match(page, /category: "all", is_active: true/);
+  assert.match(page, /category: getOfflinePlantCategory\(entry\), is_active: true/);
+  assert.match(page, /category: getOfflinePlantCategory\(entry\),\s*is_active: true/);
+  assert.match(page, /plantCategory: plant\.category && plant\.category !== "all"/);
   assert.match(page, /setPlants\(fallbackPlants\)/);
   assert.match(page, /const visibleActiveCategory = categories\.includes\(activeCategory\) \? activeCategory : "all"/);
   assert.match(page, /visibleActiveCategory === "all" \|\| normalizePlantCategoryKey\(plant\.category\) === visibleActiveCategory/);
@@ -28,7 +30,8 @@ test("offline basic plant catalog never demands a verified membership to list it
   assert.match(effect, /setPlants\(fallbackPlants\)/);
   assert.match(effect, /setLoading\(!offline && fallbackPlants\.length === 0\)/);
   assert.match(effect, /if \(offline\)/);
-  assert.doesNotMatch(effect, /setHasCloudAccess\(true\)/);
+  assert.match(effect, /if \(offlineSignedIn && cacheOwnerId\) void readMemberGuideLibrary/);
+  assert.match(effect, /setHasCloudAccess\(false\)/);
 });
 
 test("offline badge replaces duplicate cloud notice and reconnect keeps pending data", () => {
@@ -47,5 +50,5 @@ test("online first visit shows public catalog rows before awaiting membership en
   const auth = page.indexOf("const authResult =", request);
   assert.ok(request >= 0 && auth > request);
   assert.match(page.slice(request, auth), /!cancelled && !result\?\.error && result\?\.data\?\.length/);
-  assert.match(page.slice(request, auth), /setPlants\(result\.data\);\s*setLoading\(false\)/);
+  assert.match(page.slice(request, auth), /setPlants\(result\.data\);[\s\S]*?setBasicOverviews\(result\.data\.map[\s\S]*?setLoading\(false\)/);
 });

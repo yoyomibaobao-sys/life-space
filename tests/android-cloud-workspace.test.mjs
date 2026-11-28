@@ -118,7 +118,10 @@ test("pending work remains owner-scoped offline and uploads require a user actio
   assert.match(source, /项目待上传/);
   assert.match(source, /disabled=\{!online \|\| !authenticatedOwnerContext \|\| !cloudUserId \|\| Boolean\(syncingArchiveId\)\}[\s\S]*?onClick=\{\(\) => void uploadAllPending\(\)\}/);
   assert.match(source, /disabled=\{!online \|\| !authenticatedOwnerContext \|\| Boolean\(syncingArchiveId\)\} onClick=\{\(\) => void uploadPendingProject\(item\)\}/);
-  assert.match(source, /language === "zh" \? "上传" : "Upload"/);
+  assert.match(source, /"上传项目及记录"/);
+  assert.match(source, /"上传项目"/);
+  assert.match(source, /actionRailSlot=\{<button[\s\S]*?uploadPendingProject\(item\)/);
+  assert.match(source, /danger: true, disabled: !canDiscardProject\(item\)/);
   assert.match(source, /async function uploadPendingProject[\s\S]*syncAndroidPendingCloudArchive/);
   assert.match(source, /async function uploadAllPending[\s\S]*syncAndroidAllPendingCloudArchives/);
 });

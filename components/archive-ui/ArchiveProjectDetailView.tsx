@@ -78,6 +78,7 @@ export default function ArchiveProjectDetailView({
   onToggleFollow,
   reportSlot,
   statusBadge,
+  statusDetail,
   statusNotice,
   activeTab,
   onTabChange,
@@ -159,6 +160,7 @@ export default function ArchiveProjectDetailView({
   onToggleFollow?: () => void;
   reportSlot?: ReactNode;
   statusBadge?: ReactNode;
+  statusDetail?: ReactNode;
   statusNotice?: ReactNode;
   activeTab: ArchiveProjectDetailTabId;
   onTabChange: (tab: ArchiveProjectDetailTabId) => void;
@@ -294,7 +296,10 @@ export default function ArchiveProjectDetailView({
             )
           ) : null}
           {statusBadge ? (
-            <span style={archiveProjectDetailBadgeStyle}>{statusBadge}</span>
+            statusDetail ? <span style={{display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap", maxWidth: "100%"}}>
+              <span style={archiveProjectDetailBadgeStyle}>{statusBadge}</span>
+              <span data-pending-record-count="true" style={{color: "#5b6b57", fontSize: 12, lineHeight: 1.4}}>{statusDetail}</span>
+            </span> : <span style={archiveProjectDetailBadgeStyle}>{statusBadge}</span>
           ) : null}
           <ProjectMetaLine
             followerCount={followerCount}

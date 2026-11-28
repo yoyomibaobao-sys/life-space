@@ -35,6 +35,7 @@ test("record tag entry uses the existing guide-name/species plus tag search and 
   assert.match(archiveDetail, /type=records&tag=\$\{encodedTag\}&species=/);
   assert.match(archiveDetail, /type=records&tag=\$\{encodedTag\}&name=/);
   assert.match(recordCard, /!isLocalMode && sameTagLinks\.length > 0/);
-  assert.match(searchPage, /parseSearchFiltersFromUrl\(window\.location\.search\)/);
+  assert.match(searchPage, /const search = initialSearch \?\? window\.location\.search/);
+  assert.match(searchPage, /parseSearchFiltersFromUrl\(search\)/);
   assert.match(searchPage, /fetchDiscoverSearchResults\(nextFilters\)/);
 });

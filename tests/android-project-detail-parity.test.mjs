@@ -46,13 +46,22 @@ test("Android project details share one presentation across cloud, local, and of
   assert.match(deviceDetail, /canEditLocalArchiveRecord\(archive, source, ownerContext\)/);
   assert.match(deviceDetail, /const editable = source \? canEditLocalArchiveRecord/);
   assert.match(deviceDetail, /mode=\{editable && !pending \? "owner" : "viewer"\}/);
-  assert.match(deviceDetail, /archiveCopy\.cloud_read_only_notice/);
+  assert.doesNotMatch(deviceDetail, /archiveCopy\.cloud_read_only_notice/);
+  assert.doesNotMatch(read("components/archive-ui/CloudArchiveDetailController.tsx"), /copy\.cloud_read_only_notice|statusNotice=\{/);
+  assert.doesNotMatch(cloudDetail, /archiveCopy\.cloud_(?:trial_|paid_)?read_only_notice|statusNotice=\{/);
+  assert.doesNotMatch(read("app/archive/page.tsx"), /t\.archive\.cloud_(?:trial_|paid_)?read_only_notice|pending_sync_workspace_notice/);
+  assert.doesNotMatch(offline, /此项目有内容等待上传/);
+  assert.match(offline, /onClick=\{\(\) => void uploadPending\(detail\.archive\.id\)\}/);
   assert.doesNotMatch(deviceDetail, /archiveCopy\.saved_on_this_device/);
   assert.match(deviceDetail, /isCloudCache \? workspaceCopy\.cloud_cache_copy/);
   assert.match(deviceDetail, /encyclopediaHref/);
   assert.match(read("components/archive-ui/ArchiveProjectDetailView.tsx"), /archiveProjectDetailGuideLinkStyle/);
   assert.match(layout, /archiveProjectDetailGuideLinkStyle/);
-  assert.match(deviceDetail, /archiveCopy\.pending_sync_workspace_notice/);
+  assert.doesNotMatch(deviceDetail, /archiveCopy\.pending_sync_workspace_notice/);
+  assert.match(deviceDetail, /statusDetail=\{pendingRecordCount > 0[\s\S]*?条记录待上传/);
+  assert.match(deviceDetail, /isPendingCloudSyncStatus\(record\.sync\.status\) \|\|\s*record\.images\.some/);
+  assert.match(offline, /<DeviceOwnedProjectDetail\s+view=\{ArchiveProjectDetailView\}\s+showFloatingAdd=\{false\}/);
+  assert.match(offline, /<DeviceOwnedProjectDetail\s+detail=\{cached\}[^\n]*showFloatingAdd=\{false\}/);
 });
 
 test("offline language toggle notifies the shared i18n hook", () => {
@@ -108,6 +117,9 @@ test("mobile detail renders one header even without the website stylesheet", asy
     const desktop = renderToStaticMarkup(React.createElement(View, {
       ...props, isMobileViewport: false,
     }));
+    const withPending = renderToStaticMarkup(React.createElement(View, {...props, isMobileViewport:true, statusBadge:"云端缓存", statusDetail:"1条记录待上传"}));
+    assert.match(withPending, /云端缓存<\/span><span data-pending-record-count="true"[^>]*>1条记录待上传/);
+    assert.doesNotMatch(mobile, /data-pending-record-count/);
     assert.equal((mobile.match(/<header\b/g) || []).length, 1);
     assert.equal((mobile.match(/<h1\b/g) || []).length, 0);
     assert.equal((desktop.match(/<header\b/g) || []).length, 2);

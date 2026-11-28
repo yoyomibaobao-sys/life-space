@@ -33,6 +33,7 @@ import {
   type SystemNameCandidate,
 } from "@/lib/system-name-candidates";
 import { useLanguage } from "@/lib/i18n/useLanguage";
+import { getSafeReturnTo } from "@/lib/auth-return";
 import {
   CloudQuickCaptureError,
   saveQuickCaptureAsFirstCloudRecord,
@@ -75,6 +76,8 @@ function NewArchiveContent() {
   const copy = t.archive;
   const router = useRouter();
   const searchParams = useSearchParams();
+  const returnCandidate = getSafeReturnTo(searchParams.get("returnTo"));
+  const guideReturn = /^\/plant\/(?:guide\/)?[^/?#]+(?:[?#]|$)/.test(returnCandidate) ? returnCandidate : null;
   const preselectedSpeciesId = searchParams.get("species");
   const preselectedSystemName = searchParams.get("system_name")?.trim() || "";
   const selectedPlanId = searchParams.get("plan");
@@ -391,8 +394,8 @@ function NewArchiveContent() {
 
   return (
     <ArchiveNewProjectFormShell
-      backHref="/archive"
-      backLabel={copy.back_to_space}
+      backHref={guideReturn || "/archive"}
+      backLabel={guideReturn ? t.nav.back : copy.back_to_space}
       eyebrow={copy.cloud_space}
       title={copy.new_project}
       storageMode="cloud"
@@ -504,7 +507,6 @@ function NewArchiveContent() {
       disabledNotice={
         contentBlocked ? (
           <>
-            <span>{getCreateContentBlockedText(membership, language)}</span>{" "}
             <Link href="/membership" style={{ color: "#5d7c2f", fontWeight: 700 }}>
               {copy.learn_cloud_membership}
             </Link>

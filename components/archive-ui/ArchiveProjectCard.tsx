@@ -132,6 +132,7 @@ export default function ArchiveProjectCard({
         recordCount={project.recordCount}
         durationDays={project.durationDays}
         actionSlot={actionSlot}
+        bottomActionSlot={actionRailSlot}
       />
     );
   }

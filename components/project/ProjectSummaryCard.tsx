@@ -65,6 +65,7 @@ type Props = {
   durationDays?: number | null;
   ownerLine?: ReactNode;
   actionSlot?: ReactNode;
+  bottomActionSlot?: ReactNode;
   /** My Space owner cards use a compact one-line title and status beneath the menu. */
   compactOwnerHeader?: boolean;
 };
@@ -214,6 +215,7 @@ export default function ProjectSummaryCard(props: Props) {
           ) : null}
         </span>
       </span>
+      {props.bottomActionSlot ? <span className={styles.bottomAction} data-no-card-nav="true" onClick={event => { event.preventDefault(); event.stopPropagation(); }}>{props.bottomActionSlot}</span> : null}
     </>
   );
 

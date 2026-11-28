@@ -63,16 +63,6 @@ export type PlantCoreParametersCompatRow = {
   balcony_friendly_score?: number | null;
 };
 
-type PlantOverviewFallbackRow = {
-  id: string;
-  description?: string | null;
-};
-
-type CareGuideOverviewFallbackRow = {
-  plant_id: string;
-  summary?: string | null;
-};
-
 export async function loadPlantBasicOverviewsCompat(
   speciesId: string | null,
   languageCode: "zh" | "en" = "zh",
@@ -86,37 +76,9 @@ export async function loadPlantBasicOverviewsCompat(
     return (rpcResult.data || []) as PlantBasicOverviewCompatRow[];
   }
 
-  let speciesQuery = supabase
-    .from("plant_species")
-    .select("id, description")
-    .eq("is_active", true);
-  let careGuideQuery = supabase
-    .from("plant_care_guides")
-    .select("plant_id, summary")
-    .eq("language_code", languageCode);
-
-  if (speciesId) {
-    speciesQuery = speciesQuery.eq("id", speciesId);
-    careGuideQuery = careGuideQuery.eq("plant_id", speciesId);
-  }
-
-  const [speciesResult, careGuideResult] = await Promise.all([
-    speciesQuery,
-    careGuideQuery,
-  ]);
-  const guideSummaryBySpecies = new Map(
-    ((careGuideResult.data || []) as CareGuideOverviewFallbackRow[]).map(
-      (guide) => [guide.plant_id, guide.summary || null]
-    )
-  );
-
-  return ((speciesResult.data || []) as PlantOverviewFallbackRow[]).map(
-    (species) => ({
-      species_id: species.id,
-      summary:
-        guideSummaryBySpecies.get(species.id) || species.description || null,
-    })
-  );
+  // A missing compatibility RPC cannot authorize alternate overview reads.
+  // Existing local public cache remains available at the caller.
+  return [];
 }
 
 export async function loadPlantCoreParametersCompat(

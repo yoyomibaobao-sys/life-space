@@ -1010,7 +1010,7 @@ export default function FollowPage() {
                 title={followT.empty_experience_cards}
                 description={followT.empty_experience_cards_intro}
                 actionLabel={followT.browse_experience_cards}
-                href="/discover?tab=experience"
+                href="/experience"
               />
             )
           ) : filteredUserCards.length ? (
@@ -1270,7 +1270,7 @@ export default function FollowPage() {
             </div>
           ) : (
             <EmptyState title={followT.empty_experience_cards} description={followT.empty_experience_cards_intro}
-              actionLabel={followT.browse_experience_cards} href="/discover?tab=experience" />
+              actionLabel={followT.browse_experience_cards} href="/experience" />
           )
         ) : filteredUserCards.length ? (
           <div>

@@ -15,6 +15,7 @@ import { hydrateExperienceCardListItems } from "@/lib/experience-cards";
 import { guideAssociationPreview } from "@/lib/guide-association-limits";
 import { scanGuidePages } from "@/lib/guide-association-pages";
 import type { ExperienceCardListItem, ExperienceCardRow } from "@/lib/experience-card-types";
+import { guideText, guideTextItems } from "@/lib/guide-content-display";
 import { getEnvironmentDetailItems, getEnvironmentTags } from "@/lib/plant-env";
 import { getPlantGrowthTypeLabel } from "@/lib/plant-shared";
 import { resolveMediaDisplayPairs } from "@/lib/media-urls";
@@ -25,7 +26,8 @@ import {
 } from "@/lib/plant-guide-compat";
 import { isMissingDatabaseFunction } from "@/lib/supabase-schema-compat";
 import { isStrongSystemNameAliasRelationType } from "@/lib/system-name-candidates";
-import { getOfflineGuideOverview, type OfflineGuideDirectoryEntry } from "@/lib/offline-guide-directory";
+import { readMemberGuideDetail, rememberMemberGuideDetail } from "@/lib/member-guide-cache";
+import { getOfflinePlantCategory, getOfflineGuideOverview, rememberGuideDirectory, type OfflineGuideDirectoryEntry } from "@/lib/offline-guide-directory";
 import type { TranslationDictionary } from "@/lib/i18n";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { buildLoginHref, getCurrentInternalPath } from "@/lib/auth-return";
@@ -403,65 +405,9 @@ function TextBlock({ text }: { text?: string | null }) {
   );
 }
 
-function splitTextSentences(text: string) {
-  const sentences: string[] = [];
-  let current = "";
-
-  for (const char of text.replace(/\r\n/g, "\n")) {
-    if (char === "\n") {
-      if (current.trim()) sentences.push(current.trim());
-      current = "";
-      continue;
-    }
-
-    current += char;
-
-    if ("。！？!?；;".includes(char)) {
-      if (current.trim()) sentences.push(current.trim());
-      current = "";
-    }
-  }
-
-  if (current.trim()) sentences.push(current.trim());
-  return sentences;
-}
-
-function withoutTemperatureValueSentences(
-  text: string | null | undefined,
-  shouldFilter: boolean
-) {
-  if (!hasText(text)) return null;
-
-  const value = String(text).trim();
-  if (!shouldFilter) return value;
-
-  const sentences = splitTextSentences(value).filter(
-    (sentence) => !/[℃°]/.test(sentence)
-  );
-
-  return sentences.length > 0 ? sentences.join("\n") : null;
-}
-
-function textValue(value: unknown) {
-  if (!hasText(value)) return null;
-  return String(value).trim();
-}
-
-function splitGuideItems(...values: Array<unknown>) {
-  return uniqueTextList(
-    values
-      .map((value) => textValue(value))
-      .filter(Boolean)
-      .flatMap((value) => String(value).split(/\n+|。|；|;|^[\s]*[•·-]/gm))
-      .map((value) =>
-        value
-          .trim()
-          .replace(/^[-—–－•·\s]+/, "")
-          .replace(/\s+/g, " ")
-          .trim()
-      )
-      .filter(Boolean)
-  );
+function splitGuideItems(...values: unknown[]) {
+  // Separate editorial fields can give identical wording a different purpose.
+  return values.flatMap(guideTextItems);
 }
 
 function formatShortDate(value?: string | null) {
@@ -539,9 +485,9 @@ function GuideList({ items }: { items: string[] }) {
 
   return (
     <div className={styles.guideList}>
-      {items.slice(0, 5).map((item) => (
+      {items.map((item, index) => (
         <div
-          key={item}
+          key={index}
           style={{
             display: "grid",
             gridTemplateColumns: "10px minmax(0, 1fr)",
@@ -559,7 +505,7 @@ function GuideList({ items }: { items: string[] }) {
               background: "#7b9474",
             }}
           />
-          <span style={{ minWidth: 0, overflowWrap: "break-word" }}>
+          <span style={{ minWidth: 0, overflowWrap: "break-word", whiteSpace: "pre-line" }}>
             {item}
           </span>
         </div>
@@ -615,19 +561,8 @@ function hasMeaningfulGrowthCycle(
 ) {
   if (!cycle || cycle.cycle_unit === "hidden") return false;
 
-  const longLived = [
-    "perennial",
-    "tree",
-    "shrub",
-    "cactus",
-    "succulent",
-    "fern",
-    "epiphytic_fern",
-    "groundcover",
-  ].includes(
-    String(growthType || "").trim().toLowerCase(),
-  );
-  if (longLived && cycle.cycle_unit !== "year") return false;
+  // Respect the editor-specified cycle unit, not a client-side species heuristic.
+  if (hasText(cycle.cycle_note)) return true;
 
   if (cycle.cycle_unit === "year") {
     return Boolean(toPositiveNumber(cycle.cycle_min) || toPositiveNumber(cycle.cycle_max));
@@ -675,9 +610,9 @@ function GrowthCycleBlock({
       >
         <div style={{ display: "flex", alignItems: "baseline", gap: 8, color: "#555" }}>
           <span>{copy.total_cycle}</span>
-          <strong style={{ color: "#315a2f", fontSize: 18 }}>
+          {(minimum || maximum) ? <strong style={{ color: "#315a2f", fontSize: 18 }}>
             {copy.approx_prefix}{range}{copy.year_unit}
-          </strong>
+          </strong> : null}
         </div>
         {hasText(cycle.cycle_note) ? (
           <div style={{ color: "#70806c", fontSize: 13, lineHeight: 1.7 }}>
@@ -711,7 +646,7 @@ function GrowthCycleBlock({
     },
   ].filter((stage) => stage.days !== null);
 
-  if (rawStages.length === 0) return null;
+  if (rawStages.length === 0) return <TextBlock text={cycle?.cycle_note} />;
 
   let cursor = 0;
 
@@ -846,6 +781,7 @@ function GrowthCycleBlock({
           </tbody>
         </table>
       </div>
+      <TextBlock text={cycle?.cycle_note} />
     </div>
   );
 }
@@ -863,15 +799,15 @@ function PlantingGuideSection({
     careGuide?.summary,
     careGuide?.planting_guide,
     parameters?.care_note
-  ).slice(0, 5);
-  const careItems = splitGuideItems(careGuide?.care_guide).slice(0, 5);
-  const harvestItems = splitGuideItems(careGuide?.harvest_guide).slice(0, 5);
-  const problemItems = splitGuideItems(careGuide?.common_problem_guide).slice(0, 5);
+  );
+  const careItems = splitGuideItems(careGuide?.care_guide);
+  const harvestItems = splitGuideItems(careGuide?.harvest_guide);
+  const problemItems = splitGuideItems(careGuide?.common_problem_guide);
   const rotationItems = splitGuideItems(
     careGuide?.rotation_intercrop_guide,
     parameters?.good_companions,
     parameters?.avoid_rotation_with
-  ).slice(0, 5);
+  );
   const hasGuide =
     startItems.length > 0 ||
     careItems.length > 0 ||
@@ -1060,7 +996,7 @@ function PlantRecordsSection({
   isLoggedIn: boolean;
   copy: PlantDetailCopy;
 }) {
-  const recordFocus = textValue(parameters?.record_focus);
+  const recordFocus = guideText(parameters?.record_focus);
   const uniqueOwnArchives = Array.from(
     new Map(ownArchives.map((archive) => [archive.archive_id, archive])).values()
   );
@@ -1198,12 +1134,13 @@ export default function PlantDetailPage() {
   return <PlantDetailContent id={params?.id} search={searchParams.toString()} />;
 }
 
-export function PlantDetailContent({ id, search = "", onBack, offline = false, offlineGuide, onCreate }: {
+export function PlantDetailContent({ id, search = "", onBack, offline = false, offlineGuide, onCreate, cacheOwnerId }: {
   id?: string;
   search?: string;
   onBack?: () => void;
   offline?: boolean;
   offlineGuide?: OfflineGuideDirectoryEntry;
+  cacheOwnerId?: string | null;
   onCreate?: (guide: OfflineGuideDirectoryEntry) => void;
 }) {
   const searchParams = useMemo(() => new URLSearchParams(search), [search]);
@@ -1267,12 +1204,32 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
     const cachedPlant = offlineGuide ? {
       id: offlineGuide.plantId || offlineGuide.id || id || offlineGuide.label,
       common_name: offlineGuide.label, scientific_name: offlineGuide.nameEn || null,
-      slug: offlineGuide.plantSlug || null, category: "all", is_active: true,
+      slug: offlineGuide.plantSlug || null, category: getOfflinePlantCategory(offlineGuide), is_active: true,
     } as PlantSpeciesRow : null;
     if (cachedPlant) {
       setPlant(cachedPlant);
       setBasicOverview(getOfflineGuideOverview(offlineGuide!, language));
       setLoading(false);
+    }
+    async function restoreMemberCache(owner: string | null | undefined, restorePublicOverview = true) {
+      if (!owner || !id) return null;
+      const cached = await readMemberGuideDetail(owner,"plant",language,offlineGuide?.plantId || id);
+      if (!cached || cancelled) return null;
+      const row = cached.row.catalog as unknown as PublicPlantCatalogRow;
+      const full = cached.row.detail;
+      setPlant(row);
+      setI18n((row.translations || []) as PlantSpeciesI18nRow[]);
+      setAliases((row.aliases || []) as PlantAliasSearchRow[]);
+      if (restorePublicOverview) setBasicOverview((language === "en" ? row.summary_en : row.summary_zh) || null);
+      setParameters((Array.isArray(full.parameters) ? full.parameters[0] : full.parameters || null) as PlantParametersRow | null);
+      setGrowthCycle((full.growth_cycle || null) as PlantGrowthCycleRow | null);
+      setCareGuide((full.care_guide || null) as PlantCareGuideRow | null);
+      setCurrentUserId(owner);
+      setIsSignedIn(true);
+      setHasCloudAccess(true);
+      setGuideReadState("ready");
+      setLoading(false);
+      return cached;
     }
     if (offline) {
       setGuideReadState("offline");
@@ -1290,7 +1247,8 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
       setMoreFreeCards(false);
       setMoreFreeRecords(false);
       if (!cachedPlant) { setPlant(null); setBasicOverview(null); setLoading(false); }
-      return;
+      void restoreMemberCache(cacheOwnerId, !(offlineGuide && (language === "en" ? offlineGuide.overviewEn : offlineGuide.overviewZh)));
+      return () => { cancelled = true; };
     }
     async function load() {
       if (!id) return;
@@ -1312,10 +1270,20 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
       setMoreFreeCards(false);
       setMoreFreeRecords(false);
 
+      // Android passes its existing verified/offline Owner; web verifies before reading.
+      let cacheIdentity = cacheOwnerId;
+      let localDetail = cacheIdentity ? await restoreMemberCache(cacheIdentity) : null;
+      if (cancelled) return;
+      const lookupId = localDetail?.row.id || offlineGuide?.plantId || id;
+      const knownUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(lookupId);
+      const earlyMember = knownUuid && !localDetail?.fresh ? authPromise.then(async result => result.data.user && !result.error && !cancelled
+        ? await supabase.rpc("get_plus_plant_guide", {p_species_id:lookupId,p_language:language}) : {data:null,error:null}).catch(() => ({data:null,error:true})) : null;
       const plantSelect =
         "id, common_name, scientific_name, family, slug, category, sub_category, growth_type, entry_type, is_active, sort_order";
       const isPlantUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
-      const catalogResult = await loadPublicPlantCatalogDetail(id);
+      // Always reconcile the displayed public overview with the catalog when online.
+      // Full member text may use the independently versioned local cache.
+      const catalogResult = await loadPublicPlantCatalogDetail(lookupId);
       // The legacy reads are only for the staged interval before this RPC exists.
       const catalogAvailable = !isMissingDatabaseFunction(catalogResult.error, "get_public_plant_catalog");
       if (catalogAvailable && catalogResult.error) {
@@ -1349,29 +1317,43 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
           .maybeSingle();
         plantRow = (byName.data || null) as PlantSpeciesRow | null;
       }
-      const resolvedPlantId = plantRow?.id || id;
+      const resolvedPlantId = plantRow?.id || localDetail?.row.id || lookupId;
       const publicOverview = catalogAvailable
         ? catalogRow ? [{
           species_id: catalogRow.id,
           summary: language === "en" ? catalogRow.summary_en : catalogRow.summary_zh,
         }] : []
-        : await loadPlantBasicOverviewsCompat(resolvedPlantId);
+        : await loadPlantBasicOverviewsCompat(resolvedPlantId, language);
       // Public reading must not wait for Android auth or membership requests.
       if (cancelled) return;
-      setPlant(plantRow || cachedPlant);
-      setBasicOverview(publicOverview[0]?.summary || (offlineGuide ? getOfflineGuideOverview(offlineGuide, language) : null));
+      setPlant(plantRow || (localDetail?.row.catalog as unknown as PlantSpeciesRow | undefined) || cachedPlant);
+      setBasicOverview(catalogRow ? publicOverview[0]?.summary || null : publicOverview[0]?.summary || (localDetail ? (language === "en" ? localDetail.row.catalog.summary_en : localDetail.row.catalog.summary_zh) as string | null : null) || (offlineGuide ? getOfflineGuideOverview(offlineGuide, language) : null));
+      if (catalogRow?.id && catalogRow.common_name) rememberGuideDirectory([{id:catalogRow.id, plantId:catalogRow.id, plantSlug:catalogRow.slug || undefined,
+        label:catalogRow.common_name, nameEn:catalogRow.scientific_name || undefined, category:"plant", source:"plant_species", plantCategory:catalogRow.category || undefined,
+        aliases:(catalogRow.aliases || []).map(alias => alias.alias_name),
+        exactAliases:(catalogRow.aliases || []).filter(alias => alias.relation_type === "exact").map(alias => alias.alias_name),
+        overviewZh:catalogRow.summary_zh || undefined, overviewEn:catalogRow.summary_en || undefined}]);
       setLoading(false);
 
       const authResult = await authPromise;
       const user = authResult.data.user;
       if (cancelled) return;
-      if (user) observedOwner.current = user.id;
-      setIsSignedIn(Boolean(user));
+      if (user && !authResult.error) {
+        observedOwner.current = user.id;
+        if (!localDetail || cacheIdentity !== user.id) {
+          cacheIdentity = user.id;
+          localDetail = await restoreMemberCache(user.id, !catalogRow);
+          if (cancelled) return;
+        }
+      }
+      setIsSignedIn(Boolean(user && !authResult.error));
       setCurrentUserId(user?.id || null);
-      const plusResult = user
-        ? await Promise.resolve(supabase.rpc("get_plus_plant_guide", {
-            p_species_id: resolvedPlantId, p_language: language,
-          })).catch(() => ({ data: null, error: true }))
+      const plusResult = user && !authResult.error
+        ? localDetail?.fresh && user.id === cacheIdentity && localDetail.row.id === resolvedPlantId
+          ? {data:localDetail.row.detail,error:null}
+          : await (earlyMember && lookupId === resolvedPlantId ? earlyMember : Promise.resolve(supabase.rpc("get_plus_plant_guide", {
+              p_species_id: resolvedPlantId, p_language: language,
+            })).catch(() => ({ data: null, error: true })))
         : { data: null, error: null };
       if (cancelled) return;
       const plusDetail = !plusResult.error && plusResult.data && typeof plusResult.data === "object"
@@ -1385,15 +1367,19 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
             care_guide?: PlantCareGuideRow | null;
           }
         : null;
-      const canReadFullGuide = Boolean(plusDetail);
+      const usableDetail = plusDetail || (user && !authResult.error && user.id === cacheIdentity && localDetail?.row.id === resolvedPlantId && plusResult.error ? localDetail.row.detail as unknown as {parameters?:PlantParametersRow | null; growth_cycle?:PlantGrowthCycleRow | null; care_guide?:PlantCareGuideRow | null} : null);
+      const canReadFullGuide = Boolean(usableDetail);
       setHasCloudAccess(canReadFullGuide);
+      if (user && !authResult.error && plusDetail && catalogRow?.id === resolvedPlantId && !localDetail?.fresh) {
+        void rememberMemberGuideDetail(user.id,"plant",language,{id:resolvedPlantId,catalog:catalogRow,detail:plusDetail});
+      }
       const missingSession = typeof authResult.error === "object" && authResult.error !== null &&
         "name" in authResult.error && authResult.error.name === "AuthSessionMissingError";
       setGuideReadState(canReadFullGuide ? "ready" : user || (authResult.error && !missingSession) ? "unavailable" : "guest");
 
-      const parameterData = plusDetail?.parameters || null;
-      const growthCycleData = plusDetail?.growth_cycle || null;
-      const careGuideData = plusDetail?.care_guide || null;
+      const parameterData = usableDetail?.parameters || null;
+      const growthCycleData = usableDetail?.growth_cycle || null;
+      const careGuideData = usableDetail?.care_guide || null;
       setParameters(
         (Array.isArray(parameterData) ? parameterData[0] : parameterData || null) as
           | PlantParametersRow
@@ -1418,7 +1404,7 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
       const i18nRows = (i18nData || []) as PlantSpeciesI18nRow[];
       const aliasRows = (aliasData || []) as PlantAliasSearchRow[];
 
-      setPlant(plantRow || cachedPlant);
+      setPlant(plantRow || (localDetail?.row.catalog as unknown as PlantSpeciesRow | undefined) || cachedPlant);
       setI18n(i18nRows);
       setAliases(aliasRows);
       // Render the core guide before optional related projects/cards finish loading.
@@ -1431,6 +1417,7 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
         .then((result) => { if (!cancelled && !result.error) setInterestAdded(Boolean(result.data)); })
         .catch(() => undefined);
 
+      if (activeTab === "guide") return;
       const plantNameTerms = buildPlantNameTerms(plantRow, i18nRows, aliasRows);
       const archiveMatchFilter = buildArchiveMatchFilter(resolvedPlantId, plantNameTerms);
       const archiveSelect =
@@ -1535,7 +1522,7 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
       if (!cancelled) { setLoading(false); setGuideReadState((previous) => previous === "loading" ? "unavailable" : previous); }
     });
     return () => { cancelled = true; };
-  }, [id, language, offline, offlineGuide, authRevision, retryRevision]);
+  }, [id, language, offline, offlineGuide, authRevision, retryRevision, cacheOwnerId, activeTab]);
 
   const zh = useMemo(
     () => i18n.find((item: PlantSpeciesI18nRow) => item.language_code === "zh"),
@@ -1573,9 +1560,9 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
     event.preventDefault();
     onCreate(offlineGuide || { label: plant.common_name || displayName, category: "plant", source: "plant_species", plantId: plant.id });
   } : undefined;
-  const createProjectHref = isSignedIn
-    ? `/archive/new?species=${plantProjectId}`
-    : buildLoginHref(`/archive/new?species=${plantProjectId}`);
+  const guideReturnPath = `/plant/${encodeURIComponent(id || plant?.id || "")}${searchParams.size ? `?${searchParams.toString()}` : ""}`;
+  const rawProjectHref = `/archive/new?species=${plantProjectId}&returnTo=${encodeURIComponent(guideReturnPath)}`;
+  const createProjectHref = isSignedIn ? rawProjectHref : buildLoginHref(rawProjectHref);
 
   const difficulty = difficultyMeta(parameters?.management_difficulty_score, copy);
   const environmentTags = getEnvironmentTags(
@@ -1675,14 +1662,8 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
     },
   ].filter((item) => item.value);
 
-  const climateTimingNote = withoutTemperatureValueSentences(
-    careGuide?.climate_timing_note,
-    temperatureCards.length > 0
-  );
-  const temperatureNote = withoutTemperatureValueSentences(
-    parameters?.temperature_note,
-    temperatureCards.length > 0
-  );
+  const climateTimingNote = guideText(careGuide?.climate_timing_note);
+  const temperatureNote = guideText(parameters?.temperature_note);
   const hasTemperatureSection =
     temperatureCards.length > 0 || hasText(temperatureNote);
 

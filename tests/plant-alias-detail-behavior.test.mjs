@@ -125,7 +125,7 @@ function fixture(status, catalogRows = [row]) {
       plant: { detail: copy, categories: {}, subcategories: {} },
     } }) },
     "@/lib/use-guide-interest-refresh": { useGuideInterestRefresh() {} },
-    "@/lib/offline-guide-directory": { getOfflineGuideOverview: () => "" },
+    "@/lib/offline-guide-directory": { getOfflineGuideOverview: () => "", rememberGuideDirectory: () => {} },
     "@/lib/plant-env": { getEnvironmentDetailItems: () => [], getEnvironmentTags: () => [] },
     "@/lib/plant-shared": { getPlantGrowthTypeLabel: () => "" },
     "@/lib/media-urls": { resolveMediaDisplayPairs: async () => [] },

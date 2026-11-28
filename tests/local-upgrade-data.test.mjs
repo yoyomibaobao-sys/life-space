@@ -151,12 +151,12 @@ test("guide directory caches basic summaries only, excludes private names and to
   assert.ok(!guides.loadOfflineGuideDirectory().some((row) => row.label === "私密项目"));
   const publicGuide = guides.loadOfflineGuideDirectory().find((row) => row.label === "新的公开指引");
   assert.equal(publicGuide.id, "guide-id");
-  assert.equal(publicGuide.overviewZh, "已核实的基础概要。");
+  assert.equal(publicGuide.overviewZh, "  已核实的基础概要。  ");
   assert.equal(publicGuide.parametersZh, undefined);
   assert.equal("sections" in publicGuide, false, "full practice sections never enter the cache");
   assert.equal(guides.getOfflineGuideOverview(publicGuide, "en"), "Verified basic overview.");
   guides.rememberGuideDirectory([{ label: "新的公开指引", category: "system", source: "public_guide", id: "guide-id" }]);
-  assert.equal(guides.loadOfflineGuideDirectory().find((row) => row.id === "guide-id").overviewZh, "已核实的基础概要。", "a later names-only refresh keeps richer cached fields");
+  assert.equal(guides.loadOfflineGuideDirectory().find((row) => row.id === "guide-id").overviewZh, "  已核实的基础概要。  ", "a later names-only refresh keeps richer cached fields");
   const plantGuide = guides.loadOfflineGuideDirectory().find((row) => row.label === "离线测试番茄");
   assert.equal(plantGuide.plantCoreParameters, undefined);
   assert.equal(guides.getOfflineGuideParameters(plantGuide, "zh")[0].value, "以实际种类资料与现场光照为准");

@@ -23,7 +23,7 @@ import type { DiscoveryProjectFeedItem } from "@/lib/discover-project-types";
 import type { FeedItem } from "@/lib/discover-types";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
-export default function DiscoverSearchPage({ onBack, onOpenProject }: { onBack?: () => void; onOpenProject?: (item: DiscoveryProjectFeedItem) => void } = {}) {
+export default function DiscoverSearchPage({ onBack, onOpenProject, initialSearch }: { onBack?: () => void; onOpenProject?: (item: DiscoveryProjectFeedItem) => void; initialSearch?: string } = {}) {
   const { t } = useLanguage();
   const [filters, setFilters] = useState<SearchFilters>(emptySearchFilters);
   const [searchKind, setSearchKind] = useState<ActivitySearchScope>("all");
@@ -100,10 +100,11 @@ const hasFilters = Object.entries(filters).some(([key, value]) =>
  useEffect(() => {
   function loadFromUrl() {
     const mobile = window.innerWidth < 760;
-    const initialFilters = parseSearchFiltersFromUrl(window.location.search);
-    const params = new URLSearchParams(window.location.search);
+    const search = initialSearch ?? window.location.search;
+    const initialFilters = parseSearchFiltersFromUrl(search);
+    const params = new URLSearchParams(search);
     const rawKind = params.get("type");
-    const parsedKind = parseDiscoverSearchKind(window.location.search);
+    const parsedKind = parseDiscoverSearchKind(search);
     const initialKind: ActivitySearchScope = mobile
       ? parsedKind === "records"
         ? "records"
@@ -148,7 +149,7 @@ const hasFilters = Object.entries(filters).some(([key, value]) =>
  useEffect(() => {
   if (!initialized) return;
   const timer = window.setTimeout(() => {
-    const syncUrl = !skipNextUrlSyncRef.current;
+    const syncUrl = initialSearch === undefined && !skipNextUrlSyncRef.current;
     skipNextUrlSyncRef.current = false;
     void performSearch(filters, searchKind, { syncUrl });
   }, 280);

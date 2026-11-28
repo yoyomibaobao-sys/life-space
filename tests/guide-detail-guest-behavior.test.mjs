@@ -73,7 +73,7 @@ test("a guest can render an ordinary guide's basic detail while Android auth loo
     "@/lib/public-guide-library": guideHelpers,
     "@/lib/i18n/useLanguage": { useLanguage: () => ({ language: "zh", t: { nav: { back: "返回" }, archive: {}, loading: "读取中" } }) },
     "@/lib/use-guide-interest-refresh": { useGuideInterestRefresh() {} },
-    "@/lib/offline-guide-directory": { getOfflineGuideName: () => "", getOfflineGuideOverview: () => "", getOfflineGuideParameters: () => [] },
+    "@/lib/offline-guide-directory": { getOfflineGuideName: () => "", getOfflineGuideOverview: () => "", getOfflineGuideParameters: () => [], rememberPublicGuideCatalogRows: () => {} },
     "@/lib/archive-categories": { getArchiveCategoryIcon: () => "leaf", getArchiveCategoryLabel: () => "农设" },
     "@/lib/auth-return": { buildLoginHref: (href) => href },
     "@/lib/supabase-schema-compat": { isMissingDatabaseFunction: () => false },

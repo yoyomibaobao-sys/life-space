@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 const migration = readFileSync(new URL("../supabase/migrations/20261128100000_add_followed_content_categories.sql", import.meta.url), "utf8");
 const helper = readFileSync(new URL("../lib/followed-content-categories.ts", import.meta.url), "utf8");
 const controls = readFileSync(new URL("../components/follow/FollowedCategoryControls.tsx", import.meta.url), "utf8");
+const flatRail = readFileSync(new URL("../components/archive-ui/FlatCategoryRail.tsx", import.meta.url), "utf8");
+const taxonomyPanel = readFileSync(new URL("../components/archive-ui/ArchiveTaxonomyPanel.tsx", import.meta.url), "utf8");
 const followPage = readFileSync(new URL("../app/follow/page.tsx", import.meta.url), "utf8");
 
 test("followed categories are owner- and list-scope-specific with one category per item", () => {
@@ -25,8 +27,11 @@ test("deleting a category removes only its assignment metadata, not followed con
 });
 
 test("All is fixed, custom category rail scrolls horizontally, and items can be unclassified", () => {
-  assert.match(controls, /selectedCategoryId === "all"/);
-  assert.match(controls, /overflowX: "auto"/);
+  assert.match(controls, /<FlatCategoryRail/);
+  assert.match(flatRail, /selected === "all" \? null : selected/);
+  assert.match(flatRail, /showCategoryRow=\{false\} showGroupRow=\{false\}/);
+  assert.match(taxonomyPanel, /overflowX: compact \? "auto"/);
+  assert.match(taxonomyPanel, /onCreateFlatCategory\(nextName\)/);
   assert.match(controls, /Unclassified|未分类/);
   assert.match(controls, /aria-checked=\{!selectedCategoryId\}/);
   assert.match(followPage, /FollowedCategoryControls/);

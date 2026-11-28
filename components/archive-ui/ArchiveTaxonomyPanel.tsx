@@ -37,6 +37,8 @@ type Props = {
   showSubcategoryRow?: boolean;
   showGroupRow?: boolean;
   sortSlot?: ReactNode;
+  flatCategoryLabel?: string;
+  onCreateFlatCategory?: (name: string) => void | boolean | Promise<void | boolean>;
   onReset: () => void;
   onSelectCategory: (category: ArchiveCategory) => void;
   onResetSubcategory: () => void;
@@ -62,7 +64,7 @@ type Props = {
 
 type TaxonomyAction =
   | { mode: "edit"; kind: TaxonomyKind; chip: ArchiveTaxonomyChip }
-  | { mode: "create"; kind: TaxonomyKind; category: ArchiveCategory };
+  | { mode: "create"; kind: TaxonomyKind; category: ArchiveCategory | null };
 
 export default function ArchiveTaxonomyPanel({
   activeCategory,
@@ -75,6 +77,8 @@ export default function ArchiveTaxonomyPanel({
   showSubcategoryRow = true,
   showGroupRow = true,
   sortSlot,
+  flatCategoryLabel,
+  onCreateFlatCategory,
   onReset,
   onSelectCategory,
   onResetSubcategory,
@@ -109,7 +113,7 @@ export default function ArchiveTaxonomyPanel({
 
   function openCreate(kind: TaxonomyKind) {
     if (kind === "subcategory") {
-      if (!activeCategory || !onCreateSubcategory) return;
+      if (!onCreateFlatCategory && (!activeCategory || !onCreateSubcategory)) return;
       setActionTarget({ mode: "create", kind, category: activeCategory });
     } else {
       if (!activeCategory || !onCreateGroup) return;
@@ -143,7 +147,11 @@ export default function ArchiveTaxonomyPanel({
     setActionBusy(true);
     try {
       if (actionTarget.kind === "subcategory") {
-        if (await onCreateSubcategory?.(actionTarget.category, nextName) === false) return;
+        if (onCreateFlatCategory) {
+          if (await onCreateFlatCategory(nextName) === false) return;
+        } else if (actionTarget.category) {
+          if (await onCreateSubcategory?.(actionTarget.category, nextName) === false) return;
+        }
       } else {
         if (await onCreateGroup?.(nextName) === false) return;
       }
@@ -196,7 +204,7 @@ export default function ArchiveTaxonomyPanel({
           <div style={separatorStyle(compact)} />
         ) : null}
 
-        {activeCategory && showSubcategoryRow ? (
+        {(activeCategory || flatCategoryLabel) && showSubcategoryRow ? (
           <div style={rowStyle(compact)}>
             <button
               type="button"
@@ -204,9 +212,9 @@ export default function ArchiveTaxonomyPanel({
               style={rowLabelStyle(!activeSubcategoryId, compact)}
               title={t.archive_workspace.show_all_category}
             >
-              {compact
+              {flatCategoryLabel || (compact
                 ? t.archive_workspace.subcategory
-                : t.archive_workspace.subcategory_prefix}
+                : t.archive_workspace.subcategory_prefix)}
             </button>
 
             {subcategories.map((chip) => (
@@ -226,7 +234,7 @@ export default function ArchiveTaxonomyPanel({
               />
             ))}
 
-            {onCreateSubcategory ? (
+            {onCreateSubcategory || onCreateFlatCategory ? (
               <button
                 type="button"
                 onClick={() => openCreate("subcategory")}

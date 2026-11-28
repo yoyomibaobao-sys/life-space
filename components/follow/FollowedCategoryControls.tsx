@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import FlatCategoryRail from "@/components/archive-ui/FlatCategoryRail";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import UiIcon from "@/components/ui/UiIcon";
 import { showToast } from "@/components/Toast";
@@ -30,10 +31,6 @@ export function FollowedCategoryControls({
   onCategoriesChange: (categories: FollowedContentCategory[]) => void;
 }) {
   const english = language === "en";
-  const [managerOpen, setManagerOpen] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<FollowedContentCategory | null>(null);
@@ -59,13 +56,12 @@ export function FollowedCategoryControls({
     failed: english ? "Category change failed. Please retry." : "分类修改失败，请重试。",
   };
 
-  async function addCategory(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!userId || busy) return;
+  async function addCategory(newName: string) {
+    if (!userId || busy) return false;
     const normalizedName = newName.trim();
     if (!normalizedName || normalizedName.length > 30 || normalizedName === "全部" || normalizedName.toLocaleLowerCase() === "all") {
       setError(copy.invalid);
-      return;
+      return false;
     }
     setBusy(true);
     setError("");
@@ -77,30 +73,31 @@ export function FollowedCategoryControls({
         categories.length ? Math.max(...categories.map((item) => item.sort_order)) + 1 : 0,
       );
       onCategoriesChange([...categories, created].sort((a, b) => a.sort_order - b.sort_order));
-      setNewName("");
+      return true;
     } catch {
       setError(newName.trim() ? copy.failed : copy.invalid);
+      return false;
     } finally {
       setBusy(false);
     }
   }
 
-  async function saveRename(category: FollowedContentCategory) {
-    if (!userId || busy) return;
+  async function saveRename(category: FollowedContentCategory, renameValue: string) {
+    if (!userId || busy) return false;
     const normalizedName = renameValue.trim();
     if (!normalizedName || normalizedName.length > 30 || normalizedName === "全部" || normalizedName.toLocaleLowerCase() === "all") {
       setError(copy.invalid);
-      return;
+      return false;
     }
     setBusy(true);
     setError("");
     try {
       const name = await renameFollowedContentCategory(userId, scope, category.id, renameValue);
       onCategoriesChange(categories.map((item) => item.id === category.id ? { ...item, name } : item));
-      setRenamingId(null);
-      setRenameValue("");
+      return true;
     } catch {
       setError(copy.failed);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -125,57 +122,14 @@ export function FollowedCategoryControls({
 
   return (
     <>
-      <nav style={railStyle} aria-label={english ? "Followed content categories" : "关注内容分类"}>
-        <button type="button" style={selectedCategoryId === "all" ? activeChipStyle : chipStyle}
-          aria-pressed={selectedCategoryId === "all"} onClick={() => onSelectCategory("all")}>{copy.all}</button>
-        {categories.map((category) => (
-          <button key={category.id} type="button"
-            style={selectedCategoryId === category.id ? activeChipStyle : chipStyle}
-            aria-pressed={selectedCategoryId === category.id}
-            onClick={() => onSelectCategory(category.id)}>{category.name}</button>
-        ))}
-        <button type="button" style={manageButtonStyle} disabled={!userId}
-          aria-expanded={managerOpen} onClick={() => setManagerOpen((open) => !open)}>
-          {managerOpen ? copy.close : copy.manage}
-        </button>
-      </nav>
-
-      {managerOpen ? (
-        <section style={managerStyle}>
-          <form onSubmit={(event) => void addCategory(event)} style={addRowStyle}>
-            <input value={newName} onChange={(event) => setNewName(event.target.value)}
-              maxLength={30} placeholder={copy.newCategory} aria-label={copy.newCategory} />
-            <button type="submit" className="secondary-button" disabled={busy || !newName.trim()}>{copy.add}</button>
-          </form>
-          <p style={hintStyle}>{copy.fixedAll}</p>
-          {categories.map((category) => (
-            <div key={category.id} style={categoryRowStyle}>
-              {renamingId === category.id ? (
-                <>
-                  <input value={renameValue} onChange={(event) => setRenameValue(event.target.value)}
-                    maxLength={30} aria-label={copy.rename} />
-                  <button type="button" className="secondary-button" disabled={busy || !renameValue.trim()}
-                    onClick={() => void saveRename(category)}>{copy.save}</button>
-                  <button type="button" className="text-button"
-                    onClick={() => { setRenamingId(null); setRenameValue(""); }}>{copy.cancel}</button>
-                </>
-              ) : (
-                <>
-                  <span>{category.name}</span>
-                  <span style={managerActionsStyle}>
-                    <button type="button" className="text-button"
-                      onClick={() => { setRenamingId(category.id); setRenameValue(category.name); }}>{copy.rename}</button>
-                    <button type="button" className="text-button danger-text"
-                      onClick={() => setDeleteTarget(category)}>{copy.remove}</button>
-                  </span>
-                </>
-              )}
-            </div>
-          ))}
-          {error ? <p role="alert" style={errorStyle}>{error}</p> : null}
-        </section>
-      ) : null}
-
+      <FlatCategoryRail categories={categories} selected={selectedCategoryId} language={language}
+        onSelect={onSelectCategory} onCreate={userId ? addCategory : undefined}
+        onRename={userId ? async (id, name) => {
+          const category = categories.find(c => c.id === id);
+          return category ? saveRename(category, name) : false;
+        } : undefined}
+        onDelete={userId ? id => setDeleteTarget(categories.find(c => c.id === id) || null) : undefined} />
+      {error ? <p role="alert" style={errorStyle}>{error}</p> : null}
       <ConfirmDialog open={Boolean(deleteTarget)} title={copy.deleteTitle} message={copy.deleteMessage}
         confirmText={copy.remove} cancelText={copy.cancel} danger confirmDisabled={busy} cancelDisabled={busy}
         onClose={() => setDeleteTarget(null)} onConfirm={confirmDelete} />

@@ -25,6 +25,7 @@ type Props<T extends string> = {
   createDisabledHref?: string;
   showCreateToolbar?: boolean;
   headerSlot?: ReactNode;
+  sectionNavSlot?: ReactNode;
   filtersSlot?: ReactNode;
   noticeSlot?: ReactNode;
   sourceTrailingSlot?: ReactNode;
@@ -46,6 +47,7 @@ export default function ArchiveWorkspaceTemplate<T extends string>({
   createDisabledHref,
   showCreateToolbar = true,
   headerSlot,
+  sectionNavSlot,
   filtersSlot,
   noticeSlot,
   sourceTrailingSlot,
@@ -76,6 +78,7 @@ export default function ArchiveWorkspaceTemplate<T extends string>({
 
       <div className="ls-sticky-workspace-controls" data-ls-sticky-workspace-controls="true" data-includes-header={Boolean(headerSlot)}>
       {headerSlot ? <div className="ls-sticky-workspace-header">{headerSlot}</div> : null}
+      {sectionNavSlot}
       {showSourceSwitcher ? (
         <ArchiveSourceSwitcher
           options={sourceOptions}
