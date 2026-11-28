@@ -39,8 +39,6 @@ type Props = {
   onChangeGroup: (value: string) => void;
   onToggleEnded?: () => void;
   onTogglePublic?: () => void;
-  helpStatus?: "open" | "resolved" | "none" | string | null;
-  onSetHelpStatus?: (nextStatus: "open" | "resolved" | "none") => void;
   onMoveToTrash?: () => void;
   extraActions?: Array<{
     label: string;
@@ -66,8 +64,6 @@ export default function MobileArchiveActions({
   onChangeGroup,
   onToggleEnded,
   onTogglePublic,
-  helpStatus,
-  onSetHelpStatus,
   onMoveToTrash,
   extraActions = [],
 }: Props) {
@@ -161,25 +157,6 @@ export default function MobileArchiveActions({
                   label={ended ? t.archive_workspace.restore : t.archive_workspace.end}
                   onClick={(event) => run(event, onToggleEnded)}
                 />
-              ) : null}
-              {onSetHelpStatus ? (
-                helpStatus === "open" ? (
-                  <>
-                    <ActionButton
-                      label={t.record.mark_resolved}
-                      onClick={(event) => run(event, () => onSetHelpStatus("resolved"))}
-                    />
-                    <ActionButton
-                      label={t.record.cancel_help}
-                      onClick={(event) => run(event, () => onSetHelpStatus("none"))}
-                    />
-                  </>
-                ) : (
-                  <ActionButton
-                    label={helpStatus === "resolved" ? (language === "zh" ? "重新求助" : "Reopen help") : t.record.start_help}
-                    onClick={(event) => run(event, () => onSetHelpStatus("open"))}
-                  />
-                )
               ) : null}
               {extraActions.filter((action) => !action.danger).map((action) => (
                 <ActionButton

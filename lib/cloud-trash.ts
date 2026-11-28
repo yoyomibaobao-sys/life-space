@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import { Capacitor } from "@capacitor/core";
 import { requestAndroidRemoteApi } from "@/lib/android-remote-api";
+import { setCloudOfflineCacheTrashed, type LocalArchiveOwnerContext } from "@/lib/local-offline-db";
 
 export type CloudTrashKind = "archives" | "records" | "media";
 export type CloudTrashItemType = "archive" | "cycle" | "record" | "media";
@@ -109,6 +110,25 @@ async function getAuthHeaders(includeJson = false) {
   return headers;
 }
 
+async function syncCloudArchiveTrashCacheState(archiveId: string, trashed: boolean) {
+  const sessionResult = await supabase.auth.getSession();
+  const user = sessionResult.data.session?.user;
+  if (!user?.id) return false;
+  const ownerContext: LocalArchiveOwnerContext = { userId: user.id, email: user.email || null };
+  return setCloudOfflineCacheTrashed(archiveId, trashed, ownerContext);
+}
+
+async function reconcileCloudArchiveTrashCaches(items: CloudTrashItem[]) {
+  const archiveItems = items.filter((item) => item.type === "archive");
+  await Promise.all(archiveItems.map(async (item) => {
+    try {
+      await syncCloudArchiveTrashCacheState(item.id, true);
+    } catch (error) {
+      console.error("Cloud trash is confirmed; offline cache reconciliation will retry:", error);
+    }
+  }));
+}
+
 async function cloudTrashFetch(path: string, init: RequestInit) {
   if (!Capacitor.isNativePlatform()) return fetch(path, init);
   const headers = new Headers(init.headers);
@@ -126,23 +146,25 @@ async function cloudTrashFetch(path: string, init: RequestInit) {
 
 export async function requestCloudTrash(kind: CloudTrashKind, id: string) {
   try {
+    let trashed = false;
     if (kind === "archives" && usesIsolatedQaNativeTrash()) {
       const { data, error } = await supabase.rpc("move_archive_to_trash", { p_archive_id: id });
-      return !error && rpcSucceeded(data);
+      trashed = !error && rpcSucceeded(data);
+    } else {
+      const response = await cloudTrashFetch(`/api/${kind}/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: await getAuthHeaders(),
+        credentials: "same-origin",
+      });
+      if (!response.ok) return false;
+      const result = (await response.json()) as { ok?: unknown; action?: unknown } | null;
+      trashed = result?.ok === true && result.action === "trashed";
     }
-    const response = await cloudTrashFetch(`/api/${kind}/${encodeURIComponent(id)}`, {
-      method: "DELETE",
-      headers: await getAuthHeaders(),
-      credentials: "same-origin",
-    });
-
-    if (!response.ok) return false;
-
-    const result = (await response.json()) as {
-      ok?: unknown;
-      action?: unknown;
-    } | null;
-    return result?.ok === true && result.action === "trashed";
+    if (trashed && kind === "archives") {
+      try { await syncCloudArchiveTrashCacheState(id, true); }
+      catch (error) { console.error("Cloud archive trashed; offline cache reconciliation will retry:", error); }
+    }
+    return trashed;
   } catch {
     return false;
   }
@@ -156,7 +178,9 @@ export async function fetchCloudTrash(signal?: AbortSignal) {
       if (error || !Array.isArray(data) || signal?.aborted) {
         return { ok: false, items: [] } as CloudTrashListResult;
       }
-      return { ok: true, items: mapNativeTrashRows(data) };
+      const items = mapNativeTrashRows(data);
+      await reconcileCloudArchiveTrashCaches(items);
+      return { ok: true, items };
     }
     const response = await cloudTrashFetch("/api/trash", {
       method: "GET",
@@ -173,6 +197,7 @@ export async function fetchCloudTrash(signal?: AbortSignal) {
       return { ok: false, items: [] } as CloudTrashListResult;
     }
 
+    await reconcileCloudArchiveTrashCaches(result.items);
     return result;
   } catch {
     return { ok: false, items: [] } as CloudTrashListResult;
@@ -184,6 +209,7 @@ export async function restoreCloudTrashItem(
   id: string,
 ) {
   try {
+    let restored = false;
     if (usesIsolatedQaNativeTrash()) {
       const names: Record<CloudTrashItemType, [string, string]> = {
         archive: ["restore_archive_from_trash", "p_archive_id"],
@@ -193,22 +219,23 @@ export async function restoreCloudTrashItem(
       };
       const [rpcName, key] = names[type];
       const { data, error } = await supabase.rpc(rpcName, { [key]: id });
-      return !error && rpcSucceeded(data);
+      restored = !error && rpcSucceeded(data);
+    } else {
+      const response = await cloudTrashFetch("/api/trash/restore", {
+        method: "POST",
+        headers: await getAuthHeaders(true),
+        credentials: "same-origin",
+        body: JSON.stringify({ type, id }),
+      });
+      if (!response.ok) return false;
+      const result = (await response.json()) as { ok?: unknown; action?: unknown } | null;
+      restored = result?.ok === true && result.action === "restored";
     }
-    const response = await cloudTrashFetch("/api/trash/restore", {
-      method: "POST",
-      headers: await getAuthHeaders(true),
-      credentials: "same-origin",
-      body: JSON.stringify({ type, id }),
-    });
-
-    if (!response.ok) return false;
-
-    const result = (await response.json()) as {
-      ok?: unknown;
-      action?: unknown;
-    } | null;
-    return result?.ok === true && result.action === "restored";
+    if (restored && type === "archive") {
+      try { await syncCloudArchiveTrashCacheState(id, false); }
+      catch (error) { console.error("Cloud archive restored; offline cache reconciliation will retry:", error); }
+    }
+    return restored;
   } catch {
     return false;
   }

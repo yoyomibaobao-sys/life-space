@@ -37,10 +37,11 @@ const summary = (id, cloudId, extra = {}) => ({
   failed_record_count: 0, failed_image_count: 0, last_error: null, ...extra,
 });
 
-test("W5 Android exposes only cloud and temporary views without deleting local data", () => {
-  assert.deepEqual(w5Sources("signed-in", true, true), ["cloud", "pending"]);
-  assert.deepEqual(w5Sources("signed-in", false, true), ["cloud", "pending"]);
-  assert.deepEqual(w5Sources("signed-in", true, false), ["cloud", "pending"]);
+test("Android exposes one project list without deleting local data or pending work", () => {
+  assert.deepEqual(w5Sources("signed-in", true, true), ["cloud"]);
+  assert.deepEqual(w5Sources("signed-in", false, true), ["cloud"]);
+  assert.deepEqual(w5Sources("signed-in", true, false), ["cloud"]);
+  assert.deepEqual(w5Sources("offline-owner-read", false, true), ["cloud"]);
   assert.deepEqual(w5Sources("signed-out", true, true), ["cloud"]);
   assert.deepEqual(w5Sources("checking", true, true), []);
 });
@@ -75,14 +76,14 @@ test("W5 completed upload removes temporary entry but retains the synced cloud p
   assert.deepEqual(view.normalLive.map(x => x.id), ["cloud-1"]);
 });
 
-test("W5 temporary listing has no independent creation route and invokes the existing upload and safe cancel functions", () => {
+test("Unified project list retains owner-scoped uploads and safe cancellation without an independent creation route", () => {
   assert.match(web, /data-w5-temporary-space="true"/);
-  assert.match(web, /activeSource !== "pending" \? \(/);
+  assert.match(web, /activeSource !== "pending" && <Link href=\{mobileCreateHref\}/);
   assert.match(web, /syncPendingCloudArchive\(\{/);
   assert.match(web, /cancelNeverUploadedCloudArchive\(/);
   assert.match(web, /discardUnattemptedPendingArchiveEdit\(/);
-  assert.match(shell, /readOwnerContext && sourceFilter === "pending"/);
-  assert.match(shell, /data-android-cloud-pending="true" data-android-temporary-space="true"/);
+  assert.match(shell, /readOwnerContext && workspace\.pending\.length > 0/);
+  assert.match(shell, /function cloudListWithDrafts[\s\S]*?pending\.creating && project[\s\S]*?renderPendingProjectCard\(pending\)/);
   assert.match(shell, /onCreateArchive=\{openNewProjectEntry\}/);
   assert.match(shell, /cancelNeverUploadedCloudArchive\(/);
   assert.match(shell, /syncAndroidPendingCloudArchive\(\{[\s\S]*ownerContext: authenticatedOwnerContext/);

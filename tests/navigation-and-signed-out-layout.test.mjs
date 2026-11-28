@@ -648,7 +648,7 @@ test("activity search keeps desktop filters while mobile splits projects and rec
   assert.match(page, /fetchDiscoverSearchResults/);
   assert.doesNotMatch(page, /fetchDiscoverExperienceCardSearchResults/);
   assert.match(experiencePage, /fetchDiscoverExperienceCardSearchResults/);
-  assert.match(experiencePage, /onSearch=\{\(\) => setSearchOpen/);
+  assert.match(experiencePage, /onSearch=\{\(\) => setSearchOpen\(\(open\) => !open\)\}/);
   assert.doesNotMatch(experiencePage, /window\.history\.pushState/);
   assert.match(header, /<MobilePageHeader/);
   assert.match(header, /onSearchKindChange\("projects"\)/);

@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import InternalLink, { useInternalNavigate } from "@/components/navigation/InternalLink";
@@ -38,6 +39,14 @@ import type {
 } from "@/lib/discover-project-types";
 import ProjectSummaryCard from "@/components/project/ProjectSummaryCard";
 import { rememberMobileRouteSource } from "@/lib/mobile-navigation";
+import { FollowedCategoryAssignmentMenu, FollowedCategoryControls } from "@/components/follow/FollowedCategoryControls";
+import {
+  assignFollowedContentCategory,
+  followedContentCategoryKey,
+  loadFollowedContentCategories,
+  type FollowedContentCategory,
+  type FollowedContentCategoryScope,
+} from "@/lib/followed-content-categories";
 
 type TabKey = "projects" | "experience" | "users";
 type ProjectStatusFilter = "all" | "open" | "resolved" | "ended";
@@ -155,6 +164,10 @@ export default function FollowPage() {
   const [projectCards, setProjectCards] = useState<FollowProjectCard[]>([]);
   const [userCards, setUserCards] = useState<FollowUserCard[]>([]);
   const [savedExperienceCards, setSavedExperienceCards] = useState<ExperienceCardListItem[]>([]);
+  const [followedCategories, setFollowedCategories] = useState<FollowedContentCategory[]>([]);
+  const [followedCategoryAssignments, setFollowedCategoryAssignments] = useState<Record<string, string>>({});
+  const [selectedRecordCategoryId, setSelectedRecordCategoryId] = useState("all");
+  const [selectedExperienceCategoryId, setSelectedExperienceCategoryId] = useState("all");
   const [projectLoadError, setProjectLoadError] = useState(false);
   const [userProjectsError, setUserProjectsError] = useState(false);
   const [experienceLoadError, setExperienceLoadError] = useState(false);
@@ -174,7 +187,7 @@ export default function FollowPage() {
   const [userSubmitting, setUserSubmitting] = useState(false);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const online = useAndroidConnectivity();
-  const activeTab = !isMobileViewport && tab === "experience" ? "projects" : tab;
+  const activeTab = tab;
   const [userMenuTargetId, setUserMenuTargetId] = useState<string | null>(null);
   const [pinnedUserIds, setPinnedUserIds] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
@@ -213,6 +226,10 @@ export default function FollowPage() {
         setProjectCards([]);
         setUserCards([]);
         setSavedExperienceCards([]);
+        setFollowedCategories([]);
+        setFollowedCategoryAssignments({});
+        setSelectedRecordCategoryId("all");
+        setSelectedExperienceCategoryId("all");
         setLoading(false);
         return;
       }
@@ -228,6 +245,10 @@ export default function FollowPage() {
         setProjectCards([]);
         setUserCards([]);
         setSavedExperienceCards([]);
+        setFollowedCategories([]);
+        setFollowedCategoryAssignments({});
+        setSelectedRecordCategoryId("all");
+        setSelectedExperienceCategoryId("all");
         setLoading(false);
         // The Android shell owns its signed-out Follow state and login entry.
         // Standalone web keeps the existing login redirect.
@@ -237,7 +258,12 @@ export default function FollowPage() {
 
       setCurrentUserId(user.id);
 
-      const [archiveFollowsResult, userFollowsResult, bookmarksResult] = await Promise.all([
+      const followedCategoriesPromise = loadFollowedContentCategories(user.id).catch((error) => {
+        console.error("load followed content categories error:", error);
+        return { categories: [] as FollowedContentCategory[], assignments: {} as Record<string, string> };
+      });
+
+      const [archiveFollowsResult, userFollowsResult, bookmarksResult, followedCategoriesState] = await Promise.all([
         supabase
           .from("archive_follows")
           .select("archive_id, created_at")
@@ -253,6 +279,7 @@ export default function FollowPage() {
           .select("card_id, created_at")
           .eq("user_id", user.id)
           .order("created_at", { ascending: false }),
+        followedCategoriesPromise,
       ]);
 
       if (archiveFollowsResult.error) {
@@ -575,6 +602,8 @@ export default function FollowPage() {
           .map((cardId) => savedCardById.get(cardId))
           .filter((item): item is ExperienceCardListItem => Boolean(item))
       );
+      setFollowedCategories(followedCategoriesState.categories);
+      setFollowedCategoryAssignments(followedCategoriesState.assignments);
       setLoading(false);
     }
 
@@ -586,6 +615,8 @@ export default function FollowPage() {
     const search = keyword.trim().toLowerCase();
 
     return projectCards.filter((item) => {
+      const assignedCategoryId = followedCategoryAssignments[followedContentCategoryKey("records", item.id)];
+      const matchCategory = selectedRecordCategoryId === "all" || assignedCategoryId === selectedRecordCategoryId;
       const matchKeyword = !search
         ? true
         : [
@@ -601,14 +632,14 @@ export default function FollowPage() {
             .toLowerCase()
             .includes(search);
 
-      if (!matchKeyword) return false;
+      if (!matchKeyword || !matchCategory) return false;
       if (projectStatus === "all") return true;
       if (projectStatus === "open") return item.statusKind === "help";
       if (projectStatus === "resolved") return item.statusKind === "resolved";
       if (projectStatus === "ended") return item.statusKind === "ended";
       return true;
     });
-  }, [keyword, projectCards, projectStatus]);
+  }, [followedCategoryAssignments, keyword, projectCards, projectStatus, selectedRecordCategoryId]);
 
   const filteredUserCards = useMemo(() => {
     const search = keyword.trim().toLowerCase();
@@ -630,15 +661,14 @@ export default function FollowPage() {
 
   const filteredExperienceCards = useMemo(() => {
     const search = keyword.trim().toLowerCase();
-    if (!search) return savedExperienceCards;
-    return savedExperienceCards.filter((item) =>
-      [item.title, item.archiveTitle, item.authorName, item.authorRegion]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(search)
-    );
-  }, [keyword, savedExperienceCards]);
+    return savedExperienceCards.filter((item) => {
+      const assignedCategoryId = followedCategoryAssignments[followedContentCategoryKey("experience_cards", item.id)];
+      if (selectedExperienceCategoryId !== "all" && assignedCategoryId !== selectedExperienceCategoryId) return false;
+      if (!search) return true;
+      return [item.title, item.archiveTitle, item.authorName, item.authorRegion]
+        .filter(Boolean).join(" ").toLowerCase().includes(search);
+    });
+  }, [followedCategoryAssignments, keyword, savedExperienceCards, selectedExperienceCategoryId]);
 
   const selectedUserProjects = useMemo(() => {
     const users = selectedUserId === "all"
@@ -756,6 +786,40 @@ export default function FollowPage() {
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`);
   }
 
+  async function assignFollowedCategory(
+    scope: FollowedContentCategoryScope,
+    itemId: string,
+    categoryId: string | null,
+  ) {
+    if (!currentUserId) throw new Error("follow_owner_missing");
+    await assignFollowedContentCategory(currentUserId, scope, itemId, categoryId);
+    const key = followedContentCategoryKey(scope, itemId);
+    setFollowedCategoryAssignments((current) => {
+      const next = { ...current };
+      if (categoryId) next[key] = categoryId;
+      else delete next[key];
+      return next;
+    });
+  }
+
+  function replaceFollowedCategories(
+    scope: FollowedContentCategoryScope,
+    next: FollowedContentCategory[],
+  ) {
+    const nextIds = new Set(next.map((item) => item.id));
+    const removedIds = new Set(followedCategories
+      .filter((item) => item.scope === scope && !nextIds.has(item.id))
+      .map((item) => item.id));
+    if (removedIds.size) {
+      setFollowedCategoryAssignments((current) => Object.fromEntries(
+        Object.entries(current).filter(([, categoryId]) => !removedIds.has(categoryId)),
+      ));
+    }
+    setFollowedCategories((current) => [
+      ...current.filter((item) => item.scope !== scope), ...next,
+    ]);
+  }
+
   return (
     <>
       {isMobileViewport ? (
@@ -791,6 +855,7 @@ export default function FollowPage() {
 
           <div style={summaryWrapStyle}>
             <SummaryCard label={followT.projects} value={projectCards.length} />
+            <SummaryCard label={followT.experience_cards} value={savedExperienceCards.length} />
             <SummaryCard label={followT.users} value={userCards.length} />
           </div>
         </section>
@@ -804,6 +869,13 @@ export default function FollowPage() {
             style={tabButtonStyle(activeTab === "projects")}
           >
             {isMobileViewport ? `${followT.projects} (${projectCards.length})` : followT.projects}
+          </button>
+          <button
+            type="button"
+            onClick={() => selectTab("experience")}
+            style={tabButtonStyle(activeTab === "experience")}
+          >
+            {followT.experience_cards}
           </button>
           <button
             type="button"
@@ -842,6 +914,21 @@ export default function FollowPage() {
           ) : null}
         </div> : null}
 
+        {!loading && online && activeTab === "projects" ? (
+          <FollowedCategoryControls userId={currentUserId} scope="records"
+            categories={followedCategories.filter((item) => item.scope === "records")}
+            selectedCategoryId={selectedRecordCategoryId} language={language}
+            onSelectCategory={setSelectedRecordCategoryId}
+            onCategoriesChange={(next) => replaceFollowedCategories("records", next)} />
+        ) : null}
+        {!loading && online && activeTab === "experience" ? (
+          <FollowedCategoryControls userId={currentUserId} scope="experience_cards"
+            categories={followedCategories.filter((item) => item.scope === "experience_cards")}
+            selectedCategoryId={selectedExperienceCategoryId} language={language}
+            onSelectCategory={setSelectedExperienceCategoryId}
+            onCategoriesChange={(next) => replaceFollowedCategories("experience_cards", next)} />
+        ) : null}
+
         {loading ? (
           <div style={emptyWrapStyle}>{followT.loading}</div>
         ) : !online ? (
@@ -870,6 +957,11 @@ export default function FollowPage() {
                       item.latestRecordTime,
                       item.followedAt
                     )}
+                    categoryAction={<FollowedCategoryAssignmentMenu
+                      categories={followedCategories.filter((category) => category.scope === "records")}
+                      selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("records", item.id)] || null}
+                      language={language}
+                      onAssign={(categoryId) => assignFollowedCategory("records", item.id, categoryId)} />}
                     onOpen={() => {
                       markRead(`project:${item.id}`, item.latestRecordTime);
                     }}
@@ -905,6 +997,11 @@ export default function FollowPage() {
                     dateValue={item.published_at}
                     showAuthor
                     summaryLayout
+                    categoryAction={<FollowedCategoryAssignmentMenu
+                      categories={followedCategories.filter((category) => category.scope === "experience_cards")}
+                      selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("experience_cards", item.id)] || null}
+                      language={language}
+                      onAssign={(categoryId) => assignFollowedCategory("experience_cards", item.id, categoryId)} />}
                   />
                 ))}
               </div>
@@ -1054,6 +1151,7 @@ export default function FollowPage() {
                       }
                     }}
                     onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget) return;
                       if (isMobileViewport && (event.key === "Enter" || event.key === " ")) {
                         navigate(`/archive/${item.id}`);
                       }
@@ -1101,6 +1199,16 @@ export default function FollowPage() {
                         ) : null}
                       </div>
 
+                      {isMobileViewport ? (
+                        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 4 }}>
+                          <FollowedCategoryAssignmentMenu
+                            categories={followedCategories.filter((category) => category.scope === "records")}
+                            selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("records", item.id)] || null}
+                            language={language}
+                            onAssign={(categoryId) => assignFollowedCategory("records", item.id, categoryId)} />
+                        </div>
+                      ) : null}
+
                       {!isMobileViewport ? <div style={buttonRowStyle}>
                         <button
                           type="button"
@@ -1119,6 +1227,11 @@ export default function FollowPage() {
                         >
                           {followT.unfollow}
                         </button>
+                        <FollowedCategoryAssignmentMenu
+                          categories={followedCategories.filter((category) => category.scope === "records")}
+                          selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("records", item.id)] || null}
+                          language={language}
+                          onAssign={(categoryId) => assignFollowedCategory("records", item.id, categoryId)} />
                         <InternalLink href={`/user/${item.ownerId}`} style={textLinkStyle}>
                           {followT.enter_space}
                         </InternalLink>
@@ -1135,6 +1248,29 @@ export default function FollowPage() {
               actionLabel={followT.browse_discover}
               href="/discover"
             />
+          )
+        ) : activeTab === "experience" ? (
+          experienceLoadError ? (
+            <div style={emptyWrapStyle}>
+              <div>{followT.experience_cards_load_failed}</div>
+              <button type="button" onClick={() => setLoadVersion((value) => value + 1)}
+                style={{ ...ghostButtonStyle, marginTop: 14 }}>{followT.reload}</button>
+            </div>
+          ) : filteredExperienceCards.length ? (
+            <div style={mobileExperienceListStyle}>
+              {filteredExperienceCards.map((item) => (
+                <ExperienceCardListCard key={item.id} item={item} dateValue={item.published_at}
+                  showAuthor summaryLayout
+                  categoryAction={<FollowedCategoryAssignmentMenu
+                    categories={followedCategories.filter((category) => category.scope === "experience_cards")}
+                    selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("experience_cards", item.id)] || null}
+                    language={language}
+                    onAssign={(categoryId) => assignFollowedCategory("experience_cards", item.id, categoryId)} />} />
+              ))}
+            </div>
+          ) : (
+            <EmptyState title={followT.empty_experience_cards} description={followT.empty_experience_cards_intro}
+              actionLabel={followT.browse_experience_cards} href="/discover?tab=experience" />
           )
         ) : filteredUserCards.length ? (
           <div>
@@ -1420,10 +1556,12 @@ function StatusBadge({
 function MobileFollowProjectCard({
   item,
   unread,
+  categoryAction,
   onOpen,
 }: {
   item: FollowProjectCard;
   unread: boolean;
+  categoryAction?: ReactNode;
   onOpen: () => void;
 }) {
   return (
@@ -1447,6 +1585,7 @@ function MobileFollowProjectCard({
       recordCount={item.recordCount}
       durationDays={item.durationDays}
       ownerLine={`${item.ownerName}${item.ownerRegion ? ` · ${item.ownerRegion}` : ""}`}
+      actionSlot={categoryAction}
     />
   );
 }

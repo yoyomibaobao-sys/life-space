@@ -834,27 +834,24 @@ test("project details hide the unfinished growth line and keep the three complet
   assert.match(headerView, /profileAlwaysOpen \|\| profileOpen/);
 });
 
-test("personal space project page has a direct Experience Cards entry", async () => {
-  const [personalSpace, zhCopy, enCopy] = await Promise.all([
+test("personal space navigation exposes Experience Cards alongside projects and video cards", async () => {
+  const [personalSpace, nav, zhCopy, enCopy] = await Promise.all([
     source("app/archive/page.tsx"),
+    source("components/archive-ui/PersonalSpaceSectionNav.tsx"),
     source("lib/i18n/zh.ts"),
     source("lib/i18n/en.ts"),
   ]);
-
-  assert.match(personalSpace, /href="\/experience-cards"/);
+  assert.match(personalSpace, /<PersonalSpaceSectionNav active="projects"[\s\S]*?experienceCount=\{experienceCardCount\}/);
+  assert.match(nav, /key: "experience", href: "\/experience-cards"/);
+  assert.match(nav, /key: "videos", href: "\/video-cards"/);
+  assert.match(nav, /<InternalLink key=\{key\} href=\{href\}/);
   assert.match(personalSpace, /profileHref="\/profile"/);
   assert.match(personalSpace, /spaceProfile\?\.avatar_url/);
   assert.match(personalSpace, /PersonalSpaceMobileIdentity/);
-  assert.match(
-    personalSpace,
-    /\{t\.archive_workspace\.experience_cards\} \{experienceCardCount\}/
-  );
   assert.match(zhCopy, /experience_cards: "经验卡"/);
   assert.match(enCopy, /experience_cards: "Experience Cards"/);
   assert.match(zhCopy, /my_experience_cards: "我的经验卡"/);
   assert.match(enCopy, /my_experience_cards: "My experience cards"/);
   assert.match(personalSpace, /select\("id", \{ count: "exact", head: true \}\)/);
   assert.doesNotMatch(personalSpace, /集中查看和管理全部项目的经验卡/);
-  assert.match(personalSpace, /display: "inline-flex"/);
-  assert.match(personalSpace, /minHeight: 34/);
 });

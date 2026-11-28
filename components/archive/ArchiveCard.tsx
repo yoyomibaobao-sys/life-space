@@ -61,7 +61,6 @@ type Props = {
   onCancelSystemEditing: () => void;
   onUpdateArchiveStatus: (item: ArchiveItem, nextStatus: "active" | "ended") => void;
   onTogglePublic: (item: ArchiveItem) => void;
-  onSetArchiveHelpStatus?: (item: ArchiveItem, nextStatus: "open" | "resolved" | "none") => void;
   onUpdateArchiveCategory: (item: ArchiveItem, value: string) => void;
   onUpdateArchiveGroupTag: (item: ArchiveItem, value: string) => void;
   onDeleteArchive: (item: ArchiveItem) => void;
@@ -199,7 +198,6 @@ export default function ArchiveCard({
   onCancelSystemEditing,
   onUpdateArchiveStatus,
   onTogglePublic,
-  onSetArchiveHelpStatus,
   onUpdateArchiveCategory,
   onUpdateArchiveGroupTag,
   onDeleteArchive,
@@ -252,7 +250,6 @@ export default function ArchiveCard({
         groupTags={groupTags}
         categoryDepths={categoryDepths}
         onTogglePublic={hidePublicToggle ? undefined : onTogglePublic}
-        onSetArchiveHelpStatus={onSetArchiveHelpStatus}
         onUpdateArchiveStatus={onUpdateArchiveStatus}
         onUpdateArchiveCategory={onUpdateArchiveCategory}
         onUpdateArchiveGroupTag={onUpdateArchiveGroupTag}
@@ -661,7 +658,6 @@ function MobileArchiveCard({
   groupTags,
   categoryDepths,
   onTogglePublic,
-  onSetArchiveHelpStatus,
   onUpdateArchiveStatus,
   onUpdateArchiveCategory,
   onUpdateArchiveGroupTag,
@@ -682,7 +678,6 @@ function MobileArchiveCard({
   groupTags: GroupTagItem[];
   categoryDepths: ArchiveCategoryDepths;
   onTogglePublic?: (item: ArchiveItem) => void;
-  onSetArchiveHelpStatus?: (item: ArchiveItem, nextStatus: "open" | "resolved" | "none") => void;
   onUpdateArchiveStatus: (item: ArchiveItem, nextStatus: "active" | "ended") => void;
   onUpdateArchiveCategory: (item: ArchiveItem, value: string) => void;
   onUpdateArchiveGroupTag: (item: ArchiveItem, value: string) => void;
@@ -765,8 +760,6 @@ function MobileArchiveCard({
           ? undefined
           : () => onTogglePublic(item)
       }
-      helpStatus={item.help_status}
-      onSetHelpStatus={readOnly || !onSetArchiveHelpStatus ? undefined : (nextStatus) => onSetArchiveHelpStatus(item, nextStatus)}
       onMoveToTrash={() => onDeleteArchive(item)}
       extraActions={extraActions}
     />

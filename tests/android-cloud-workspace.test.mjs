@@ -103,24 +103,22 @@ test("local transfer is offered only for local intent, never cloud cache or pend
   assert.equal(canOfferLocalCloudTransfer(local("linked", { source_cloud_archive_id: "cloud" })), false);
 });
 
-test("pending UI stays visible offline and both upload paths require a user click", () => {
+test("pending work remains owner-scoped offline and uploads require a user action", () => {
   const source = shell();
   const reconnectStart = source.indexOf("const recoveryKey =");
   const reconnectEnd = source.search(/useEffect\(\(\) => \{\r?\n\s+if \(screen\.kind !== "activity"/);
   assert.ok(reconnectStart >= 0 && reconnectEnd > reconnectStart);
   const reconnect = source.slice(reconnectStart, reconnectEnd);
   assert.doesNotMatch(reconnect, /preparePendingCloudSyncQueue|sync(?:Android)?(?:All)?PendingCloudArchive/);
-  assert.match(source, /data-android-cloud-pending="true"/);
-  assert.match(source, /sourceFilter === "cloud" \|\| sourceFilter === "pending"/);
-  assert.match(source, /data-android-temporary-space="true"/);
+  assert.match(source, /readOwnerContext && workspace\.pending\.length > 0/);
+  assert.match(source, /function cloudListWithDrafts[\s\S]*?pending\.creating && project[\s\S]*?renderPendingProjectCard\(pending\)/);
+  assert.match(source, /cloudListWithDrafts\(filteredCloudArchives, renderCloudProjectCard\)/);
+  assert.match(source, /cloudListWithDrafts\(filteredCloudCaches, renderCloudCacheCard\)/);
   assert.match(source, /联网后可上传/);
-  assert.match(source, /const badge = language === "zh" \? "待上传"/);
-  assert.match(source, /onClick=\{\(\) => void uploadAllPending\(\)\}/);
-  assert.match(source, /onClick=\{\(\) => void uploadPendingProject\(item\)\}/);
+  assert.match(source, /项目待上传/);
+  assert.match(source, /disabled=\{!online \|\| !authenticatedOwnerContext \|\| !cloudUserId \|\| Boolean\(syncingArchiveId\)\}[\s\S]*?onClick=\{\(\) => void uploadAllPending\(\)\}/);
+  assert.match(source, /disabled=\{!online \|\| !authenticatedOwnerContext \|\| Boolean\(syncingArchiveId\)\} onClick=\{\(\) => void uploadPendingProject\(item\)\}/);
   assert.match(source, /language === "zh" \? "上传" : "Upload"/);
-  assert.match(source, /data-android-ended-projects="true"/);
-  assert.match(source, /endedFilteredCloudArchives\.map\(renderCloudProjectCard\)[\s\S]*endedFilteredLocalArchives\.map\(renderLocalProjectCard\)/);
   assert.match(source, /async function uploadPendingProject[\s\S]*syncAndroidPendingCloudArchive/);
   assert.match(source, /async function uploadAllPending[\s\S]*syncAndroidAllPendingCloudArchives/);
-  assert.match(source, /readOwnerContext && sourceFilter === "pending" && filteredPending\.length/);
 });

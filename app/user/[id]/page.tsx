@@ -3,6 +3,11 @@
 import { supabase } from "@/lib/supabase";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { loadPublicVideoCards, type VideoCardListItem } from "@/lib/video-cards";
+import PublicVideoCardGallery from "@/components/video-card/PublicVideoCardGallery";
+import PublicExperienceGallery from "@/components/experience-card/PublicExperienceGallery";
+import { hydrateExperienceCardListItems } from "@/lib/experience-cards";
+import type { ExperienceCardListItem, ExperienceCardRow } from "@/lib/experience-card-types";
 import UserSpaceHeader from "@/components/user-space/UserSpaceHeader";
 import UserSpaceFilters from "@/components/user-space/UserSpaceFilters";
 import UserSpaceArchiveList from "@/components/user-space/UserSpaceArchiveList";
@@ -89,10 +94,34 @@ export default function UserSpacePage() {
   const params = useParams();
   const router = useRouter();
   const userId = params.id as string;
+  const [section, setSection] = useState<"projects" | "experience" | "videos">("projects");
+  const [authorCards, setAuthorCards] = useState<{owner:string; viewer:string; cards:ExperienceCardListItem[]} | null>(null);
+  const [publicVideos, setPublicVideos] = useState<{ owner: string; cards: VideoCardListItem[] } | null>(null);
+  useEffect(() => {
+    let active = true;
+    void loadPublicVideoCards(userId).then(cards => {
+      if (active) setPublicVideos({ owner: userId, cards });
+    }).catch(error => { console.error("Unable to load author video cards", error); });
+    return () => { active = false; };
+  }, [userId]);
 
   const [username, setUsername] = useState("");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [viewerId, setViewerId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!viewerId || section !== "experience") return;
+    let active = true;
+    void (async () => {
+      const {data, error} = await supabase.from("experience_cards").select("*").eq("user_id",userId).eq("status","published").order("updated_at",{ascending:false});
+      if (error) throw error;
+      const rows = (data || []) as ExperienceCardRow[];
+      const checks = await Promise.all(rows.map(row => supabase.rpc("is_experience_card_public",{p_card_id:row.id})));
+      const cards = await hydrateExperienceCardListItems(rows.filter((_,i) => !checks[i].error && Boolean(Array.isArray(checks[i].data) ? checks[i].data[0] : checks[i].data)),language);
+      if (active) setAuthorCards({owner:userId,viewer:viewerId,cards});
+    })().catch(error => { console.error("Unable to load author experience cards",error); });
+    return () => {active = false;};
+  },[userId,viewerId,section,language]);
+
   const [isFollowingUser, setIsFollowingUser] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
   const [archives, setArchives] = useState<UserSpaceArchive[]>([]);
@@ -407,6 +436,10 @@ export default function UserSpacePage() {
         followBusy={followBusy}
         onToggleFollow={() => void toggleUserFollow()}
       />
+      <nav aria-label={language === "zh" ? "用户空间" : "User space"} style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:6,margin:"12px 0"}}>
+        {(["projects","experience","videos"] as const).map(key => <button type="button" key={key} aria-pressed={section === key} onClick={() => setSection(key)} style={{padding:"10px 4px",background:"transparent",border:0,borderBottom:section === key ? "2px solid #4f7252" : "2px solid transparent",color:section === key ? "#284e36" : "#586454",fontWeight:section === key ? 700 : 400}}>{language === "zh" ? ({projects:"项目",experience:"经验卡",videos:"视频卡"}[key]) : ({projects:"Projects",experience:"Cards",videos:"Videos"}[key])}</button>)}
+      </nav>
+      {section === "projects" ? <>
       <UserSpaceFilters
         activeCategory={activeCategory}
         activeSubTag={activeSubTag}
@@ -428,6 +461,10 @@ export default function UserSpacePage() {
         archiveFollowerCounts={archiveFollowerCounts}
         categoryDepths={categoryDepths}
       />
+      </> : section === "experience" ? (
+        !viewerId ? <button type="button" onClick={() => router.push(buildLoginHref(getCurrentInternalPath()))}>{language === "zh" ? "登录后查看经验卡" : "Sign in to view cards"}</button> :
+        authorCards?.owner === userId && authorCards.viewer === viewerId ? <PublicExperienceGallery items={authorCards.cards} showCategoryBadge /> : <p>{language === "zh" ? "加载中…" : "Loading…"}</p>
+      ) : publicVideos?.owner === userId ? <PublicVideoCardGallery language={language} items={publicVideos.cards} /> : <p>{language === "zh" ? "加载中…" : "Loading…"}</p>}
     </main>
   );
 }

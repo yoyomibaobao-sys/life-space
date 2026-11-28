@@ -3,6 +3,8 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import InternalLink from "@/components/navigation/InternalLink";
+import PersonalSpaceSectionNav from "@/components/archive-ui/PersonalSpaceSectionNav";
+import { archiveCategoryOptions, getArchiveCategoryLabel, type ArchiveCategory } from "@/lib/archive-categories";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ExperienceCardListCard from "@/components/experience-card/ExperienceCardListCard";
 import UiIcon from "@/components/ui/UiIcon";
@@ -26,14 +28,15 @@ type CardListItem = ExperienceCardListItem & {
 
 export default function MyExperienceCardsPage() {
   const router = useRouter();
-  return <MyExperienceCardsContent onRequireLogin={() => router.replace(buildLoginHref("/experience-cards"))} />;
+  return <MyExperienceCardsContent mineOnly showSpaceNavigation onRequireLogin={() => router.replace(buildLoginHref("/experience-cards"))} />;
 }
 
-export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false }: { onRequireLogin: () => void; mineOnly?: boolean }) {
+export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, showSpaceNavigation = false }: { onRequireLogin: () => void; mineOnly?: boolean; showSpaceNavigation?: boolean }) {
   const { language, t } = useLanguage();
   const [items, setItems] = useState<CardListItem[]>([]);
   const [savedItems, setSavedItems] = useState<ExperienceCardListItem[]>([]);
   const [activeTab, setActiveTab] = useState<"mine" | "saved">("mine");
+  const [category, setCategory] = useState<"all" | ArchiveCategory>("all");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CardListItem | null>(null);
@@ -162,7 +165,7 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false }: {
     }
   }
 
-  const visibleItems = activeTab === "mine" ? items : savedItems;
+  const visibleItems = (activeTab === "mine" ? items : savedItems).filter(item => !mineOnly || category === "all" || item.archiveCategory === category);
 
   return (
     <main style={pageStyle} data-mine-only={mineOnly || undefined}>
@@ -175,6 +178,11 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false }: {
         </div>
       </header>
 
+      {showSpaceNavigation && <PersonalSpaceSectionNav active="experience" language={language} experienceCount={items.length} />}
+      {mineOnly && <nav aria-label={language === "zh" ? "经验卡分类" : "Card categories"} style={{ ...tabRowStyle, display: "grid", gridTemplateColumns: "repeat(5,minmax(0,1fr))" }}>
+        <button type="button" aria-pressed={category === "all"} style={tabButtonStyle(category === "all")} onClick={() => setCategory("all")}>{language === "zh" ? "全部" : "All"}</button>
+        {archiveCategoryOptions.map(({ value }) => <button key={value} type="button" aria-pressed={category === value} style={tabButtonStyle(category === value)} onClick={() => setCategory(value)}>{language === "zh" ? ({plant:"种植",system:"农设",insect_fish:"虫鱼",other:"其他"}[value]) : getArchiveCategoryLabel(value, language)}</button>)}
+      </nav>}
       {!mineOnly && <nav style={tabRowStyle} aria-label={t.experience.directory_aria}>
         <button type="button" aria-pressed={activeTab === "mine"} style={tabButtonStyle(activeTab === "mine")} onClick={() => setActiveTab("mine")}>
           {t.experience.my_cards}（{items.length}）

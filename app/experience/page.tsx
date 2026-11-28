@@ -1,6 +1,7 @@
 "use client";
 
 import CategoryLabel from "@/components/ui/CategoryLabel";
+import CategorySortControl from "@/components/ui/CategorySortControl";
 
 
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
@@ -22,6 +23,7 @@ import styles from "./page.module.css";
 import filterStyles from "@/components/ui/CategoryFilterRow.module.css";
 
 type CategoryFilter = "all" | ArchiveCategory;
+type ExperienceSortMode = "time" | "heat";
 
 export default function PublicExperiencePage() {
   const { language, t } = useLanguage();
@@ -30,6 +32,7 @@ export default function PublicExperiencePage() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
+  const [sortMode, setSortMode] = useState<ExperienceSortMode>("time");
 
   useEffect(() => {
     let cancelled = false;
@@ -50,13 +53,16 @@ export default function PublicExperiencePage() {
     };
   }, [query]);
 
-  const filteredItems = useMemo(
-    () =>
-      categoryFilter === "all"
-        ? items
-        : items.filter((item) => item.archiveCategory === categoryFilter),
-    [categoryFilter, items],
-  );
+
+  const filteredItems = useMemo(() => {
+    const filtered = categoryFilter === "all"
+      ? items
+      : items.filter((item) => item.archiveCategory === categoryFilter);
+    const sorted = [...filtered];
+    const heat = (item: ExperienceCardListItem) => item.helpfulCount + item.bookmarkCount + item.commentCount;
+    const timestamp = (item: ExperienceCardListItem) => Date.parse(item.published_at || item.created_at) || 0;
+    return sorted.sort((a, b) => (sortMode === "heat" ? heat(b) - heat(a) : 0) || timestamp(b) - timestamp(a));
+  }, [categoryFilter, items, sortMode]);
 
   return (
     <>
@@ -71,7 +77,8 @@ export default function PublicExperiencePage() {
             <UiIcon name="search" size={15} /> {t.nav.search}
           </Link>
         </header>
-        <section className={`${filterStyles.row} ${filterStyles.experience} ${filterStyles.sticky}`} lang={language} aria-label={language === "en" ? "Category" : "分类"}>
+        <section className={`${filterStyles.categoryRail} ${filterStyles.sticky}`} style={categoryRailStyle} lang={language} aria-label={language === "en" ? "Category" : "分类"}>
+          <div className={`${filterStyles.row} ${filterStyles.experience} ${filterStyles.categoryScroll}`}>
           <button
             type="button"
             onClick={() => setCategoryFilter("all")}
@@ -91,6 +98,14 @@ export default function PublicExperiencePage() {
               <CategoryLabel label={getArchiveCategoryLabel(option.value, language)} />
             </button>
           ))}
+          </div>
+          <div className={filterStyles.sortSlot}>
+            <CategorySortControl value={sortMode} language={language} onChange={setSortMode}
+              options={[
+                { value: "time", label: language === "en" ? "Newest" : "按时间" },
+                { value: "heat", label: language === "en" ? "Most popular" : "按热度" },
+              ]} />
+          </div>
         </section>
 
         {searchOpen ? (
@@ -107,11 +122,11 @@ export default function PublicExperiencePage() {
           </div>
         ) : null}
         {loading ? (
-          <section style={emptyStyle}>{t.experience.reading}</section>
-        ) : filteredItems.length === 0 ? (
-          <section style={emptyStyle}>{t.experience.no_public_experience}</section>
-        ) : (
-          <PublicExperienceGallery items={filteredItems} showCategoryBadge={categoryFilter === "all"} />
+            <section style={emptyStyle}>{t.experience.reading}</section>
+          ) : filteredItems.length === 0 ? (
+            <section style={emptyStyle}>{t.experience.no_public_experience}</section>
+          ) : (
+            <PublicExperienceGallery items={filteredItems} showCategoryBadge={categoryFilter === "all"} />
         )}
       </main>
     </>
@@ -121,6 +136,14 @@ export default function PublicExperiencePage() {
 const pageStyle: CSSProperties = {
   maxWidth: 860,
   margin: "0 auto",
+};
+
+const categoryRailStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  width: "100%",
+  minWidth: 0,
 };
 
 const searchRowStyle: CSSProperties = {

@@ -18,14 +18,16 @@ const output = await build({
   write: false, logLevel: "silent",
   plugins: [{
     name: "isolated-trash-dependencies", setup(b) {
-      b.onResolve({filter: /^(?:@\/lib\/supabase|@capacitor\/core|@\/lib\/android-remote-api)$/}, args =>
+      b.onResolve({filter: /^(?:@\/lib\/supabase|@capacitor\/core|@\/lib\/android-remote-api|@\/lib\/local-offline-db)$/}, args =>
         ({path:args.path, namespace:"mock"}));
       b.onLoad({filter:/.*/, namespace:"mock"}, args => ({
         loader:"js", contents: args.path.endsWith("/supabase")
           ? "export const supabase = globalThis.__supabase;"
           : args.path === "@capacitor/core"
             ? "export const Capacitor = { isNativePlatform: () => globalThis.__native };"
-            : "export const requestAndroidRemoteApi = (...a) => globalThis.__remote(...a);",
+            : args.path === "@/lib/local-offline-db"
+              ? "export const setCloudOfflineCacheTrashed = async () => true;"
+              : "export const requestAndroidRemoteApi = (...a) => globalThis.__remote(...a);",
       }));
     },
   }],

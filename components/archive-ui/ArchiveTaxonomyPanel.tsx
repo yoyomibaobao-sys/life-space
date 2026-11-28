@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
@@ -35,6 +36,7 @@ type Props = {
   showCategoryRow?: boolean;
   showSubcategoryRow?: boolean;
   showGroupRow?: boolean;
+  sortSlot?: ReactNode;
   onReset: () => void;
   onSelectCategory: (category: ArchiveCategory) => void;
   onResetSubcategory: () => void;
@@ -72,6 +74,7 @@ export default function ArchiveTaxonomyPanel({
   showCategoryRow = true,
   showSubcategoryRow = true,
   showGroupRow = true,
+  sortSlot,
   onReset,
   onSelectCategory,
   onResetSubcategory,
@@ -168,21 +171,24 @@ export default function ArchiveTaxonomyPanel({
     <>
       <section style={panelStyle(compact)}>
         {showCategoryRow ? (
-          <div className={compact ? `${filterStyles.row} ${filterStyles.standard}` : undefined} style={compact ? undefined : categoryRowStyle(compact, compactEnglish)}>
-            <button type="button" onClick={onReset} aria-pressed={!activeCategory} className={compact ? filterStyles.button : undefined} style={compact ? undefined : pillStyle(!activeCategory, compact, compactEnglish)}>
-              {t.archive_workspace.all}
-            </button>
-            {archiveCategoryOptions.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => onSelectCategory(option.value)}
-                aria-pressed={activeCategory === option.value && !activeSubcategoryId} className={compact ? filterStyles.button : undefined} style={compact ? undefined : pillStyle(activeCategory === option.value && !activeSubcategoryId, compact, compactEnglish)}
-                title={getArchiveCategoryDescription(option.value, language)}
-              >
-                <CategoryLabel label={getArchiveCategoryLabel(option.value, language)} />
+          <div className={compact ? filterStyles.categoryRail : undefined} style={compact ? undefined : categoryRowStyle(compact, compactEnglish)}>
+            <div className={compact ? `${filterStyles.row} ${filterStyles.standard} ${filterStyles.categoryScroll}` : undefined}>
+              <button type="button" onClick={onReset} aria-pressed={!activeCategory} className={compact ? filterStyles.button : undefined} style={compact ? undefined : pillStyle(!activeCategory, compact, compactEnglish)}>
+                {t.archive_workspace.all}
               </button>
-            ))}
+              {archiveCategoryOptions.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => onSelectCategory(option.value)}
+                  aria-pressed={activeCategory === option.value && !activeSubcategoryId} className={compact ? filterStyles.button : undefined} style={compact ? undefined : pillStyle(activeCategory === option.value && !activeSubcategoryId, compact, compactEnglish)}
+                  title={getArchiveCategoryDescription(option.value, language)}
+                >
+                  <CategoryLabel label={getArchiveCategoryLabel(option.value, language)} />
+                </button>
+              ))}
+            </div>
+            {sortSlot ? <div className={compact ? filterStyles.sortSlot : undefined} style={compact ? undefined : { flex: "0 0 auto", marginLeft: "auto" }}>{sortSlot}</div> : null}
           </div>
         ) : null}
 

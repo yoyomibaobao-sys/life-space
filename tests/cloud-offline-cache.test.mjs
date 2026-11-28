@@ -234,5 +234,5 @@ test("offline shell separates true local projects from cloud offline copies", ()
   assert.match(offline, /cloudCacheReadOnly/);
   assert.match(adapters, /isPendingCloudSyncStatus\(record\.sync\?\.status\)/);
   assert.match(deviceDetail, /canEditLocalArchiveRecord\(archive, source, ownerContext\)/);
-  assert.match(deviceDetail, /mode=\{editable \? "owner" : "viewer"\}/);
+  assert.match(deviceDetail, /mode=\{editable && !pending \? "owner" : "viewer"\}/);
 });

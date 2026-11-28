@@ -9,7 +9,9 @@ import { buildLoginHref } from "@/lib/auth-return";
 import { showToast } from "@/components/Toast";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import UiIcon from "@/components/ui/UiIcon";
+import CategorySortControl from "@/components/ui/CategorySortControl";
 import ArchiveWorkspaceTemplate from "@/components/archive-ui/ArchiveWorkspaceTemplate";
+import PersonalSpaceSectionNav from "@/components/archive-ui/PersonalSpaceSectionNav";
 import PersonalSpaceMobileIdentity from "@/components/archive-ui/PersonalSpaceMobileIdentity";
 import { localArchiveToArchiveItem } from "@/components/archive-ui/localArchiveProjectView";
 import ArchiveTaxonomyPanel, {
@@ -171,6 +173,7 @@ export default function ArchivePage() {
   const [membershipFailed, setMembershipFailed] = useState(false);
   const [membershipLoading, setMembershipLoading] = useState(true);
   const [experienceCardCount, setExperienceCardCount] = useState(0);
+  const [videoCardCount, setVideoCardCount] = useState(0);
   const [spaceProfile, setSpaceProfile] = useState<SpaceProfile | null>(null);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [currentOwnerContext, setCurrentOwnerContext] = useState<LocalArchiveOwnerContext | null>(null);
@@ -309,6 +312,7 @@ export default function ArchivePage() {
     setMembershipFailed(false);
     setSpaceProfile(null);
     setExperienceCardCount(0);
+    setVideoCardCount(0);
     setCloudCategoryDepths({ ...DEFAULT_ARCHIVE_CATEGORY_DEPTHS });
     setLocalCategoryDepths(getLocalArchiveCategoryDepths(owner?.userId));
     setSystemNameCandidateMap(emptySystemNameCandidateMap);
@@ -373,6 +377,7 @@ export default function ArchivePage() {
         { data: archiveFollowRows },
         membershipResult,
         experienceCardCountResult,
+        videoCardCountResult,
         profileResult,
       ] = await Promise.all([
         supabase.from("archives").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
@@ -391,6 +396,10 @@ export default function ArchivePage() {
         supabase.rpc("get_my_membership"),
         supabase
           .from("experience_cards")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", user.id),
+        supabase
+          .from("video_cards")
           .select("id", { count: "exact", head: true })
           .eq("user_id", user.id),
         supabase
@@ -588,6 +597,11 @@ export default function ArchivePage() {
         );
       } else {
         setExperienceCardCount(Number(experienceCardCountResult.count || 0));
+      }
+      if (videoCardCountResult.error) {
+        console.error("load my video card count error:", videoCardCountResult.error);
+      } else {
+        setVideoCardCount(Number(videoCardCountResult.count || 0));
       }
       setSpaceProfile((profileResult.data as SpaceProfile | null) || null);
     } catch {
@@ -996,27 +1010,6 @@ export default function ArchivePage() {
     showToast(isEnding ? t.archive.marked_ended : t.archive.restored_ongoing);
   }
 
-  async function updateArchiveHelpStatus(
-    item: ArchiveItem,
-    nextStatus: "open" | "resolved" | "none"
-  ) {
-    if (!requireCloudWriteAccess()) return;
-    const now = new Date().toISOString();
-    const patch = nextStatus === "open"
-      ? { help_status: "open", help_opened_at: now, help_resolved_at: null, help_updated_at: now }
-      : nextStatus === "resolved"
-        ? { help_status: "resolved", help_resolved_at: now, help_updated_at: now }
-        : { help_status: "none", help_opened_at: null, help_resolved_at: null, help_updated_at: now };
-    const { error } = await supabase.from("archives").update(patch).eq("id", item.id);
-    if (error) {
-      showToast(t.record.help_status_update_failed);
-      return;
-    }
-    setArchives((prev) => prev.map((archive) =>
-      archive.id === item.id ? { ...archive, help_status: nextStatus } : archive
-    ));
-  }
-
   async function toggleArchivePublic(item: ArchiveItem, approved = false) {
     if (!item.user_id || !isVerifiedOwner(item.user_id)) return;
     const newValue = !item.is_public;
@@ -1043,6 +1036,7 @@ export default function ArchivePage() {
         : t.archive.project_and_records_private
     );
   }
+
 
   async function updateArchiveCategory(item: ArchiveItem, value: string) {
     if (!requireCloudWriteAccess()) return;
@@ -2090,6 +2084,15 @@ export default function ArchivePage() {
         ? "/membership"
         : "/archive/new";
 
+  const archiveSortOptions = [
+    { value: "updated" as const, label: language === "en" ? "Recently updated" : "最近更新" },
+    { value: "created" as const, label: language === "en" ? "Created time" : "创建时间" },
+    { value: "name" as const, label: language === "en" ? "Name" : "名称" },
+  ];
+  const archiveSortSlot = (
+    <CategorySortControl value={sortMode} options={archiveSortOptions} onChange={setSortMode} language={language} />
+  );
+
   const workspaceFiltersSlot =
     activeSource === "cloud" ? (
       <ArchiveTaxonomyPanel
@@ -2099,6 +2102,7 @@ export default function ArchivePage() {
         subcategories={cloudSubcategoryChips}
         groups={cloudGroupChips}
         mobileMode={isMobileViewport}
+        sortSlot={archiveSortSlot}
         showSubcategoryRow={activeCloudDepth >= 2}
         showGroupRow={activeCloudDepth >= 3}
         onReset={() =>
@@ -2166,6 +2170,7 @@ export default function ArchivePage() {
         subcategories={localSubTags}
         groups={localGroupTags}
         mobileMode={isMobileViewport}
+        sortSlot={archiveSortSlot}
         showSubcategoryRow={activeLocalDepth >= 2}
         showGroupRow={activeLocalDepth >= 3}
         onReset={() =>
@@ -2219,6 +2224,7 @@ export default function ArchivePage() {
         subcategories={[]}
         groups={[]}
         mobileMode={isMobileViewport}
+        sortSlot={archiveSortSlot}
         showSubcategoryRow={false}
         showGroupRow={false}
         onReset={() =>
@@ -2378,7 +2384,6 @@ export default function ArchivePage() {
         onCancelSystemEditing={cancelSystemEditing}
         onUpdateArchiveStatus={updateArchiveStatus}
         onTogglePublic={toggleArchivePublic}
-        onSetArchiveHelpStatus={updateArchiveHelpStatus}
         onUpdateArchiveCategory={updateArchiveCategory}
         onUpdateArchiveGroupTag={updateArchiveGroupTag}
         onDeleteArchive={deleteArchive}
@@ -2593,9 +2598,7 @@ export default function ArchivePage() {
               </div>
             </div>
           </div>
-          <Link href="/experience-cards" style={personalInfoLinkStyle}>
-            {t.archive_workspace.experience_cards} {experienceCardCount}
-          </Link>
+
         </section>
       )}
 
@@ -2609,11 +2612,8 @@ export default function ArchivePage() {
           membershipLabel={membershipLabel}
           storageUsagePercent={storageUsagePercent}
           storageTotalLabel={storageTotalLabel}
-          experienceLabel={t.archive_workspace.experience_cards}
-          experienceCardCount={experienceCardCount}
           profileHref="/profile"
-          experienceHref="/experience-cards"
-          notificationSlot={<MobileNotificationLink />}
+          notificationSlot={<><MobileNotificationLink />{activeSource !== "pending" && <Link href={mobileCreateHref} style={personalSpaceCreateProjectStyle}>+{t.nav.project}</Link>}</>}
           language={language}
         />
         ) : null}
@@ -2628,13 +2628,9 @@ export default function ArchivePage() {
         createDisabledTitle={createDisabledText}
         createDisabledHref={createDisabled ? "/membership" : undefined}
         showCreateToolbar={!isMobileViewport && activeSource !== "pending"}
-        sourceTrailingSlot={isMobileViewport && activeSource !== "pending" ? (
-          <Link href={mobileCreateHref} style={personalSpaceCreateProjectStyle}>
-            +{t.nav.project}
-          </Link>
-        ) : null}
+        showSourceSwitcher={isCapacitorAndroid()}
         packVisibleSources={isCapacitorAndroid()}
-        filtersSlot={workspaceFiltersSlot}
+        filtersSlot={<><PersonalSpaceSectionNav active="projects" language={language} projectCount={archiveCount} experienceCount={experienceCardCount} videoCount={videoCardCount} />{workspaceFiltersSlot}</>}
         noticeSlot={workspaceNoticeSlot}
       >
         {isCapacitorAndroid() && activeSource === "pending" ? (
@@ -3065,6 +3061,14 @@ const personalInfoLinkStyle: CSSProperties = {
   textDecoration: "none",
   fontSize: 13,
   fontWeight: 750,
+};
+
+const personalInfoLinksStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "flex-end",
+  gap: 8,
+  flexWrap: "wrap",
 };
 
 const workspaceFilterPanelStyle: CSSProperties = {

@@ -16,6 +16,23 @@
   margin-bottom: 4px;
 }
 
+.categoryRail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+
+.categoryScroll {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sortSlot {
+  flex: 0 0 auto;
+}
+
 .withHelp {
   grid-template-columns: repeat(5, minmax(0, 1fr)) max-content;
 }
@@ -82,4 +99,13 @@
     scrollbar-width: none;
   }
   :global(.offline-shell) .row.sticky .button { flex: 1 1 auto; min-width: 0; padding-inline: 5px; }
+
+  .sortSlot {
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    flex: 0 0 auto;
+    padding-left: 3px;
+    background: #f7faf5;
+  }
 }

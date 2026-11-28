@@ -46,7 +46,8 @@ test("form requires country and one locality, not mandatory city, and displays d
 });
 
 test("offline cloud project route displays only the verified Owner cache and suspends the existing editor",()=>{
-  assert.match(main,/const showVerifiedCloud = Boolean\(verifiedOwnerId && auth\.verification === "verified" &&\s*online && connectivity\.status === "online"\)/);
+  assert.match(main,/const verifiedOwnerId = auth\.status === "signed-in" && !auth\.explicitSignedOut &&\s*auth\.verification === "verified" &&\s*auth\.sessionUserId === authenticatedOwnerContext\?\.userId/);
+  assert.match(main,/const showVerifiedCloud = Boolean\(verifiedOwnerId && online && connectivity\.status === "online"\)/);
   assert.match(main,/suspended=\{!showVerifiedCloud\}/);
   assert.match(main,/getCloudOfflineCacheByCloudSource\(archiveId, readOwnerContext\)/);
   assert.match(main,/resolveLocalArchiveDetail\(archive\.id, readOwnerContext\)/);

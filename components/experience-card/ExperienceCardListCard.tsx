@@ -16,6 +16,7 @@ export default function ExperienceCardListCard({
   dateValue,
   status,
   actions,
+  categoryAction,
   showAuthor = false,
   summaryLayout = false,
 }: {
@@ -24,6 +25,7 @@ export default function ExperienceCardListCard({
   dateValue?: string | null;
   status?: ReactNode;
   actions?: ReactNode;
+  categoryAction?: ReactNode;
   showAuthor?: boolean;
   summaryLayout?: boolean;
 }) {
@@ -47,6 +49,12 @@ export default function ExperienceCardListCard({
       {summaryLayout ? (
         <div className={styles.content}>
           <ExperienceCardSummary item={item} />
+          {categoryAction || actions ? (
+            <div className={styles.footer}>
+              {categoryAction}
+              {actions ? <ResponsiveActionMenu label={t.experience.actions}>{actions}</ResponsiveActionMenu> : null}
+            </div>
+          ) : null}
         </div>
       ) : <div className={styles.content}>
         <div className={styles.headerRow}>
@@ -76,6 +84,7 @@ export default function ExperienceCardListCard({
             bookmarkCount={item.bookmarkCount}
             helpfulCount={item.helpfulCount}
           />
+          {categoryAction}
           {actions ? <ResponsiveActionMenu label={t.experience.actions}>{actions}</ResponsiveActionMenu> : null}
         </div>
       </div>}

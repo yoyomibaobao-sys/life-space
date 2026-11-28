@@ -14,6 +14,9 @@ export default function PersonalSpaceMobileIdentity({
   experienceCardCount,
   profileHref,
   experienceHref,
+  videoLabel,
+  videoCardCount,
+  videoHref,
   onExperienceClick,
   notificationSlot,
   language = "zh",
@@ -27,6 +30,9 @@ export default function PersonalSpaceMobileIdentity({
   experienceCardCount?: number | null;
   profileHref?: string | null;
   experienceHref?: string | null;
+  videoLabel?: string | null;
+  videoCardCount?: number | null;
+  videoHref?: string | null;
   onExperienceClick?: (() => void) | null;
   notificationSlot?: ReactNode;
   language?: "zh" | "en";
@@ -115,7 +121,7 @@ export default function PersonalSpaceMobileIdentity({
         </span>
       </div>
 
-      {experienceLabel || notificationSlot ? (
+      {experienceLabel || videoLabel || notificationSlot ? (
         <div style={actionsStyle}>
           {experienceLabel ? (
             experienceHref ? (
@@ -139,6 +145,16 @@ export default function PersonalSpaceMobileIdentity({
               <span style={inlineEntryStyle}>
                 {experienceLabel} {experienceCardCount || 0}
               </span>
+            )
+          ) : null}
+          {videoLabel ? (
+            videoHref ? (
+              <Link href={videoHref} style={inlineEntryStyle}
+                aria-label={`${videoLabel} (${videoCardCount || 0})`}>
+                {videoLabel} {videoCardCount || 0}
+              </Link>
+            ) : (
+              <span style={inlineEntryStyle}>{videoLabel} {videoCardCount || 0}</span>
             )
           ) : null}
           {notificationSlot}

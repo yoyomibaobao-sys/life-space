@@ -403,6 +403,8 @@ test("public experience exposes a localized desktop search link and keeps mobile
       "@/lib/discover-search-data": { fetchDiscoverExperienceCardSearchResults() { throw new Error("Rendering must not query production"); } },
       "@/components/home/HomeSectionTabs": () => null,
       "@/components/experience-card/PublicExperienceGallery": () => null,
+      "@/lib/video-cards": { loadPublicVideoCards: async () => [] },
+      "@/components/video-card/PublicVideoCardGallery": () => null,
       "next/link": ({ children, ...props }) => React.createElement("a", props, children),
     })("app/experience/page.tsx").default;
     const html = renderToStaticMarkup(React.createElement(Page));

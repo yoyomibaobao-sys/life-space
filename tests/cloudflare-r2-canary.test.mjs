@@ -217,8 +217,8 @@ test("formal W4 staging workflow uses low-privilege public auth config and uploa
   assert.match(workflow, /CANDIDATE_VERSION_NOT_DEPLOYED=PASS/);
   assert.match(workflow, /candidate_version_not_found_after_upload/);
   assert.match(workflow, /unexpected_active_deployment_before_stage/);
-  assert.match(workflow, /assert\.equal\(latest\.id, "4e314e10-391e-4fb2-9354-7adf48d91028"/);
-  assert.match(workflow, /version_id: "aab58c83-daae-4f90-84af-9d9ab9564ab8"/);
+  assert.match(workflow, /assert\.equal\(latest\.id, "63d8f851-c406-4b16-a420-872bcb7019d8"/);
+  assert.match(workflow, /version_id: "67517443-1e6a-4696-bf43-247c0ff9e4d7"/);
   assert.match(workflow, /FORMAL_W4_VERSION_STAGED_NOT_DEPLOYED=PASS/);
   assert.doesNotMatch(workflow, /wrangler deploy|versions deploy|deploy --config dist\/server\/wrangler\.json/);
   assert.doesNotMatch(workflow, /^\s*schedule:/m);

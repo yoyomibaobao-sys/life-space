@@ -26,7 +26,8 @@ test("online Android startup and login never request SAF or import the S6 origin
 test("standalone local creation and old settings are hidden without changing stored data", () => {
   assert.match(source, /const localSpaceEnabled = false;/);
   assert.match(source, /function w5WorkspaceSources\(/);
-  assert.match(source, /auth === "checking" \? \[\] : auth === "signed-in" \|\| auth === "offline-owner-read"[\s\S]{0,90}\? \["cloud", "pending"\] : \["cloud"\]/);
+  assert.match(source, /return auth === "checking" \? \[\] : \["cloud"\]/);
+  assert.match(source, /function cloudListWithDrafts[\s\S]*?pending\.creating && project[\s\S]*?renderPendingProjectCard\(pending\)/);
   assert.doesNotMatch(source.slice(source.indexOf("function w5WorkspaceSources("), source.indexOf("type ShellSpaceProfile")), /return[^;]*\["local"\]/);
   assert.match(source, /projectCreationDestinations\(online, signedIn, false, offlineOwnerRead\)/);
   const destinationRoute = source.slice(source.indexOf("const newProjectDestination:"), source.indexOf("const filteredLocalArchives"));

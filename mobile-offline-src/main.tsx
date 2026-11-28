@@ -3,6 +3,7 @@ import { loadDefaultPlantingRegion, normalizePlantingRegion, type PlantingRegion
 import React, {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   useRef,
@@ -13,6 +14,7 @@ import { createRoot } from "react-dom/client";
 import {
   assertLocalOfflineAvailable,
   isPendingCloudSyncStatus,
+  canEditPendingCloudCreateArchive,
   connectLocalSafDirectory,
   getCloudOfflineCacheByCloudSource,
   getLocalArchiveByCloudSource,
@@ -96,6 +98,7 @@ import MobileShellErrorBoundary from "@/components/mobile/MobileShellErrorBounda
 import KeyboardLayoutGuard from "@/components/KeyboardLayoutGuard";
 import { InternalNavigationProvider } from "@/components/navigation/InternalLink";
 import ProjectCategorySettingsView from "@/components/profile/ProjectCategorySettingsView";
+import PersonalSpaceSectionNav from "@/components/archive-ui/PersonalSpaceSectionNav";
 import PersonalSpaceMobileIdentity from "@/components/archive-ui/PersonalSpaceMobileIdentity";
 import ArchiveTaxonomyPanel, { type ArchiveTaxonomyChip } from "@/components/archive-ui/ArchiveTaxonomyPanel";
 import { localArchiveToProjectView } from "@/components/archive-ui/localArchiveProjectView";
@@ -191,6 +194,9 @@ import MarketPage from "@/app/market/page";
 import { MyMarketPostsContent } from "@/app/market/mine/page";
 import { NewMarketPostContent } from "@/app/market/new/page";
 import AndroidExperienceCardDetail from "@/components/experience-card/AndroidExperienceCardDetail";
+import MyVideoCardsContent from "@/components/video-card/MyVideoCardsContent";
+import { VideoCardEditorContent } from "@/components/video-card/VideoCardEditor";
+import CategorySortControl from "@/components/ui/CategorySortControl";
 import { MyExperienceCardsContent } from "@/app/experience-cards/page";
 import { ExperienceCardContent } from "@/app/experience-cards/[id]/page";
 import ExperienceCardEditor from "@/components/experience-card/ExperienceCardEditor";
@@ -350,6 +356,8 @@ type Screen =
   | { kind: "discover-search" }
   | { kind: "public-detail" }
   | { kind: "experience" }
+  | { kind: "video-cards" }
+  | { kind: "video-editor"; id?: string }
   | { kind: "my-experience" }
   | { kind: "experience-new"; search?: string }
   | { kind: "experience-detail"; id: string; returnTo?: "my-experience" }
@@ -1518,6 +1526,7 @@ function App() {
     refreshListSafely();
   }
 
+
   async function reconnect() {
     const nextOnline = await recheckAndroidConnectivity();
     if (nextOnline) {
@@ -1607,6 +1616,14 @@ function App() {
     if (url.origin !== origin) return;
     void Browser.open({ url: url.href }).catch(() => showToast(copy.webOnly));
   }
+
+  const videoLoginRef = useRef<() => void>(() => {});
+  videoLoginRef.current = () => {
+    if (auth.status === "signed-out") openCloudLogin("profile", undefined, screen.kind === "video-editor"
+      ? screen.id ? `/video-cards/${screen.id}/edit` : "/video-cards/new" : "/video-cards");
+    else { showToast(language === "zh" ? "暂时无法读取视频卡，请稍后重试" : "Video cards are temporarily unavailable"); setScreen({ kind: "list" }); }
+  };
+  const requireVideoLogin = useCallback(() => videoLoginRef.current(), []);
 
   function applyShellPath(pathname: string, search = "") {
     const routed = parseAndroidShellPath(pathname, search);
@@ -1714,6 +1731,12 @@ function App() {
     }
     if (routed.kind === "experience") {
       setScreen({ kind: "experience" });
+      return true;
+    }
+    if (routed.kind === "video-cards" || routed.kind === "video-editor") {
+      if (auth.status === "signed-out") openCloudLogin("profile", undefined, pathname);
+      else if (!online || auth.status !== "signed-in") showToast(language === "zh" ? "联网后可查看视频卡" : "Connect to view video cards");
+      else setScreen(routed.kind === "video-cards" ? { kind: "video-cards" } : { kind: "video-editor", id: routed.id });
       return true;
     }
     if (routed.kind === "my-experience") {
@@ -2018,7 +2041,11 @@ function App() {
         detail?.archive.id !== archiveId || detail.archive.local_owner_user_id !== ownerId ||
         detail.archive.local_role === "cloud-offline-cache") return;
     try {
-      await deleteLocalArchive(archiveId);
+      if (detail.archive.sync.operation_kind === "create-archive") {
+        await cancelNeverUploadedCloudArchive(archiveId, { userId: ownerId });
+      } else {
+        await deleteLocalArchive(archiveId);
+      }
       showToast(copy.deleted);
       goList();
     } catch (error) {
@@ -2412,7 +2439,7 @@ function App() {
       <div className="action-row pending-project-actions">
         <button type="button" className="secondary-button compact-card-action" aria-busy={uploading}
           disabled={!online || !authenticatedOwnerContext || Boolean(syncingArchiveId)} onClick={() => void uploadPendingProject(item)}>
-          {language === "zh" ? (item.recordCount ? "上传项目及记录" : "上传项目") : (item.recordCount ? "Upload project and records" : "Upload project")}
+          {language === "zh" ? "上传" : "Upload"}
         </button>
         <button type="button" className="secondary-button compact-card-action"
           hidden={!canDiscardProject(item)}
@@ -2494,15 +2521,6 @@ function App() {
         : { group_name: groupTags.find((item) => item.id === value)?.name || null })}
       onToggleEnded={source === "cache" ? undefined : () => void mutate({ status: archive.status === "ended" ? "active" : "ended", ended_at: archive.status === "ended" ? null : new Date().toISOString() })}
       onTogglePublic={source === "cloud" ? () => void mutate({ is_public: !(archive as CloudArchiveSummary).is_public }) : undefined}
-      helpStatus={source === "cloud" ? (archive as CloudArchiveSummary).help_status : undefined}
-      onSetHelpStatus={source === "cloud" ? (nextStatus) => {
-        const now = new Date().toISOString();
-        void mutate(nextStatus === "open"
-          ? { help_status: "open", help_opened_at: now, help_resolved_at: null, help_updated_at: now }
-          : nextStatus === "resolved"
-            ? { help_status: "resolved", help_resolved_at: now, help_updated_at: now }
-            : { help_status: "none", help_opened_at: null, help_resolved_at: null, help_updated_at: now });
-      } : undefined}
       onMoveToTrash={source === "local" ? () => {
         setTrashMoveConfirm({
           message: language === "zh" ? "将这个本地项目移入回收站？" : "Move this local project to trash?",
@@ -2633,6 +2651,33 @@ function App() {
     return <main className="offline-shell loading">{copy.loading}</main>;
   }
 
+  const spaceIdentity = (<PersonalSpaceMobileIdentity
+              avatarUrl={hasAuthenticatedIdentity ? spaceProfile?.avatar_url : null}
+              username={
+                hasAuthenticatedIdentity
+                  ? spaceProfile?.username || auth.email || (language === "zh" ? "我的空间" : "My space")
+                  : language === "zh" ? "我的空间" : "My space"
+              }
+              membershipLabel={membershipLabel}
+              storageUsagePercent={hasAuthenticatedIdentity ? storageUsagePercent : null}
+              storageTotalLabel={hasAuthenticatedIdentity ? storageTotalLabel : null}
+              language={language}
+              profileHref="/profile"
+              notificationSlot={hasAuthenticatedIdentity ? (
+                <button type="button" className="space-create" onClick={() => openNewProjectEntry()}>＋{copy.project}</button>
+              ) : online ? (
+                <button type="button" className="secondary-button" onClick={() => openCloudLogin("profile")}>
+                  {copy.login}
+                </button>
+              ) : null}
+            />);
+  const spaceNavigation = hasAuthenticatedIdentity ? (
+    <PersonalSpaceSectionNav active={screen.kind === "my-experience" ? "experience" : screen.kind === "video-cards" ? "videos" : "projects"} language={language} projectCount={cloudSourceCount} experienceCount={experienceCardCount ?? 0}
+      onProjects={() => setScreen({ kind: "list" })}
+      onExperience={() => online ? applyShellPath("/experience-cards") : showToast(language === "zh" ? "联网后可查看经验卡" : "Connect to view cards")}
+      onVideos={() => applyShellPath("/video-cards")}
+      onSearch={() => applyShellPath("/discover/search")} />
+  ) : null;
   return (
     <InternalNavigationProvider
       onNavigate={(href) => {
@@ -2671,28 +2716,7 @@ function App() {
         <div data-android-shell-page="personal-space">
         <ArchiveWorkspaceTemplate<ShellSourceFilter>
           headerSlot={
-            <PersonalSpaceMobileIdentity
-              avatarUrl={hasAuthenticatedIdentity ? spaceProfile?.avatar_url : null}
-              username={
-                hasAuthenticatedIdentity
-                  ? spaceProfile?.username || auth.email || (language === "zh" ? "我的空间" : "My space")
-                  : language === "zh" ? "我的空间" : "My space"
-              }
-              membershipLabel={membershipLabel}
-              storageUsagePercent={hasAuthenticatedIdentity ? storageUsagePercent : null}
-              storageTotalLabel={hasAuthenticatedIdentity ? storageTotalLabel : null}
-              experienceLabel={hasAuthenticatedIdentity ? (language === "zh" ? "经验卡" : "Experience") : null}
-              experienceCardCount={hasAuthenticatedIdentity ? experienceCardCount : null}
-              experienceHref={hasAuthenticatedIdentity && online ? "/experience-cards" : null}
-              onExperienceClick={hasAuthenticatedIdentity && !online ? () => showToast(language === "zh" ? "需联网查看经验卡" : "Connect to view experience cards") : undefined}
-              language={language}
-              profileHref="/profile"
-              notificationSlot={!hasAuthenticatedIdentity && online ? (
-                <button type="button" className="secondary-button" onClick={() => openCloudLogin("profile")}>
-                  {copy.login}
-                </button>
-              ) : null}
-            />
+            spaceIdentity
           }
           online={online}
           showConnectivityNotice={false}
@@ -2717,20 +2741,20 @@ function App() {
           }}
           onCreateArchive={openNewProjectEntry}
           showCreateToolbar={false}
-          sourceTrailingSlot={(
-            <button type="button" onClick={() => openNewProjectEntry()}>
-              +{copy.project}
-            </button>
-          )}
+          showSourceSwitcher={!hasAuthenticatedIdentity}
           filtersSlot={(
             <>
+            {spaceNavigation}
             <div className="workspace-tools">
               <input type="search" placeholder={language === "zh" ? "搜索我的项目" : "Search my projects"} aria-label={language === "zh" ? "搜索我的项目" : "Search my projects"} value={projectQuery} onChange={event => setProjectQuery(event.target.value)} />
-              <select aria-label={language === "zh" ? "项目排序" : "Project order"} value={projectSort} onChange={event => setProjectSort(event.target.value)}>
-                <option value="updated">{language === "zh" ? "最新更新" : "Last updated"}</option><option value="created">{language === "zh" ? "创建时间" : "Creation date"}</option><option value="name">{language === "zh" ? "名称" : "Name"}</option>
-              </select>
             </div>
             <ArchiveTaxonomyPanel
+              sortSlot={<CategorySortControl value={projectSort} language={language} onChange={setProjectSort}
+                options={[
+                  { value: "updated", label: language === "zh" ? "最新更新" : "Last updated" },
+                  { value: "created", label: language === "zh" ? "创建时间" : "Creation date" },
+                  { value: "name", label: language === "zh" ? "名称" : "Name" }
+                ]} />}
               activeCategory={categoryFilter === "all" ? null : categoryFilter}
               activeSubcategoryId={subcategoryFilter}
               activeGroupId={groupFilter}
@@ -3080,7 +3104,7 @@ function App() {
         <ProjectForm
           language={language}
           copy={copy}
-          owner={owner}
+          owner={(detail.archive.sync.operation_kind === "create-archive" ? readOwnerContext : owner) as StoredLocalOwnerContext | null}
           destination={detail.archive.sync.operation_kind === "create-archive" ? "pending-cloud" : "local-only"}
           cloudTaxonomy={online ? cloudTaxonomy : cachedTaxonomy}
           cloudDepths={cloudDepths}
@@ -3105,7 +3129,10 @@ function App() {
           initialFiles={quickAddDraft?.files}
           initialCapturedAt={quickAddDraft?.capturedAt}
           initialNote={quickAddDraft?.note}
-          onCancel={() => { setQuickAddDraft(null); openDetail(detail.archive.id); }}
+          onCancel={() => {
+            setQuickAddDraft(null);
+            openDetail(detail.archive.id);
+          }}
           onSaved={async () => {
             setQuickAddDraft(null);
             await loadDetail(detail.archive.id);
@@ -3206,7 +3233,8 @@ function App() {
             setScreen({ kind: "activity" });
           }}
         />
-        <section className={`${filterStyles.row} ${filterStyles.experience} ${filterStyles.sticky}`} lang={language} aria-label={language === "en" ? "Category" : "分类"}>
+        <section className={`${filterStyles.categoryRail} ${filterStyles.sticky}`} lang={language} aria-label={language === "en" ? "Category" : "分类"}>
+          <div className={`${filterStyles.row} ${filterStyles.categoryScroll} ${filterStyles.experience}`}>
           <button
             type="button"
             onClick={() => setExperienceCategoryFilter("all")}
@@ -3226,10 +3254,10 @@ function App() {
               <CategoryLabel label={getArchiveCategoryLabel(option.value, language)} />
             </button>
           ))}
+          </div>
+          <div className={filterStyles.sortSlot}><CategorySortControl value={experienceSort} language={language} onChange={setExperienceSort}
+            options={[{ value: "time", label: language === "zh" ? "按时间" : "Newest" }, { value: "heat", label: language === "zh" ? "按热度" : "Most popular" }]} /></div>
         </section>
-        <div className="experience-sort"><select aria-label={language === "zh" ? "经验排序" : "Experience order"} value={experienceSort} onChange={event => setExperienceSort(event.target.value)}>
-          <option value="time">{language === "zh" ? "按时间" : "Newest"}</option><option value="heat">{language === "zh" ? "按热度" : "Most popular"}</option>
-        </select></div>
         {experienceSearchOpen ? (
           <MobileSearchField
             autoFocus
@@ -3306,6 +3334,10 @@ function App() {
       {screen.kind === "market-detail" ? <AndroidMarketDetailController id={screen.id}
         online={online} onBack={backFromMarketDetail} /> : null}
 
+      {screen.kind === "video-cards" || screen.kind === "my-experience" ? <div className="ls-sticky-workspace-controls">{spaceIdentity}{spaceNavigation}</div> : null}
+      {screen.kind === "video-cards" ? <MyVideoCardsContent onRequireLogin={requireVideoLogin} /> : null}
+      {screen.kind === "video-editor" ? <VideoCardEditorContent key={screen.id || "new"} cardId={screen.id}
+        onRequireLogin={requireVideoLogin} onSaved={() => setScreen({ kind: "video-cards" })} /> : null}
       {screen.kind === "my-experience" ? <MyExperienceCardsContent mineOnly onRequireLogin={() => openCloudLogin("profile", undefined, "/experience-cards")} /> : null}
       {screen.kind === "experience-new" ? (() => {
         const params = new URLSearchParams((screen.search || "").replace(/^\?/, ""));
@@ -3898,40 +3930,30 @@ function CloudProjectRuntime({ archiveId, online, readOwnerContext, authenticate
 
   const auth = useAndroidAuthState();
   const verifiedOwnerId = auth.status === "signed-in" && !auth.explicitSignedOut &&
+    auth.verification === "verified" &&
     auth.sessionUserId === authenticatedOwnerContext?.userId
     ? authenticatedOwnerContext.userId : null;
-  // This binding remembers only a controller that was opened with online Auth.
-  // Offline Owner proofs never create this binding or grant online permission.
-  const mountedCloudOwner = useRef<{ archiveId: string; userId: string } | null>(null);
-  const knownOwnerId = auth.status === "signed-in" ? auth.sessionUserId
-    : auth.status === "offline-owner-read" ? auth.offlineReadOwner?.userId : null;
   const confirmedRejection = auth.explicitSignedOut || auth.status === "signed-out" ||
     auth.verification === "invalid-session" || auth.verification === "no-session";
-  const binding = mountedCloudOwner.current;
-  if (confirmedRejection || (binding && (binding.archiveId !== archiveId ||
-      (knownOwnerId && knownOwnerId !== binding.userId) ||
-      (readOwnerContext?.userId && readOwnerContext.userId !== binding.userId)))) {
-    mountedCloudOwner.current = null;
-  }
-  const showVerifiedCloud = Boolean(verifiedOwnerId && auth.verification === "verified" &&
-    online && connectivity.status === "online");
-  if (showVerifiedCloud && verifiedOwnerId) mountedCloudOwner.current = { archiveId, userId: verifiedOwnerId };
+  const showVerifiedCloud = Boolean(verifiedOwnerId && online && connectivity.status === "online");
   const checking = auth.status === "checking" || connectivity.status === "checking";
-  const retainedOwnerId = mountedCloudOwner.current?.archiveId === archiveId
-    ? mountedCloudOwner.current.userId : null;
-  const cloudControllerOwnerId = showVerifiedCloud ? verifiedOwnerId : retainedOwnerId;
+  // A trusted offline-read proof may keep the existing detail tree mounted
+  // during revalidation, but the controller remains suspended until live Auth
+  // and connectivity are both verified. No remembered identity grants writes.
+  const offlineReadOwnerId = !confirmedRejection &&
+    auth.offlineReadOwner?.userId &&
+    auth.offlineReadOwner.userId === readOwnerContext?.userId &&
+    ((auth.status === "offline-owner-read" && auth.verification === "offline-owner-read") ||
+      (auth.status === "checking" &&
+        (auth.verification === "verifying" || auth.verification === "service-unavailable")))
+    ? auth.offlineReadOwner.userId : null;
+  const cloudControllerOwnerId = verifiedOwnerId || offlineReadOwnerId;
   const showLiveCloud = Boolean(cloudControllerOwnerId);
   const [cached, setCached] = useState<LocalArchiveDetail | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const lastAddRecordRequest = useRef(addRecordRequest);
   useEffect(() => {
-    if (showVerifiedCloud || !readOwnerContext) {
-      if (!readOwnerContext) {
-        setCached(null);
-        setStatus("missing");
-      }
-      return;
-    }
+    if (showVerifiedCloud || confirmedRejection || !readOwnerContext) return;
     let active = true;
     void getCloudOfflineCacheByCloudSource(archiveId, readOwnerContext)
       .then((archive) => archive
@@ -3943,17 +3965,19 @@ function CloudProjectRuntime({ archiveId, online, readOwnerContext, authenticate
         setStatus(result?.status === "ready" ? "ready" : "missing");
       }).catch(() => { if (active) setStatus("error"); });
     return () => { active = false; };
-  }, [archiveId, showVerifiedCloud, readOwnerContext]);
+  }, [archiveId, showVerifiedCloud, confirmedRejection, readOwnerContext]);
 
   useEffect(() => {
     if (showVerifiedCloud || (showLiveCloud && checking)) {
       lastAddRecordRequest.current = addRecordRequest;
       return;
     }
-    if (status !== "ready" || !cached || !addRecordRequest || addRecordRequest === lastAddRecordRequest.current) return;
+    if (!readOwnerContext?.userId || status !== "ready" || !cached ||
+        cached.archive.local_owner_user_id !== readOwnerContext.userId ||
+        !addRecordRequest || addRecordRequest === lastAddRecordRequest.current) return;
     lastAddRecordRequest.current = addRecordRequest;
     onAddRecord(cached.archive.id);
-  }, [addRecordRequest, cached, onAddRecord, showLiveCloud, showVerifiedCloud, checking, status]);
+  }, [addRecordRequest, cached, onAddRecord, readOwnerContext, showLiveCloud, showVerifiedCloud, checking, status]);
 
   const controller = showLiveCloud && cloudControllerOwnerId ? <CloudArchiveDetailController
     key={`${archiveId}:${cloudControllerOwnerId}`}
@@ -3964,7 +3988,7 @@ function CloudProjectRuntime({ archiveId, online, readOwnerContext, authenticate
     onRecordCreated={onQuickAddSaved} onRecordCancelled={onQuickAddSaved} /> : null;
 
   const renderOfflineDetail = () => {
-  if (!readOwnerContext?.userId) return <ArchiveProjectDetailStatus
+  if (confirmedRejection || !readOwnerContext?.userId) return <ArchiveProjectDetailStatus
     status="forbidden"
     title={language === "zh" ? "请登录后查看云端项目" : "Sign in to view this cloud project"}
     message={language === "zh" ? "当前未登录，不能读取此前账号的云端缓存或待同步内容。" : "You are signed out, so private cache and pending cloud data are unavailable."}
@@ -4270,7 +4294,18 @@ function ProjectForm({
   const [archiveSummary, setArchiveSummary] = useState(archive?.archive_summary || "");
   const [cycleEnabled, setCycleEnabled] = useState(Boolean(archive?.cycle_enabled));
   const [nextCycleName, setNextCycleName] = useState(archive?.next_cycle_name || "");
-  const [visibility, setVisibility] = useState<"public" | "private">("public");
+  const [visibility, setVisibility] = useState<"public" | "private">(
+    archive?.migration_visibility === "private" ? "private" : "public",
+  );
+  const [projectStatus, setProjectStatus] = useState<"active" | "ended">(
+    archive?.status === "ended" ? "ended" : "active",
+  );
+  const [endedAt, setEndedAt] = useState<string | null>(archive?.ended_at || null);
+  const pendingCloudCreate = Boolean(archive && destination === "pending-cloud" &&
+    archive.sync.operation_kind === "create-archive" && isPendingCloudSyncStatus(archive.sync.status) &&
+    !archive.source_cloud_archive_id);
+  const pendingCloudCreateEditable = Boolean(pendingCloudCreate && archive &&
+    canEditPendingCloudCreateArchive(archive));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -4298,7 +4333,10 @@ function ProjectForm({
       if (destination !== "local-only" && (!owner?.userId || currentReadOwner?.userId !== owner.userId)) {
         throw new Error(copy.cloudSignIn);
       }
-      if (archive && currentAuth.status === "offline-owner-read") throw new Error(copy.needNetwork);
+      if (pendingCloudCreate && !pendingCloudCreateEditable) {
+        throw new Error(language === "zh" ? "项目已开始上传或上传状态待核实，暂不能修改属性。" : "Project upload has started or its status is uncertain; details are read-only.");
+      }
+      if (archive && currentAuth.status === "offline-owner-read" && !pendingCloudCreateEditable) throw new Error(copy.needNetwork);
       if (!archive && destination === "live-cloud") {
         if (currentAuth.status !== "signed-in" || !isAndroidOnline()) throw new Error(copy.needNetwork);
         if (!owner?.userId || !onLiveSaved) throw new Error(copy.cloudSignIn);
@@ -4314,10 +4352,12 @@ function ProjectForm({
           {
             title,
             category,
-            subcategory: subcategory || null,
-            group_name: groupName || null,
-            intended_cloud_sub_tag_id: destination === "pending-cloud" ? subTagId || null : undefined,
-            intended_cloud_group_tag_id: destination === "pending-cloud" ? groupTagId || null : undefined,
+            ...(pendingCloudCreate ? {} : {
+              subcategory: subcategory || null,
+              group_name: groupName || null,
+              intended_cloud_sub_tag_id: destination === "pending-cloud" ? subTagId || null : undefined,
+              intended_cloud_group_tag_id: destination === "pending-cloud" ? groupTagId || null : undefined,
+            }),
             system_name: systemName,
             species_name: category === "plant" ? systemName : null,
             plant_id: selectedGuide?.plantId || (systemName === (archive.system_name || archive.species_name) ? archive.plant_id : null),
@@ -4326,8 +4366,14 @@ function ProjectForm({
             planting_region: normalizedRegion,
             note,
             archive_summary: archiveSummary,
-            cycle_enabled: cycleEnabled,
-            next_cycle_name: nextCycleName,
+            ...(pendingCloudCreate ? {
+              migration_visibility: visibility,
+              status: projectStatus,
+              ended_at: projectStatus === "ended" ? endedAt || new Date().toISOString() : null,
+            } : {
+              cycle_enabled: cycleEnabled,
+              next_cycle_name: nextCycleName,
+            }),
           },
           owner ? { userId: owner.userId, email: owner.email } : null,
         );
@@ -4379,7 +4425,15 @@ function ProjectForm({
         <form className="form project-form-compact" onSubmit={submit} noValidate>
           <div className="field">
             <label>{copy.category} *</label>
-            <select value={category} onChange={(event) => { setCategory(event.target.value as ArchiveCategory); setGuideEdited(false); setSelectedGuide(undefined); setGuideInputActive(false); setSubcategory(""); setGroupName(""); setSubTagId(""); setGroupTagId(""); }}>
+            <select value={category} onChange={(event) => {
+              setCategory(event.target.value as ArchiveCategory);
+              setGuideEdited(false);
+              setSelectedGuide(undefined);
+              setGuideInputActive(false);
+              if (!pendingCloudCreate) {
+                setSubcategory(""); setGroupName(""); setSubTagId(""); setGroupTagId("");
+              }
+            }}>
               <option value="plant">{copy.plant}</option>
               <option value="system">{copy.system}</option>
               <option value="insect_fish">{copy.insect_fish}</option>
@@ -4396,13 +4450,16 @@ function ProjectForm({
           }} maxLength={160} placeholder={copy.guideHint} />
             {guideInputActive && systemName.trim() && !selectedGuide ? <div className="guide-suggestions">{directory.filter((candidate) => candidate.category === category && candidate.label.toLowerCase().includes(systemName.trim().toLowerCase())).slice(0, 10).map((candidate) => <button type="button" key={`${candidate.category}:${candidate.label}`} onPointerDown={(event) => event.preventDefault()} onClick={() => { setGuideEdited(true); setSystemName(candidate.label); setSelectedGuide(candidate); setGuideInputActive(false); }}>{candidate.label}</button>)}</div> : null}
           </div>
-          {archive && depths[category] >= 2 ? <div className="field"><label>{language === "zh" ? "一级分组" : "Level 1 group"}</label>
+          {pendingCloudCreate ? <div className="field" aria-readonly="true">
+            <label>{language === "zh" ? "项目分组（只读）" : "Project groups (read-only)"}</label>
+            <div className="project-meta">{[archive?.subcategory, archive?.group_name].filter(Boolean).join(" / ") || (language === "zh" ? "未分组" : "Ungrouped")}</div>
+          </div> : archive && depths[category] >= 2 ? <div className="field"><label>{language === "zh" ? "一级分组" : "Level 1 group"}</label>
             <select value={subTagId} onChange={(event) => { const next = taxonomy.find((entry) => entry.id === event.target.value && entry.kind === "subcategory"); setSubTagId(next?.id || ""); setSubcategory(next?.label || ""); setGroupName(""); setGroupTagId(""); }}>
               <option value="">{language === "zh" ? "未分组" : "None"}</option>
               {taxonomy.filter((entry) => entry.kind === "subcategory" && entry.category === category).map((entry) =>
                 <option key={entry.id} value={entry.id}>{entry.label}</option>)}
             </select></div> : null}
-          {archive && subTagId && depths[category] >= 3 ? <div className="field"><label>{language === "zh" ? "二级分组" : "Level 2 group"}</label>
+          {!pendingCloudCreate && archive && subTagId && depths[category] >= 3 ? <div className="field"><label>{language === "zh" ? "二级分组" : "Level 2 group"}</label>
             <select value={groupTagId} onChange={(event) => { const next = taxonomy.find((entry) => entry.id === event.target.value && entry.kind === "group" && entry.parentId === subTagId); setGroupTagId(next?.id || ""); setGroupName(next?.label || ""); }}>
               <option value="">{language === "zh" ? "未分组" : "None"}</option>
               {taxonomy.filter((entry) => entry.kind === "group" && entry.category === category &&
@@ -4411,15 +4468,36 @@ function ProjectForm({
             </select></div> : null}
           {category === "plant" ? <PlantingRegionField value={plantingRegion} onChange={setPlantingRegion} language={language} required={!archive} /> : null}
           <div className="field"><label>{copy.source}</label><input value={source} onChange={(event) => setSource(event.target.value)} maxLength={240} /></div>
-          {!archive && destination !== "local-only" ? <div className="field"><label>{copy.visibility}</label><SegmentedChoice label={copy.visibility} value={visibility} options={[{ value: "private", label: language === "zh" ? "仅自己可见" : "Only me" }, { value: "public", label: language === "zh" ? "公开" : "Public" }]} onChange={(value) => setVisibility(value as "public" | "private")} /></div> : null}
+          {pendingCloudCreate ? <>
+            <div className="field"><label>{copy.status}</label>
+              {pendingCloudCreateEditable ? <SegmentedChoice label={copy.status} value={projectStatus}
+                options={[{ value: "active", label: language === "zh" ? "进行中" : "Active" }, { value: "ended", label: language === "zh" ? "已结束" : "Ended" }]}
+                onChange={(value) => {
+                  const next = value as "active" | "ended";
+                  setProjectStatus(next);
+                  setEndedAt(next === "ended" ? endedAt || new Date().toISOString() : null);
+                }} /> : <div className="project-meta">{projectStatus === "ended" ? (language === "zh" ? "已结束" : "Ended") : (language === "zh" ? "进行中" : "Active")}</div>}
+            </div>
+            <div className="field"><label>{copy.visibility}</label>
+              {pendingCloudCreateEditable ? <SegmentedChoice label={copy.visibility} value={visibility}
+                options={[{ value: "private", label: language === "zh" ? "仅自己可见" : "Only me" }, { value: "public", label: language === "zh" ? "公开" : "Public" }]}
+                onChange={(value) => setVisibility(value as "public" | "private")} />
+                : <div className="project-meta">{visibility === "private" ? (language === "zh" ? "仅自己可见" : "Only me") : (language === "zh" ? "公开" : "Public")}</div>}
+            </div>
+          </> : !archive && destination !== "local-only" ? <div className="field"><label>{copy.visibility}</label><SegmentedChoice label={copy.visibility} value={visibility} options={[{ value: "private", label: language === "zh" ? "仅自己可见" : "Only me" }, { value: "public", label: language === "zh" ? "公开" : "Public" }]} onChange={(value) => setVisibility(value as "public" | "private")} /></div> : null}
           <div className="field"><label>{copy.note}</label><textarea className="project-form-textarea" value={note} onChange={(event) => setNote(event.target.value)} maxLength={4000} /></div>
           <div className="field"><label>{language === "zh" ? "项目概要" : "Project summary"}</label><textarea className="project-form-textarea" value={archiveSummary} onChange={(event) => setArchiveSummary(event.target.value)} maxLength={2000} /></div>
-          {archive ? <><label className="field"><span>{language === "zh" ? "启用项目分期" : "Enable project cycles"}</span><input type="checkbox" checked={cycleEnabled} onChange={(event) => setCycleEnabled(event.target.checked)} /></label>
+          {pendingCloudCreate ? <div className="field" aria-readonly="true">
+            <label>{language === "zh" ? "项目分期（只读）" : "Project cycles (read-only)"}</label>
+            <div className="project-meta">{archive?.cycle_enabled
+              ? `${language === "zh" ? "已启用" : "Enabled"}${archive.next_cycle_name ? ` · ${archive.next_cycle_name}` : ""}`
+              : (language === "zh" ? "未启用" : "Not enabled")}</div>
+          </div> : archive ? <><label className="field"><span>{language === "zh" ? "启用项目分期" : "Enable project cycles"}</span><input type="checkbox" checked={cycleEnabled} onChange={(event) => setCycleEnabled(event.target.checked)} /></label>
           {cycleEnabled ? <div className="field"><label>{language === "zh" ? "下一期名称" : "Next cycle name"}</label><input value={nextCycleName} onChange={(event) => setNextCycleName(event.target.value)} maxLength={80} /></div> : null}</> : null}
           {error ? <section className="notice warning"><p>{error}</p></section> : null}
           <div className="submit-row">
             <button className="secondary-button" type="button" onClick={onCancel}>{copy.cancel}</button>
-            <button className="primary-button" type="submit" disabled={busy}>{busy ? copy.saving : copy.save}</button>
+            <button className="primary-button" type="submit" disabled={busy || (pendingCloudCreate && !pendingCloudCreateEditable)}>{busy ? copy.saving : copy.save}</button>
           </div>
         </form>
       </section>

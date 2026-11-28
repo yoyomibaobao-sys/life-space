@@ -274,7 +274,7 @@ test("local taxonomy and detail offer both levels; native header owns no duplica
   assert.match(shell, /deleteLocalTaxonomyItem/);
   assert.match(shell, /subcategories=\{visibleSubcategories\}/);
   assert.match(detail, /subTags=\{subTags\}/);
-  assert.match(detail, /maxDepth=\{maxDepth\}/);
+  assert.match(detail, /maxDepth=\{pendingCreate \? 1 : maxDepth\}/);
   assert.match(read("mobile-offline-src/offline.css"), /--app-safe-area-top: 0px/);
   assert.match(read("capacitor.config.ts"), /overlaysWebView: false/);
   for (const source of ["components/archive-ui/CloudArchiveDetailController.tsx",

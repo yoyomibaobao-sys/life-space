@@ -5,6 +5,8 @@ export type AndroidShellRouteKind =
   | "activity"
   | "discover-search"
   | "experience"
+  | "video-cards"
+  | "video-editor"
   | "my-experience"
   | "experience-new"
   | "experience-detail"
@@ -70,6 +72,7 @@ export function getAndroidRouteCapability(pathname: string): AndroidRouteCapabil
   if (path === "/plant" || path === "/" || path === "/about" || path === "/membership/benefits" || path === "/profile/data-security" || path === "/legal" ||
       /^\/legal\/(?:privacy|terms|refunds|contact)$/.test(path)) return "local";
   if (path === "/discover" || path === "/discover/search" || path === "/experience" ||
+      path === "/video-cards" || path === "/video-cards/new" || /^\/video-cards\/[^/]+\/edit$/.test(path) ||
       path === "/experience-cards" || /^\/experience-cards\/[^/]+$/.test(path) || path === "/follow" || path === "/market" ||
       path === "/market/mine" || path === "/market/new" || /^\/market\/[^/]+$/.test(path) || /^\/archive\//.test(path)) return "online-controller";
   if (WEB_ROUTES.some((pattern) => pattern.test(path))) return "online-web";
@@ -215,6 +218,10 @@ export function parseAndroidShellPath(
   if (path === "/discover") return { kind: "activity" };
   if (path === "/discover/search") return { kind: "discover-search" };
   if (path === "/experience") return { kind: "experience" };
+  if (path === "/video-cards") return { kind: "video-cards" };
+  if (path === "/video-cards/new") return { kind: "video-editor" };
+  const videoEdit = path.match(/^\/video-cards\/([^/]+)\/edit$/);
+  if (videoEdit) return { kind: "video-editor", id: decodeURIComponent(videoEdit[1]) };
   if (path === "/experience-cards") return { kind: "my-experience" };
   if (path === "/experience-cards/new") return { kind: "experience-new" };
   const experienceDetail = path.match(/^\/experience-cards\/([^/]+)$/);

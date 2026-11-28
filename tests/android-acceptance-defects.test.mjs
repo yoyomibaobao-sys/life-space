@@ -6,6 +6,7 @@ const shell = readFileSync(new URL("../mobile-offline-src/main.tsx", import.meta
 const lightbox = readFileSync(new URL("../components/archive-detail/ArchiveLightbox.tsx", import.meta.url), "utf8");
 const safCore = readFileSync(new URL("../lib/local-saf-core.ts", import.meta.url), "utf8");
 const offlineDb = readFileSync(new URL("../lib/local-offline-db.ts", import.meta.url), "utf8");
+const pendingSync = readFileSync(new URL("../lib/pending-cloud-sync.ts", import.meta.url), "utf8");
 
 test("offline cold start cannot apply an older list read over the verified account", () => {
   const loadList = shell.slice(shell.indexOf("const loadList = useCallback"), shell.indexOf("const loadCloudList"));
@@ -40,7 +41,12 @@ test("a durable local create survives a later SAF revision conflict without a se
 test("image save return does not rebuild live cloud detail during connectivity checking", () => {
   const runtime = shell.slice(shell.indexOf("function CloudProjectRuntime("), shell.indexOf("function CloudLogin("));
   assert.match(runtime, /useAndroidConnectivityStatus\(\)/);
-  assert.match(runtime, /const mountedCloudOwner = useRef/);
+  assert.match(runtime, /const verifiedOwnerId = auth\.status === "signed-in"[\s\S]*auth\.verification === "verified"/);
+  assert.match(runtime, /auth\.offlineReadOwner\?\.userId &&\s*auth\.offlineReadOwner\.userId === readOwnerContext\?\.userId/);
+  assert.match(runtime, /auth\.status === "offline-owner-read"/);
+  assert.match(runtime, /auth\.verification === "service-unavailable"/);
+  assert.match(runtime, /const cloudControllerOwnerId = verifiedOwnerId \|\| offlineReadOwnerId/);
+  assert.doesNotMatch(runtime, /mountedCloudOwner|bindingInvalid/);
   assert.match(runtime, /const confirmedRejection = auth\.explicitSignedOut/);
   assert.match(runtime, /auth\.verification === "invalid-session"/);
   assert.match(runtime, /const checking = auth\.status === "checking" \|\| connectivity\.status === "checking"/);
@@ -91,7 +97,9 @@ test("closing an offline image does not replay a historical add-record request",
   const handoff = runtime.slice(runtime.indexOf("const lastAddRecordRequest"), runtime.indexOf("if (!authenticatedOwnerContext?.userId)"));
   assert.match(handoff, /useRef\(addRecordRequest\)/);
   assert.match(handoff, /if \(showVerifiedCloud \|\| \(showLiveCloud && checking\)\) \{\s*lastAddRecordRequest\.current = addRecordRequest;\s*return;\s*\}/);
-  assert.match(handoff, /status !== "ready" \|\| !cached \|\| !addRecordRequest \|\| addRecordRequest === lastAddRecordRequest\.current/);
+  assert.match(handoff, /status !== "ready" \|\| !cached \|\|/);
+  assert.match(handoff, /cached\.archive\.local_owner_user_id !== readOwnerContext\.userId/);
+  assert.match(handoff, /!addRecordRequest \|\| addRecordRequest === lastAddRecordRequest\.current/);
   assert.match(handoff, /onAddRecord\(cached\.archive\.id\)/);
   assert.match(shell, /setDetailAddRecordRequest\(\(current\) => \(\{ archiveId: screen\.archiveId, nonce: \(current\?\.nonce \|\| 0\) \+ 1 \}\)\)/);
   const controller = readFileSync(new URL("../components/archive-ui/CloudArchiveDetailController.tsx", import.meta.url), "utf8");
@@ -199,4 +207,31 @@ test("a saved cloud record refreshes the project list without letting an older s
   assert.match(detail, /if \(!authenticatedOwnerContext\) return;[\s\S]*await loadCloudList\(authenticatedOwnerContext\.userId\)/);
   const controller = readFileSync(new URL("../components/archive-ui/CloudArchiveDetailController.tsx", import.meta.url), "utf8");
   assert.match(controller, /onRecordCreated=\{async \(\) => \{ if \(!hasLiveAccess\(\)\) return; setAddOpen\(false\); onRecordCreated\?\.\(\); await Promise\.allSettled\(\[reload\(\), onCacheChanged\(\)\]\); \}\}/);
+});
+
+test("pending cloud project properties are editable only before upload and retain the original queue", () => {
+  const form = shell.slice(shell.indexOf("function ProjectForm("), shell.indexOf("function RecordForm("));
+  assert.match(form, /canEditPendingCloudCreateArchive\(archive\)/);
+  assert.match(form, /pendingCloudCreateEditable/);
+  assert.match(form, /migration_visibility: visibility/);
+  assert.match(form, /status: projectStatus/);
+  assert.match(form, /ended_at: projectStatus === "ended"/);
+  assert.match(form, /项目分组（只读）/);
+  assert.match(form, /项目分期（只读）/);
+  assert.match(form, /pendingCloudCreateEditable \? <SegmentedChoice/);
+  assert.match(form, /disabled=\{busy \|\| \(pendingCloudCreate && !pendingCloudCreateEditable\)\}/);
+  const pendingCard = shell.slice(shell.indexOf("function renderPendingProjectCard"), shell.indexOf("function renderProjectActions"));
+  assert.match(pendingCard, /onClick=\{\(\) => \{ if \(local\) openDetail\(local\.id\); \}\}/);
+  assert.match(shell, /readOwnerContext\?\.userId === detail\.archive\.local_owner_user_id[\s\S]*?<DeviceOwnedProjectDetail/);
+  const detailView = readFileSync(new URL("../components/archive-ui/DeviceOwnedProjectDetail.tsx", import.meta.url), "utf8");
+  assert.match(detailView, /canEditPendingCloudCreateArchive\(archive\) && !archive\.local_cloud_transfer/);
+  assert.match(detailView, /ownerContext\.userId === archive\.local_owner_user_id/);
+  assert.match(detailView, /maxDepth=\{pendingCreate \? 1 : maxDepth\}/);
+  assert.match(detailView, /showVisibility=\{pendingCreate\}/);
+  assert.match(detailView, /canEditArchive && !pendingCreate/);
+  assert.match(shell, /cancelNeverUploadedCloudArchive\(archiveId, \{ userId: ownerId \}\)/);
+  const create = pendingSync.slice(pendingSync.indexOf("async function syncCreateArchive"), pendingSync.indexOf("const activeArchiveSyncs"));
+  assert.match(create, /const archive = claimed/);
+  assert.match(create, /status: archive\.status === "ended" \? "ended" : "active"/);
+  assert.match(create, /ended_at: archive\.status === "ended" \? archive\.ended_at \|\| null : null/);
 });

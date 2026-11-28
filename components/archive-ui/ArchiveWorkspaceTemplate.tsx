@@ -29,6 +29,7 @@ type Props<T extends string> = {
   noticeSlot?: ReactNode;
   sourceTrailingSlot?: ReactNode;
   packVisibleSources?: boolean;
+  showSourceSwitcher?: boolean;
   children: ReactNode;
   online?: boolean;
   showConnectivityNotice?: boolean;
@@ -49,6 +50,7 @@ export default function ArchiveWorkspaceTemplate<T extends string>({
   noticeSlot,
   sourceTrailingSlot,
   packVisibleSources = false,
+  showSourceSwitcher = true,
   children,
   online: controlledOnline,
   showConnectivityNotice = true,
@@ -74,13 +76,15 @@ export default function ArchiveWorkspaceTemplate<T extends string>({
 
       <div className="ls-sticky-workspace-controls" data-ls-sticky-workspace-controls="true" data-includes-header={Boolean(headerSlot)}>
       {headerSlot ? <div className="ls-sticky-workspace-header">{headerSlot}</div> : null}
-      <ArchiveSourceSwitcher
-        options={sourceOptions}
-        activeValue={activeSource}
-        onSelect={onSelectSource}
-        trailingSlot={sourceTrailingSlot}
-        packVisibleSources={packVisibleSources}
-      />
+      {showSourceSwitcher ? (
+        <ArchiveSourceSwitcher
+          options={sourceOptions}
+          activeValue={activeSource}
+          onSelect={onSelectSource}
+          trailingSlot={sourceTrailingSlot}
+          packVisibleSources={packVisibleSources}
+        />
+      ) : null}
 
       {showCreateToolbar ? (
         <ArchiveToolbar

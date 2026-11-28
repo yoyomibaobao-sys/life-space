@@ -552,7 +552,7 @@ export default function ArchiveRecordCard({
               />
             ) : null}
 
-            {!isLocalMode && isPlantArchive && sameTagLinks.length > 0 ? (
+            {!isLocalMode && sameTagLinks.length > 0 ? (
               <DesktopSameTagLinks sameTagLinks={sameTagLinks} />
             ) : null}
           </>

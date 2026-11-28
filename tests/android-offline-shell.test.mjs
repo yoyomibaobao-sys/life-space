@@ -73,10 +73,10 @@ test("Android packages a same-origin standalone local project surface", () => {
   assert.doesNotMatch(parityStyles, /\.source-row > button:nth-child\(1\)/);
   assert.doesNotMatch(parityStyles, /\.source-row > button:nth-child\(2\)/);
   assert.match(source, /label: copy\.all/);
-  assert.match(source, /label: copy\.cloud/);
+  assert.match(source, /label: language === "zh" \? "我的项目" : "My projects"/);
   assert.match(source, /<ArchiveWorkspaceTemplate/);
   assert.ok(source.includes('w5WorkspaceSources(offlineOwnerRead ? "offline-owner-read" : auth.status)'));
-  assert.match(source, /auth === "signed-in" \|\| auth === "offline-owner-read"\s*\? \["cloud", "pending"\] : \["cloud"\]/);
+  assert.match(source, /return auth === "checking" \? \[\] : \["cloud"\]/);
   assert.match(source, /activeSource=\{sourceFilter\}/);
   assert.match(source, /<ArchiveTaxonomyPanel/);
   assert.match(sharedTaxonomy, /archiveCategoryOptions\.map/);

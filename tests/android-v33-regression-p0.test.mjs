@@ -53,14 +53,16 @@ test("P1 preserves the October 18 camera-first, album-left, next-right photo-ski
   assert.doesNotMatch(shell, /data-android-record-media-optional/);
 });
 
-test("P1 temporary-space project opens pending-only read view, never editable cloud history", () => {
+test("Pending projects open their original detail and cloud history retains a scoped pending-record review", () => {
   const shell = read("mobile-offline-src/main.tsx");
   const web = read("app/archive/page.tsx");
-  assert.match(shell, /data-android-pending-only-detail="true"/);
-  assert.match(shell, /setFocusedPendingKey\(item\.key\)/);
+  const detail = read("components/archive-ui/DeviceOwnedProjectDetail.tsx");
+  assert.match(shell, /function renderPendingProjectCard[\s\S]*?if \(local\) openDetail\(local\.id\)/);
+  assert.match(shell, /cloudPendingDetail\?\.archive\.source_cloud_archive_id === screen\.archiveId &&\s*cloudPendingDetail\.archive\.local_owner_user_id === readOwnerContext\?\.userId/);
+  assert.match(shell, /data-w5-cloud-detail-pending-records="true"/);
+  assert.match(detail, /mode=\{editable && !pending \? "owner" : "viewer"\}/);
   assert.match(web, /data-w5-pending-only-detail="true"/);
   assert.match(web, /setW5FocusedPendingKey\(item\.key\)/);
-  assert.match(shell, /focusedPendingKey === item\.key/);
   assert.match(web, /w5FocusedPendingKey === item\.key/);
   assert.match(read("components/mobile/AndroidPendingRecordReview.tsx"), /\(detail\?\.records \|\| \[\]\)\.filter\(pendingRecord\)/);
 });

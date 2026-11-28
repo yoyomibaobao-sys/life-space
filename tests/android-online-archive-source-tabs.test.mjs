@@ -8,9 +8,10 @@ const androidShell = fs.readFileSync(new URL("../mobile-offline-src/main.tsx", i
 const cloudCreatePage = fs.readFileSync(new URL("../app/archive/new/page.tsx", import.meta.url), "utf8");
 const legacyLocalCreatePage = fs.readFileSync(new URL("../app/local/archive/new/page.tsx", import.meta.url), "utf8");
 
-test("installed Android runtime hides all/local source tabs but preserves cloud and pending", () => {
+test("installed Android uses a unified project list while preserving the pending queue", () => {
   assert.match(androidShell, /function w5WorkspaceSources\(/);
-  assert.match(androidShell, /auth === "checking" \? \[\] : auth === "signed-in" \|\| auth === "offline-owner-read"\s*\? \["cloud", "pending"\] : \["cloud"\]/);
+  assert.match(androidShell, /return auth === "checking" \? \[\] : \["cloud"\]/);
+  assert.match(androidShell, /function cloudListWithDrafts[\s\S]*?pending\.creating && project[\s\S]*?renderPendingProjectCard\(pending\)/);
   assert.ok(androidShell.includes('sourceOptions={w5WorkspaceSources(offlineOwnerRead ? "offline-owner-read" : auth.status).map'));
   assert.match(androidShell, /const localSpaceEnabled = false;/);
   assert.doesNotMatch(androidShell, /onLocalSpaceVisibilityChange=\{updateLocalSpaceVisibility\}/);

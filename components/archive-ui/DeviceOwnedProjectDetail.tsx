@@ -29,6 +29,7 @@ import {
 } from "@/lib/local-archive-detail-adapters";
 import {
   createLocalArchiveCycle,
+  canEditPendingCloudCreateArchive,
   deleteLocalArchiveCycle,
   endLocalArchiveCycle,
   isPendingCloudSyncStatus,
@@ -99,7 +100,10 @@ export default function DeviceOwnedProjectDetail({
   const pendingCreate = archive.sync?.operation_kind === "create-archive" && !archive.source_cloud_archive_id;
   const projectBadge = pendingCreate ? (language === "zh" ? "待上传" : "Pending upload")
     : isCloudCache ? workspaceCopy.cloud_cache_copy : archiveCopy.local_project;
-  const canEditArchive = canEditLocalArchiveFields(archive, ownerContext) && (!pendingCreate || (archive.sync.status === "pending-cloud-sync" && !archive.sync.attempt_count && ownerContext?.userId === archive.local_owner_user_id));
+  const canEditArchive = canEditLocalArchiveFields(archive, ownerContext) && (!pendingCreate || (
+    canEditPendingCloudCreateArchive(archive) && !archive.local_cloud_transfer &&
+    Boolean(ownerContext?.userId && ownerContext.userId === archive.local_owner_user_id)
+  ));
   const canAddRecord = canAddLocalArchiveRecord(archive);
   const cycleEnabled = !pendingCreate && Boolean(archive.cycle_enabled);
   const [activeDetailTab, setActiveDetailTab] = useState<ArchiveProjectDetailTabId>("records");

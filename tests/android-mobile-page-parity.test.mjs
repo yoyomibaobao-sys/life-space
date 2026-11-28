@@ -95,8 +95,9 @@ test("profile page remains available offline in the Android shell", () => {
   assert.match(androidProfile, /备份与导出|Backup & export/);
   assert.match(identity, /profileHref/);
   assert.match(identity, /onExperienceClick/);
-  assert.match(shell, /experienceHref=\{hasAuthenticatedIdentity && online \? "\/experience-cards" : null\}/);
-  assert.match(shell, /需联网查看经验卡/);
+  assert.match(shell, /spaceNavigation[\s\S]*?online \? applyShellPath\("\/experience-cards"\) : showToast/);
+  assert.match(shell, /联网后可查看经验卡/);
+  assert.match(shell, /applyShellPath\("\/video-cards"\)/);
   assert.match(shell, /data-android-shell-page="profile"/);
 });
 
@@ -112,9 +113,8 @@ test("help state stays visible on project cards and editable in record propertie
   assert.match(archiveCard, /item\.help_status === "resolved"[\s\S]*help_resolved/);
   assert.match(recordCard, /aria-label=\{copy\.help_status\}[\s\S]*value=\{item\.status_tag \|\| ""\}/);
   assert.match(recordCard, /mobileRecordHelpActionRowStyle[\s\S]*onSetHelpStatus\("resolved"\)[\s\S]*copy\.resolved[\s\S]*onSetHelpStatus\(null\)[\s\S]*copy\.cancel_help/);
-  assert.match(archiveActions, /helpStatus === "open"[\s\S]*t\.record\.mark_resolved[\s\S]*t\.record\.cancel_help/);
-  assert.match(archiveActions, /helpStatus === "resolved"[\s\S]*重新求助/);
-  assert.match(shell, /helpStatus=\{source === "cloud"[\s\S]*onSetHelpStatus=\{source === "cloud"/);
+  assert.doesNotMatch(archiveActions, /onSetHelpStatus|mark_resolved|cancel_help/);
+  assert.doesNotMatch(shell, /helpStatusConfirm|updateHelpStatus\s*=/);
   assert.match(cloudDetail, /statusBadge=\{archive\.help_status === "open"[\s\S]*recordCopy\.help_in_progress[\s\S]*recordCopy\.resolved/);
 });
 

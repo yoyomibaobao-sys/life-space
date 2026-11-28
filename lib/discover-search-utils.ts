@@ -8,6 +8,11 @@ export function sanitizeOrSearchText(value: string) {
   return value.replace(/[(),]/g, " ").trim();
 }
 
+export function getOtherSameTagMatchCount(totalCount: number, currentRecordIsIncluded: boolean) {
+  const count = Number.isFinite(totalCount) ? Math.max(0, Math.trunc(totalCount)) : 0;
+  return Math.max(0, count - (currentRecordIsIncluded ? 1 : 0));
+}
+
 export function parseSearchCategory(value: string | null): SearchCategory {
   return value === "plant" ||
     value === "system" ||

@@ -304,3 +304,10 @@ button:disabled { opacity: 0.55; }
 @media (prefers-reduced-motion: reduce) {
   .pending-upload-summary button[aria-busy="true"], .pending-project-actions button[aria-busy="true"] { animation: none; }
 }
+
+.space-sections { display:flex; gap:4px; align-items:center; }
+.space-sections button, .space-create { border:0; background:transparent; color:#365838; font:inherit; font-weight:600; white-space:nowrap; padding:6px 4px; }
+.space-sections button[aria-current] { box-shadow:inset 0 -2px #567e51; }
+.space-sections button:last-child { margin-left:auto; }
+.space-create { background:#4f784c; color:white; border-radius:18px; padding-inline:12px; }
+.workspace-tools input[type=search] { border:1px solid #d8dfd4; border-radius:16px; padding:5px 10px; font:inherit; width:100%; }

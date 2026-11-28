@@ -47,7 +47,8 @@ test("My Space identity, source and category rows share one sticky header", () =
   const globals = read("app/globals.css");
   assert.match(template, /headerSlot\?: ReactNode/);
   assert.match(template, /headerSlot \? <div className="ls-sticky-workspace-header">\{headerSlot\}<\/div> : null/);
-  assert.match(shell, /headerSlot=\{\s*<PersonalSpaceMobileIdentity/);
+  assert.match(shell, /const spaceIdentity = \(<PersonalSpaceMobileIdentity/);
+  assert.match(shell, /headerSlot=\{\s*spaceIdentity\s*\}/);
   assert.match(globals, /\.ls-sticky-workspace-controls\s*\{[\s\S]*?position: sticky/);
   assert.match(read("components/archive-ui/PersonalSpaceMobileIdentity.tsx"), /marginBottom: 2/);
 });

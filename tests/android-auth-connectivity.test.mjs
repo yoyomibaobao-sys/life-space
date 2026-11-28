@@ -819,7 +819,7 @@ test("authenticated owner hard-gates sync, pending creation and private cache ro
   assert.match(shell, /syncAndroidAllPendingCloudArchives\(\{ ownerContext: authenticatedOwnerContext/);
   assert.match(shell, /projectCreationDestinations\(online, auth\.status === "signed-in", localSpaceEnabled, offlineOwnerRead\)/);
   assert.match(shell, /getCloudOfflineCacheByCloudSource\(archiveId, readOwnerContext\)/);
-  assert.match(shell, /if \(!readOwnerContext\?\.userId\) return <ArchiveProjectDetailStatus/);
+  assert.match(shell, /if \(confirmedRejection \|\| !readOwnerContext\?\.userId\) return <ArchiveProjectDetailStatus/);
   assert.match(shell, /cached\.archive\.local_owner_user_id === readOwnerContext\.userId/);
   assert.match(shell, /resolveAuthenticatedOwnerContext\(auth, ownerContext\)/);
 });

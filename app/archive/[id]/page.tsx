@@ -6,6 +6,7 @@ import type { PlantingRegion } from "@/lib/planting-region";
 import ArchiveOwnerSettingsFields from "@/components/archive-detail/ArchiveOwnerSettingsFields";
 import { saveRecentArchiveBrowse } from "@/lib/recent-browse";
 import { displayedArchiveRecordCount } from "@/lib/archive-record-count";
+import { getOtherSameTagMatchCount } from "@/lib/discover-search-utils";
 import { use, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -2329,11 +2330,11 @@ saveRecentArchiveBrowse({
         : mode === "owner" ? archiveCopy.no_records_owner : archiveCopy.no_public_records}
       renderRecord={(item, index) => {
         const sameTagLinks = (item.display_tags || [])
-          .map((tag) => ({
-            tag,
-            count: getSameTagCount(tag),
-            href: getSameTagSearchHref(tag),
-          }))
+          .map((tag) => {
+            const currentRecordIsIncluded = activeArchive.is_public && item.visibility === "public";
+            const count = getOtherSameTagMatchCount(getSameTagCount(tag), currentRecordIsIncluded);
+            return { tag, count, href: count > 0 ? getSameTagSearchHref(tag) : "" };
+          })
           .filter((entry) => Boolean(entry.href));
 
         return (

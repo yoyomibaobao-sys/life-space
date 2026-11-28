@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+
+const migration = readFileSync(new URL("../supabase/migrations/20261128100000_add_followed_content_categories.sql", import.meta.url), "utf8");
+const helper = readFileSync(new URL("../lib/followed-content-categories.ts", import.meta.url), "utf8");
+const controls = readFileSync(new URL("../components/follow/FollowedCategoryControls.tsx", import.meta.url), "utf8");
+const followPage = readFileSync(new URL("../app/follow/page.tsx", import.meta.url), "utf8");
+
+test("followed categories are owner- and list-scope-specific with one category per item", () => {
+  assert.match(migration, /scope text not null check \(scope in \('records', 'experience_cards'\)\)/);
+  assert.match(migration, /primary key \(user_id, scope, item_id\)/);
+  assert.match(migration, /user_id = \(select auth\.uid\(\)\)/);
+  assert.match(migration, /archive_follows/);
+  assert.match(migration, /experience_card_bookmarks/);
+  assert.match(migration, /on delete cascade/i);
+  assert.doesNotMatch(migration, /references public\.(archives|experience_cards)\(/);
+});
+
+test("deleting a category removes only its assignment metadata, not followed content", () => {
+  assert.match(migration, /category_id uuid not null references public\.followed_content_categories\(id\) on delete cascade/i);
+  assert.match(helper, /deleteFollowedContentCategory/);
+  assert.match(helper, /followed_content_categories/);
+  assert.doesNotMatch(helper, /from\("archive_follows"\)\.delete|from\("experience_card_bookmarks"\)\.delete/);
+});
+
+test("All is fixed, custom category rail scrolls horizontally, and items can be unclassified", () => {
+  assert.match(controls, /selectedCategoryId === "all"/);
+  assert.match(controls, /overflowX: "auto"/);
+  assert.match(controls, /Unclassified|未分类/);
+  assert.match(controls, /aria-checked=\{!selectedCategoryId\}/);
+  assert.match(followPage, /FollowedCategoryControls/);
+  assert.match(followPage, /FollowedCategoryAssignmentMenu/);
+  assert.match(followPage, /isMobileViewport \? \([\s\S]*?scope === "records"/);
+  assert.match(followPage, /categoryAction=\{<FollowedCategoryAssignmentMenu/);
+  assert.match(controls, /event\.stopPropagation\(\)/);
+});
