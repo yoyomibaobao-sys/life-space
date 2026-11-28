@@ -201,9 +201,9 @@ jobs:
           assert.ok(Array.isArray(deployments.deployments) && deployments.deployments.length > 0, "active_deployment_missing");
           assert.ok(Array.isArray(versions.items), "worker_versions_missing");
           const latest = deployments.deployments[0];
-          assert.equal(latest.id, "aad4ab05-4118-4e54-95e4-45ad0b38f491", "unexpected_active_deployment_before_stage");
+          assert.equal(latest.id, "8832456e-e887-4bd0-b7bb-5b91a8938037", "unexpected_active_deployment_before_stage");
           assert.deepEqual(latest.versions, [{
-            version_id: "e51017c8-bb64-482a-a91b-805a803c69ba",
+            version_id: "0b1102fc-23b8-40c2-ab63-5ff678b70ac5",
             percentage: 100,
           }], "unexpected_active_worker_version_before_stage");
           assert.equal(latest.versions.reduce((sum, item) => sum + item.percentage, 0), 100, "active_traffic_not_100_percent");
