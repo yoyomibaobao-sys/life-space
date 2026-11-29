@@ -206,7 +206,7 @@ import ExperienceCardEditor from "@/components/experience-card/ExperienceCardEdi
 import AndroidProfileController from "@/components/profile/AndroidProfileController";
 import AndroidProfileInfoPage, { type AndroidProfileInfoKind } from "@/components/profile/AndroidProfileInfoPage";
 import MembershipPaymentPage from "@/app/membership/payment/page";
-import MembershipRefundPage from "@/app/membership/refund/page";
+import { AndroidUpdateNotice } from "@/components/AppUpdateNotifier";
 import AndroidAppUpdatePage from "@/app/app-update/page";
 import AdminMembershipsPage from "@/app/admin/memberships/page";
 import AdminGuideReviewPage from "@/app/admin/guides/page";
@@ -355,7 +355,7 @@ type Screen =
   | { kind: "new-project"; guide?: SystemNameCandidate; destination?: CreationDestination; returnGuide?: { kind: "plant-detail"; id: string } | { kind: "guide-detail"; guideKey: string; guideId?: string } }
   | { kind: "project-destination" }
   | { kind: "quick-add" }
-  | { kind: "cloud-login"; returnTo: "choose-project" | "project-destination" | "list-cloud" | "profile" | "following" | "market-mine" | "market-new" | "interests" | "trash" | "local-transfer" | "membership-payment" | "membership-refund"; archiveId?: string; returnPath?: string }
+  | { kind: "cloud-login"; returnTo: "choose-project" | "project-destination" | "list-cloud" | "profile" | "following" | "market-mine" | "market-new" | "interests" | "trash" | "local-transfer" | "membership-payment"; archiveId?: string; returnPath?: string }
   | { kind: "local-transfer"; archiveId: string }
   | { kind: "activity" }
   | { kind: "discover-search"; search?: string; fromSpace?: boolean }
@@ -380,7 +380,6 @@ type Screen =
   | { kind: "recent" }
   | { kind: "trash" }
   | { kind: "membership-payment" }
-  | { kind: "membership-refund" }
   | { kind: "membership-benefits" }
   | { kind: "data-security" }
   | { kind: "legal" }
@@ -838,7 +837,7 @@ function App() {
 
   function returnToProfile() {
     const profileChild = [
-      "project-categories", "recent", "trash", "membership-payment", "membership-refund",
+      "project-categories", "recent", "trash", "membership-payment",
       "membership-benefits", "data-security", "legal", "feedback", "app-update",
       "settings", "about", "admin-memberships", "admin-guides", "admin-support",
     ].includes(screen.kind);
@@ -1702,7 +1701,7 @@ function App() {
       setScreen({ kind: "project-categories" });
       return true;
     }
-    if (routed.kind === "membership-payment" || routed.kind === "membership-refund") {
+    if (routed.kind === "membership-payment") {
       if (online && auth.status === "signed-out") {
         openCloudLogin(routed.kind);
       } else {
@@ -2753,6 +2752,7 @@ function App() {
       }}
     >
       <KeyboardLayoutGuard />
+      <AndroidUpdateNotice pathname={screen.kind === "app-update" ? "/app-update" : "/archive"} />
     <main className="offline-shell">
       {screen.kind === "welcome" || screen.kind === "about" ? <AndroidBrandIntroduction
         language={language} onLanguageChange={toggleLanguage}
@@ -3479,11 +3479,6 @@ function App() {
         <MobilePageHeaderView title={language === "zh" ? "开通云会员" : "Cloud Membership"} titleText={language === "zh" ? "开通云会员" : "Cloud Membership"}
           showBack ariaLabel={language === "zh" ? "返回" : "Back"} onBack={returnToProfile} />
         {online ? <MembershipPaymentPage /> : <MobileNetworkUnavailableState onReconnect={() => void reconnect()} />}
-      </div> : null}
-      {screen.kind === "membership-refund" ? <div data-android-membership-refund="true">
-        <MobilePageHeaderView title={language === "zh" ? "退款申请" : "Refund request"} titleText={language === "zh" ? "退款申请" : "Refund request"}
-          showBack ariaLabel={language === "zh" ? "返回" : "Back"} onBack={returnToProfile} />
-        {online ? <MembershipRefundPage /> : <MobileNetworkUnavailableState onReconnect={() => void reconnect()} />}
       </div> : null}
       {screen.kind === "membership-benefits" ? <AndroidProfileInfoPage
         kind="membership-benefits" online={online} signedIn={auth.status === "signed-in"}
