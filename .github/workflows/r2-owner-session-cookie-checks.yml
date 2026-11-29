@@ -3,7 +3,7 @@ name: R2 Owner session cookie checks
 on:
   pull_request:
     branches:
-      - release/lifespace-r01-r2-client-20261118
+      - main
     paths:
       - "app/api/auth/session/route.ts"
       - "app/login/page.tsx"
