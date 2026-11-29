@@ -164,7 +164,9 @@ test("the canary checker reads credentials only from the process environment", (
 test("formal W4 staging workflow uses low-privilege public auth config and uploads an undeployed version", () => {
   const workflow = read(".github/workflows/cloudflare-canary.yml");
 
-  assert.match(workflow, /push:\s*\n\s*branches:\s*\n\s*-\s*release\/lifespace-r01-r2-client-20261118/);
+  assert.match(workflow, /push:\s*\n\s*branches:\s*\n\s*-\s*main/);
+  assert.match(workflow, /test "\$\{GITHUB_REF_NAME\}" = "main"/);
+  assert.match(workflow, /LIFESPACE_MAIN_SOURCE=PASS/);
   assert.doesNotMatch(workflow, /workflow_dispatch:/);
   assert.match(workflow, /contains\(github\.event\.head_commit\.message, '#96'\)/);
   assert.match(workflow, /contains\(github\.event\.head_commit\.message, '#97'\)/);
@@ -173,7 +175,7 @@ test("formal W4 staging workflow uses low-privilege public auth config and uploa
   assert.match(workflow, /contains\(github\.event\.head_commit\.message, '#100'\)/);
   assert.match(workflow, /contains\(github\.event\.head_commit\.message, '#103'\)/);
   assert.match(workflow, /contains\(github\.event\.head_commit\.message, '#W4-PROXY'\)/);
-  assert.match(workflow, /EXPECTED_RELEASE_SHA: \$\{\{ github\.sha \}\}/);
+  assert.match(workflow, /EXPECTED_MAIN_SHA: \$\{\{ github\.sha \}\}/);
   assert.match(workflow, /git merge-base --is-ancestor/);
   assert.match(workflow, /grep -E "#\(96\|97\|98\|99\|100\|103\)\|#W4-PROXY"/);
   assert.match(workflow, /permissions:\s*\n\s*contents: read/);
