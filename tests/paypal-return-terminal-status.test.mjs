@@ -14,7 +14,7 @@ const paymentBase = {
   provider_order_id: "order-01",
 };
 
-async function loadReturnRoute(payment, { orderStatus = "APPROVED" } = {}) {
+async function loadReturnRoute(payment, { orderStatus = "APPROVED", enabled = true } = {}) {
   const calls = { dbRead: 0, getOrder: 0, beginCapture: 0, capture: 0, confirm: 0 };
   const bindings = {
     calls,
@@ -30,7 +30,7 @@ async function loadReturnRoute(payment, { orderStatus = "APPROVED" } = {}) {
     getPayPalSiteOrigin: (value) => new URL(value).origin,
     PAYPAL_MEMBERSHIP_AMOUNT: "8.00",
     PAYPAL_MEMBERSHIP_CURRENCY: "USD",
-    isPayPalRuntimeEnabled: () => true,
+    isPayPalRuntimeEnabled: () => enabled,
     getSupabaseAdmin: () => ({
       from(table) {
         assert.equal(table, "membership_payments");
@@ -71,6 +71,7 @@ async function loadReturnRoute(payment, { orderStatus = "APPROVED" } = {}) {
       "export const confirmMembershipFromPayPalOrder = (...args) => globalThis.mock.confirmMembershipFromPayPalOrder(...args);",
     ].join("\n"),
     "@/lib/paypal-runtime-gate": "export const isPayPalRuntimeEnabled = () => globalThis.mock.isPayPalRuntimeEnabled();",
+    "@/lib/paypal-runtime": "export const isPayPalLivePaymentsEnabled = () => globalThis.mock.isPayPalRuntimeEnabled();",
     "@/lib/supabaseAdmin": "export const getSupabaseAdmin = () => globalThis.mock.getSupabaseAdmin();",
   };
   const bundle = await build({
@@ -171,4 +172,12 @@ test("wrong amount or payment method is rejected before external calls", async (
     assert.equal(calls.beginCapture, 0);
     assert.equal(calls.capture, 0);
   }
+});
+
+test("disabled Live Return cannot read or capture an order", async () => {
+  const { get, calls } = await loadReturnRoute({ ...paymentBase, status: "pending_payment" }, { enabled: false });
+  const response = await get(request());
+  assert.equal(response.status, 303);
+  assert.equal(redirect(response).searchParams.get("paypal"), "disabled");
+  assert.deepEqual(calls, { dbRead: 0, getOrder: 0, beginCapture: 0, capture: 0, confirm: 0 });
 });
