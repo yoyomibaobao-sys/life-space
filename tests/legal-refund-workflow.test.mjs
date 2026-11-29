@@ -67,10 +67,8 @@ test("users cannot submit self-service refunds; manual administrator processing 
     source("supabase/migrations/20261129133655_disable_user_self_service_refunds.sql"),
   ]);
 
-  assert.match(refundPage, /self_service_disabled/);
+  assert.match(refundPage, /redirect\("\/profile"\)/);
   assert.doesNotMatch(refundPage, /get_my_membership_refunds_json|request_membership_refund_json/);
-  assert.match(refundPage, /href="\/legal\/refunds"/);
-  assert.match(refundPage, /href="\/feedback"/);
   assert.doesNotMatch(profile, /refundLabel:|refund_request_nav/);
   assert.doesNotMatch(mobileProfile, /membership\/refund/);
   assert.doesNotMatch(offlineProfile, /membership\/refund/);
