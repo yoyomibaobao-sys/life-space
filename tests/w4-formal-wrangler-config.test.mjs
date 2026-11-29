@@ -6,6 +6,9 @@ import { mergeFormalWranglerConfig, withFormalSupabaseRuntimeVars } from "../scr
 const overlay = JSON.parse(fs.readFileSync(
   new URL("../wrangler.site-formal-candidate.jsonc", import.meta.url), "utf8"
 ));
+const rootConfig = JSON.parse(fs.readFileSync(
+  new URL("../wrangler.jsonc", import.meta.url), "utf8"
+));
 const mediaConfig = JSON.parse(fs.readFileSync(
   new URL("../wrangler.media-formal-candidate.jsonc", import.meta.url), "utf8"
 ));
@@ -25,7 +28,7 @@ function baseConfig(overrides = {}) {
   };
 }
 
-test("formal site overlay adds the private media service and enables the verified R2 gates", () => {
+test("formal site overlay adds private media bindings and pins PayPal Live without opening checkout", () => {
   const base = baseConfig();
   const merged = mergeFormalWranglerConfig(base, overlay);
   assert.equal(merged.name, "life-space-canary");
@@ -47,6 +50,10 @@ test("formal site overlay adds the private media service and enables the verifie
     R2_BUSINESS_MEDIA_MODE: "isolated",
     R2_MEDIA_READ_ENABLED: "true",
     R2_MEDIA_MIRROR_WRITE_ENABLED: "true",
+    PAYPAL_ENV: "live",
+    PAYPAL_SITE_ORIGIN: "https://life-space.uk",
+    PAYPAL_ENABLED: "false",
+    NEXT_PUBLIC_PAYPAL_ENABLED: "false",
   });
   assert.equal(base.services, undefined);
   assert.equal(base.vars, undefined);
@@ -110,7 +117,24 @@ test("formal site overlay refuses a conflicting service target or disabled gate"
   }), overlay), /conflicting_existing_media_service_binding/);
   assert.throws(() => mergeFormalWranglerConfig(baseConfig({
     vars: { R2_MEDIA_READ_ENABLED: "false" },
-  }), overlay), /existing_media_gate_mismatch/);
+  }), overlay), /existing_site_runtime_variable_mismatch/);
+});
+
+test("default site Worker config preserves dashboard vars and formal service bindings", () => {
+  assert.equal(rootConfig.name, "life-space-canary");
+  assert.equal(rootConfig.keep_vars, true);
+  assert.deepEqual(rootConfig.services, [{
+    binding: "R2_BUSINESS_MEDIA_SERVICE",
+    service: "life-space-business-media",
+  }]);
+  assert.deepEqual(rootConfig.ratelimits, [{
+    name: "R2_MEDIA_MIRROR_RATE_LIMITER",
+    namespace_id: "2026111801",
+    simple: { limit: 60, period: 60 },
+  }]);
+  assert.equal(rootConfig.vars.PAYPAL_ENV, "live");
+  assert.equal(rootConfig.vars.PAYPAL_ENABLED, "false");
+  assert.equal(rootConfig.vars.NEXT_PUBLIC_PAYPAL_ENABLED, "false");
 });
 
 test("formal runtime binds validated public Supabase values without exposing service credentials", () => {
