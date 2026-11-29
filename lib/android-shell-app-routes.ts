@@ -24,7 +24,6 @@ export type AndroidShellRouteKind =
   | "recent"
   | "trash"
   | "membership-payment"
-  | "membership-refund"
   | "membership-benefits"
   | "data-security"
   | "legal"
@@ -200,7 +199,7 @@ export function parseAndroidShellPath(
   if (path === "/profile/recent") return { kind: "recent" };
   if (path === "/profile/trash") return { kind: "trash" };
   if (path === "/membership/payment") return { kind: "membership-payment" };
-  if (path === "/membership/refund") return { kind: "membership-refund" };
+  if (path === "/membership/refund") return { kind: "profile" };
   if (path === "/membership/benefits") return { kind: "membership-benefits" };
   if (path === "/profile/data-security") return { kind: "data-security" };
   if (path === "/legal") return { kind: "legal" };
