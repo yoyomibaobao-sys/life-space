@@ -39,6 +39,13 @@ test("PayPal client keeps credentials server-only and uses fixed one-time US$8 O
   assert.doesNotMatch(env, /NEXT_PUBLIC_PAYPAL_CLIENT_SECRET/);
 });
 
+test("production PayPal runtime refuses to silently fall back to Sandbox", () => {
+  const paypal = read("lib/paypal.ts");
+  assert.match(paypal, /configuredEnvironment = process\.env\.PAYPAL_ENV/);
+  assert.match(paypal, /!configuredEnvironment && process\.env\.NODE_ENV === "production"/);
+  assert.match(paypal, /throw new Error\("Missing PAYPAL_ENV\."/);
+});
+
 function validCompletedOrder() {
   return {
     id: "PAYPAL-ORDER-1",
