@@ -44,7 +44,7 @@ export function AndroidUpdateNotice({ pathname }: { pathname: string }) {
       disposed = true;
       window.clearInterval(timer);
       window.removeEventListener("online", reconnected);
-      document.removeEventListener("visibilitychange", check);
+      document.removeEventListener("visibilitychange", reconnected);
       if (handle) void handle.remove();
     };
   }, []);
