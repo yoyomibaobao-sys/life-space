@@ -397,7 +397,6 @@ export default function ProfilePage() {
     : getMembershipSummary(membership, language);
   const visibleMobileProfileModules = mobileProfileNavigation({
     language, native: isNativeApp === true, admin: isAdmin,
-    refundLabel: t.profile.refund_request_nav,
     legalLabel: t.profile.legal_rules_nav,
     feedbackLabel: t.feedback_and_contact,
     trashLabel: t.profile.modules.trash,

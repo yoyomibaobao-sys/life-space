@@ -20,7 +20,6 @@ export function mobileProfileNavigation(input: {
   native: boolean;
   signedIn?: boolean;
   admin: boolean;
-  refundLabel: string;
   legalLabel: string;
   feedbackLabel: string;
   trashLabel: string;
@@ -35,7 +34,6 @@ export function mobileProfileNavigation(input: {
     ...(input.native ? [{ href: "/about", label: en ? "About LifeSpace·自然" : "关于 LifeSpace·自然", section: "support" as const }] : []),
     { href: "/membership/payment", label: en ? "Cloud Membership" : "开通云会员", section: "membership" },
     { value: "payment", label: en ? "Order progress" : "订单进度查询", section: "membership" },
-    { href: "/membership/refund", label: input.refundLabel, section: "membership" },
     { href: "/membership/benefits", label: en ? "Membership types" : "会员类别说明", section: "membership" },
     { href: "/profile/recent", label: en ? "Browsing history" : "浏览历史", section: "data" },
     { value: "backup", label: en ? "Backup & export" : "备份与导出", section: "data" },

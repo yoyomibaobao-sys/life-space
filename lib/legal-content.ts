@@ -180,7 +180,7 @@ const zh: LegalContent = {
         {
           title: "5. 退款",
           paragraphs: [
-            "退款适用公开的《退款规则》。用户应从会员订单页发起申请；批准后由管理员在原付款渠道完成退款，实际完成并登记外部退款参考号后，系统才结束或回退相应会员权益。",
+            "退款适用公开的《退款规则》。当前不提供站内自助退款申请，也不执行自动退款；涉及重复扣款、付款后未开通、严重服务故障或法定情形时，用户可通过公开联系渠道提交订单号和必要材料，由管理员人工核验并在原付款渠道处理。实际退款完成并登记外部退款参考号后，系统才结束或回退相应会员权益。",
           ],
         },
         {
@@ -208,7 +208,7 @@ const zh: LegalContent = {
     refunds: {
       eyebrow: "云会员",
       title: "退款规则",
-      intro: "本规则适用于通过有时·耕作购买并已确认的云会员订单。退款申请时间以系统成功接收申请的时间为准。",
+      intro: "本规则适用于通过有时·耕作购买并已确认的云会员订单。退款申请时间以运营者通过公开联系渠道收到完整材料的时间为准。",
       version: "版本日期：2026/09/13；自页面正式上线时生效。",
       sections: [
         {
@@ -229,8 +229,8 @@ const zh: LegalContent = {
         {
           title: "3. 如何申请",
           bullets: [
-            "登录后进入“用户信息 → 订单进度查询 → 申请退款”，选择对应订单并提交原因。",
-            "系统按提交时间锁定可退比例和金额；管理员核对订单、会员期限和必要证据。",
+            "当前不提供站内自助退款申请入口。涉及重复扣款、付款后未开通、严重持续服务故障或法定情形，请通过运营者公开联系邮箱或反馈入口提交订单号、交易参考号及必要证据。",
+            "运营方会核验订单、会员期限、交易状态和适用法律，按本规则及强制性法律处理；不提供自动批准或自动退款。",
             "审核通过只代表退款金额已批准，不代表资金已经退回。管理员随后在支付宝或PayPal原付款交易中执行退款。",
             "外部渠道显示退款成功后，管理员登记退款参考号并确认完成；此时订单改为已退款，相应会员期限才结束或回退。",
           ],
@@ -245,14 +245,14 @@ const zh: LegalContent = {
           title: "5. 订单关系与限制",
           bullets: [
             "同一付款订单只能建立一笔退款申请；存在未完成退款时，不能同时确认新的会员付款，以避免会员期限计算错误。",
-            "若该付款之后已有新的已确认会员订单，系统会先阻止自动退款申请，并要求管理员核对期限。",
+            "若该付款之后已有新的已确认会员订单，管理员须先核对服务期限和交易状态，不得直接执行退款。",
             "退款申请未完成前请不要注销账号；应先完成退款或联系运营者处理。",
           ],
         },
         {
           title: "6. 联系与法定权利",
           paragraphs: [
-            "对审核结果有异议，或无法使用站内入口，请发送订单号和注册邮箱至 yoyomibaobao@gmail.com。本规则不限制消费者依法享有的退款、撤销、索赔或投诉权利。",
+            "对审核结果有异议或涉及法定情形，请发送订单号和注册邮箱至 yoyomibaobao@gmail.com，或通过反馈与联系入口提交。本规则不限制消费者依法享有的退款、撤销、索赔或投诉权利。",
           ],
         },
       ],
@@ -431,7 +431,7 @@ const en: LegalContent = {
         },
         {
           title: "5. Refunds",
-          paragraphs: ["The published Refund Policy applies. Request a refund from the membership order page. Approval locks the amount; the administrator then refunds the original transaction in the payment channel. Benefits end or roll back only after the external refund succeeds and its reference is recorded."],
+          paragraphs: ["The published Refund Policy applies. The service does not offer an in-product self-service refund request or automatic refunds. For duplicate charges, non-activation, serious service failures or statutory cases, contact the operator through the published contact channel with the order number and necessary evidence. The administrator reviews the case and, where approved or legally required, refunds the original transaction. Benefits end or roll back only after the external refund succeeds and its reference is recorded."],
         },
         {
           title: "6. Local data, backups and changes",
@@ -456,7 +456,7 @@ const en: LegalContent = {
     refunds: {
       eyebrow: "CLOUD MEMBERSHIP",
       title: "Refund Policy",
-      intro: "This policy applies to confirmed cloud-membership orders purchased through LifeSpace for Cultivation. Eligibility is determined by the time the service successfully receives the request.",
+      intro: "This policy applies to confirmed cloud-membership orders purchased through LifeSpace for Cultivation. Eligibility is determined by the time the operator receives the complete request through the published contact channel.",
       version: "Version date: 2026/09/13. Effective when published on the service.",
       sections: [
         {
@@ -475,8 +475,8 @@ const en: LegalContent = {
         {
           title: "3. How to request",
           bullets: [
-            "Sign in and open Profile → Order History → Request refund, select the order and submit a reason.",
-            "The system locks the eligible percentage and amount at submission; an administrator checks the order, membership term and required evidence.",
+            "The service does not provide an in-product self-service refund request. For duplicate charges, non-activation, serious sustained service failures or statutory cases, contact the operator at the published email or Feedback & Contact page with the order number, transaction reference and necessary evidence.",
+            "The operator checks the order, membership term, transaction state and applicable law. There is no automatic approval or automatic refund.",
             "Approval means the amount is authorized, not that funds have arrived. The administrator then performs the refund against the original Alipay or PayPal transaction.",
             "After the channel reports success, the administrator records the refund reference and completes the request. Only then is the payment marked refunded and the corresponding membership term ended or rolled back.",
           ],
@@ -489,13 +489,13 @@ const en: LegalContent = {
           title: "5. Order relationships and limits",
           bullets: [
             "Each payment can have one refund request. A new paid term cannot be confirmed while a refund remains open, preventing incorrect entitlement calculations.",
-            "If a newer confirmed membership order exists, automatic refund submission is blocked pending administrator review of the terms.",
+            "If a newer confirmed membership order exists, the administrator must review the service terms and transaction state before any refund is processed.",
             "Do not delete the account while a refund is open. Complete it first or contact the operator.",
           ],
         },
         {
           title: "6. Contact and statutory rights",
-          paragraphs: ["If you disagree with a review or cannot use the in-product route, email the order number and registration email to yoyomibaobao@gmail.com. This policy does not limit statutory rights to refund, withdraw, claim or complain."],
+          paragraphs: ["For a review question or statutory case, email the order number and registration email to yoyomibaobao@gmail.com or use Feedback & Contact. This policy does not limit statutory rights to refund, withdraw, claim or complain."],
         },
       ],
     },

@@ -4,6 +4,7 @@ import path from "node:path";
 import test from "node:test";
 
 import { getCompletedMembershipCapture } from "../lib/paypal-order.ts";
+import { isPayPalLivePaymentsEnabled } from "../lib/paypal-runtime.ts";
 
 const root = process.cwd();
 const read = (relativePath) =>
@@ -46,8 +47,9 @@ test("production PayPal runtime refuses to silently fall back to Sandbox", () =>
   assert.match(paypal, /throw new Error\("Missing PAYPAL_ENV\."/);
 });
 
-test("formal Worker config pins PayPal Live while keeping checkout disabled and preserving R2 bindings", () => {
+test("root Worker config stays fail-closed while the formal candidate enables PayPal Live", () => {
   const config = JSON.parse(read("wrangler.jsonc"));
+  const formal = JSON.parse(read("wrangler.site-formal-candidate.jsonc"));
 
   assert.equal(config.name, "life-space-canary");
   assert.equal(config.keep_vars, true);
@@ -55,6 +57,8 @@ test("formal Worker config pins PayPal Live while keeping checkout disabled and 
   assert.equal(config.vars.PAYPAL_SITE_ORIGIN, "https://life-space.uk");
   assert.equal(config.vars.PAYPAL_ENABLED, "false");
   assert.equal(config.vars.NEXT_PUBLIC_PAYPAL_ENABLED, "false");
+  assert.equal(formal.vars.PAYPAL_ENABLED, "true");
+  assert.equal(formal.vars.NEXT_PUBLIC_PAYPAL_ENABLED, "true");
   assert.deepEqual(config.services, [{
     binding: "R2_BUSINESS_MEDIA_SERVICE",
     service: "life-space-business-media",
@@ -65,6 +69,35 @@ test("formal Worker config pins PayPal Live while keeping checkout disabled and 
     simple: { limit: 60, period: 60 },
   }]);
   assert.equal(config.r2_buckets[0].bucket_name, "life-space-media-canary");
+});
+
+test("PayPal Live payment gate requires both flags, Live environment, and complete server credentials", () => {
+  const env = {
+    PAYPAL_ENABLED: "true",
+    NEXT_PUBLIC_PAYPAL_ENABLED: "true",
+    PAYPAL_ENV: "live",
+    PAYPAL_CLIENT_ID: "test-client-id",
+    PAYPAL_CLIENT_SECRET: "test-client-secret",
+    PAYPAL_WEBHOOK_ID: "test-webhook-id",
+    PAYPAL_SITE_ORIGIN: "https://life-space.uk",
+    SUPABASE_URL: "https://eidltoikfpnrzxruvawf.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key",
+  };
+  assert.equal(isPayPalLivePaymentsEnabled(env), true);
+  assert.equal(isPayPalLivePaymentsEnabled({ ...env, PAYPAL_ENABLED: "false" }), false);
+  assert.equal(isPayPalLivePaymentsEnabled({ ...env, NEXT_PUBLIC_PAYPAL_ENABLED: "false" }), false);
+  assert.equal(isPayPalLivePaymentsEnabled({ ...env, PAYPAL_ENV: "sandbox" }), false);
+  assert.equal(isPayPalLivePaymentsEnabled({ ...env, PAYPAL_WEBHOOK_ID: " " }), false);
+  assert.equal(isPayPalLivePaymentsEnabled({ ...env, SUPABASE_SERVICE_ROLE_KEY: undefined }), false);
+});
+
+test("PayPal checkout and return routes fail closed when the Live payment gate is not satisfied", () => {
+  const status = read("app/api/paypal/status/route.ts");
+  const checkout = read("app/api/paypal/checkout/route.ts");
+  const paymentReturn = read("app/api/paypal/return/route.ts");
+  assert.match(status, /isPayPalLivePaymentsEnabled/);
+  assert.match(checkout, /if \(!isPayPalLivePaymentsEnabled\(\)\)/);
+  assert.match(paymentReturn, /if \(!isPayPalLivePaymentsEnabled\(\)\)/);
 });
 
 function validCompletedOrder() {
@@ -214,14 +247,13 @@ test("payment page keeps Alipay proof review but removes proof upload from the P
   assert.match(copy, /No proof upload is needed/);
   assert.doesNotMatch(page, /paypal\.com\/ncp\/payment/);
 
-  assert.match(statusRoute, /PAYPAL_ENABLED/);
-  assert.match(statusRoute, /NEXT_PUBLIC_PAYPAL_ENABLED/);
-  assert.match(statusRoute, /PAYPAL_CLIENT_SECRET/);
-  assert.match(statusRoute, /PAYPAL_WEBHOOK_ID/);
-  assert.match(statusRoute, /SUPABASE_SERVICE_ROLE_KEY/);
+  const runtimeGate = read("lib/paypal-runtime.ts");
+  assert.match(statusRoute, /isPayPalLivePaymentsEnabled/);
+  assert.match(runtimeGate, /PAYPAL_ENABLED/);
+  assert.match(runtimeGate, /NEXT_PUBLIC_PAYPAL_ENABLED/);
+  assert.match(runtimeGate, /PAYPAL_ENV\?\.trim\(\)\.toLowerCase\(\) === "live"/);
+  assert.match(runtimeGate, /PAYPAL_CLIENT_SECRET/);
+  assert.match(runtimeGate, /PAYPAL_WEBHOOK_ID/);
+  assert.match(runtimeGate, /SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(statusRoute, /"Cache-Control": "no-store"/);
-  assert.match(
-    statusRoute,
-    /\{ enabled: requested && hasPayPalRuntimeConfiguration\(\) \}/
-  );
 });

@@ -90,7 +90,6 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
   const profile = snapshot.userId ? live?.profile : null;
   const modules = mobileProfileNavigation({
     language, native: true, signedIn, admin: Boolean(live?.isAdmin),
-    refundLabel: t.profile.refund_request_nav,
     legalLabel: t.profile.legal_rules_nav,
     feedbackLabel: t.feedback_and_contact,
     trashLabel: t.profile.modules.trash,

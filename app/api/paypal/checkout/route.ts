@@ -18,6 +18,7 @@ import {
   hasValidMutationOrigin,
 } from "@/lib/server/authenticated-request";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { isPayPalLivePaymentsEnabled } from "@/lib/paypal-runtime";
 
 export const runtime = "nodejs";
 
@@ -88,6 +89,10 @@ async function finishExistingPayPalOrder(payment: MembershipPaymentRow) {
 export async function POST(request: Request) {
   if (!hasValidMutationOrigin(request)) {
     return jsonError("invalid_origin", 403);
+  }
+
+  if (!isPayPalLivePaymentsEnabled()) {
+    return jsonError("paypal_disabled", 503);
   }
 
   const authenticated = await getAuthenticatedRequestClient(request);

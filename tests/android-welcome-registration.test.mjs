@@ -95,7 +95,7 @@ test("native profile keeps existing navigation without adding sign-up, login, or
     "@/components/navigation/InternalLink": "export default function InternalLink() { return null; }",
     "@/lib/i18n/useLanguage": "export const useLanguage = () => ({ language: 'zh', t: {} });",
   });
-  const input = { language: "zh", native: true, admin: false, refundLabel: "退款",
+  const input = { language: "zh", native: true, admin: false,
     legalLabel: "法律", feedbackLabel: "反馈", trashLabel: "回收站", adminSupportLabel: "支持" };
   const guest = mobileProfileNavigation({ ...input, signedIn: false });
   assert.deepEqual(guest.filter(({ href }) => ["/register", "/login", "/discover"].includes(href)), []);

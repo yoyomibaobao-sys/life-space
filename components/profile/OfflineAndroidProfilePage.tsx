@@ -59,7 +59,6 @@ export default function OfflineAndroidProfilePage({
   const modules: MobileProfileNavItem[] = [
     { href: "/membership/payment", label: language === "en" ? "Cloud Membership" : "开通云会员", section: "membership" },
     { value: "payment", label: language === "en" ? "Order progress" : "订单进度查询", section: "membership" },
-    { href: "/membership/refund", label: t.profile.refund_request_nav, section: "membership" },
     { href: "/membership/benefits", label: language === "en" ? "Membership types" : "会员类别说明", section: "membership" },
     { href: "/profile/recent", label: language === "en" ? "Browsing history" : "浏览历史", section: "data" },
     { value: "backup", label: language === "en" ? "Backup & export" : "备份与导出", section: "data" },
