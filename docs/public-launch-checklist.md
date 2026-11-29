@@ -10,8 +10,11 @@
 ## 一、正式域名与部署
 
 1. 确认唯一正式域名及 DNS 管理位置。
-2. 当前正式站点以 Cloudflare 生产配置为准；Vercel 或 workers.dev 预览地址不得替代正式域名和正式流量证据。
-3. 正式域名确定后同步更新：
+2. 当前正式站点以 Cloudflare 生产配置为准；Vercel 或 workers.dev 地址不得替代正式域名和正式流量证据。
+3. `main` 是唯一正式发布线和长期开发主线；功能修改通过短期分支和 PR 汇总回 main。每次正式部署都必须记录 main 上被验收、明确批准的完整 Commit SHA；不再新建长期 `release/*` 发布分支。
+4. 是否由合并到 main 自动触发生产部署，须先核对 Cloudflare、GitHub Actions、Vercel 和现有部署触发关系。未经用户确认，不得关闭或修改任何部署触发器。
+5. Vercel 当前不作为正式站点流量入口，但不能仅凭这一点认定 Vercel 项目已无用途。停用前须只读核对部署记录、域名绑定、环境变量、Cron、GitHub 集成、构建钩子和其他仍在调用的服务；未完成核对及用户确认前不得删除项目、密钥或集成。
+6. 正式域名确定后同步更新：
    - `NEXT_PUBLIC_SITE_URL`
    - Supabase Site URL 与允许的 Redirect URLs
    - Android 服务地址
