@@ -9,10 +9,14 @@ const REQUIRED_SITE_BUCKET = {
   binding: "R2_MEDIA_CANARY",
   bucket_name: "life-space-media-canary",
 };
-const REQUIRED_FLAGS = Object.freeze({
+const REQUIRED_SITE_VARS = Object.freeze({
   R2_BUSINESS_MEDIA_MODE: "isolated",
   R2_MEDIA_READ_ENABLED: "true",
   R2_MEDIA_MIRROR_WRITE_ENABLED: "true",
+  PAYPAL_ENV: "live",
+  PAYPAL_SITE_ORIGIN: "https://life-space.uk",
+  PAYPAL_ENABLED: "false",
+  NEXT_PUBLIC_PAYPAL_ENABLED: "false",
 });
 const REQUIRED_RATE_LIMITER = Object.freeze({
   name: "R2_MEDIA_MIRROR_RATE_LIMITER",
@@ -62,12 +66,12 @@ export function mergeFormalWranglerConfig(base, overlay) {
     throw new Error("unexpected_formal_media_service_binding");
   }
   if (!isObject(overlay.vars) ||
-      Object.keys(overlay.vars).length !== Object.keys(REQUIRED_FLAGS).length) {
-    throw new Error("unexpected_formal_media_gate_variables");
+      Object.keys(overlay.vars).length !== Object.keys(REQUIRED_SITE_VARS).length) {
+    throw new Error("unexpected_formal_site_runtime_variables");
   }
-  for (const [key, expected] of Object.entries(REQUIRED_FLAGS)) {
+  for (const [key, expected] of Object.entries(REQUIRED_SITE_VARS)) {
     if (overlay.vars[key] !== expected) {
-      throw new Error("formal_media_gate_not_enabled_for_release:" + key);
+      throw new Error("formal_site_runtime_variable_mismatch:" + key);
     }
   }
   if ("r2_buckets" in overlay || "routes" in overlay || "workers_dev" in overlay ||
@@ -87,9 +91,9 @@ export function mergeFormalWranglerConfig(base, overlay) {
   if (!existingService) services.push({ ...service });
 
   const vars = { ...(isObject(base.vars) ? base.vars : {}) };
-  for (const [key, expected] of Object.entries(REQUIRED_FLAGS)) {
+  for (const [key, expected] of Object.entries(REQUIRED_SITE_VARS)) {
     if (vars[key] !== undefined && vars[key] !== expected) {
-      throw new Error("existing_media_gate_mismatch:" + key);
+      throw new Error("existing_site_runtime_variable_mismatch:" + key);
     }
     vars[key] = expected;
   }
@@ -177,7 +181,7 @@ function prepareFormalWranglerConfig() {
     },
     rate_limit_binding: REQUIRED_RATE_LIMITER,
     preserved_site_bucket: REQUIRED_SITE_BUCKET,
-    gates: REQUIRED_FLAGS,
+    runtime_vars: REQUIRED_SITE_VARS,
     sha256,
     deployment_performed: false,
   }, null, 2));
