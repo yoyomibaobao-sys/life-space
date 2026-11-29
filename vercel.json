@@ -1,8 +1,6 @@
 {
-  "crons": [
-    {
-      "path": "/api/internal/storage-deletion-worker",
-      "schedule": "17 3 * * *"
-    }
-  ]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": false
+  }
 }
