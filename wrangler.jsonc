@@ -11,8 +11,34 @@
     "not_found_handling": "none",
     "binding": "ASSETS"
   },
+  "keep_vars": true,
   "cache": {
     "enabled": true
+  },
+  "services": [
+    {
+      "binding": "R2_BUSINESS_MEDIA_SERVICE",
+      "service": "life-space-business-media"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "R2_MEDIA_MIRROR_RATE_LIMITER",
+      "namespace_id": "2026111801",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    }
+  ],
+  "vars": {
+    "R2_BUSINESS_MEDIA_MODE": "isolated",
+    "R2_MEDIA_READ_ENABLED": "true",
+    "R2_MEDIA_MIRROR_WRITE_ENABLED": "true",
+    "PAYPAL_ENV": "live",
+    "PAYPAL_SITE_ORIGIN": "https://life-space.uk",
+    "PAYPAL_ENABLED": "false",
+    "NEXT_PUBLIC_PAYPAL_ENABLED": "false"
   },
   "r2_buckets": [
     {
