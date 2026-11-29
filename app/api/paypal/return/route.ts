@@ -12,6 +12,7 @@ import {
   confirmMembershipFromPayPalOrder,
 } from "@/lib/paypal-membership";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { isPayPalLivePaymentsEnabled } from "@/lib/paypal-runtime";
 
 export const runtime = "nodejs";
 
@@ -33,6 +34,13 @@ function redirectTo(request: Request, path: string) {
 }
 
 export async function GET(request: Request) {
+  if (!isPayPalLivePaymentsEnabled()) {
+    return NextResponse.redirect(
+      new URL("/membership/payment?paypal=disabled", request.url),
+      303
+    );
+  }
+
   const url = new URL(request.url);
   const paypalOrderId = url.searchParams.get("token")?.trim() || "";
 

@@ -55,25 +55,34 @@ test("administrator refunds require approval, an external refund, and an exact a
   assert.doesNotMatch(admin, /onClick=\{\(\) => void .*"refunded"/);
 });
 
-test("users can request and track refunds from profile and payment surfaces", async () => {
-  const [refundPage, profile, payment, accountDelete, analytics] = await Promise.all([
+test("users cannot submit self-service refunds; manual administrator processing remains available", async () => {
+  const [refundPage, profile, payment, accountDelete, analytics, mobileProfile, offlineProfile, refundMigration] = await Promise.all([
     source("app/membership/refund/page.tsx"),
     source("app/profile/page.tsx"),
     source("app/membership/payment/page.tsx"),
     source("app/api/account/delete/route.ts"),
     source("components/AnalyticsTracker.tsx"),
+    source("components/profile/MobileProfilePresentation.tsx"),
+    source("components/profile/OfflineAndroidProfilePage.tsx"),
+    source("supabase/migrations/20261129133655_disable_user_self_service_refunds.sql"),
   ]);
 
-  assert.match(refundPage, /get_my_membership_refunds_json/);
-  assert.match(refundPage, /request_membership_refund_json/);
+  assert.match(refundPage, /self_service_disabled/);
+  assert.doesNotMatch(refundPage, /get_my_membership_refunds_json|request_membership_refund_json/);
   assert.match(refundPage, /href="\/legal\/refunds"/);
-  assert.match(profile, /refundLabel: t\.profile\.refund_request_nav/);
-  assert.match(await source("components/profile/MobileProfilePresentation.tsx"), /href: "\/membership\/refund"/);
+  assert.match(refundPage, /href="\/feedback"/);
+  assert.doesNotMatch(profile, /refundLabel:|refund_request_nav/);
+  assert.doesNotMatch(mobileProfile, /membership\/refund/);
+  assert.doesNotMatch(offlineProfile, /membership\/refund/);
   assert.match(profile, /admin_get_membership_refund_queue_count/);
   assert.doesNotMatch(payment, /href="\/membership\/refund"/);
   assert.match(accountDelete, /存在未完成的退款申请/);
   assert.match(accountDelete, /"submitted", "approved_pending_refund"/);
   assert.match(analytics, /"\/membership\/refund"/);
+  assert.match(refundMigration, /revoke all on function public\.get_my_membership_refunds_json\(\)/i);
+  assert.match(refundMigration, /revoke all on function public\.request_membership_refund_json\(uuid, text\)/i);
+  assert.match(refundMigration, /to service_role/i);
+  assert.match(refundMigration, /administrator_refund_workflow_access_changed/);
 });
 
 test("public privacy, terms, refund and operator-contact pages cover the actual service", async () => {
@@ -99,6 +108,8 @@ test("public privacy, terms, refund and operator-contact pages cover the actual 
   assert.match(content, /未满14周岁/);
   assert.match(content, /付款确认后的7个自然日内申请/);
   assert.match(content, /第8个自然日起至第180个自然日内申请/);
+  assert.match(content, /当前不提供站内自助退款申请入口/);
+  assert.match(content, /The service does not provide an in-product self-service refund request/);
   assert.match(content, /原则上退回原付款渠道/);
   assert.match(content, /当前不自动续费/);
   assert.match(content, /我们不出售个人信息/);

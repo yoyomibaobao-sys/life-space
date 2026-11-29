@@ -15,9 +15,10 @@ const REQUIRED_SITE_VARS = Object.freeze({
   R2_MEDIA_MIRROR_WRITE_ENABLED: "true",
   PAYPAL_ENV: "live",
   PAYPAL_SITE_ORIGIN: "https://life-space.uk",
-  PAYPAL_ENABLED: "false",
-  NEXT_PUBLIC_PAYPAL_ENABLED: "false",
+  PAYPAL_ENABLED: "true",
+  NEXT_PUBLIC_PAYPAL_ENABLED: "true",
 });
+const FORMAL_PAYPAL_ENABLE_FLAGS = new Set(["PAYPAL_ENABLED", "NEXT_PUBLIC_PAYPAL_ENABLED"]);
 const REQUIRED_RATE_LIMITER = Object.freeze({
   name: "R2_MEDIA_MIRROR_RATE_LIMITER",
   namespace_id: "2026111801",
@@ -93,7 +94,13 @@ export function mergeFormalWranglerConfig(base, overlay) {
   const vars = { ...(isObject(base.vars) ? base.vars : {}) };
   for (const [key, expected] of Object.entries(REQUIRED_SITE_VARS)) {
     if (vars[key] !== undefined && vars[key] !== expected) {
-      throw new Error("existing_site_runtime_variable_mismatch:" + key);
+      const explicitPayPalActivation =
+        FORMAL_PAYPAL_ENABLE_FLAGS.has(key) &&
+        vars[key] === "false" &&
+        expected === "true";
+      if (!explicitPayPalActivation) {
+        throw new Error("existing_site_runtime_variable_mismatch:" + key);
+      }
     }
     vars[key] = expected;
   }

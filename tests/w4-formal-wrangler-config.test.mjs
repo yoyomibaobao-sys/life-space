@@ -28,7 +28,7 @@ function baseConfig(overrides = {}) {
   };
 }
 
-test("formal site overlay adds private media bindings and pins PayPal Live without opening checkout", () => {
+test("formal site overlay adds private media bindings and enables PayPal Live", () => {
   const base = baseConfig();
   const merged = mergeFormalWranglerConfig(base, overlay);
   assert.equal(merged.name, "life-space-canary");
@@ -52,11 +52,21 @@ test("formal site overlay adds private media bindings and pins PayPal Live witho
     R2_MEDIA_MIRROR_WRITE_ENABLED: "true",
     PAYPAL_ENV: "live",
     PAYPAL_SITE_ORIGIN: "https://life-space.uk",
-    PAYPAL_ENABLED: "false",
-    NEXT_PUBLIC_PAYPAL_ENABLED: "false",
+    PAYPAL_ENABLED: "true",
+    NEXT_PUBLIC_PAYPAL_ENABLED: "true",
   });
   assert.equal(base.services, undefined);
   assert.equal(base.vars, undefined);
+});
+
+
+test("formal candidate explicitly opens PayPal while the root Wrangler config stays fail-closed", () => {
+  const base = baseConfig({ vars: { PAYPAL_ENABLED: "false", NEXT_PUBLIC_PAYPAL_ENABLED: "false" } });
+  const merged = mergeFormalWranglerConfig(base, overlay);
+  assert.equal(rootConfig.vars.PAYPAL_ENABLED, "false");
+  assert.equal(rootConfig.vars.NEXT_PUBLIC_PAYPAL_ENABLED, "false");
+  assert.equal(merged.vars.PAYPAL_ENABLED, "true");
+  assert.equal(merged.vars.NEXT_PUBLIC_PAYPAL_ENABLED, "true");
 });
 
 test("formal site overlay is idempotent and preserves unrelated bindings and vars", () => {
@@ -108,7 +118,7 @@ test("formal site overlay refuses an unexpected Worker identity or canary bucket
   ), /existing_canary_r2_binding_missing_or_changed/);
 });
 
-test("formal site overlay refuses a conflicting service target or disabled gate", () => {
+test("formal site overlay refuses a conflicting service target or changed R2 gate", () => {
   assert.throws(() => mergeFormalWranglerConfig(baseConfig({
     services: [{
       binding: "R2_BUSINESS_MEDIA_SERVICE",

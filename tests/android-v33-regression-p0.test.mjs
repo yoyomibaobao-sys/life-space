@@ -171,11 +171,11 @@ test("Website project decisions retain owner epoch and pending queue safety", ()
   assert.doesNotMatch(archive, /window\.confirm\(/);
 });
 
-test("Unsaved experience editor, payment cancellation and refund use shared confirmation", () => {
+test("Unsaved experience editor and payment cancellation use shared confirmation; refund route is informational only", () => {
   const experience = read("app/experience-cards/[id]/page.tsx");
   const payment = read("app/membership/payment/page.tsx");
   const refund = read("app/membership/refund/page.tsx");
-  for (const source of [experience, payment, refund]) {
+  for (const source of [experience, payment]) {
     assert.doesNotMatch(source, /window\.(confirm|alert|prompt)\(/);
     assert.match(source, /<ConfirmDialog/);
   }
@@ -183,9 +183,9 @@ test("Unsaved experience editor, payment cancellation and refund use shared conf
   assert.match(payment, /order\?\.id === cancelTarget\.orderId && order\.status === "pending_payment"/);
   assert.match(payment, /identity\.data\.user\?\.id !== target\.ownerId/);
   assert.match(payment, /p_order_id: target\.orderId/);
-  assert.match(refund, /String\(item\.quoted_refund_amount\) === refundTarget\.amount/);
-  assert.match(refund, /identity\.data\.user\?\.id !== target\.ownerId/);
-  assert.match(refund, /p_payment_id: target\.paymentId,\s*p_reason: target\.reason/);
+  assert.match(refund, /self_service_disabled/);
+  assert.doesNotMatch(refund, /get_my_membership_refunds_json|request_membership_refund_json|<ConfirmDialog/);
+
 });
 
 test("Workspace renaming and deletion are scoped and no longer use native prompts", () => {

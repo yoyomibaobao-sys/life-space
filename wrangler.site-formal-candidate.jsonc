@@ -23,7 +23,7 @@
     "R2_MEDIA_MIRROR_WRITE_ENABLED": "true",
     "PAYPAL_ENV": "live",
     "PAYPAL_SITE_ORIGIN": "https://life-space.uk",
-    "PAYPAL_ENABLED": "false",
-    "NEXT_PUBLIC_PAYPAL_ENABLED": "false"
+    "PAYPAL_ENABLED": "true",
+    "NEXT_PUBLIC_PAYPAL_ENABLED": "true"
   }
 }

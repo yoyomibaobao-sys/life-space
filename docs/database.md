@@ -25,6 +25,13 @@
 - `admin_confirm_submitted_membership_payment_json` 在单一事务中确认订单并更新会员，使用订单行锁与按用户 advisory lock 防止重复开通。
 - 用户注销账号时删除 `payment-proofs/<user_id>/` 下的私有凭证，将未完成订单取消，并把保留的付款审计行中的凭证路径置空，避免遗留孤立截图或后台待审核项。
 
+## 退款权限边界
+
+- 当前不提供用户自助退款申请，也不执行自动退款；用户界面不展示退款申请入口，`/membership/refund` 仅展示退款规则并引导至反馈与联系渠道。
+- `get_my_membership_refunds_json` 与 `request_membership_refund_json` 在 `20261129133655_disable_user_self_service_refunds.sql` 中撤销 `PUBLIC`、`anon` 和 `authenticated` 的执行权限，仅保留 `service_role`；不得删除历史付款、退款申请或审计记录。
+- `admin_*membership_refund*` 管理员队列、批准、拒绝和完成 RPC 保留 `authenticated` 执行权限；每个函数仍必须在服务端调用 `is_app_admin(auth.uid())`。
+- 法定或特殊情形通过公开联系渠道人工核验，并由管理员在原付款渠道处理；不得恢复自助申请或自动退款。
+
 ## 本地核验
 
 数据库变更至少运行：
@@ -32,9 +39,12 @@
 ```bash
 supabase db reset
 psql "$LOCAL_SUPABASE_DB_URL" -f supabase/tests/membership_payment_orders_catalog.sql
+psql "$LOCAL_SUPABASE_DB_URL" -f supabase/tests/membership_refund_access.sql
 psql "$LOCAL_SUPABASE_DB_URL" -f supabase/tests/experience_playback_manifest_catalog.sql
 ```
 
 如果当前执行环境无法启动本地 Supabase，必须至少完成 TypeScript、应用测试和 SQL 静态审查，并在交付说明中明确数据库目录测试尚未实际执行；部署前仍需在可用的本地 Supabase 环境运行上述检查。
 
 本批发布必须依次应用 `20260814022739_add_membership_payment_orders.sql` 与 `20260820101631_add_experience_playback_manifest.sql`，确认私有 bucket、字段、RLS 与 RPC 均已建立，再发布引用新付款和经验播放能力的网页代码。
+
+PayPal Live 开启前还必须应用 `20261129133655_disable_user_self_service_refunds.sql`，并运行 `supabase/tests/membership_refund_access.sql`；该迁移只收紧用户退款 RPC 权限，不删除任何付款或退款历史数据。

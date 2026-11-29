@@ -1155,7 +1155,7 @@ Plus 的主要增值差异：
 * PayPal secret 只能服务端使用，禁止暴露到前端。
 * PayPal 支付功能必须作为独立任务开发。
 * 上线前必须使用 sandbox / 测试环境验证完整流程。
-* PayPal Live 应用与生产环境配置可以准备和核验，但用户已明确要求暂不进行真实订单支付。未经用户再次明确授权，禁止创建真实订单、capture／扣款、发起真实收费、修改真实会员服务期或以真实交易验证自动开通。
+* 2026-11-29 用户明确授权：先开启 PayPal Live 真实支付，再完成 LifeSpace 网站与 Android App 整体上线；该决定覆盖此前临时暂停真实订单的执行限制。正式环境仅在最新 main 代码、Live 凭据、双开关、金额／币种／订单绑定、服务端 capture、正向签名 Webhook 和幂等检查通过后开启。开启后允许真实用户正常下单与付款；不得擅自替用户创建测试订单或代其扣款。真实交易成功后必须核验 PayPal capture、Webhook、付款台账和 Plus 一年服务期一致。
 * Sandbox 测试、非交易状态检查和 webhook 配置核对不等于真实支付验收。生产环境显示 enabled 或密钥存在，不代表真实支付、Webhook 投递和自动开通闭环已经验收。
 * 目标仍为服务端验证真实付款事件后自动开通一年 Plus；未完成端到端证据前不得宣称“付款自动开通已实现”。
 
@@ -1854,10 +1854,10 @@ Android 长期采用 `same presentation + different data source + different capa
 
 ## 2026-11-29 main 主线统一执行记录
 
-* 主线统一基线：原正式发布线完整成果已整合进 main，统一基线 Commit 为 `d90c295ae39e279b1c707b7a35211cfff4351d6d`。
+* 主线统一基线：原正式发布线完整成果已整合进 main；本轮 PayPal 激活任务开始前的 main 基线为 `e1c0ea6e5b2c56fbe3784064efa81cac4afd3054`。PR #118（`a4dd65369e4e763cb9f4a805da927095a8f2e7d6`）与 PR #120（`e1c0ea6e5b2c56fbe3784064efa81cac4afd3054`）已合并。
 * PR #116 已合并，Commit 为 `769803de9a57a196a228eaab91f750c387bf40b1`；Cloudflare W4 候选暂存、R2 Owner 检查和 Android 正式 APK 工作流均以 main 为目标。
 * PR #116 只调整源码仓库工作流和规则，不代表 Cloudflare Worker 已部署、生产流量已切换、数据库已迁移或 APK 已发布。
-* PayPal 的 503 与 Live 配置工作继续隔离；只允许在最新 main 上移植经确认的 PayPal 修复提交并单独验收，未经用户再次授权不得创建真实订单或扣款。
+* PayPal 503 与 Live 配置修复已由 PR #118／#120 整合进 main；2026-11-29 用户明确授权先开启 PayPal Live，再完成网站和 Android 整体上线。正式开关只在本轮正式候选、支付权限与正向签名 Webhook 验收通过后打开；不得代用户创建测试订单或扣款。
 
 ## 2026-11-23 Free／Plus 权限、图片画质与种植星球补充
 

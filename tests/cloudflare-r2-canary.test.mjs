@@ -177,7 +177,7 @@ test("formal W4 staging workflow uses low-privilege public auth config and uploa
   assert.match(workflow, /contains\(github\.event\.head_commit\.message, '#W4-PROXY'\)/);
   assert.match(workflow, /EXPECTED_MAIN_SHA: \$\{\{ github\.sha \}\}/);
   assert.match(workflow, /git merge-base --is-ancestor/);
-  assert.match(workflow, /grep -E "#\(96\|97\|98\|99\|100\|103\)\|#W4-PROXY"/);
+  assert.match(workflow, /grep -E "#\(96\|97\|98\|99\|100\|103\)\|#W4-PROXY\|#PAYPAL-LIVE"/);
   assert.match(workflow, /permissions:\s*\n\s*contents: read/);
   assert.doesNotMatch(workflow, /statuses:\s*write/);
   assert.match(
@@ -218,9 +218,9 @@ test("formal W4 staging workflow uses low-privilege public auth config and uploa
   assert.match(workflow, /ACTIVE_DEPLOYMENT_UNCHANGED=PASS/);
   assert.match(workflow, /CANDIDATE_VERSION_NOT_DEPLOYED=PASS/);
   assert.match(workflow, /candidate_version_not_found_after_upload/);
-  assert.match(workflow, /unexpected_active_deployment_before_stage/);
-  assert.match(workflow, /assert\.equal\(latest\.id, "8832456e-e887-4bd0-b7bb-5b91a8938037"/);
-  assert.match(workflow, /version_id: "0b1102fc-23b8-40c2-ab63-5ff678b70ac5"/);
+  assert.match(workflow, /active_deployment_must_have_single_version/);
+  assert.match(workflow, /active_worker_version_not_at_100_percent/);
+  assert.match(workflow, /assert\.deepEqual\(afterDeployments, before\.deployments/);
   assert.match(workflow, /FORMAL_W4_VERSION_STAGED_NOT_DEPLOYED=PASS/);
   assert.doesNotMatch(workflow, /wrangler deploy|versions deploy|deploy --config dist\/server\/wrangler\.json/);
   assert.doesNotMatch(workflow, /^\s*schedule:/m);
