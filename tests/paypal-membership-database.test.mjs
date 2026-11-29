@@ -104,6 +104,55 @@ test("PayPal migration executes and passes isolated transactional behavior", asy
     );
     await db.exec(behavior);
 
+    const captureGateMigration = await readFile(
+      "supabase/migrations/20261129050428_paypal_capture_gate_without_trial_cleanup.sql",
+      "utf8"
+    );
+    await db.exec(captureGateMigration);
+    await db.exec("grant select, update on public.membership_payments to service_role");
+
+    const paymentId = "6e905938-776f-4666-92b1-da4c7f700839";
+    const userId = "6e905938-776f-4666-92b1-da4c7f700840";
+    await db.query(
+      `insert into public.membership_payments
+         (id, user_id, plan, status, amount, currency, payment_method, order_number, provider_order_id)
+       values ($1, $2, 'basic', 'pending_payment', 8.00, 'USD', 'paypal', 'LS-TEST-001', 'PAYPAL-ORDER-001')`,
+      [paymentId, userId]
+    );
+
+    await db.exec("set role service_role");
+    const { rows: firstCaptureGate } = await db.query(
+      "select public.begin_paypal_membership_capture($1) as result",
+      [paymentId]
+    );
+    const { rows: secondCaptureGate } = await db.query(
+      "select public.begin_paypal_membership_capture($1) as result",
+      [paymentId]
+    );
+    await db.exec("reset role");
+
+    assert.equal(firstCaptureGate[0].result.ok, true);
+    assert.equal(firstCaptureGate[0].result.already_confirmed, false);
+    assert.equal(secondCaptureGate[0].result.ok, true);
+    assert.equal(secondCaptureGate[0].result.already_confirmed, false);
+    const { rows: captureTimestamp } = await db.query(
+      "select capture_requested_at from public.membership_payments where id = $1",
+      [paymentId]
+    );
+    assert.ok(captureTimestamp[0].capture_requested_at);
+
+    const { rows: gatePrivileges } = await db.query(`
+      select
+        has_function_privilege('service_role', 'public.begin_paypal_membership_capture(uuid)', 'EXECUTE') as service_role,
+        has_function_privilege('anon', 'public.begin_paypal_membership_capture(uuid)', 'EXECUTE') as anon,
+        has_function_privilege('authenticated', 'public.begin_paypal_membership_capture(uuid)', 'EXECUTE') as authenticated
+    `);
+    assert.deepEqual(gatePrivileges[0], {
+      service_role: true,
+      anon: false,
+      authenticated: false,
+    });
+
     const { rows: indexes } = await db.query(`
       select indexname
       from pg_indexes
