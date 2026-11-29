@@ -3,7 +3,7 @@ name: LifeSpace Formal W4 R2 Mirror Candidate Stage
 on:
   push:
     branches:
-      - release/lifespace-r01-r2-client-20261118
+      - main
     paths:
       - ".github/workflows/cloudflare-canary.yml"
       - "app/api/auth/session/route.ts"
@@ -60,23 +60,23 @@ jobs:
       NEXT_PUBLIC_TRIAL_MEDIA_PROXY_ENABLED: "true"
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      EXPECTED_RELEASE_SHA: ${{ github.sha }}
+      EXPECTED_MAIN_SHA: ${{ github.sha }}
 
     steps:
-      - name: Check out the authorized Release source
+      - name: Check out the authorized main source
         uses: actions/checkout@v4
         with:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Verify exact Release source, production account, and build-time captcha
+      - name: Verify exact main source, production account, and build-time captcha
         shell: bash
         run: |
           set -euo pipefail
-          test "${GITHUB_REF_NAME}" = "release/lifespace-r01-r2-client-20261118"
+          test "${GITHUB_REF_NAME}" = "main"
           test "${CLOUDFLARE_ACCOUNT_ID}" = "5765d2d135aa20de90c898ab93ad4c11"
-          test -n "${EXPECTED_RELEASE_SHA}"
-          test "$(git rev-parse HEAD)" = "${EXPECTED_RELEASE_SHA}"
+          test -n "${EXPECTED_MAIN_SHA}"
+          test "$(git rev-parse HEAD)" = "${EXPECTED_MAIN_SHA}"
           git merge-base --is-ancestor "5084336e86170b1724c52bdd9b685215a5988075" "${GITHUB_SHA}"
           git log -1 --format=%B | grep -E "#(96|97|98|99|100|103)|#W4-PROXY" >/dev/null
           test -n "${NEXT_PUBLIC_TURNSTILE_SITE_KEY}"
@@ -85,7 +85,7 @@ jobs:
           test "${NEXT_PUBLIC_R2_MEDIA_MIRROR_SCOPE}" = "production"
           test "${NEXT_PUBLIC_R2_MEDIA_MIRROR_ORIGIN}" = "https://life-space.uk"
           test "${NEXT_PUBLIC_TRIAL_MEDIA_PROXY_ENABLED}" = "true"
-          echo "LIFESPACE_RELEASE_SOURCE=PASS"
+          echo "LIFESPACE_MAIN_SOURCE=PASS"
           echo "FORMAL_CLOUDFLARE_ACCOUNT=PASS"
           echo "TURNSTILE_BUILD_KEY_PRESENT=PASS"
           echo "R2_MIRROR_BUILD_CONFIG=PASS"
@@ -278,7 +278,7 @@ jobs:
           NODE
           {
             echo "## LifeSpace formal Worker candidate"
-            echo "- Release SHA: ${GITHUB_SHA}"
+            echo "- Main SHA: ${GITHUB_SHA}"
             echo "- Worker: life-space-canary"
             echo "- Candidate version: uploaded; not deployed"
             echo "- Active production deployment: unchanged"
