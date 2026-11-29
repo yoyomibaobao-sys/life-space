@@ -1,7 +1,7 @@
 "use client";
 
 import { App } from "@capacitor/app";
-import Link from "next/link";
+import Link from "@/components/navigation/InternalLink";
 import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import UiIcon from "@/components/ui/UiIcon";
@@ -13,26 +13,30 @@ import { useLanguage } from "@/lib/i18n/useLanguage";
 import styles from "./AppUpdateNotifier.module.css";
 
 export default function AppUpdateNotifier() {
-  const { t } = useLanguage();
   const pathname = usePathname();
+  return <AndroidUpdateNotice pathname={pathname} />;
+}
+
+export function AndroidUpdateNotice({ pathname }: { pathname: string }) {
+  const { t } = useLanguage();
   const update = useSyncExternalStore(subscribeAndroidUpdates, getAndroidUpdateSnapshot, getAndroidUpdateServerSnapshot);
 
   useEffect(() => {
     if (!isNativeAndroid()) return;
     let disposed = false;
     let handle: { remove: () => Promise<void> } | undefined;
-    const check = () => {
+    const check = (force = false) => {
       if (!disposed && document.visibilityState === "visible" && navigator.onLine) {
-        void checkAndroidUpdate();
+        void checkAndroidUpdate(force);
       }
     };
-    const reconnected = () => { if (!disposed) void checkAndroidUpdate(true); };
-    check();
+    const reconnected = () => check(true);
+    check(true);
     window.addEventListener("online", reconnected);
-    document.addEventListener("visibilitychange", check);
+    document.addEventListener("visibilitychange", reconnected);
     // Also detect a release published while the app remains in the foreground.
-    const timer = window.setInterval(check, 5 * 60_000);
-    void App.addListener("appStateChange", ({ isActive }) => { if (isActive) check(); }).then(
+    const timer = window.setInterval(() => check(), 5 * 60_000);
+    void App.addListener("appStateChange", ({ isActive }) => { if (isActive) check(true); }).then(
       (listener) => { if (disposed) void listener.remove(); else handle = listener; },
       () => { /* visibilitychange remains available on older shells. */ },
     );
