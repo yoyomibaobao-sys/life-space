@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import {
+  PayPalApiError,
   capturePayPalOrder,
   getCompletedMembershipCapture,
   getPayPalOrder,
@@ -218,7 +219,18 @@ export async function POST(request: Request) {
       );
     }
   } catch (error) {
-    console.error("PayPal webhook verification error:", error);
+    if (error instanceof PayPalApiError) {
+      console.error("PayPal webhook verification error:", {
+        message: error.message,
+        status: error.status,
+        debugId: error.debugId,
+      });
+    } else {
+      console.error(
+        "PayPal webhook verification error:",
+        error instanceof Error ? error.message : "Unknown verification error."
+      );
+    }
     // A missing deployment secret or temporary PayPal failure should be retried
     // by PayPal rather than acknowledged as if the event were processed.
     return NextResponse.json(

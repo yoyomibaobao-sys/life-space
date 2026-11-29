@@ -39,6 +39,34 @@ test("PayPal client keeps credentials server-only and uses fixed one-time US$8 O
   assert.doesNotMatch(env, /NEXT_PUBLIC_PAYPAL_CLIENT_SECRET/);
 });
 
+test("production PayPal runtime refuses to silently fall back to Sandbox", () => {
+  const paypal = read("lib/paypal.ts");
+  assert.match(paypal, /configuredEnvironment = process\.env\.PAYPAL_ENV/);
+  assert.match(paypal, /!configuredEnvironment && process\.env\.NODE_ENV === "production"/);
+  assert.match(paypal, /throw new Error\("Missing PAYPAL_ENV\."/);
+});
+
+test("formal Worker config pins PayPal Live while keeping checkout disabled and preserving R2 bindings", () => {
+  const config = JSON.parse(read("wrangler.jsonc"));
+
+  assert.equal(config.name, "life-space-canary");
+  assert.equal(config.keep_vars, true);
+  assert.equal(config.vars.PAYPAL_ENV, "live");
+  assert.equal(config.vars.PAYPAL_SITE_ORIGIN, "https://life-space.uk");
+  assert.equal(config.vars.PAYPAL_ENABLED, "false");
+  assert.equal(config.vars.NEXT_PUBLIC_PAYPAL_ENABLED, "false");
+  assert.deepEqual(config.services, [{
+    binding: "R2_BUSINESS_MEDIA_SERVICE",
+    service: "life-space-business-media",
+  }]);
+  assert.deepEqual(config.ratelimits, [{
+    name: "R2_MEDIA_MIRROR_RATE_LIMITER",
+    namespace_id: "2026111801",
+    simple: { limit: 60, period: 60 },
+  }]);
+  assert.equal(config.r2_buckets[0].bucket_name, "life-space-media-canary");
+});
+
 function validCompletedOrder() {
   return {
     id: "PAYPAL-ORDER-1",

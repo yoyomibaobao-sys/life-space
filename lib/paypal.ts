@@ -44,7 +44,11 @@ export class PayPalApiError extends Error {
 function getPayPalConfig() {
   const clientId = process.env.PAYPAL_CLIENT_ID?.trim();
   const clientSecret = process.env.PAYPAL_CLIENT_SECRET?.trim();
-  const rawEnvironment = process.env.PAYPAL_ENV?.trim().toLowerCase() || "sandbox";
+  const configuredEnvironment = process.env.PAYPAL_ENV?.trim().toLowerCase();
+  if (!configuredEnvironment && process.env.NODE_ENV === "production") {
+    throw new Error("Missing PAYPAL_ENV.");
+  }
+  const rawEnvironment = configuredEnvironment || "sandbox";
   if (rawEnvironment !== "sandbox" && rawEnvironment !== "live") {
     throw new Error("PAYPAL_ENV must be either sandbox or live.");
   }

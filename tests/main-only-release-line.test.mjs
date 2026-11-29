@@ -22,8 +22,8 @@ test("main is the sole formal release branch for Worker, R2 session checks, and 
 });
 
 test("the master rules and handoff record identify main as the single long-term line", () => {
-  assert.match(read("../AGENTS.md"), /唯一开发主线与正式发布规则/);
-  assert.match(read("../AGENTS.md"), /main.*唯一长期开发主线/);
+  assert.match(read("../AGENTS.md"), /main 正式发布线与并行开发/);
+  assert.match(read("../AGENTS.md"), /`main` 是 LifeSpace 唯一长期主线/);
   assert.match(read("../docs/current-status.md"), /唯一主线切换记录（2026-11-29）/);
   assert.match(read("../docs/current-status.md"), /d90c295ae39e279b1c707b7a35211cfff4351d6d/);
 });

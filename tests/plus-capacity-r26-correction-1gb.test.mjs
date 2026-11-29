@@ -51,7 +51,7 @@ async function webhook(db,id) {
   const mocks={
     "next/server":"export const NextResponse={json:(v,o={})=>Response.json(v,o)};",
     "@/lib/paypal-runtime-gate":"export const isPayPalRuntimeEnabled=()=>true;",
-    "@/lib/paypal":"export const PAYPAL_MEMBERSHIP_AMOUNT='8.00';export const PAYPAL_MEMBERSHIP_CURRENCY='USD';export const verifyPayPalWebhookSignature=async()=>true;export const getPayPalOrder=()=>{throw Error('duplicate must not query PayPal')};export const capturePayPalOrder=()=>{throw Error('duplicate must not capture')};export const getCompletedMembershipCapture=()=>{throw Error('duplicate must not parse')};",
+    "@/lib/paypal":"export class PayPalApiError extends Error{constructor(message,status,body=null){super(message);this.name='PayPalApiError';this.status=status;this.debugId=body?.debug_id||null;this.details=body?.details??null;}};export const PAYPAL_MEMBERSHIP_AMOUNT='8.00';export const PAYPAL_MEMBERSHIP_CURRENCY='USD';export const verifyPayPalWebhookSignature=async()=>true;export const getPayPalOrder=()=>{throw Error('duplicate must not query PayPal')};export const capturePayPalOrder=()=>{throw Error('duplicate must not capture')};export const getCompletedMembershipCapture=()=>{throw Error('duplicate must not parse')};",
     "@/lib/paypal-membership":"export const beginPayPalMembershipCapture=()=>{throw Error('duplicate must not begin capture')};export const confirmMembershipFromPayPalOrder=()=>{throw Error('duplicate must not grant')};",
     "@/lib/supabaseAdmin":"export const getSupabaseAdmin=()=>globalThis.r26Admin;"
   };
