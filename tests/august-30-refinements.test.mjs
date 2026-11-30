@@ -649,7 +649,15 @@ test("water-temperature filters use numeric reference overlaps, not guessed qual
   const unknown = waterEntry("未核实水草");
   assert.equal(guideLibrary.matchesPublicGuideFilters(unknown, { ...emptyWaterFilters, temperature: ["c22_26"] }), false);
   assert.equal(guideLibrary.matchesPublicGuideFilters(unknown, { ...emptyWaterFilters, temperature: ["unknown"] }), true);
-  assert.match(guideLibrary.getPublicGuideTemperatureLabel(unknown, "zh"), /待确认/);
+  assert.equal(guideLibrary.getPublicGuideTemperatureLabel(unknown, "zh"), "");
+  assert.equal(guideLibrary.getPublicGuideTemperatureLabel(unknown, "en"), "");
+  for (const category of ["plant", "system", "insect_fish", "other"]) {
+    const noRange = entry(category, "No measured water temperature", { content: { filters: {} } });
+    assert.equal(guideLibrary.getPublicGuideTemperatureLabel(noRange, "zh"), "");
+  }
+  assert.equal(guideLibrary.getPublicGuideFilterLabel("temperature", "unknown", "zh"), "");
+  assert.equal(guideLibrary.getPublicGuideFilterLabel("difficulty", "unknown", "en"), "");
+  assert.equal(guideLibrary.getPublicGuideFilterLabel("light", "low_medium", "zh"), "弱至中光");
   const { temperature_min_c, temperature_max_c, ...unverifiedFilters } = plant.content.filters;
   assert.equal(guideLibrary.matchesPublicGuideFilters({ ...plant, source: "approved", content: { filters: unverifiedFilters } }, { ...emptyWaterFilters, temperature: ["c22_26"] }), false, "never apply a preset to a user's guide by name");
 });
