@@ -63,14 +63,19 @@ export function phRequirementText(
   parameters?: PlantPhParameters | null,
   language: Language = "zh"
 ) {
-  const copy = getTranslations(language).plant.detail;
-  const sensitivity = phRequirementLabel(parameters?.ph_sensitivity_score, language);
-  const phRange = formatRange(parameters?.ph_min, parameters?.ph_max, "", language);
-
-  if (!sensitivity && !phRange) return null;
-  if (sensitivity && phRange) return `${sensitivity}（pH ${phRange}）`;
-  if (sensitivity) return sensitivity;
-  return `${copy.suitable_ph} ${phRange}`;
+  // The sensitivity score is retained for existing filters, not presented as
+  // a qualitative conclusion about the numerical pH range.
+  const valid = (value: unknown): number | undefined => {
+    if (typeof value !== "number" && typeof value !== "string") return undefined;
+    if (typeof value === "string" && !value.trim()) return undefined;
+    const n = Number(value);
+    return Number.isFinite(n) && n >= 0 && n <= 14 ? n : undefined;
+  };
+  const min = valid(parameters?.ph_min);
+  const max = valid(parameters?.ph_max);
+  if (min !== undefined && max !== undefined && min > max) return null;
+  const phRange = formatRange(min, max, "", language);
+  return phRange ? `pH ${phRange}` : null;
 }
 
 export function difficultyMeta(value: unknown, language: Language = "zh") {
