@@ -4,6 +4,9 @@ import type { SystemNameCandidate } from "@/lib/system-name-candidates";
 import { findBundledPlantCategory } from "@/lib/offline-plant-category-snapshot";
 
 const KEY = "lifespace:guide-directory:v3";
+// Separate, atomic authoritative snapshot. Do not mix it with additive lookup
+// candidates or bundled names; a complete server catalogue may remove/rename IDs.
+const PUBLIC_CATALOG_KEY = "lifespace:guide-directory:public-catalog:v1";
 const LEGACY_KEYS = ["lifespace:guide-directory:v2", "lifespace:guide-directory:v1"];
 const MAX_DIRECTORY_ROWS = 15_000;
 const PUBLIC_SOURCES = new Set(["builtin", "plant_species", "public_guide"]);
@@ -159,7 +162,9 @@ function mergeEntries(rows: OfflineGuideDirectoryEntry[]) {
     } as OfflineGuideDirectoryEntry);
   });
   const merged = Array.from(entries.values());
+  const lastGuideById = new Map(merged.filter(row => row.source === "public_guide" && row.id).map(row => [row.id, row]));
   return merged.filter(row => {
+    if (row.source === "public_guide" && row.id && lastGuideById.get(row.id) !== row) return false;
     if (row.source !== "builtin" || row.category !== "plant") return true;
     const name = row.label.normalize("NFKC").trim().toLowerCase();
     const matches = merged.filter(candidate => candidate.source === "plant_species" && candidate.category === "plant" && candidate.plantId &&
@@ -190,7 +195,46 @@ export function loadOfflineGuideDirectory(): OfflineGuideDirectoryEntry[] {
   } catch {
     // Use bundled names.
   }
+  const complete = readCompletePublicGuideCatalog();
+  if (complete !== null) {
+    // The confirmed catalog, including an empty one, is authoritative for
+    // public_guide rows. Plant-species fallbacks remain independently available.
+    const plants = mergeEntries([...BUNDLED_GUIDE_DIRECTORY, ...cached]
+      .filter(row => row.category === "plant" && row.source !== "public_guide"));
+    return [...plants, ...complete];
+  }
   return mergeEntries([...BUNDLED_GUIDE_DIRECTORY, ...cached]);
+}
+
+function readCompletePublicGuideCatalog(): OfflineGuideDirectoryEntry[] | null {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const stored = localStorage.getItem(PUBLIC_CATALOG_KEY);
+    if (stored === null) return null;
+    const raw: unknown = JSON.parse(stored);
+    if (!Array.isArray(raw)) return null;
+    const rows = clean(raw);
+    if (rows.length !== raw.length || rows.some(row => row.source !== "public_guide" || !row.id) ||
+        new Set(rows.map(row => row.id)).size !== rows.length) return null;
+    return rows;
+  } catch {
+    return null;
+  }
+}
+
+function rememberCompletePublicGuideCatalog(rows: readonly OfflineGuideDirectoryEntry[]) {
+  try {
+    if (typeof localStorage === "undefined") return;
+    const cleaned = clean(rows);
+    if (cleaned.length !== rows.length || cleaned.some(row => row.source !== "public_guide" || !row.id) ||
+        new Set(cleaned.map(row => row.id)).size !== cleaned.length) return;
+    const serialized = JSON.stringify(cleaned);
+    if (localStorage.getItem(PUBLIC_CATALOG_KEY) === serialized) return;
+    localStorage.setItem(PUBLIC_CATALOG_KEY, serialized);
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("lifespace-guide-directory-updated"));
+  } catch {
+    // Retain the previous complete snapshot if storage is unavailable.
+  }
 }
 
 export function findOfflineGuideEntry(rows: OfflineGuideDirectoryEntry[], key: string) {
@@ -224,7 +268,7 @@ export function rememberGuideDirectory(rows: readonly OfflineGuideDirectoryEntry
 
 // Only the public catalog projection can populate shared overview metadata.
 // This helper must never receive or copy the protected member-detail payload.
-export function rememberPublicGuideCatalogRows(kind: "plant" | "guide", catalogs: readonly Record<string, unknown>[]) {
+export function rememberPublicGuideCatalogRows(kind: "plant" | "guide", catalogs: readonly Record<string, unknown>[], complete = false) {
   const text = (value: unknown) => typeof value === "string" && value.trim() ? value : undefined;
   const rows: OfflineGuideDirectoryEntry[] = [];
   for (const catalog of catalogs) {
@@ -241,6 +285,12 @@ export function rememberPublicGuideCatalogRows(kind: "plant" | "guide", catalogs
       overviewZh: text(kind === "plant" ? catalog.summary_zh : catalog.summary),
       overviewEn: text(catalog.summary_en),
     });
+  }
+  if (kind === "guide" && complete) {
+    // Only callers that successfully read ALL pages may request replacement.
+    // Reject malformed/partial projections rather than deleting cached entries.
+    if (rows.length === catalogs.length) rememberCompletePublicGuideCatalog(rows);
+    return;
   }
   if (rows.length) rememberGuideDirectory(rows);
 }
