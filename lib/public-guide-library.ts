@@ -305,19 +305,15 @@ export function getPublicGuideFilterLabel(
   value: string | undefined,
   language: PublicGuideLanguage,
 ) {
-  if (!value) return "";
+  if (!value || value === "all" || value === "unknown") return "";
   const option = publicGuideWaterFilterOptions[language][key].find(
     (item) => item.value === value,
   );
   const legacyLabels: Record<string, readonly [string, string]> = {
     low_medium: ["弱至中光", "Low to medium"],
     medium_high: ["中至强光", "Medium to high"],
-    temperate: ["偏凉，数值待确认", "Cooler; range unverified"],
-    warm: ["偏暖，数值待确认", "Warmer; range unverified"],
-    temperate_warm: ["凉至暖，数值待确认", "Cool to warm; range unverified"],
-    cool_warm: ["宽温，数值待确认", "Broad range; unverified"],
   };
-  return option?.label || legacyLabels[value]?.[language === "en" ? 1 : 0] || value;
+  return option?.label || (key === "light" ? legacyLabels[value]?.[language === "en" ? 1 : 0] : "") || "";
 }
 
 export function matchesPublicGuideFilters(
@@ -345,7 +341,7 @@ export function matchesPublicGuideFilters(
 
 export function getPublicGuideTemperatureLabel(entry: PublicGuideEntry, language: PublicGuideLanguage) {
   const range = getAquaticTemperatureReference(entry);
-  return range ? `${range.min}–${range.max}${language === "en" ? "°C" : "℃"}` : language === "en" ? "Range unverified" : "水温待确认";
+  return range ? `${range.min}–${range.max}${language === "en" ? "°C" : "℃"}` : "";
 }
 
 export function getPublicGuideTemperatureMatchLabel(
@@ -357,6 +353,16 @@ export function getPublicGuideTemperatureMatchLabel(
   if (!matches.length) return "";
   const ranges = matches.map((range) => `${range.min}–${range.max}${language === "en" ? "°C" : "℃"}`);
   return language === "en" ? `Matched range: ${ranges.join(", ")}` : `本次匹配：${ranges.join("、")}`;
+}
+
+/** One active directory entry per stable ID; never reconcile cards across categories. */
+export function selectActivePublicGuideEntries(entries: readonly PublicGuideEntry[], category?: ArchiveCategory) {
+  const byId = new Map<string, PublicGuideEntry>();
+  for (const entry of entries) {
+    if (!entry.id || entry.is_active === false || (category && entry.category !== category)) continue;
+    byId.set(entry.id, entry);
+  }
+  return Array.from(byId.values());
 }
 
 export function sortPublicGuides<T extends { sort_order?: number | null; name: string }>(
