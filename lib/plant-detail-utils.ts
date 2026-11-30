@@ -5,6 +5,7 @@ type PlantPhParameters = {
   ph_sensitivity_score?: unknown;
   ph_min?: unknown;
   ph_max?: unknown;
+  ph_medium?: unknown;
 };
 
 type PlantGuideSource = {
@@ -76,6 +77,22 @@ export function phRequirementText(
   if (min !== undefined && max !== undefined && min > max) return null;
   const phRange = formatRange(min, max, "", language);
   return phRange ? `pH ${phRange}` : null;
+}
+
+// The historical numeric column does not record a measurement medium.
+// Never treat a terrestrial/root-medium value as a water-column pH.
+export function plantPhCard(parameters: PlantPhParameters | null | undefined, speciesId: string | null | undefined, language: Language = "zh") {
+  const labels = getTranslations(language).plant.detail.parameter_labels;
+  const value = phRequirementText(parameters, language);
+  const medium = parameters?.ph_medium;
+  const waterRooted = speciesId === "d7233ec3-78eb-4f91-a03c-1cd0acc32f05" || speciesId === "67dc884b-f357-4bf1-a30e-cc85f98692cf";
+  const orchid = speciesId === "fe348e91-fbd1-4428-a40a-5b2bf37fe896" || speciesId === "376c3541-fe3a-44ac-ae55-9405404cf281";
+  const label = medium === "water" ? labels.water_ph : medium === "substrate" ? labels.substrate_ph :
+    medium === "soil" ? labels.soil_ph : waterRooted || orchid ? labels.unspecified_ph : labels.soil_ph;
+  // These two established species have explicit acid-soil care guidance;
+  // do not infer an exception merely from a sensitivity score.
+  const acid = speciesId === "9e7bd8ee-ab72-46e0-82b1-1946f2930ad7" || speciesId === "1be82aea-64b4-44fc-b8b3-707abe8ccb68";
+  return {label, value: value && acid && medium !== "water" ? `${value} · ${labels.acidic_soil}` : value};
 }
 
 export function difficultyMeta(value: unknown, language: Language = "zh") {
