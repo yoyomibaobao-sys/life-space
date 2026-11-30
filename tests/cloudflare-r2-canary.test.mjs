@@ -167,7 +167,9 @@ test("formal W4 staging workflow uses low-privilege public auth config and uploa
   assert.match(workflow, /push:\s*\n\s*branches:\s*\n\s*-\s*main/);
   assert.match(workflow, /test "\$\{GITHUB_REF_NAME\}" = "main"/);
   assert.match(workflow, /LIFESPACE_MAIN_SOURCE=PASS/);
-  assert.doesNotMatch(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /github\.event_name == 'workflow_dispatch'/);
+  assert.match(workflow, /if \[ "\$\{GITHUB_EVENT_NAME\}" = "push" \]; then/);
   assert.match(workflow, /contains\(github\.event\.head_commit\.message, '#96'\)/);
   assert.match(workflow, /contains\(github\.event\.head_commit\.message, '#97'\)/);
   assert.match(workflow, /contains\(github\.event\.head_commit\.message, '#98'\)/);
