@@ -171,7 +171,7 @@ test("Website project decisions retain owner epoch and pending queue safety", ()
   assert.doesNotMatch(archive, /window\.confirm\(/);
 });
 
-test("Unsaved experience editor and payment cancellation use shared confirmation; refund route is informational only", () => {
+test("Unsaved experience editor and payment cancellation use shared confirmation; refund route redirects to profile", () => {
   const experience = read("app/experience-cards/[id]/page.tsx");
   const payment = read("app/membership/payment/page.tsx");
   const refund = read("app/membership/refund/page.tsx");
@@ -183,7 +183,7 @@ test("Unsaved experience editor and payment cancellation use shared confirmation
   assert.match(payment, /order\?\.id === cancelTarget\.orderId && order\.status === "pending_payment"/);
   assert.match(payment, /identity\.data\.user\?\.id !== target\.ownerId/);
   assert.match(payment, /p_order_id: target\.orderId/);
-  assert.match(refund, /self_service_disabled/);
+  assert.match(refund, /redirect\("\/profile"\)/);
   assert.doesNotMatch(refund, /get_my_membership_refunds_json|request_membership_refund_json|<ConfirmDialog/);
 
 });

@@ -180,7 +180,7 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
         </div>
       </header>}
 
-      <div className={embeddedSpace ? "ls-sticky-workspace-controls" : undefined} data-includes-header={embeddedSpace}>
+      <div className={embeddedSpace ? "ls-sticky-workspace-controls" : undefined} data-ls-sticky-workspace-controls={embeddedSpace || undefined} data-includes-header={embeddedSpace}>
       {spaceControls}
       {showSpaceNavigation && <PersonalSpaceSectionNav active="experience" language={language} experienceCount={items.length} />}
       {mineOnly && <nav aria-label={language === "zh" ? "经验卡分类" : "Card categories"} style={{ ...tabRowStyle, display: "grid", gridTemplateColumns: "repeat(5,minmax(0,1fr))" }}>

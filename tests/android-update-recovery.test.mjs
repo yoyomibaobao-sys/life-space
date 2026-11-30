@@ -53,7 +53,7 @@ function harness(overrides = {}) {
       if (overrides.fetch) return overrides.fetch(...args);
       return Response.json(release);
     },
-    AbortController, setTimeout, clearTimeout, Date, console,
+    AbortController, setTimeout, clearTimeout, Date: overrides.Date || Date, console,
     localStorage: {
       getItem: (key) => storage.get(key) || null,
       setItem: (key, value) => storage.set(key, value),
@@ -208,4 +208,28 @@ test("Later suppresses only this release for a day, without touching local recor
   assert.equal(api.shouldRemindAndroidUpdate(10), true);
   assert.equal(api.shouldRemindAndroidUpdate(9, Date.now() + 86_400_001), true);
   assert.equal(storage.get("unrelated-local-projects"), "keep");
+});
+
+
+test("automatic update polling rechecks at five minutes, not one hour", async () => {
+  let now = 1_800_000_000_000;
+  class Clock extends Date { static now() { return now; } }
+  const { api, calls } = harness({ Date: Clock });
+  await api.checkAndroidUpdate();
+  now += 299_999;
+  await api.checkAndroidUpdate();
+  assert.equal(calls.fetch.length, 1);
+  now += 1;
+  await api.checkAndroidUpdate();
+  assert.equal(calls.fetch.length, 2);
+});
+
+test("bundled Android shell mounts the routerless update notifier", () => {
+  const shell = fs.readFileSync("mobile-offline-src/main.tsx", "utf8");
+  const notifier = fs.readFileSync("components/AppUpdateNotifier.tsx", "utf8");
+  assert.match(shell, /<AndroidUpdateNotice pathname=/);
+  assert.match(notifier, /check\(true\)/);
+  assert.match(notifier, /appStateChange[\s\S]*?if \(isActive\) check\(true\)/);
+  assert.match(notifier, /addEventListener\("visibilitychange", reconnected\)/);
+  assert.match(notifier, /removeEventListener\("visibilitychange", reconnected\)/);
 });

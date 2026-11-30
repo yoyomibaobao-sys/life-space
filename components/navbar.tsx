@@ -395,7 +395,7 @@ export default function Navbar() {
           <NavItem
             href={user ? "/archive" : buildLoginHref("/archive")}
             active={
-              isActive("/archive") || pathname.startsWith("/experience-cards")
+              isActive("/archive") || pathname.startsWith("/experience-cards") || pathname.startsWith("/video-cards")
             }
           >
             {t.nav.personal_space}
@@ -510,7 +510,7 @@ function MobileBottomNav({
   const isPersonalSection =
     pathname.startsWith("/profile") ||
     (isPathActive(pathname, "/archive") && !isOtherUsersArchive) ||
-    isPersonalExperiencePath;
+    isPersonalExperiencePath || pathname.startsWith("/video-cards");
 
   const baseItems = getMobilePrimaryNavigationDescriptors({
     home: labels.home,
@@ -637,6 +637,8 @@ function hasPageManagedMobileTopNav(pathname: string) {
     "/market",
     "/market/mine",
     "/archive",
+    "/experience-cards",
+    "/video-cards",
     "/profile",
     "/profile/recent",
     "/profile/project-categories",

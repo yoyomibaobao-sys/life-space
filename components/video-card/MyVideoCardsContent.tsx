@@ -227,7 +227,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
   const ContentRoot = embeddedSpace ? "div" : "main";
   return (
     <ContentRoot style={embeddedSpace ? {width: "100%"} : pageStyle}>
-      <div className={embeddedSpace ? "ls-sticky-workspace-controls" : undefined} data-includes-header={embeddedSpace}>
+      <div className={embeddedSpace ? "ls-sticky-workspace-controls" : undefined} data-ls-sticky-workspace-controls={embeddedSpace || undefined} data-includes-header={embeddedSpace}>
         {spaceControls}
         {showSpaceNavigation && <PersonalSpaceSectionNav active="videos" language={language} videoCount={cards.length} />}
       <FlatCategoryRail categories={categories} selected={categoryFilter} language={language}

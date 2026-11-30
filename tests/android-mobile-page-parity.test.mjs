@@ -168,5 +168,5 @@ test("shell routes map web paths onto the shared Android screens", () => {
   assert.deepEqual(parseAndroidShellPath("/legal/privacy"), { kind: "legal-page", id: "privacy" });
   assert.equal(parseAndroidShellPath("/feedback")?.kind, "feedback");
   assert.equal(parseAndroidShellPath("/membership/payment")?.kind, "membership-payment");
-  assert.equal(parseAndroidShellPath("/membership/refund")?.kind, "membership-refund");
+  assert.equal(parseAndroidShellPath("/membership/refund")?.kind, "profile");
 });
