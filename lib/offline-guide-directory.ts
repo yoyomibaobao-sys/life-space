@@ -277,10 +277,12 @@ export function rememberPublicGuideCatalogRows(kind: "plant" | "guide", catalogs
     const category = kind === "plant" ? "plant" : catalog.category as ArchiveCategory;
     if (!id || !label || catalog.is_active !== true || !CATEGORIES.has(category)) continue;
     const aliases = kind === "plant" && Array.isArray(catalog.aliases) ? catalog.aliases.filter(isRecord) : [];
+    const guideNameEn = kind === "guide" ? text(catalog.name_en) : undefined;
     rows.push({id, label, category, source: kind === "plant" ? "plant_species" : "public_guide",
       ...(kind === "plant" ? {plantId:id, plantSlug:text(catalog.slug), plantCategory:text(catalog.category)} : {}),
       nameEn: text(kind === "plant" ? catalog.scientific_name : catalog.name_en),
-      aliases: aliases.flatMap(alias => text(alias.alias_name) ? [text(alias.alias_name)!] : []),
+      aliases: kind === "guide" ? (guideNameEn ? [guideNameEn] : []) : aliases.flatMap(alias => text(alias.alias_name) ? [text(alias.alias_name)!] : []),
+      ...(kind === "guide" ? {searchText: [label, guideNameEn].filter(Boolean).join(" ")} : {}),
       exactAliases: aliases.flatMap(alias => alias.relation_type === "exact" && text(alias.alias_name) ? [text(alias.alias_name)!] : []),
       overviewZh: text(kind === "plant" ? catalog.summary_zh : catalog.summary),
       overviewEn: text(catalog.summary_en),
