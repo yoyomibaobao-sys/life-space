@@ -19,6 +19,7 @@ import {
 import {
   rememberGuideDirectory,
   rememberPublicGuideCatalogRows,
+  getOfflineGuideKey,
   getOfflinePlantCategory,
   type OfflineGuideDirectoryEntry,
 } from "@/lib/offline-guide-directory";
@@ -601,7 +602,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
     if (offlinePublicDirectory) {
       setPublicGuides(selectActivePublicGuideEntries(offlinePublicDirectory
         .filter((entry) => entry.category !== "plant" || entry.source === "public_guide")
-        .map((entry) => ({ id: entry.id || entry.label, category: entry.category || "other",
+        .map((entry) => ({ id: entry.id || getOfflineGuideKey(entry), category: entry.category || "other",
           name: entry.label, name_en: entry.nameEn, source: "preset" as const,
           summary: entry.overviewZh, summary_en: entry.overviewEn, is_active: true }))));
       setPublicGuideSections([]);
