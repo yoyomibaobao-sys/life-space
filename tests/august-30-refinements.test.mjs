@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,7 +18,7 @@ function createLoader(stubs = {}, environment = {}) {
   const cache = new Map();
   function load(path) {
     let file = resolve(root, path);
-    if (!existsSync(file)) file = [".ts", ".tsx", "/index.ts"].map((suffix) => file + suffix).find(existsSync);
+    if (!existsSync(file) || statSync(file).isDirectory()) file = [".ts", ".tsx", "/index.ts"].map((suffix) => file + suffix).find(candidate => existsSync(candidate) && statSync(candidate).isFile());
     assert.ok(file, `Missing test module: ${path}`);
     if (cache.has(file)) return cache.get(file).exports;
     const loadedModule = { exports: {} };
