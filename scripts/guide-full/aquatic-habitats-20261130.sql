@@ -2,12 +2,14 @@
 -- Scope: existing preset aquatic guides and private member-filter metadata only.
 -- Before applying in any environment: save the existing filters for these exact IDs,
 -- verify the identity/section/source, and obtain the environment-specific release approval.
--- Seven unresolved entries: 宝塔草、浮萍、绿菊、蜈蚣草、原生鱼、螃蟹、螯虾.
+-- All 25 guide identities reviewed. Empty arrays intentionally mean unverified, not unsuitable.
+-- Broad entries such as native fish and crabs must not imply a single safe habitat.
+-- Freshwater classifications for ambiguous aquarium plant names refer to the freshwater aquarium forms covered by the existing guide.
 -- No new ranges, public content, permissions, or schema are changed.
 -- Existing numeric water-temperature data are preserved. Empty classification arrays mean unknown.
 BEGIN;
 DO $aquatic_habitats$
-DECLARE expected_count integer := 18; matched_count integer; affected_count integer;
+DECLARE expected_count integer := 25; matched_count integer; affected_count integer;
 BEGIN
   CREATE TEMP TABLE aquatic_habitat_candidate (guide_id uuid PRIMARY KEY, name text NOT NULL, section_slug text NOT NULL, patch jsonb NOT NULL) ON COMMIT DROP;
   INSERT INTO aquatic_habitat_candidate VALUES
@@ -64,7 +66,28 @@ BEGIN
   ('d5962eb6-1045-41c5-8476-71127ba5d0b7'::uuid, '水晶虾', 'fish_crustaceans', '{"temperature_regimes":[],"water_types":["freshwater"]}'::jsonb),
   -- 海水鱼: Marine fish include tropical and cooler-water species. Do not infer thermal class from salinity.
   -- https://ornamentalfish.org/what-we-do/advice-information/care-sheets/caresheets-marine-fish/how-to-test-for-water-quality-in-a-marine-tank-aquarium/
-  ('eaf057f0-9e6e-4ad8-9829-87580670c56f'::uuid, '海水鱼', 'fish_crustaceans', '{"temperature_regimes":[],"water_types":["marine"]}'::jsonb);
+  ('eaf057f0-9e6e-4ad8-9829-87580670c56f'::uuid, '海水鱼', 'fish_crustaceans', '{"temperature_regimes":[],"water_types":["marine"]}'::jsonb),
+  -- 宝塔草: existing aquarium stem-plant guide; common name ambiguous; no temperature assertion.
+  -- https://tropica.com/en/guide/get-the-right-start/supporting-plants/
+  ('97761631-6aa4-4d47-992a-d1344a767814'::uuid, '宝塔草', 'aquatic_plants', '{"temperature_regimes":[],"water_types":["freshwater"]}'::jsonb),
+  -- 浮萍: freshwater aquarium/pond forms; temperature differs by species.
+  -- https://aquainfo.nl/en/c/aquarium-plants/scientific-plants/araceae/lemna/
+  ('bf139762-c805-42e8-9f64-8da1ee220f2e'::uuid, '浮萍', 'aquatic_plants', '{"temperature_regimes":[],"water_types":["freshwater"]}'::jsonb),
+  -- 绿菊: Green cabomba in the current English catalogue; Cabomba caroliniana freshwater reference.
+  -- https://nas.er.usgs.gov/queries/FactSheet.aspx?SpeciesID=231
+  ('d28504c6-24d8-4a67-9ef1-a95ead9cdb13'::uuid, '绿菊', 'aquatic_plants', '{"temperature_regimes":[],"water_types":["freshwater"]}'::jsonb),
+  -- 蜈蚣草: aquatic Waterweed guide, not terrestrial fern; confirm species before temperature guidance.
+  -- https://tropica.com/en/plants/plantdetails/Egeria-densa-%28058-BDT%29/4506
+  ('a73c8f1a-6ebb-4a56-bf7c-b720b0762443'::uuid, '蜈蚣草', 'aquatic_plants', '{"temperature_regimes":[],"water_types":["freshwater"]}'::jsonb),
+  -- 原生鱼: not a species; locality does not establish freshwater or temperature.
+  ('a559472a-e26a-4b7f-b7c5-391029413e16'::uuid, '原生鱼', 'fish_crustaceans', '{"temperature_regimes":[],"water_types":[]}'::jsonb),
+  -- 螃蟹: existing overview explicitly spans fresh, brackish and marine animals.
+  -- Do not assign mutually incompatible habitat labels to an unspecified individual.
+  -- https://ornamentalfish.org/what-we-do/advice-information/care-sheets/caresheets-tropical-freshwater-invertebrates/how-to-look-after-crayfish-and-freshwater-crabs/
+  ('4aa45004-1040-4ec5-8133-0fb3e12756e5'::uuid, '螃蟹', 'fish_crustaceans', '{"temperature_regimes":[],"water_types":[]}'::jsonb),
+  -- 螯虾: crayfish freshwater husbandry; warm and cool species differ.
+  -- https://ornamentalfish.org/what-we-do/advice-information/care-sheets/caresheets-tropical-freshwater-invertebrates/how-to-look-after-crayfish-and-freshwater-crabs/
+  ('5dd39a21-29fd-4574-b3b2-70f6ec8ea0f3'::uuid, '螯虾', 'fish_crustaceans', '{"temperature_regimes":[],"water_types":["freshwater"]}'::jsonb);
   SELECT count(*) INTO matched_count
   FROM aquatic_habitat_candidate v
   JOIN public.guide_entries g ON g.id=v.guide_id AND g.name=v.name
