@@ -2,11 +2,13 @@ import { getDefaultSystemNames, type ArchiveCategory } from "@/lib/archive-categ
 import type { PlantParameterLite } from "@/lib/plant-env";
 import type { SystemNameCandidate } from "@/lib/system-name-candidates";
 import { findBundledPlantCategory } from "@/lib/offline-plant-category-snapshot";
+import type { PublicGuideSection } from "@/lib/public-guide-library";
 
 const KEY = "lifespace:guide-directory:v3";
 // Separate, atomic authoritative snapshot. Do not mix it with additive lookup
 // candidates or bundled names; a complete server catalogue may remove/rename IDs.
 const PUBLIC_CATALOG_KEY = "lifespace:guide-directory:public-catalog:v1";
+const PUBLIC_SECTIONS_KEY = "lifespace:guide-directory:public-sections:v1";
 const LEGACY_KEYS = ["lifespace:guide-directory:v2", "lifespace:guide-directory:v1"];
 const MAX_DIRECTORY_ROWS = 15_000;
 const PUBLIC_SOURCES = new Set(["builtin", "plant_species", "public_guide"]);
@@ -36,6 +38,10 @@ export type OfflineGuideCoreParameters = Pick<
 
 export type OfflineGuideDirectoryEntry = SystemNameCandidate & {
   nameEn?: string;
+  sectionId?: string;
+  guideSource?: "preset" | "approved";
+  sortOrder?: number;
+  contentTemplate?: string;
   plantCategory?: string;
   exactAliases?: string[];
   overviewZh?: string;
@@ -120,6 +126,10 @@ function clean(rows: unknown, legacy = false): OfflineGuideDirectoryEntry[] {
         id: row.source === "plant_species" && row.plantId === label && row.id === label ? undefined : cleanText(row.id, 100),
         plantId: row.source === "plant_species" && row.plantId === label && row.id === label ? undefined : cleanText(row.plantId, 100),
         plantSlug: cleanText(row.plantSlug, 160),
+        sectionId: row.source === "public_guide" ? cleanText(row.sectionId, 100) : undefined,
+        guideSource: row.source === "public_guide" && (row.guideSource === "preset" || row.guideSource === "approved") ? row.guideSource : undefined,
+        sortOrder: row.source === "public_guide" && typeof row.sortOrder === "number" && Number.isFinite(row.sortOrder) ? row.sortOrder : undefined,
+        contentTemplate: row.source === "public_guide" ? cleanText(row.contentTemplate, 100) : undefined,
         sectionName: cleanText(row.sectionName, 80),
         sectionNameEn: cleanText(row.sectionNameEn, 80),
         searchText: cleanText(row.searchText, 1_000),
@@ -222,6 +232,37 @@ function readCompletePublicGuideCatalog(): OfflineGuideDirectoryEntry[] | null {
   }
 }
 
+function cleanPublicGuideSections(raw: unknown): PublicGuideSection[] | null {
+  if (!Array.isArray(raw)) return null;
+  const rows: PublicGuideSection[] = [];
+  const seen = new Set<string>();
+  for (const row of raw) {
+    if (!isRecord(row)) return null;
+    const id = cleanText(row.id, 100), slug = cleanText(row.slug, 100), name = cleanText(row.name, 160);
+    if (!id || !slug || !name || seen.has(id) || !CATEGORIES.has(row.category as ArchiveCategory)) return null;
+    seen.add(id);
+    rows.push({ id, slug, name, category: row.category as ArchiveCategory,
+      name_en: cleanText(row.name_en, 160), summary: cleanText(row.summary, 1000),
+      summary_en: cleanText(row.summary_en, 1000),
+      sort_order: typeof row.sort_order === "number" && Number.isFinite(row.sort_order) ? row.sort_order : undefined });
+  }
+  return rows;
+}
+export function loadOfflinePublicGuideSections(): PublicGuideSection[] {
+  try {
+    const stored = localStorage.getItem(PUBLIC_SECTIONS_KEY);
+    return stored ? cleanPublicGuideSections(JSON.parse(stored)) ?? [] : [];
+  } catch { return []; }
+}
+export function rememberPublicGuideSections(sections: readonly PublicGuideSection[]) {
+  try {
+    const rows = cleanPublicGuideSections(sections);
+    if (rows === null) return;
+    const serialized = JSON.stringify(rows);
+    if (localStorage.getItem(PUBLIC_SECTIONS_KEY) !== serialized) localStorage.setItem(PUBLIC_SECTIONS_KEY, serialized);
+  } catch { /* Keep the previous public section snapshot. */ }
+}
+
 function rememberCompletePublicGuideCatalog(rows: readonly OfflineGuideDirectoryEntry[]) {
   try {
     if (typeof localStorage === "undefined") return;
@@ -268,7 +309,7 @@ export function rememberGuideDirectory(rows: readonly OfflineGuideDirectoryEntry
 
 // Only the public catalog projection can populate shared overview metadata.
 // This helper must never receive or copy the protected member-detail payload.
-export function rememberPublicGuideCatalogRows(kind: "plant" | "guide", catalogs: readonly Record<string, unknown>[], complete = false) {
+export function rememberPublicGuideCatalogRows(kind: "plant" | "guide", catalogs: readonly Record<string, unknown>[], complete = false, bootstrapOnly = false) {
   const text = (value: unknown) => typeof value === "string" && value.trim() ? value : undefined;
   const rows: OfflineGuideDirectoryEntry[] = [];
   for (const catalog of catalogs) {
@@ -282,7 +323,10 @@ export function rememberPublicGuideCatalogRows(kind: "plant" | "guide", catalogs
       ...(kind === "plant" ? {plantId:id, plantSlug:text(catalog.slug), plantCategory:text(catalog.category)} : {}),
       nameEn: text(kind === "plant" ? catalog.scientific_name : catalog.name_en),
       aliases: kind === "guide" ? (guideNameEn ? [guideNameEn] : []) : aliases.flatMap(alias => text(alias.alias_name) ? [text(alias.alias_name)!] : []),
-      ...(kind === "guide" ? {searchText: [label, guideNameEn].filter(Boolean).join(" ")} : {}),
+      ...(kind === "guide" ? {searchText: [label, guideNameEn].filter(Boolean).join(" "), sectionId: text(catalog.section_id),
+        guideSource: catalog.source === "preset" || catalog.source === "approved" ? catalog.source : undefined,
+        sortOrder: typeof catalog.sort_order === "number" ? catalog.sort_order : undefined,
+        contentTemplate: text(catalog.content_template)} : {}),
       exactAliases: aliases.flatMap(alias => alias.relation_type === "exact" && text(alias.alias_name) ? [text(alias.alias_name)!] : []),
       overviewZh: text(kind === "plant" ? catalog.summary_zh : catalog.summary),
       overviewEn: text(catalog.summary_en),
@@ -291,7 +335,7 @@ export function rememberPublicGuideCatalogRows(kind: "plant" | "guide", catalogs
   if (kind === "guide" && complete) {
     // Only callers that successfully read ALL pages may request replacement.
     // Reject malformed/partial projections rather than deleting cached entries.
-    if (rows.length === catalogs.length) rememberCompletePublicGuideCatalog(rows);
+    if (rows.length === catalogs.length && (!bootstrapOnly || readCompletePublicGuideCatalog() === null)) rememberCompletePublicGuideCatalog(rows);
     return;
   }
   if (rows.length) rememberGuideDirectory(rows);
