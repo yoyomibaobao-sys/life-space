@@ -18,7 +18,7 @@ import type { ExperienceCardListItem, ExperienceCardRow } from "@/lib/experience
 import { guideText, guideTextItems } from "@/lib/guide-content-display";
 import { getEnvironmentDetailItems, getEnvironmentTags } from "@/lib/plant-env";
 import { getPlantGrowthTypeLabel } from "@/lib/plant-shared";
-import { phRequirementText } from "@/lib/plant-detail-utils";
+import { plantPhCard } from "@/lib/plant-detail-utils";
 import { resolveMediaDisplayPairs } from "@/lib/media-urls";
 import {
   loadPlantBasicOverviewsCompat,
@@ -1553,7 +1553,7 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
     { label: copy.parameter_labels.soil_moisture, value: scoreLabel(parameters?.soil_moisture_score) },
     { label: copy.parameter_labels.soil_aeration, value: scoreLabel(parameters?.soil_aeration_score) },
     { label: copy.parameter_labels.soil_fertility, value: scoreLabel(parameters?.soil_fertility_score) },
-    { label: copy.parameter_labels.soil_ph, value: phRequirementText(parameters, language) },
+    plantPhCard(parameters, plant?.id, language),
     { label: copy.parameter_labels.drought, value: scoreLabel(parameters?.drought_score) },
     { label: copy.parameter_labels.growth_speed, value: scoreLabel(parameters?.growth_speed_score) },
     { label: copy.parameter_labels.disease_risk, value: scoreLabel(parameters?.disease_risk_score) },
