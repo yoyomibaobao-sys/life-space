@@ -39,18 +39,17 @@ import { type ArchiveCategory } from "@/lib/archive-categories";
 import {
   getPublicGuideFilterLabel,
   getPublicGuideFilterTraits,
+  getAquaticHabitatTraits,
   getPublicGuideName,
   getPublicGuideSectionName,
   getPublicGuideSummary,
   getPublicGuideTemperatureLabel,
-  getPublicGuideTemperatureMatchLabel,
   matchesPublicGuideFilters,
   publicGuideCopy,
   publicGuideWaterFilterOptions,
   sortPublicGuides,
   selectActivePublicGuideEntries,
   type PublicGuideEntry,
-  type PublicGuideFilterKey,
   type PublicGuideFilters,
   type PublicGuideSection,
 } from "@/lib/public-guide-library";
@@ -1781,6 +1780,7 @@ function PublicGuideLibrary({
   const [waterFilters, setWaterFilters] = useState<PublicGuideFilters>({
     light: [],
     temperature: [],
+    waterType: [],
     growthForm: "all",
     difficulty: "all",
   });
@@ -1794,13 +1794,15 @@ function PublicGuideLibrary({
   const activeSection = orderedSections.find(
     (section) => section.id === activeSectionId,
   );
-  const showWaterFilters =
-    category === "insect_fish" &&
-    activeSection?.slug === "aquatic_plants" &&
-    hasCloudAccess;
-  const activeWaterFilterCount = Object.values(waterFilters).filter(
-    (value) => typeof value === "string" ? value !== "all" : value.length > 0,
-  ).length;
+  const waterPlants = activeSection?.slug === "aquatic_plants";
+  const waterAnimals = activeSection?.slug === "fish_crustaceans";
+  const showWaterFilters = category === "insect_fish" && (waterPlants || waterAnimals) && hasCloudAccess;
+  const filterDimensions = waterAnimals
+    ? { temperature: waterFilters.temperature, waterType: waterFilters.waterType, light: [], growthForm: "all", difficulty: "all" }
+    : waterFilters;
+  const activeWaterFilterCount = showWaterFilters ? Object.values(filterDimensions).filter(
+    (value) => typeof value === "string" ? value !== "all" : Boolean(value?.length),
+  ).length : 0;
   const visibleEntries = orderedEntries.filter((entry) => {
     if (activeSectionId !== "all" && entry.section_id !== activeSectionId) {
       return false;
@@ -1808,7 +1810,7 @@ function PublicGuideLibrary({
     if (
       showWaterFilters &&
       entry.section_id === activeSectionId &&
-      !matchesPublicGuideFilters(entry, waterFilters)
+      !matchesPublicGuideFilters(entry, filterDimensions)
     ) {
       return false;
     }
@@ -1819,6 +1821,7 @@ function PublicGuideLibrary({
     setWaterFilters({
       light: [],
       temperature: [],
+      waterType: [],
       growthForm: "all",
       difficulty: "all",
     });
@@ -1827,6 +1830,7 @@ function PublicGuideLibrary({
   function changeSection(sectionId: string) {
     onSectionChange(sectionId);
     if (sectionId !== activeSection?.id) {
+      resetWaterFilters();
       setWaterFiltersOpen(false);
     }
   }
@@ -1838,13 +1842,16 @@ function PublicGuideLibrary({
       (candidate) => candidate.id === entry.section_id,
     );
     const traits = getPublicGuideFilterTraits(entry);
-    const traitLabels = (Object.keys(traits) as PublicGuideFilterKey[])
-      .map((key) => key === "temperature" ? getPublicGuideTemperatureLabel(entry, language) : getPublicGuideFilterLabel(key, traits[key], language))
-      .filter(Boolean)
-      .slice(0, isMobile ? 2 : 4);
-    const temperatureMatch = showWaterFilters
-      ? getPublicGuideTemperatureMatchLabel(entry, waterFilters.temperature, language)
-      : "";
+    const habitat = getAquaticHabitatTraits(entry);
+    const aquatic = category === "insect_fish" && (section?.slug === "aquatic_plants" || section?.slug === "fish_crustaceans");
+    const traitLabels = aquatic && hasCloudAccess
+      ? [
+          ...habitat.temperature.map(value => getPublicGuideFilterLabel("temperature", value, language)),
+          ...habitat.waterType.map(value => getPublicGuideFilterLabel("waterType", value, language)),
+          getPublicGuideTemperatureLabel(entry, language),
+          ...(section?.slug === "aquatic_plants" ? [getPublicGuideFilterLabel("light", traits.light, language)] : []),
+        ].filter(Boolean)
+      : [];
 
     return (
       <Link
@@ -1871,11 +1878,6 @@ function PublicGuideLibrary({
                 {label}
               </span>
             ))}
-          </span>
-        ) : null}
-        {temperatureMatch ? (
-          <span style={{ display: "block", marginTop: 6, color: "#4f6550", fontSize: 12, lineHeight: 1.5, overflowWrap: "anywhere" }}>
-            {temperatureMatch}
           </span>
         ) : null}
         <span style={publicGuideSummaryStyle(isMobile, isSignedIn)}>{summary}</span>
@@ -1921,7 +1923,7 @@ function PublicGuideLibrary({
       {!globalSearchActive && showWaterFilters && waterFiltersOpen ? (
         <div style={publicGuideWaterFilterPanelStyle}>
           <div style={publicGuideWaterFilterHeadingStyle}>
-            <strong>{copy.waterPlantFilters}</strong>
+            <strong>{waterAnimals ? copy.aquaticAnimalFilters : copy.waterPlantFilters}</strong>
             <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
               {activeWaterFilterCount > 0 ? (
                 <button
@@ -1936,9 +1938,9 @@ function PublicGuideLibrary({
           </div>
           <p style={{ margin: "8px 0", fontSize: 12, color: "#647360", lineHeight: 1.55 }}>{copy.waterFilterHint}</p>
           <div style={publicGuideWaterFilterGridStyle(isMobile)}>
-            {(["light", "temperature"] as const).map((key) => {
+            {(waterAnimals ? (["temperature", "waterType"] as const) : (["temperature", "waterType", "light"] as const)).map((key) => {
               const value = waterFilters[key];
-              const selected = typeof value === "string" ? value === "all" ? [] : [value] : value;
+              const selected = typeof value === "string" ? value === "all" ? [] : [value] : value ?? [];
               return (
                 <fieldset key={key} style={{ margin: 0, padding: 0, border: 0, minWidth: 0, gridColumn: "1 / -1" }}>
                   <legend style={{ padding: 0, marginBottom: 6, fontSize: 13, fontWeight: 700 }}>{copy[key]} · {copy.multiSelect}</legend>
@@ -1949,7 +1951,7 @@ function PublicGuideLibrary({
                         <label key={option.value} style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "7px 9px", border: `1px solid ${checked ? "#96b78b" : "#dce5d8"}`, borderRadius: 10, background: checked ? "#eef6e9" : "#fff", fontSize: 13, cursor: "pointer" }}>
                           <input type="checkbox" checked={checked} onChange={() => setWaterFilters((current) => {
                             const currentValue = current[key];
-                            const choices = typeof currentValue === "string" ? currentValue === "all" ? [] : [currentValue] : currentValue;
+                            const choices = typeof currentValue === "string" ? currentValue === "all" ? [] : [currentValue] : currentValue ?? [];
                             return { ...current, [key]: option.value === "all" ? [] : choices.includes(option.value) ? choices.filter((choice) => choice !== option.value) : [...choices, option.value] };
                           })} />
                           {option.label}
@@ -1960,7 +1962,7 @@ function PublicGuideLibrary({
                 </fieldset>
               );
             })}
-            {(["growthForm", "difficulty"] as const).map((key) => (
+            {waterPlants && (["growthForm", "difficulty"] as const).map((key) => (
                 <FilterSelect
                   key={key}
                   label={copy[key]}
