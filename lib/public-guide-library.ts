@@ -359,10 +359,10 @@ export function getPublicGuideTemperatureMatchLabel(
 export function selectActivePublicGuideEntries(entries: readonly PublicGuideEntry[], category?: ArchiveCategory) {
   const byId = new Map<string, PublicGuideEntry>();
   for (const entry of entries) {
-    if (!entry.id || entry.is_active === false || (category && entry.category !== category)) continue;
+    if (!entry.id || entry.is_active === false) continue;
     byId.set(entry.id, entry);
   }
-  return Array.from(byId.values());
+  return Array.from(byId.values()).filter(entry => !category || entry.category === category);
 }
 
 export function sortPublicGuides<T extends { sort_order?: number | null; name: string }>(
