@@ -18,6 +18,7 @@ import {
 } from "@/lib/plant-guide-compat";
 import {
   rememberGuideDirectory,
+  rememberPublicGuideCatalogRows,
   getOfflinePlantCategory,
   type OfflineGuideDirectoryEntry,
 } from "@/lib/offline-guide-directory";
@@ -46,6 +47,7 @@ import {
   publicGuideCopy,
   publicGuideWaterFilterOptions,
   sortPublicGuides,
+  selectActivePublicGuideEntries,
   type PublicGuideEntry,
   type PublicGuideFilterKey,
   type PublicGuideFilters,
@@ -593,12 +595,15 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
     return () => { cancelled = true; };
   }, [offline, offline ? offlineDirectory : null, offlineSignedIn, cacheOwnerId, language]);
 
+  // Online requests must not restart when saving their own directory cache.
+  const offlinePublicDirectory = offline ? offlineDirectory : null;
   useEffect(() => {
-    if (offline) {
-      setPublicGuides(offlineDirectory.filter((entry) => entry.category !== "plant" || entry.source === "public_guide")
+    if (offlinePublicDirectory) {
+      setPublicGuides(selectActivePublicGuideEntries(offlinePublicDirectory
+        .filter((entry) => entry.category !== "plant" || entry.source === "public_guide")
         .map((entry) => ({ id: entry.id || entry.label, category: entry.category || "other",
           name: entry.label, name_en: entry.nameEn, source: "preset" as const,
-          summary: entry.overviewZh, summary_en: entry.overviewEn, is_active: true })));
+          summary: entry.overviewZh, summary_en: entry.overviewEn, is_active: true }))));
       setPublicGuideSections([]);
       setPublicGuidesLoading(false);
       setPublicGuidesError(false);
@@ -632,7 +637,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
           .order("id", { ascending: true })
           .range(from, to)));
         entryData = (fallback?.data || []) as PublicGuideEntry[];
-        entryError = fallback?.error || entryError;
+        entryError = fallback ? fallback.error : entryError;
       }
 
       if (!cancelled) {
@@ -643,7 +648,10 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
           console.warn("load public guide library failed:", entryError);
           setPublicGuides([]);
         } else {
-          setPublicGuides(entryData);
+          setPublicGuides(selectActivePublicGuideEntries(entryData));
+          // A successful full catalog read replaces the public snapshot, not
+          // just appends names. No member filters or detail enter public storage.
+          rememberPublicGuideCatalogRows("guide", entryData, true);
         }
 
         if (sectionResult.error) {
@@ -665,7 +673,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
     return () => {
       cancelled = true;
     };
-  }, [offline, offlineDirectory]);
+  }, [offlinePublicDirectory]);
 
   useEffect(() => {
     if (loading || (query && publicGuidesLoading) || !searchStateRestored || pendingScrollYRef.current === null) return;
@@ -810,26 +818,6 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
     offline,
     plants,
   ]);
-
-  useEffect(() => {
-    if (offline || publicGuidesLoading || !publicGuides.length) return;
-
-    const rows: OfflineGuideDirectoryEntry[] = publicGuides.map((entry) => {
-      return {
-        id: entry.id,
-        label: entry.name,
-        nameEn: entry.name_en || undefined,
-        source: "public_guide",
-        category: entry.category,
-        aliases: entry.name_en ? [entry.name_en] : [],
-        searchText: [entry.name, entry.name_en].filter(Boolean).join(" "),
-        overviewZh: getPublicGuideSummary(entry, "zh"),
-        overviewEn: getPublicGuideSummary(entry, "en"),
-      };
-    });
-
-    rememberGuideDirectory(rows);
-  }, [offline, publicGuides, publicGuidesLoading]);
 
   const categories = useMemo(() => {
     const existing = Array.from(
@@ -1728,7 +1716,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
       ) : (
         <PublicGuideLibrary
           category={guideSection}
-          entries={publicGuides.filter((entry) => entry.category === guideSection)}
+          entries={selectActivePublicGuideEntries(publicGuides, guideSection)}
           sections={publicGuideSections.filter((section) => section.category === guideSection)}
           loading={publicGuidesLoading}
           searchInput={searchInput}
@@ -1785,7 +1773,7 @@ function PublicGuideLibrary({
   const { t } = useLanguage();
   const globalSearchActive = Boolean(globalResults);
   const copy = publicGuideCopy[language];
-  const orderedEntries = sortPublicGuides(entries);
+  const orderedEntries = sortPublicGuides(selectActivePublicGuideEntries(entries, category));
   const orderedSections = sortPublicGuides(sections).filter((section) =>
     orderedEntries.some((entry) => entry.section_id === section.id),
   );
@@ -1859,7 +1847,7 @@ function PublicGuideLibrary({
 
     return (
       <Link
-        key={entry.id}
+        key={`${category}:${entry.id}`}
         href={`/plant/guide/${entry.id}?from=${encodeURIComponent(category)}`}
         aria-label={name}
         style={publicGuideCardStyle(isMobile)}
@@ -2000,7 +1988,7 @@ function PublicGuideLibrary({
           {activeSectionId !== "all" || activeWaterFilterCount > 0 ? copy.noMatch : copy.empty}
         </div>
       ) : (
-        <div style={publicGuideGridStyle(isMobile)}>
+        <div key={category} style={publicGuideGridStyle(isMobile)}>
           {visibleEntries.map(renderGuideCard)}
         </div>
       )}
