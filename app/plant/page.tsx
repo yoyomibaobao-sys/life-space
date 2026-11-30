@@ -19,6 +19,9 @@ import {
 import {
   rememberGuideDirectory,
   rememberPublicGuideCatalogRows,
+  rememberPublicGuideSections,
+  loadOfflinePublicGuideSections,
+  loadOfflineGuideDirectory,
   getOfflineGuideKey,
   getOfflinePlantCategory,
   type OfflineGuideDirectoryEntry,
@@ -275,6 +278,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
   const [publicGuides, setPublicGuides] = useState<PublicGuideEntry[]>([]);
   const [publicGuideSections, setPublicGuideSections] = useState<PublicGuideSection[]>([]);
   const [publicGuidesLoading, setPublicGuidesLoading] = useState(true);
+  const [offlineAquaticOwner, setOfflineAquaticOwner] = useState<string | null>(null);
   const [publicGuidesError, setPublicGuidesError] = useState(false);
   const [plantCatalogError, setPlantCatalogError] = useState(false);
   const [aliases, setAliases] = useState<AliasItem[]>([]);
@@ -598,18 +602,34 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
   // Online requests must not restart when saving their own directory cache.
   const offlinePublicDirectory = offline ? offlineDirectory : null;
   useEffect(() => {
+    let cancelled = false;
+    setOfflineAquaticOwner(null);
+    const publicRows = (directory: OfflineGuideDirectoryEntry[]) => selectActivePublicGuideEntries(directory
+      .filter(entry => entry.category !== "plant" || entry.source === "public_guide")
+      .map(entry => ({ id: entry.id || getOfflineGuideKey(entry), category: entry.category || "other",
+        name: entry.label, name_en: entry.nameEn, source: entry.guideSource || "preset" as const,
+        section_id: entry.sectionId, content_template: entry.contentTemplate, sort_order: entry.sortOrder,
+        summary: entry.overviewZh, summary_en: entry.overviewEn, is_active: true })));
     if (offlinePublicDirectory) {
-      setPublicGuides(selectActivePublicGuideEntries(offlinePublicDirectory
-        .filter((entry) => entry.category !== "plant" || entry.source === "public_guide")
-        .map((entry) => ({ id: entry.id || getOfflineGuideKey(entry), category: entry.category || "other",
-          name: entry.label, name_en: entry.nameEn, source: "preset" as const,
-          summary: entry.overviewZh, summary_en: entry.overviewEn, is_active: true }))));
-      setPublicGuideSections([]);
+      const cached = publicRows(offlinePublicDirectory);
+      setPublicGuides(cached);
+      setPublicGuideSections(loadOfflinePublicGuideSections());
       setPublicGuidesLoading(false);
       setPublicGuidesError(false);
-      return;
+      if (offlineSignedIn && cacheOwnerId) void readMemberGuideLibrary(cacheOwnerId, "guide", language).then(rows => {
+        if (cancelled || !rows) return;
+        const byId = new Map(rows.map(row => [row.id, row.catalog as unknown as PublicGuideEntry]));
+        // Only enrich existing public IDs; never restore removed or renamed
+        // entries from older member snapshots. No filters enter shared storage.
+        setPublicGuides(cached.map(entry => {
+          const member = byId.get(entry.id);
+          if (!member || member.category !== entry.category) return entry;
+          return {...entry, section_id: entry.section_id ?? member.section_id, content_template: entry.content_template ?? member.content_template, content: member.content};
+        }));
+        setOfflineAquaticOwner(cacheOwnerId);
+      });
+      return () => { cancelled = true; };
     }
-    let cancelled = false;
 
     async function loadPublicGuides() {
       const [entryResolved, sectionResolved] = await Promise.all([
@@ -646,7 +666,8 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
           // Older deployments do not have the public guide table yet. The
           // existing plant guide remains available until the migration lands.
           console.warn("load public guide library failed:", entryError);
-          setPublicGuides([]);
+          const cached = publicRows(loadOfflineGuideDirectory());
+          setPublicGuides(previous => previous.length ? previous.map(({content, content_en, ...entry}) => entry) : cached);
         } else {
           setPublicGuides(selectActivePublicGuideEntries(entryData));
           // A successful full catalog read replaces the public snapshot, not
@@ -656,9 +677,11 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
 
         if (sectionResult.error) {
           console.warn("load public guide sections failed:", sectionResult.error);
-          setPublicGuideSections([]);
+          setPublicGuideSections(previous => previous.length ? previous : loadOfflinePublicGuideSections());
         } else {
-          setPublicGuideSections((sectionResult.data || []) as PublicGuideSection[]);
+          const sections = (sectionResult.data || []) as PublicGuideSection[];
+          rememberPublicGuideSections(sections);
+          setPublicGuideSections(sections);
         }
         setPublicGuidesLoading(false);
       }
@@ -673,7 +696,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
     return () => {
       cancelled = true;
     };
-  }, [offlinePublicDirectory]);
+  }, [offlinePublicDirectory, offlineSignedIn, cacheOwnerId, language]);
 
   useEffect(() => {
     if (loading || (query && publicGuidesLoading) || !searchStateRestored || pendingScrollYRef.current === null) return;
@@ -1730,7 +1753,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
           isMobile={isMobileViewport}
           language={language}
           isSignedIn={isSignedIn}
-          hasCloudAccess={hasCloudAccess}
+          hasCloudAccess={offline ? Boolean(offlineSignedIn && cacheOwnerId && offlineAquaticOwner === cacheOwnerId) : hasCloudAccess}
           interestCount={interestCount}
         />
       )}
