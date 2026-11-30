@@ -1180,3 +1180,13 @@ test("aquatic habitat categories use reviewed explicit classifications, not tole
   assert.deepEqual(guideLibrary.publicGuideWaterFilterOptions.zh.temperature.map(x => x.value), ["all", "cool_ambient", "tropical"]);
   assert.deepEqual(guideLibrary.publicGuideWaterFilterOptions.zh.waterType.map(x => x.value), ["all", "freshwater", "marine", "brackish"]);
 });
+
+test("pH cards distinguish confirmed media and retain explicit acid-soil exceptions", () => {
+  const { plantPhCard } = load("lib/plant-detail-utils.ts");
+  const params = {ph_min:6,ph_max:7.5};
+  assert.equal(plantPhCard(params,"d7233ec3-78eb-4f91-a03c-1cd0acc32f05").label,"酸碱度（介质未注明）");
+  assert.equal(plantPhCard({...params,ph_medium:"water"},null).label,"水体酸碱度");
+  assert.equal(plantPhCard({...params,ph_medium:"substrate"},null,"en").label,"Substrate pH");
+  assert.equal(plantPhCard({ph_min:4.5,ph_max:5.5},"9e7bd8ee-ab72-46e0-82b1-1946f2930ad7").value,"pH 4.5–5.5 · 喜酸性土");
+  assert.equal(plantPhCard({...params,ph_sensitivity_score:1},"ordinary").value,"pH 6–7.5");
+});
