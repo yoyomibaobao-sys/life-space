@@ -42,3 +42,36 @@ test("public overview snapshot contains only public catalog fields, never member
  assert.doesNotMatch(JSON.stringify(guide),/不得进入公开缓存/);
  } finally {globalThis.localStorage=oldStorage;globalThis.window=oldWindow;}
 });
+
+test("complete public guide snapshots remove renamed, deleted and bundled stale rows without losing plant lookups",async()=>{
+ const bundle=await build({entryPoints:[path.join(root,"lib/offline-guide-directory.ts")],absWorkingDir:root,bundle:true,platform:"node",format:"esm",write:false,alias:{"@":root}});
+ const mod=await import("data:text/javascript;base64,"+Buffer.from(bundle.outputFiles[0].text).toString("base64"));
+ const values=new Map(), oldStorage=globalThis.localStorage, oldWindow=globalThis.window;
+ globalThis.localStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
+ globalThis.window={dispatchEvent(){}};
+ const row=(id,name,category)=>({id,name,category,is_active:true,summary:name+" overview"});
+ try {
+  mod.rememberPublicGuideCatalogRows("guide",[row("a","花架","system"),row("b","堆肥箱","system"),row("c","蝴蝶","insect_fish")]);
+  mod.rememberPublicGuideCatalogRows("guide",[row("a","种植支架","system"),row("c","蝴蝶","insect_fish"),row("d","果酱","other")],true);
+  const all=()=>mod.loadOfflineGuideDirectory().filter(x=>x.source==="public_guide");
+  assert.deepEqual(all().map(x=>[x.id,x.label,x.category]),[["a","种植支架","system"],["c","蝴蝶","insect_fish"],["d","果酱","other"]]);
+  assert.ok(mod.loadOfflineGuideDirectory().some(x=>x.category==="plant"&&x.label==="番茄"));
+  mod.rememberPublicGuideCatalogRows("guide",[row("a","花架","system"),row("b","堆肥箱","system")]);
+  mod.rememberGuideDirectory([{label:"花架",category:"system",source:"builtin"}]);
+  assert.equal(all().length,3);
+  assert.ok(!mod.loadOfflineGuideDirectory().some(x=>x.category==="system"&&["花架","堆肥箱"].includes(x.label)));
+  mod.rememberPublicGuideCatalogRows("guide",[row("a","种植支架","system"),row("a","重复ID","other")],true);
+  assert.equal(all().length,3,"invalid snapshot must not replace last good catalog");
+  mod.rememberPublicGuideCatalogRows("guide",[],true);
+  assert.equal(all().length,0,"confirmed empty catalog is not a reason to resurrect bundled guides");
+ } finally {globalThis.localStorage=oldStorage;globalThis.window=oldWindow;}
+});
+
+test("public guide list selects one active ID in the requested category",async()=>{
+ const bundle=await build({entryPoints:[path.join(root,"lib/public-guide-library.ts")],absWorkingDir:root,bundle:true,platform:"node",format:"esm",write:false,alias:{"@":root}});
+ const mod=await import("data:text/javascript;base64,"+Buffer.from(bundle.outputFiles[0].text).toString("base64"));
+ const rows=[{id:"a",category:"system",name:"花架",source:"preset"},{id:"a",category:"system",name:"种植支架",source:"preset"},{id:"b",category:"insect_fish",name:"蝴蝶",source:"preset"},{id:"c",category:"other",name:"果酱",source:"preset"},{id:"d",category:"system",name:"堆肥箱",source:"preset",is_active:false}];
+ assert.deepEqual(mod.selectActivePublicGuideEntries(rows,"system").map(x=>x.name),["种植支架"]);
+ assert.deepEqual(mod.selectActivePublicGuideEntries(rows,"insect_fish").map(x=>x.name),["蝴蝶"]);
+ assert.deepEqual(mod.selectActivePublicGuideEntries(rows,"other").map(x=>x.name),["果酱"]);
+});
