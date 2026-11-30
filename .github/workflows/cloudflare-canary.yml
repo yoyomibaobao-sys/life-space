@@ -1,6 +1,7 @@
 name: LifeSpace Formal W4 and PayPal Live Candidate Stage
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -59,7 +60,7 @@ concurrency:
 
 jobs:
   stage-formal-w4:
-    if: ${{ github.event_name == 'push' && (contains(github.event.head_commit.message, '#96') || contains(github.event.head_commit.message, '#97') || contains(github.event.head_commit.message, '#98') || contains(github.event.head_commit.message, '#99') || contains(github.event.head_commit.message, '#100') || contains(github.event.head_commit.message, '#103') || contains(github.event.head_commit.message, '#W4-PROXY') || contains(github.event.head_commit.message, '#PAYPAL-LIVE')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '#96') || contains(github.event.head_commit.message, '#97') || contains(github.event.head_commit.message, '#98') || contains(github.event.head_commit.message, '#99') || contains(github.event.head_commit.message, '#100') || contains(github.event.head_commit.message, '#103') || contains(github.event.head_commit.message, '#W4-PROXY') || contains(github.event.head_commit.message, '#PAYPAL-LIVE'))) }}
     name: Build and upload an undeployed formal W4 version
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -95,7 +96,9 @@ jobs:
           test -n "${EXPECTED_MAIN_SHA}"
           test "$(git rev-parse HEAD)" = "${EXPECTED_MAIN_SHA}"
           git merge-base --is-ancestor "5084336e86170b1724c52bdd9b685215a5988075" "${GITHUB_SHA}"
-          git log -1 --format=%B | grep -E "#(96|97|98|99|100|103)|#W4-PROXY|#PAYPAL-LIVE" >/dev/null
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            git log -1 --format=%B | grep -E "#(96|97|98|99|100|103)|#W4-PROXY|#PAYPAL-LIVE" >/dev/null
+          fi
           test -n "${NEXT_PUBLIC_TURNSTILE_SITE_KEY}"
           test -n "${CLOUDFLARE_API_TOKEN}"
           test "${NEXT_PUBLIC_R2_MEDIA_MIRROR_ENABLED}" = "true"
