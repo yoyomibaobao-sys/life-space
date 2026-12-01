@@ -402,4 +402,5 @@ with check (
   and public.can_manage_experience_cards()
 );
 
+notify pgrst, 'reload schema';
 commit;
