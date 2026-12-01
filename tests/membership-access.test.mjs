@@ -395,7 +395,7 @@ test("registered local-free users can consult on active marketplace posts", asyn
   assert.match(marketComments, /t\.market\.comment_permission_hint/);
   assert.match(zhCopy, /comments_title: "咨询留言"/);
   assert.match(zhCopy, /本地用户也可咨询/);
-  assert.match(enCopy, /comments_title: "Questions & contact"/);
+  assert.match(enCopy, /comments_title: "Questions and messages"/);
 });
 
 test("record photos are unlimited cumulatively but capped at ten per add operation", async () => {
