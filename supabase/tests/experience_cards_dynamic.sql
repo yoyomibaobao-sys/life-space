@@ -519,47 +519,39 @@ begin
     raise exception 'expired owner could not unpublish an existing card';
   end if;
 
-  -- Plus is required to create new experience cards. Existing cards remain
-  -- owner-manageable after downgrade so users retain control of their content.
-  if public.save_experience_card(
-    c.card_id,
-    c.archive_id,
-    '降级后仍可管理已有经验卡',
-    array[c.record_one, c.record_two, c.record_three],
-    c.cover_media_id
-  ) is distinct from c.card_id then
-    raise exception 'expired owner could not update an existing experience card';
-  end if;
-
-  -- Creating another card still requires an active Plus entitlement.
   begin
     perform public.save_experience_card(
-      null,
+      c.card_id,
       c.archive_id,
-      '降级后不应创建新经验卡',
+      '过期后不应允许修改',
       array[c.record_one, c.record_two, c.record_three],
       c.cover_media_id
     );
-    raise exception 'expired owner created a new experience card';
+    raise exception 'expired owner modified an experience card';
   exception when raise_exception then
     if sqlerrm <> 'experience_card_cloud_access_required' then
       raise;
     end if;
   end;
 
-  if not public.update_experience_card_description(
-    c.card_id,
-    '降级后仍可修改已有经验卡描述'
-  ) then
-    raise exception 'expired owner could not update an existing experience-card description';
-  end if;
+  begin
+    perform public.update_experience_card_description(
+      c.card_id,
+      '过期后不应允许修改描述'
+    );
+    raise exception 'expired owner modified an experience-card description';
+  exception when raise_exception then
+    if sqlerrm <> 'experience_card_cloud_access_required' then
+      raise;
+    end if;
+  end;
 
   update public.experience_cards
-  set description = '降级后仍可直接修改已有经验卡描述'
+  set description = '过期后直接修改也不应生效'
   where id = c.card_id;
 
-  if not found then
-    raise exception 'expired owner could not directly update an existing experience-card description';
+  if found then
+    raise exception 'expired owner directly updated an experience-card description';
   end if;
 
   if not public.delete_experience_card(c.card_id) then
