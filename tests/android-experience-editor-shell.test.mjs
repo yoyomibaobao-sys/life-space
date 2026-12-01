@@ -387,8 +387,8 @@ test("the Android author detail expands its editor without a Next router", async
                 export const supabase = {
                   auth: { getUser: async () => ({ data: { user: { id: "user-1" } } }), getSession: async () => ({ data: { session: { user: { id: "user-1" } } } }) },
                   from: builder,
-                  rpc: async (name) => name === "get_my_membership"
-                    ? { data: { can_create_content: true }, error: null }
+                  rpc: async (name) => name === "can_manage_experience_cards"
+                    ? { data: true, error: null }
                     : { data: false, error: null },
                 };`, loader: "js" };
             }
