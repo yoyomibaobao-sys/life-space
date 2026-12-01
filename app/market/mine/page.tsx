@@ -5,9 +5,6 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import {
-  formatMarketTime,
-  getMarketItemCategoryLabel,
-  getMarketPostTypeLabel,
   type MarketPostRow,
   type MarketPostStatus,
 } from "@/lib/market-types";
@@ -23,7 +20,9 @@ import {
   type MyMembership,
 } from "@/lib/membership";
 import { resolveMediaDisplayPairs } from "@/lib/media-urls";
-import { getCompactCardLocation } from "@/lib/card-location";
+import MobileMarketFeedCard from "@/components/market/MobileMarketFeedCard";
+import type { MarketProfileBrief } from "@/lib/market-feed";
+import { useAndroidConnectivity } from "@/lib/android-connectivity";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { buildLoginHref } from "@/lib/auth-return";
 
@@ -63,6 +62,15 @@ export function MyMarketPostsContent({ onRequireLogin, onBack }: { onRequireLogi
   useEffect(() => { onRequireLoginRef.current = onRequireLogin; }, [onRequireLogin]);
 
   const [user, setUser] = useState<SupabaseUser | null>(null);
+  const [profile, setProfile] = useState<MarketProfileBrief | null>(null);
+  const [compact, setCompact] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const online = useAndroidConnectivity();
+  useEffect(() => {
+    const resize = () => setCompact(window.innerWidth < 760);
+    resize(); window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
   const [items, setItems] = useState<MarketPostDisplayRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [membership, setMembership] = useState<MyMembership | null>(null);
@@ -83,6 +91,8 @@ export function MyMarketPostsContent({ onRequireLogin, onBack }: { onRequireLogi
       }
 
       setUser(user);
+      const { data: publicProfile } = await supabase.from("public_profiles").select("id,username,avatar_url,country_name,region_name,city_name").eq("id", user.id).maybeSingle();
+      setProfile(publicProfile as MarketProfileBrief | null);
 
       const { data: membershipData, error: membershipError } = await supabase.rpc("get_my_membership");
 
@@ -100,7 +110,7 @@ export function MyMarketPostsContent({ onRequireLogin, onBack }: { onRequireLogi
     void init();
     // Login routing is kept in a ref so the embedded Android callback cannot restart loading every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter]);
+  }, [statusFilter, revision]);
 
   async function loadItems(userId: string) {
     let query = supabase
@@ -231,63 +241,11 @@ export function MyMarketPostsContent({ onRequireLogin, onBack }: { onRequireLogi
           </section>
         ) : (
           <section style={listStyle}>
-            {items.map((item) => {
-              const location = getCompactCardLocation({ fallback: item.location_text });
-              const timeText = formatMarketTime(item.published_at || item.created_at);
-              const updatedText = item.updated_at ? formatMarketTime(item.updated_at) : null;
-
-              return (
-                <article key={item.id} style={cardStyle}>
-                  <Link
-                    href={`/market/${item.id}`}
-                    style={cardOpenLinkStyle}
-                    aria-label={`${t.market.view}：${item.title}`}
-                  >
-                    <span style={cardMediaStyle}>
-                      {item.display_cover_thumb_url || item.display_cover_image_url ? (
-                        <img
-                          src={item.display_cover_thumb_url || item.display_cover_image_url || ""}
-                          alt=""
-                          style={cardImageStyle}
-                          loading="lazy"
-                        />
-                      ) : (
-                        <span style={cardImageFallbackStyle}>{t.market.name}</span>
-                      )}
-                    </span>
-
-                    <span style={cardContentStyle}>
-                      <span style={badgeRowStyle}>
-                        <span style={typeBadgeStyle}>
-                          {getMarketPostTypeLabel(item.post_type, language)}
-                        </span>
-                        <span style={categoryBadgeStyle}>
-                          {getMarketItemCategoryLabel(item.item_category, language)}
-                        </span>
-                        {item.status === "ended" ? (
-                          <span style={endedBadgeStyle}>{t.market.ended}</span>
-                        ) : (
-                          <span style={activeBadgeStyle}>{t.market.active}</span>
-                        )}
-                      </span>
-
-                      <strong style={cardTitleStyle}>{item.title}</strong>
-
-                      <span style={descriptionStyle}>
-                        {item.description || ""}
-                        {item.description ? <span aria-hidden="true"> · </span> : null}
-                        <span style={timeStyle}>{t.market.published_time}: {timeText}</span>
-                        {updatedText ? <span style={timeStyle}> · {t.market.last_updated_time}: {updatedText}</span> : null}
-                      </span>
-
-                      <span style={metaStyle}>
-                        {location || t.market.area_not_provided}
-                      </span>
-                    </span>
-                  </Link>
-                </article>
-              );
-            })}
+            {items.map(item => (
+              <MobileMarketFeedCard key={item.id} item={item} profile={profile} compact={compact}
+                currentUserId={user?.id} online={online} showStatus
+                onChanged={() => setRevision(value => value + 1)} />
+            ))}
           </section>
         )}
       </div>
@@ -410,147 +368,6 @@ function filterButtonStyle(active: boolean): CSSProperties {
 const listStyle: CSSProperties = {
   display: "grid",
   gap: 10,
-};
-
-const cardStyle: CSSProperties = {
-  background: "#fff",
-  border: "1px solid #e4ece0",
-  borderRadius: 16,
-  padding: 8,
-  boxShadow: "0 7px 18px rgba(32, 56, 24, 0.035)",
-};
-
-const cardOpenLinkStyle: CSSProperties = {
-  minWidth: 0,
-  display: "grid",
-  gridTemplateColumns: "98px minmax(0, 1fr)",
-  gap: 10,
-  color: "inherit",
-  textDecoration: "none",
-};
-
-const cardMediaStyle: CSSProperties = {
-  width: 98,
-  height: 98,
-  display: "block",
-  overflow: "hidden",
-  borderRadius: 13,
-};
-
-const cardImageStyle: CSSProperties = {
-  width: "100%",
-  height: "100%",
-  display: "block",
-  objectFit: "cover",
-  background: "#f0f4ed",
-  border: "1px solid #e4ece0",
-  boxSizing: "border-box",
-};
-
-const cardImageFallbackStyle: CSSProperties = {
-  width: "100%",
-  height: "100%",
-  background: "#edf4e8",
-  border: "1px solid #e4ece0",
-  color: "#6f7b69",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  fontSize: 14,
-  fontWeight: 700,
-  boxSizing: "border-box",
-};
-
-const cardContentStyle: CSSProperties = {
-  minWidth: 0,
-  height: 98,
-  display: "flex",
-  flexDirection: "column",
-  gap: 2,
-};
-
-const badgeRowStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 4,
-  flexWrap: "nowrap",
-  minWidth: 0,
-};
-
-const typeBadgeStyle: CSSProperties = {
-  borderRadius: 999,
-  background: "#edf4e8",
-  color: "#4f7b45",
-  padding: "2px 6px",
-  fontSize: 11,
-  fontWeight: 700,
-};
-
-const categoryBadgeStyle: CSSProperties = {
-  borderRadius: 999,
-  background: "#f5f3e8",
-  color: "#7a6b35",
-  padding: "2px 6px",
-  fontSize: 11,
-  fontWeight: 700,
-};
-
-const activeBadgeStyle: CSSProperties = {
-  borderRadius: 999,
-  background: "#edf4e8",
-  color: "#4f7b45",
-  marginLeft: "auto",
-  padding: "2px 6px",
-  fontSize: 11,
-  fontWeight: 700,
-};
-
-const endedBadgeStyle: CSSProperties = {
-  borderRadius: 999,
-  background: "#f2f2f2",
-  color: "#777",
-  marginLeft: "auto",
-  padding: "2px 6px",
-  fontSize: 11,
-  fontWeight: 700,
-};
-
-const cardTitleStyle: CSSProperties = {
-  minWidth: 0,
-  overflow: "hidden",
-  color: "#1f2a1f",
-  fontSize: 17,
-  lineHeight: 1.22,
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
-};
-
-const descriptionStyle: CSSProperties = {
-  minHeight: 31,
-  display: "-webkit-box",
-  overflow: "hidden",
-  color: "#5f6a5b",
-  fontSize: 12.5,
-  lineHeight: 1.28,
-  wordBreak: "break-word",
-  WebkitBoxOrient: "vertical",
-  WebkitLineClamp: 2,
-};
-
-const timeStyle: CSSProperties = {
-  color: "#8a9585",
-  whiteSpace: "nowrap",
-};
-
-const metaStyle: CSSProperties = {
-  minWidth: 0,
-  marginTop: "auto",
-  overflow: "hidden",
-  color: "#7b8676",
-  fontSize: 12,
-  lineHeight: 1.25,
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
 };
 
 const emptyStyle: CSSProperties = {

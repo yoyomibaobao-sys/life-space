@@ -2,12 +2,13 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import InternalLink from "@/components/navigation/InternalLink";
+import MarketShareButton from "@/components/market/MarketShareControl";
 import MarketCommentsSection from "@/components/market/MarketCommentsSection";
 import ArchiveLightbox from "@/components/archive-detail/ArchiveLightbox";
 import UiIcon from "@/components/ui/UiIcon";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { formatPreciseDateTime } from "@/lib/date-time";
-import { getMarketItemCategoryLabel, getMarketPostTypeLabel } from "@/lib/market-types";
+import { getMarketItemCategoryLabel, getMarketPostTypeLabel, getMarketPrice, getMarketUpdatedTime, formatMarketTransactionMethods } from "@/lib/market-types";
 import { extractExternalHttpUrl } from "@/lib/external-url";
 import type { LightboxImage } from "@/lib/archive-detail-types";
 import type { MarketDetailPayload, MarketPostDisplayRow, MarketDetailMediaRow as MarketMediaRow } from "@/lib/market-detail-loader";
@@ -92,6 +93,10 @@ export default function MarketDetailView({ payload, loading, working, online, on
   const sourceTime = sourceRecord?.photo_time ? formatSourceRecordTime(sourceRecord.photo_time) : "";
   const sourceNoteText = sourceRecord?.note?.trim() || "";
   const hasSource = Boolean(archive || sourceRecord);
+  const price = getMarketPrice(item);
+  const updated = getMarketUpdatedTime(item);
+  const method = formatMarketTransactionMethods(item.transaction_methods, language);
+  const place = item.transaction_place?.trim();
   const externalUrl = extractExternalHttpUrl(item.external_url || "");
 
   return (
@@ -103,6 +108,27 @@ export default function MarketDetailView({ payload, loading, working, online, on
           </button>
 
           <section style={panelStyle}>
+            <div style={{ ...topRowStyle, marginTop: 0, flexWrap: "wrap" }}>
+              <h1 style={{ ...titleStyle, fontSize: isMobileViewport ? 20 : 25, flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{item.title}</h1>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <div style={{ display: "grid", gap: 2, textAlign: "right" }}>
+                  <span style={timeStyle}>{t.market.published_time}: {formatPreciseDateTime(item.published_at || item.created_at)}</span>
+                  {updated ? <span style={timeStyle}>{t.market.last_updated_time}: {formatPreciseDateTime(updated)}</span> : null}
+                </div>
+                <MarketShareButton item={item} disabled={!online} />
+              </div>
+            </div>
+            <div style={{ ...topRowStyle, marginTop: 0 }}>
+              <div style={{ ...badgeRowStyle, alignItems: "center" }}>
+                <span style={typeBadgeStyle}>{getMarketPostTypeLabel(item.post_type, language)}</span>
+                <span style={categoryBadgeStyle}>{getMarketItemCategoryLabel(item.item_category, language)}</span>
+                {price ? <strong style={{ color: "#a65d37", fontSize: 14, overflowWrap: "anywhere" }}>{price}</strong> : null}
+                {item.status === "ended" ? <span style={endedBadgeStyle}>{t.market.ended}</span> : null}
+              </div>
+              <InternalLink href={isOwner ? "/archive" : `/user/${item.user_id}`} style={publisherLinkStyle}>
+                {profile?.username || t.market.unset_username}
+              </InternalLink>
+            </div>
             {coverImageUrl ? (
               <button
                 type="button"
@@ -146,83 +172,6 @@ export default function MarketDetailView({ payload, loading, working, online, on
               </section>
             ) : null}
 
-            <div style={topRowStyle}>
-              <div style={badgeRowStyle}>
-                <span style={typeBadgeStyle}>
-                  {getMarketPostTypeLabel(item.post_type, language)}
-                </span>
-                <span style={categoryBadgeStyle}>
-                  {getMarketItemCategoryLabel(item.item_category, language)}
-                </span>
-                {item.status === "ended" ? (
-                  <span style={endedBadgeStyle}>{t.market.ended}</span>
-                ) : null}
-              </div>
-
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
-                <span style={timeStyle}>{t.market.published_time}: {formatPreciseDateTime(item.published_at || item.created_at)}</span>
-                {item.updated_at ? <span style={timeStyle}>{t.market.last_updated_time}: {formatPreciseDateTime(item.updated_at)}</span> : null}
-              </div>
-            </div>
-
-            {!isMobileViewport ? <h1 style={titleStyle}>{item.title}</h1> : null}
-
-            <section style={summaryInlineStyle}>
-              <span style={summaryInlineItemStyle}>
-                <span style={summaryLabelStyle}>{t.market.publisher}</span>
-                <InternalLink
-                  href={isOwner ? "/archive" : `/user/${item.user_id}`}
-                  style={publisherLinkStyle}
-                >
-                  {profile?.username || t.market.unset_username}
-                </InternalLink>
-              </span>
-
-              <span style={summarySeparatorStyle}>·</span>
-
-              <span style={summaryInlineItemStyle}>
-                <span style={summaryLabelStyle}>{t.market.location}</span>
-                <span style={summaryValueStyle}>{item.location_text || t.market.not_provided}</span>
-              </span>
-
-              <span style={summarySeparatorStyle}>·</span>
-
-              <span style={summaryInlineItemStyle}>
-                <span style={summaryLabelStyle}>{t.market.record_source}</span>
-                {hasSource && sourceArchiveId ? (
-                  <>
-                    <InternalLink
-                      href={
-                        sourceRecord
-                          ? `/archive/${sourceArchiveId}?record=${sourceRecord.id}`
-                          : `/archive/${sourceArchiveId}`
-                      }
-                      style={archiveLinkStyle}
-                    >
-                      <span style={sourceDetailInlineStyle}>
-                        {archiveName ? (
-                          <span style={sourceDetailArchiveStyle}>{archiveName}</span>
-                        ) : (
-                          <span style={sourceDetailMissingStyle}>{t.market.view_source_record}</span>
-                        )}
-                        {systemName ? (
-                          <span style={sourceDetailSystemStyle}>{systemName}</span>
-                        ) : null}
-                        {sourceTime ? (
-                          <span style={sourceDetailTimeStyle}>{sourceTime}</span>
-                        ) : null}
-                      </span>
-                    </InternalLink>
-                    {sourceNoteText ? (
-                      <span style={sourceInlineNoteStyle}>{sourceNoteText}</span>
-                    ) : null}
-                  </>
-                ) : (
-                  <span style={summaryValueStyle}>{t.market.no_linked_record}</span>
-                )}
-              </span>
-            </section>
-
             {externalUrl ? (
               <section style={externalLinkBarStyle}>
                 <span style={externalLinkLabelStyle}>{t.market.external_link}</span>
@@ -238,21 +187,28 @@ export default function MarketDetailView({ payload, loading, working, online, on
               </section>
             ) : null}
 
+            {method || place ? (
+              <section style={summaryInlineStyle}>
+                {method ? <span style={summaryInlineItemStyle}><span style={summaryLabelStyle}>{t.market.transaction_method}</span><span style={summaryValueStyle}>{method}</span></span> : null}
+                {place ? <span style={summaryInlineItemStyle}><span style={summaryLabelStyle}>{t.market.transaction_place}</span><span style={{ ...summaryValueStyle, overflowWrap: "anywhere" }}>{place}</span></span> : null}
+              </section>
+            ) : null}
             {item.description ? (
               <section style={descriptionBlockStyle}>{item.description}</section>
             ) : null}
 
-            {online ? <MarketCommentsSection
-              marketPostId={item.id}
-              postOwnerId={item.user_id}
-              postStatus={item.status}
-              currentUserId={currentUserId}
-            /> : <section aria-label={t.market.messages}>{language === "zh" ? "联网后查看评论与咨询" : "Reconnect to view comments and consultations"}</section>}
+            {hasSource && sourceArchiveId ? <section style={summaryInlineStyle}>
+              <span style={summaryLabelStyle}>{t.market.source_link}</span>
+              <InternalLink href={sourceRecord ? `/archive/${sourceArchiveId}?record=${sourceRecord.id}` : `/archive/${sourceArchiveId}`} style={archiveLinkStyle}>
+                {archiveName || t.market.view_source_record}{systemName ? ` · ${systemName}` : ""}{sourceTime ? ` · ${sourceTime}` : ""}
+              </InternalLink>
+              {sourceNoteText ? <span style={sourceInlineNoteStyle}>{sourceNoteText}</span> : null}
+            </section> : null}
 
             {isOwner ? (
               <div style={ownerButtonRowStyle}>
                 <InternalLink href={`/market/${item.id}/edit`} style={editLinkStyle}>
-                  {t.market.edit}
+                  <UiIcon name="edit" size={14} /> {t.market.edit}
                 </InternalLink>
 
                 {item.status === "ended" ? (
@@ -262,7 +218,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
                     disabled={working || !online}
                     style={primaryButtonStyle}
                   >
-                    {t.market.resume}
+                    <UiIcon name="restore" size={14} /> {t.market.resume}
                   </button>
                 ) : (
                   <button
@@ -271,7 +227,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
                     disabled={working || !online}
                     style={secondaryButtonStyle}
                   >
-                    {t.market.mark_ended}
+                    <UiIcon name="check" size={14} /> {t.market.mark_ended_short}
                   </button>
                 )}
 
@@ -281,10 +237,19 @@ export default function MarketDetailView({ payload, loading, working, online, on
                   disabled={working || !online}
                   style={dangerButtonStyle}
                 >
-                  {t.market.delete}
+                  <UiIcon name="trash" size={14} /> {t.market.delete}
                 </button>
               </div>
             ) : null}
+
+            {online ? <MarketCommentsSection
+              marketPostId={item.id}
+              postOwnerId={item.user_id}
+              postStatus={item.status}
+              currentUserId={currentUserId}
+            /> : <section aria-label={t.market.messages}>{language === "zh" ? "联网后查看评论与咨询" : "Reconnect to view comments and consultations"}</section>}
+
+
           </section>
 
         </div>
@@ -617,50 +582,10 @@ const ownerButtonRowStyle: CSSProperties = {
   flexWrap: "wrap",
 };
 
-const editLinkStyle: CSSProperties = {
-  textDecoration: "none",
-  border: "none",
-  background: "#4f7b45",
-  color: "#fff",
-  borderRadius: 12,
-  padding: "9px 14px",
-  cursor: "pointer",
-  fontSize: 14,
-  fontWeight: 700,
-};
-
-const primaryButtonStyle: CSSProperties = {
-  border: "none",
-  background: "#4f7b45",
-  color: "#fff",
-  borderRadius: 12,
-  padding: "9px 14px",
-  cursor: "pointer",
-  fontSize: 14,
-  fontWeight: 700,
-};
-
-const secondaryButtonStyle: CSSProperties = {
-  border: "1px solid #d8e3d3",
-  background: "#fff",
-  color: "#40583a",
-  borderRadius: 12,
-  padding: "9px 14px",
-  cursor: "pointer",
-  fontSize: 14,
-  fontWeight: 700,
-};
-
-const dangerButtonStyle: CSSProperties = {
-  border: "1px solid #ffd6cf",
-  background: "#fff",
-  color: "#c23a2b",
-  borderRadius: 12,
-  padding: "9px 14px",
-  cursor: "pointer",
-  fontSize: 14,
-  fontWeight: 700,
-};
+const editLinkStyle: CSSProperties = { display: "inline-flex", alignItems: "center", gap: 4, textDecoration: "none", border: 0, background: "transparent", color: "#40583a", padding: "5px 8px", cursor: "pointer", fontSize: 13 };
+const primaryButtonStyle: CSSProperties = { ...editLinkStyle };
+const secondaryButtonStyle: CSSProperties = { ...editLinkStyle };
+const dangerButtonStyle: CSSProperties = { ...editLinkStyle, color: "#a34f48" };
 
 const emptyStyle: CSSProperties = {
   background: "#fff",

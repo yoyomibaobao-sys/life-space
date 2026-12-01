@@ -111,7 +111,7 @@ test("market publishing manages all images first and links to the exact source r
   assert.match(createPage, /pendingImages/);
   assert.ok(
     createPage.indexOf("imagePickerSectionStyle") <
-      createPage.indexOf('<label style={labelStyle}>{t.market.type}</label>')
+      createPage.indexOf("<MarketTypePriceFields")
   );
   assert.match(createPage, /source_media_id: item\.id/);
   assert.match(createPage, /targetType: "market_media"/);
