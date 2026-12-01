@@ -1,0 +1,124 @@
+{
+  "actualPolicyMd5": "200659e3692dd2dd3816347f895d4727",
+  "differences": [
+    {
+      "kind": "relation",
+      "name": "storage.objects",
+      "field": "acl",
+      "expected": "{supabase_storage_admin=a*r*w*d*D*x*t*m*/supabase_storage_admin,service_role=arwdDxtm/supabase_storage_admin,authenticated=arwd/supabase_storage_admin,anon=arwd/supabase_storage_admin,postgres=a*r*w*d*D*x*t*m*/supabase_storage_admin}",
+      "actual": "{supabase_storage_admin=arwdDxtm/supabase_storage_admin,postgres=a*r*w*d*D*x*t*m*/supabase_storage_admin,service_role=arwdDxtm/supabase_storage_admin,authenticated=arwdDxtm/supabase_storage_admin,anon=arwdDxtm/supabase_storage_admin}"
+    },
+    {
+      "kind": "policy",
+      "name": "public.archive_cycles.archive cycles insert own archive",
+      "field": "with_check",
+      "expected": "((get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = archive_cycles.archive_id) AND (a.user_id = ( SELECT auth.uid() AS uid)) AND (a.trashed_at IS NULL) AND (a.trash_entry_id IS NULL)))) AND (is_user_membership_active(auth.uid()) OR (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = archive_cycles.archive_id) AND (a.user_id = auth.uid()) AND (COALESCE(a.is_public, false) = false) AND (a.help_status = 'none'::text))))))",
+      "actual": "(is_user_membership_active(( SELECT auth.uid() AS uid)) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = archive_cycles.archive_id) AND (a.user_id = ( SELECT auth.uid() AS uid)) AND (a.trashed_at IS NULL) AND (a.trash_entry_id IS NULL)))))"
+    },
+    {
+      "kind": "policy",
+      "name": "public.archive_cycles.archive cycles update own archive",
+      "field": "qual",
+      "expected": "((get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = archive_cycles.archive_id) AND (a.user_id = ( SELECT auth.uid() AS uid)) AND (a.trashed_at IS NULL) AND (a.trash_entry_id IS NULL)))))",
+      "actual": "(is_user_membership_active(( SELECT auth.uid() AS uid)) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = archive_cycles.archive_id) AND (a.user_id = ( SELECT auth.uid() AS uid)) AND (a.trashed_at IS NULL) AND (a.trash_entry_id IS NULL)))))"
+    },
+    {
+      "kind": "policy",
+      "name": "public.archive_cycles.archive cycles update own archive",
+      "field": "with_check",
+      "expected": "((get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = archive_cycles.archive_id) AND (a.user_id = ( SELECT auth.uid() AS uid)) AND (a.trashed_at IS NULL) AND (a.trash_entry_id IS NULL)))) AND (is_user_membership_active(auth.uid()) OR (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = archive_cycles.archive_id) AND (a.user_id = auth.uid()) AND (COALESCE(a.is_public, false) = false) AND (a.help_status = 'none'::text))))))",
+      "actual": "(is_user_membership_active(( SELECT auth.uid() AS uid)) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = archive_cycles.archive_id) AND (a.user_id = ( SELECT auth.uid() AS uid)) AND (a.trashed_at IS NULL) AND (a.trash_entry_id IS NULL)))))"
+    },
+    {
+      "kind": "policy",
+      "name": "public.archives.archives_insert_own",
+      "field": "with_check",
+      "expected": "((auth.uid() = user_id) AND (get_user_storage_limit_bytes(auth.uid()) > 0) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (is_user_membership_active(auth.uid()) OR ((COALESCE(is_public, false) = false) AND (default_record_visibility = 'private'::text) AND (help_status = 'none'::text))))",
+      "actual": "((auth.uid() = user_id) AND is_user_membership_active(auth.uid()) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL))"
+    },
+    {
+      "kind": "policy",
+      "name": "public.archives.archives_update_own",
+      "field": "qual",
+      "expected": "((( SELECT auth.uid() AS uid) = user_id) AND (get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (trashed_at IS NULL))",
+      "actual": "((( SELECT auth.uid() AS uid) = user_id) AND is_user_membership_active(( SELECT auth.uid() AS uid)) AND (trashed_at IS NULL))"
+    },
+    {
+      "kind": "policy",
+      "name": "public.archives.archives_update_own",
+      "field": "with_check",
+      "expected": "((( SELECT auth.uid() AS uid) = user_id) AND (get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (is_user_membership_active(auth.uid()) OR ((COALESCE(is_public, false) = false) AND (default_record_visibility = 'private'::text) AND (help_status = 'none'::text))))",
+      "actual": "((( SELECT auth.uid() AS uid) = user_id) AND is_user_membership_active(( SELECT auth.uid() AS uid)) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL))"
+    },
+    {
+      "kind": "policy",
+      "name": "public.market_posts.market_posts_update_own",
+      "field": "with_check",
+      "expected": "((( SELECT auth.uid() AS uid) = user_id) AND (get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0))",
+      "actual": "((( SELECT auth.uid() AS uid) = user_id) AND is_user_membership_active(( SELECT auth.uid() AS uid)))"
+    },
+    {
+      "kind": "policy",
+      "name": "public.media.media_insert_own_active_record",
+      "field": "with_check",
+      "expected": "((auth.uid() = user_id) AND (upload_reservation_id IS NOT NULL) AND (get_user_storage_limit_bytes(auth.uid()) > 0) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = media.record_id) AND (r.user_id = auth.uid()) AND (r.trashed_at IS NULL) AND (a.user_id = auth.uid()) AND (a.trashed_at IS NULL)))) AND (is_user_membership_active(auth.uid()) OR (EXISTS ( SELECT 1\n   FROM records r\n  WHERE ((r.id = media.record_id) AND (r.user_id = auth.uid()) AND (r.visibility = 'private'::text) AND (r.status_tag IS NULL))))))",
+      "actual": "((auth.uid() = user_id) AND (upload_reservation_id IS NOT NULL) AND is_user_membership_active(auth.uid()) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = media.record_id) AND (r.user_id = auth.uid()) AND (r.trashed_at IS NULL) AND (a.user_id = auth.uid()) AND (a.trashed_at IS NULL)))))"
+    },
+    {
+      "kind": "policy",
+      "name": "public.media.media_update_own",
+      "field": "qual",
+      "expected": "((( SELECT auth.uid() AS uid) = user_id) AND (get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (trashed_at IS NULL) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = media.record_id) AND (r.user_id = ( SELECT auth.uid() AS uid)) AND (r.trashed_at IS NULL) AND (a.trashed_at IS NULL)))))",
+      "actual": "((( SELECT auth.uid() AS uid) = user_id) AND is_user_membership_active(( SELECT auth.uid() AS uid)) AND (trashed_at IS NULL) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = media.record_id) AND (r.user_id = ( SELECT auth.uid() AS uid)) AND (r.trashed_at IS NULL) AND (a.trashed_at IS NULL)))))"
+    },
+    {
+      "kind": "policy",
+      "name": "public.media.media_update_own",
+      "field": "with_check",
+      "expected": "((( SELECT auth.uid() AS uid) = user_id) AND (get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = media.record_id) AND (r.user_id = ( SELECT auth.uid() AS uid)) AND (r.trashed_at IS NULL) AND (a.trashed_at IS NULL)))) AND (is_user_membership_active(auth.uid()) OR (EXISTS ( SELECT 1\n   FROM records r\n  WHERE ((r.id = media.record_id) AND (r.user_id = auth.uid()) AND (r.visibility = 'private'::text) AND (r.status_tag IS NULL))))))",
+      "actual": "((( SELECT auth.uid() AS uid) = user_id) AND is_user_membership_active(( SELECT auth.uid() AS uid)) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = media.record_id) AND (r.user_id = ( SELECT auth.uid() AS uid)) AND (r.trashed_at IS NULL) AND (a.trashed_at IS NULL)))))"
+    },
+    {
+      "kind": "policy",
+      "name": "public.record_tags.record_tags_insert_own_record",
+      "field": "with_check",
+      "expected": "((get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = record_tags.record_id) AND (r.user_id = ( SELECT auth.uid() AS uid)) AND (r.trashed_at IS NULL) AND (a.trashed_at IS NULL)))) AND (is_user_membership_active(auth.uid()) OR (EXISTS ( SELECT 1\n   FROM records r\n  WHERE ((r.id = record_tags.record_id) AND (r.user_id = auth.uid()) AND (r.visibility = 'private'::text) AND (r.status_tag IS NULL))))))",
+      "actual": "(is_user_membership_active(( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = record_tags.record_id) AND (r.user_id = ( SELECT auth.uid() AS uid)) AND (r.trashed_at IS NULL) AND (a.trashed_at IS NULL)))))"
+    },
+    {
+      "kind": "policy",
+      "name": "public.record_tags.record_tags_update_own_record",
+      "field": "qual",
+      "expected": "((get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = record_tags.record_id) AND (r.user_id = ( SELECT auth.uid() AS uid)) AND (r.trashed_at IS NULL) AND (a.trashed_at IS NULL)))))",
+      "actual": "(is_user_membership_active(( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = record_tags.record_id) AND (r.user_id = ( SELECT auth.uid() AS uid)) AND (r.trashed_at IS NULL) AND (a.trashed_at IS NULL)))))"
+    },
+    {
+      "kind": "policy",
+      "name": "public.record_tags.record_tags_update_own_record",
+      "field": "with_check",
+      "expected": "((get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = record_tags.record_id) AND (r.user_id = ( SELECT auth.uid() AS uid)) AND (r.trashed_at IS NULL) AND (a.trashed_at IS NULL)))) AND (is_user_membership_active(auth.uid()) OR (EXISTS ( SELECT 1\n   FROM records r\n  WHERE ((r.id = record_tags.record_id) AND (r.user_id = auth.uid()) AND (r.visibility = 'private'::text) AND (r.status_tag IS NULL))))))",
+      "actual": "(is_user_membership_active(( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = record_tags.record_id) AND (r.user_id = ( SELECT auth.uid() AS uid)) AND (r.trashed_at IS NULL) AND (a.trashed_at IS NULL)))))"
+    },
+    {
+      "kind": "policy",
+      "name": "public.records.records_insert_own_active_archive",
+      "field": "with_check",
+      "expected": "((auth.uid() = user_id) AND (get_user_storage_limit_bytes(auth.uid()) > 0) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = records.archive_id) AND (a.user_id = auth.uid()) AND (a.trashed_at IS NULL)))) AND (is_user_membership_active(auth.uid()) OR ((visibility = 'private'::text) AND (status_tag IS NULL))))",
+      "actual": "((auth.uid() = user_id) AND is_user_membership_active(auth.uid()) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = records.archive_id) AND (a.user_id = auth.uid()) AND (a.trashed_at IS NULL)))))"
+    },
+    {
+      "kind": "policy",
+      "name": "public.records.records_update_own_archive",
+      "field": "qual",
+      "expected": "((( SELECT auth.uid() AS uid) = user_id) AND (get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (trashed_at IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = records.archive_id) AND (a.user_id = ( SELECT auth.uid() AS uid)) AND (a.trashed_at IS NULL)))))",
+      "actual": "((( SELECT auth.uid() AS uid) = user_id) AND is_user_membership_active(( SELECT auth.uid() AS uid)) AND (trashed_at IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = records.archive_id) AND (a.user_id = ( SELECT auth.uid() AS uid)) AND (a.trashed_at IS NULL)))))"
+    },
+    {
+      "kind": "policy",
+      "name": "public.records.records_update_own_archive",
+      "field": "with_check",
+      "expected": "((( SELECT auth.uid() AS uid) = user_id) AND (get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = records.archive_id) AND (a.user_id = ( SELECT auth.uid() AS uid)) AND (a.trashed_at IS NULL)))) AND (is_user_membership_active(auth.uid()) OR ((visibility = 'private'::text) AND (status_tag IS NULL))))",
+      "actual": "((( SELECT auth.uid() AS uid) = user_id) AND is_user_membership_active(( SELECT auth.uid() AS uid)) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = records.archive_id) AND (a.user_id = ( SELECT auth.uid() AS uid)) AND (a.trashed_at IS NULL)))))"
+    }
+  ]
+}

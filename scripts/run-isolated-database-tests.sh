@@ -166,6 +166,11 @@ while IFS= read -r migration_file; do
     echo "Reporting historical ADM R09 preimage differences"
     psql "${psql_args[@]}" --tuples-only --no-align --file="tests/fixtures/adm-r09-catalog-diagnostics.sql" |
       node scripts/report-adm-r09-preimage.mjs
+    echo "Restoring signed historical ADM R09 local preimage"
+    psql "${psql_args[@]}" --tuples-only --no-align --file="tests/fixtures/adm-r09-catalog-diagnostics.sql" |
+      node scripts/restore-adm-r09-local-preimage.mjs --isolated-replay-only |
+      psql "${psql_args[@]}" --file=-
+
   fi
 
   run_sql_file "${migration_file}"
