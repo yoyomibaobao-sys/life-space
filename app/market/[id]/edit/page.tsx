@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/navigation/InternalLink";
 import {
   useEffect,
-  useMemo,
+  useRef,
   useState,
   type ChangeEvent,
   type CSSProperties,
@@ -12,7 +12,11 @@ import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import {
   getMarketItemCategoryOptions,
-  getMarketPostTypeOptions,
+  isValidMarketItemCategory,
+  isValidMarketPostType,
+  marketListingFields,
+  normalizeMarketTransactionMethods,
+  type MarketTransactionMethod,
   type MarketItemCategory,
   type MarketPostRow,
   type MarketPostType,
@@ -35,6 +39,7 @@ import {
 } from "@/lib/storage-upload-maintenance";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { extractExternalHttpUrl } from "@/lib/external-url";
+import { MarketTypePriceFields, MarketTransactionFields } from "@/components/market/MarketListingFields";
 
 type ArchiveOption = {
   id: string;
@@ -61,10 +66,15 @@ type MarketMediaRow = {
 };
 
 export default function EditMarketPostPage() {
-  const { language, t } = useLanguage();
   const params = useParams();
   const router = useRouter();
-  const id = String(params?.id || "");
+  return <EditMarketPostContent id={String(params?.id || "")} onRequireLogin={() => router.push(buildLoginHref(getCurrentInternalPath()))} onSaved={(postId) => router.push(`/market/${postId}`)} />;
+}
+
+export function EditMarketPostContent({ id, onRequireLogin, onSaved }: { id: string; onRequireLogin?: () => void; onSaved?: (postId: string) => void }) {
+  const { language, t } = useLanguage();
+  const requireLoginRef = useRef(onRequireLogin);
+  useEffect(() => { requireLoginRef.current = onRequireLogin; }, [onRequireLogin]);
 
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const [item, setItem] = useState<MarketPostRow | null>(null);
@@ -77,7 +87,9 @@ export default function EditMarketPostPage() {
   const [itemCategory, setItemCategory] =
     useState<MarketItemCategory>("seedling");
   const [archiveId, setArchiveId] = useState("");
-  const [locationText, setLocationText] = useState("");
+  const [price, setPrice] = useState("");
+  const [transactionMethods, setTransactionMethods] = useState<MarketTransactionMethod[]>([]);
+  const [transactionPlace, setTransactionPlace] = useState("");
   const [externalUrl, setExternalUrl] = useState("");
 
   const [uploading, setUploading] = useState(false);
@@ -105,7 +117,7 @@ export default function EditMarketPostPage() {
       } = await supabase.auth.getUser();
 
       if (userError || !user) {
-        router.push(buildLoginHref(getCurrentInternalPath()));
+        requireLoginRef.current?.();
         return;
       }
 
@@ -145,7 +157,9 @@ export default function EditMarketPostPage() {
       setPostType(row.post_type);
       setItemCategory(row.item_category);
       setArchiveId(row.archive_id || "");
-      setLocationText(row.location_text || "");
+      setPrice(row.price_text || "");
+      setTransactionMethods(normalizeMarketTransactionMethods(row.transaction_methods));
+      setTransactionPlace(row.transaction_place || "");
       setExternalUrl(row.external_url || "");
 
       const [archiveResult, mediaResult] = await Promise.all([
@@ -184,11 +198,7 @@ export default function EditMarketPostPage() {
     if (id) {
       void init();
     }
-  }, [id, router]);
-
-  const selectedArchive = useMemo(() => {
-    return archives.find((archive) => archive.id === archiveId) || null;
-  }, [archives, archiveId]);
+  }, [id]);
 
   async function reloadMarketMedia(postId: string) {
     const { data, error } = await supabase
@@ -226,7 +236,6 @@ export default function EditMarketPostPage() {
 
     const safeTitle = title.trim();
     const safeDescription = description.trim();
-    const safeLocation = locationText.trim();
     const safeExternalUrl = extractExternalHttpUrl(externalUrl);
 
     if (externalUrl.trim() && !safeExternalUrl) {
@@ -238,6 +247,8 @@ export default function EditMarketPostPage() {
       setErrorMsg(t.market.title_required);
       return;
     }
+    if (!isValidMarketItemCategory(itemCategory)) { setErrorMsg(t.market.category_required); return; }
+    if (!isValidMarketPostType(postType)) { setErrorMsg(t.market.type_required); return; }
 
     setSaving(true);
     setErrorMsg("");
@@ -250,7 +261,7 @@ export default function EditMarketPostPage() {
         description: safeDescription || null,
         post_type: postType,
         item_category: itemCategory,
-        location_text: safeLocation || null,
+        ...marketListingFields(postType, price, transactionMethods, transactionPlace),
         external_url: safeExternalUrl || null,
         external_label: null,
         updated_at: new Date().toISOString(),
@@ -266,7 +277,7 @@ export default function EditMarketPostPage() {
       return;
     }
 
-    router.push(`/market/${item.id}`);
+    onSaved?.(item.id);
   }
 
   async function handleUploadImages(event: ChangeEvent<HTMLInputElement>) {
@@ -584,25 +595,18 @@ export default function EditMarketPostPage() {
 
           <div style={formStyle}>
             <div>
-              <label style={labelStyle}>{t.market.type}</label>
-              <select
-                value={postType}
-                onChange={(event) =>
-                  setPostType(event.target.value as MarketPostType)
-                }
+              <label style={labelStyle}>{t.market.title_label} *</label>
+              <input required
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
                 style={inputStyle}
-              >
-                {getMarketPostTypeOptions(language).map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+                placeholder={t.market.title_placeholder}
+              />
             </div>
 
             <div>
-              <label style={labelStyle}>{t.market.category}</label>
-              <select
+              <label style={labelStyle}>{t.market.category} *</label>
+              <select required
                 value={itemCategory}
                 onChange={(event) =>
                   setItemCategory(event.target.value as MarketItemCategory)
@@ -617,13 +621,27 @@ export default function EditMarketPostPage() {
               </select>
             </div>
 
+            <MarketTypePriceFields type={postType} price={price} setType={setPostType} setPrice={setPrice} labelStyle={labelStyle} inputStyle={inputStyle} />
+
             <div>
-              <label style={labelStyle}>{t.market.title_label}</label>
+              <label style={labelStyle}>{t.market.optional_external_link}</label>
               <input
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
+                value={externalUrl}
+                onChange={(event) => setExternalUrl(event.target.value)}
                 style={inputStyle}
-                placeholder={t.market.title_placeholder}
+                placeholder={t.market.external_link_placeholder}
+              />
+            </div>
+
+            <MarketTransactionFields methods={transactionMethods} place={transactionPlace} setMethods={setTransactionMethods} setPlace={setTransactionPlace} labelStyle={labelStyle} inputStyle={inputStyle} />
+
+            <div>
+              <label style={labelStyle}>{t.market.description}</label>
+              <textarea
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                style={textareaStyle}
+                placeholder={t.market.description_placeholder}
               />
             </div>
 
@@ -647,45 +665,6 @@ export default function EditMarketPostPage() {
                   );
                 })}
               </select>
-            </div>
-
-            {selectedArchive ? (
-              <div style={archiveHintStyle}>
-                {t.market.linked_archive}{selectedArchive.title || t.market.unnamed_project}
-              </div>
-            ) : null}
-
-            <div>
-              <label style={labelStyle}>{t.market.transaction_area}</label>
-              <input
-                value={locationText}
-                onChange={(event) => setLocationText(event.target.value)}
-                style={inputStyle}
-                placeholder={t.market.transaction_area_placeholder}
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle}>{t.market.optional_external_link}</label>
-              <input
-                value={externalUrl}
-                onChange={(event) => setExternalUrl(event.target.value)}
-                style={inputStyle}
-                placeholder={t.market.external_link_placeholder}
-              />
-              <div style={coverHintStyle}>
-                {t.market.external_link_hint}
-              </div>
-            </div>
-
-            <div>
-              <label style={labelStyle}>{t.market.description}</label>
-              <textarea
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-                style={textareaStyle}
-                placeholder={t.market.description_placeholder}
-              />
             </div>
           </div>
 
@@ -890,13 +869,13 @@ const emptyImageStyle: CSSProperties = {
 
 const formStyle: CSSProperties = {
   display: "grid",
-  gap: 12,
-  marginTop: 16,
+  gap: 8,
+  marginTop: 10,
 };
 
 const labelStyle: CSSProperties = {
   display: "block",
-  marginBottom: 5,
+  marginBottom: 3,
   color: "#5e6959",
   fontSize: 13,
   fontWeight: 700,
@@ -906,15 +885,15 @@ const inputStyle: CSSProperties = {
   width: "100%",
   boxSizing: "border-box",
   border: "1px solid #d8e3d3",
-  borderRadius: 12,
-  padding: "10px 11px",
+  borderRadius: 9,
+  padding: "7px 9px",
   fontSize: 14,
   outline: "none",
 };
 
 const textareaStyle: CSSProperties = {
   ...inputStyle,
-  minHeight: 120,
+  minHeight: 82,
   resize: "vertical",
   lineHeight: 1.6,
 };

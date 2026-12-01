@@ -456,22 +456,23 @@ test("mobile market keeps actions out of the global bar and uses readable manage
   assert.match(market, /mobileFilterTopGridStyle[\s\S]*?repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(market, /<option value="all">\{t\.market\.all_categories\}<\/option>/);
   assert.doesNotMatch(market, /mobileFilterLabelStyle/);
-  assert.match(market, /mobileFilterControlStyle[\s\S]*?height: 36[\s\S]*?fontSize: 13/);
-  assert.match(market, /cardStyle[\s\S]*?gridTemplateColumns: "88px minmax\(0, 1fr\)"/);
-  assert.match(market, /infoValueStyle[\s\S]*?whiteSpace: "nowrap"/);
+  assert.match(market, /mobileFilterControlStyle[\s\S]*?height: 34[\s\S]*?fontSize: 13/);
+  const marketCard = await source("components/market/MobileMarketFeedCard.tsx");
+  assert.match(market, /<MobileMarketFeedCard/);
+  assert.match(marketCard, /gridTemplateColumns: `\$\{side\}px minmax\(0, 1fr\)`/);
+  assert.match(marketCard, /whiteSpace: "nowrap"/);
   assert.doesNotMatch(market, /href="\/market\/new"/);
   assert.match(zhCopy, /my_posts: "我的发布"/);
   assert.match(enCopy, /my_posts: "My posts"/);
 
   assert.match(mine, /href="\/market\/new"[\s\S]*?t\.market\.post_information/);
   assert.doesNotMatch(mine, /getMarketPostQuotaHint/);
-  assert.match(mine, /cardOpenLinkStyle[\s\S]*?gridTemplateColumns: "98px minmax\(0, 1fr\)"/);
-  assert.match(mine, /descriptionStyle[\s\S]*?WebkitLineClamp: 2/);
-  assert.match(mine, /formatMarketTime\(item\.published_at \|\| item\.created_at\)/);
-  assert.match(mine, /item\.updated_at \? formatMarketTime\(item\.updated_at\) : null/);
+  assert.match(mine, /<MobileMarketFeedCard/);
+  assert.match(marketCard, /descriptionStyle[\s\S]*?WebkitLineClamp: 2/);
+  assert.match(marketCard, /formatMarketTime\(getMarketCardTime\(item\)\)/);
   assert.doesNotMatch(mine, /views_prefix/);
   assert.match(mine, /<MobilePageHeader[\s\S]*?title=\{t\.market\.mine_title\}[\s\S]*?right=/);
-  assert.match(mine, /cardContentStyle[\s\S]*?height: 98/);
+  assert.match(marketCard, /contentStyle[\s\S]*?height: side/);
 });
 
 test("mobile archive detail only offers Add record to the project owner", async () => {

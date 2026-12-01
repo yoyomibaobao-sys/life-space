@@ -114,13 +114,14 @@ test("R06 UI no fixed expiry; publish/edit timestamps; ended posts can be re-pub
   assert.match(listing,/\.eq\("status", "active"\)/);
   assert.match(detail,/t\.market\.published_time/);
   assert.match(detail,/published_at \|\| item\.created_at/);
-  assert.match(detail,/item\.updated_at/);
+  assert.match(detail,/getMarketUpdatedTime\(item\)/);
+  assert.match(type,/item\.updated_at/);
   assert.match(detailLoader,/\.select\("\*"\)/);
   assert.match(controller,/\.update\(\{ status: "active" \}\)/);
   assert.match(controller,/\.select\("status, published_at, updated_at, ended_at"\)[\s\S]*?\.maybeSingle\(\)/);
-  assert.match(mine,/published_at \|\| item\.created_at/);
-  assert.match(mine,/t\.market\.last_updated_time/);
-  assert.match(marketPage,/published_at \|\| item\.created_at/);
+  assert.match(mine,/<MobileMarketFeedCard/);
+  assert.match(marketPage,/<MobileMarketFeedCard/);
+  assert.match(read("components/market/MobileMarketFeedCard.tsx"),/getMarketCardTime\(item\)/);
   assert.match(form,/status: "active"/);
   assert.match(zh,/发布后不设固定到期日/);
   assert.match(zh,/published_time: "发布时间"/);

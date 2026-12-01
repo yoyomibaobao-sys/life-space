@@ -266,14 +266,15 @@ test("summary truncation never cuts emoji families or combining characters", () 
   assert.equal(fitInlineSummary("👨‍👩‍👧‍👦e\u0301继续成长", fits), "👨‍👩‍👧‍👦e\u0301…");
 });
 
-test("market/card locations show only city, then region, then country", () => {
+test("general card locations retain the fallback chain; market cards display city only", () => {
   assert.equal(getCompactCardLocation({ city: "宁波市", region: "浙江省", country: "中国" }), "宁波");
   assert.equal(getCompactCardLocation({ city: " ", region: "浙江省", country: "中国" }), "浙江");
   assert.equal(getCompactCardLocation({ city: null, region: "", country: "中国" }), "中国");
   assert.equal(getCompactCardLocation({ fallback: "中国 · 浙江 · 宁波市" }), "宁波");
   assert.equal(getCompactCardLocation({ city: "New York", region: "New York", country: "USA" }), "New York");
   assert.equal(getCompactCardLocation({}), "");
-  assert.match(source("app/market/page.tsx"), /getCompactCardLocation/);
+  assert.match(source("app/market/page.tsx"), /<MobileMarketFeedCard/);
+  assert.match(source("components/market/MobileMarketFeedCard.tsx"), /getMarketCity\(item, profile\)/);
 });
 
 test("all project categories use periods while stored custom names remain authoritative", () => {

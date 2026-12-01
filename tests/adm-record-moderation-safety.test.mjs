@@ -1321,6 +1321,44 @@ test("R11 synthetic A/B Storage ownership validates shared market media and cove
   }
 });
 
+
+test("market listing migration preserves historical rows and enforces public-ended/share and private-source boundaries", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(setupSql);
+    await db.exec(migrationForPglite);
+    await db.exec("alter table public.market_posts add column title text not null default 'existing listing', add column post_type text not null default 'offer', add column item_category text not null default 'seedling', add column location_text text, add column published_at timestamptz, add column created_at timestamptz default now(), add column updated_at timestamptz default now(), add column ended_at timestamptz, add column view_count integer default 0;");
+    await db.exec("create function public.set_market_posts_updated_at() returns trigger language plpgsql as $$begin new.updated_at=now(); return new; end;$$; create trigger trg_market_posts_updated_at before update on public.market_posts for each row execute function public.set_market_posts_updated_at();");
+    await db.query("insert into public.market_posts(id,user_id,status,location_text,published_at) values($1,$2,'active','中国 · 浙江 · 宁波','2026-01-01Z')",[ids.postB,ids.owner]);
+    await db.exec(read("supabase/migrations/20261201033058_market_listing_fields_20261201.sql"));
+    let row=(await db.query("select location_text,price_text,transaction_methods,transaction_place,updated_at from public.market_posts where id=$1",[ids.postB])).rows[0];
+    assert.equal(row.location_text,"中国 · 浙江 · 宁波");
+    assert.equal(row.price_text,null);
+    assert.deepEqual(row.transaction_methods,[]);
+    const timestamp=String(row.updated_at);
+    await db.query("update public.market_posts set view_count=1 where id=$1",[ids.postB]);
+    assert.equal(String((await db.query("select updated_at from public.market_posts where id=$1",[ids.postB])).rows[0].updated_at),timestamp);
+    await db.query("update public.market_posts set price_text='面议',transaction_methods=array['courier'],transaction_place='宁波鄞州' where id=$1",[ids.postB]);
+    assert.equal(await scalar(db,"select price_text as value from public.market_posts where id=$1",[ids.postB]),"面议");
+    await db.query("update public.market_posts set post_type='gift' where id=$1",[ids.postB]);
+    assert.equal(await scalar(db,"select price_text as value from public.market_posts where id=$1",[ids.postB]),null);
+    await assert.rejects(db.query("update public.market_posts set transaction_methods=array['invalid'] where id=$1",[ids.postB]),/market_posts_transaction_methods_check/);
+    await assert.rejects(db.query("update public.market_posts set title=' ' where id=$1",[ids.postB]),/market_title_required/);
+    await db.query("update public.market_posts set status='ended' where id=$1",[ids.postB]);
+    await setAuth(db,null);
+    assert.equal(await scalar(db,"select public.can_access_market_post($1) as value",[ids.postB]),true);
+    await db.query("insert into public.archives(id,user_id,is_public,title) values($1,$2,true,'private source')",[ids.archiveA,ids.owner]);
+    await db.query("insert into public.records(id,archive_id,user_id,visibility) values($1,$2,$3,'private')",[ids.recordA,ids.archiveA,ids.owner]);
+    await db.query("update public.market_posts set source_record_id=$1 where id=$2",[ids.recordA,ids.postB]);
+    assert.equal(await scalar(db,"select public.can_access_market_post($1) as value",[ids.postB]),false);
+    await setAuth(db,ids.owner);
+    assert.equal(await scalar(db,"select public.can_access_market_post($1) as value",[ids.postB]),true);
+    await db.query("delete from public.market_posts where id=$1",[ids.postB]);
+    await setAuth(db,null);
+    assert.equal(await scalar(db,"select public.can_access_market_post($1) as value",[ids.postB]),false);
+  } finally { await db.close(); }
+});
+
 test("seven-file UI scope uses the public projection and combined moderation RPC", () => {
   const support = read("app/admin/support/page.tsx");
   const audit = read("components/support/AdminSupportAudit.tsx");

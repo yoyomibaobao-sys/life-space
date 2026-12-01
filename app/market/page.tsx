@@ -3,17 +3,13 @@
 import InternalLink, { useInternalNavigate } from "@/components/navigation/InternalLink";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
-  formatMarketTime,
   getMarketItemCategoryOptions,
-  getMarketItemCategoryLabel,
   getMarketPostTypeOptions,
-  getMarketPostTypeLabel,
   type MarketItemCategory,
   type MarketPostType,
 } from "@/lib/market-types";
 import {
   fetchMarketFeed,
-  type MarketArchiveBrief as ArchiveBrief,
   type MarketPostDisplayRow,
   type MarketProfileBrief as ProfileBrief,
 } from "@/lib/market-feed";
@@ -21,8 +17,8 @@ import { useLanguage } from "@/lib/i18n/useLanguage";
 import MobileContentTopBar from "@/components/mobile/MobileContentTopBar";
 import MobileNetworkUnavailableState from "@/components/mobile/MobileNetworkUnavailableState";
 import MarketMessageLink from "@/components/market/MarketMessageLink";
-import MobileMarketFeedCard, { mobileMarketCardStyle } from "@/components/market/MobileMarketFeedCard";
-import { getCompactCardLocation } from "@/lib/card-location";
+import MobileMarketFeedCard from "@/components/market/MobileMarketFeedCard";
+import { scoreMarketRegion } from "@/lib/market-region";
 import { useAndroidConnectivity } from "@/lib/android-connectivity";
 
 export default function MarketPage() {
@@ -30,7 +26,6 @@ export default function MarketPage() {
   const { language, t } = useLanguage();
   const [items, setItems] = useState<MarketPostDisplayRow[]>([]);
   const [profiles, setProfiles] = useState<Map<string, ProfileBrief>>(new Map());
-  const [archives, setArchives] = useState<Map<string, ArchiveBrief>>(new Map());
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
@@ -64,7 +59,6 @@ export default function MarketPage() {
         if (cancelled) return;
         setItems([]);
         setProfiles(new Map());
-        setArchives(new Map());
         setCurrentUserId(null);
         setLoading(false);
         setLoadError(false);
@@ -88,7 +82,6 @@ export default function MarketPage() {
       setCurrentUserId(result.currentUserId);
       setItems(result.items);
       setProfiles(result.profiles);
-      setArchives(result.archives);
       setLoading(false);
     }
 
@@ -108,73 +101,15 @@ export default function MarketPage() {
     Number(locationFilter.trim() !== "") +
     Number(contentFilter.trim() !== "");
 
-  const locationOptions = useMemo(() => {
-    const optionSet = new Set<string>();
-
-    function addOption(value?: string | null) {
-      const text = String(value || "").trim();
-      if (!text) return;
-
-      optionSet.add(text);
-
-      text
-        .split(/[·,，/｜|]/)
-        .map((part) => part.trim())
-        .filter(Boolean)
-        .forEach((part) => optionSet.add(part));
-    }
-
-    items.forEach((item) => {
-      const profile = profiles.get(item.user_id);
-
-      addOption(item.location_text);
-      addOption(profile?.country_name);
-      addOption(profile?.region_name);
-      addOption(profile?.city_name);
-      addOption(buildLocationText(profile));
-    });
-
-    return Array.from(optionSet).sort((a, b) => a.localeCompare(b, "zh-CN"));
-  }, [items, profiles]);
-
   const visibleItems = useMemo(() => {
-    const locationKeyword = locationFilter.trim().toLowerCase();
-    const contentKeyword = contentFilter.trim().toLowerCase();
-
-    if (!locationKeyword && !contentKeyword) return items;
-
-    return items.filter((item) => {
-      const profile = profiles.get(item.user_id);
-      const archive = item.archive_id ? archives.get(item.archive_id) : null;
-
-      const searchableLocationText = [
-        item.location_text,
-        profile?.country_name,
-        profile?.region_name,
-        profile?.city_name,
-        buildLocationText(profile),
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      const searchableContentText = [
-        item.title,
-        item.description,
-        profile?.username,
-        archive?.title,
-        archive?.system_name,
-        archive?.species_name_snapshot,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-
-      return (
-        (!locationKeyword || searchableLocationText.includes(locationKeyword)) &&
-        (!contentKeyword || searchableContentText.includes(contentKeyword))
-      );
-    });
-  }, [items, profiles, archives, locationFilter, contentFilter]);
+    const contentKeyword = contentFilter.trim().toLocaleLowerCase();
+    return items.map(item => ({
+      item,
+      score: scoreMarketRegion(item, profiles.get(item.user_id), locationFilter),
+    })).filter(({ item, score }) => score > 0 && (!contentKeyword ||
+      [item.title, item.description].some(value => value?.toLocaleLowerCase().includes(contentKeyword))))
+      .sort((a, b) => b.score - a.score).map(({ item }) => item);
+  }, [items, profiles, locationFilter, contentFilter]);
 
   return (
     <>
@@ -234,7 +169,6 @@ export default function MarketPage() {
               categoryFilter={categoryFilter}
               locationFilter={locationFilter}
               contentFilter={contentFilter}
-              locationOptions={locationOptions}
               onCategoryChange={setCategoryFilter}
               onLocationChange={setLocationFilter}
               onContentChange={setContentFilter}
@@ -292,15 +226,13 @@ export default function MarketPage() {
                 value={locationFilter}
                 onChange={(event) => setLocationFilter(event.target.value)}
                 placeholder={t.market.area_placeholder}
-                list="market-location-options"
                 style={locationInputStyle}
               />
 
-              <datalist id="market-location-options">
-                {locationOptions.map((location) => (
-                  <option key={location} value={location} />
-                ))}
-              </datalist>
+              <span style={filterLabelStyle}>{t.market.content}</span>
+              <input aria-label={t.market.content} value={contentFilter}
+                onChange={event => setContentFilter(event.target.value)}
+                placeholder={t.market.content_placeholder} style={locationInputStyle} />
             </div>
           </section>
         )}
@@ -321,97 +253,11 @@ export default function MarketPage() {
           </section>
         ) : (
           <section style={listStyle}>
-            {visibleItems.map((item) => {
-              const profile = profiles.get(item.user_id);
-              const archive = item.archive_id
-                ? archives.get(item.archive_id)
-                : null;
-
-              const locationText = item.location_text || buildLocationText(profile);
-              const archiveTitle = archive?.title || "";
-              const systemName =
-                archive?.system_name || archive?.species_name_snapshot || "";
-              const publisherName = profile?.username || t.market.unset_username;
-
-              return (
-                <InternalLink key={item.id} href={`/market/${item.id}`} style={isMobileViewport ? mobileMarketCardStyle : cardStyle}>
-                  {isMobileViewport ? (
-                    <MobileMarketFeedCard item={item} profile={profile} archive={archive} language={language} marketName={t.market.name} unsetUsername={t.market.unset_username} notProvided={t.market.not_provided} />
-                  ) : (<>
-                  {item.display_cover_thumb_url || item.display_cover_image_url ? (
-                    <img
-                      src={
-                        item.display_cover_thumb_url ||
-                        item.display_cover_image_url ||
-                        ""
-                      }
-                      alt=""
-                      style={cardImageStyle}
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div style={cardImageFallbackStyle}>{t.market.name}</div>
-                  )}
-
-                  <div style={cardContentStyle}>
-                    <div style={cardHeaderStyle}>
-                      <div style={badgeRowStyle}>
-                        <span style={typeBadgeStyle}>
-                          {getMarketPostTypeLabel(item.post_type, language)}
-                        </span>
-                        <span style={categoryBadgeStyle}>
-                          {getMarketItemCategoryLabel(item.item_category, language)}
-                        </span>
-                      </div>
-
-                      <span style={timeStyle}>
-                        {t.market.published_time}: {formatMarketTime(item.published_at || item.created_at)}
-                      </span>
-                    </div>
-
-                    <h2 style={cardTitleStyle}>{item.title}</h2>
-
-                    {!isMobileViewport && item.description ? (
-                      <p style={descriptionStyle}>{item.description}</p>
-                    ) : null}
-
-                    {isMobileViewport ? (
-                      <div style={mobileCardMetaStyle}>
-                        <span>{getCompactCardLocation({ fallback: locationText }) || t.market.not_provided}</span>
-                        <span style={mobileCardMetaDividerStyle}>·</span>
-                        <span style={mobileCardSourceStyle}>
-                          {publisherName}{archiveTitle ? ` · ${archiveTitle}` : ""}
-                        </span>
-                      </div>
-                    ) : <div style={infoGridStyle}>
-                      <div style={infoLineStyle}>
-                        <span style={infoLabelStyle}>{t.market.location}</span>
-                        <span style={infoValueStyle}>{locationText || t.market.not_provided}</span>
-                      </div>
-                      <div style={infoLineStyle}>
-                        <span style={infoLabelStyle}>{t.market.source}</span>
-                        <span style={{ ...infoValueStyle, ...sourceValueStyle }}>
-                          <span style={sourceUserStyle}>{publisherName}</span>
-                          <span style={sourceDividerStyle}>·</span>
-                          {archiveTitle ? (
-                            <span style={sourceArchiveStyle}>{archiveTitle}</span>
-                          ) : (
-                            <span style={sourceMissingStyle}>{t.market.no_linked_record}</span>
-                          )}
-                          {systemName ? (
-                            <>
-                              <span style={sourceDividerStyle}>·</span>
-                              <span style={sourceSystemStyle}>{systemName}</span>
-                            </>
-                          ) : null}
-                        </span>
-                      </div>
-                    </div>}
-                  </div>
-                  </>)}
-                </InternalLink>
-              );
-            })}
+            {visibleItems.map(item => (
+              <MobileMarketFeedCard key={item.id} item={item} profile={profiles.get(item.user_id)}
+                compact={isMobileViewport} currentUserId={currentUserId} online={online}
+                onChanged={() => setRetryKey(key => key + 1)} />
+            ))}
           </section>
         )}
       </div>
@@ -424,7 +270,6 @@ function MobileMarketFilters({
   categoryFilter,
   locationFilter,
   contentFilter,
-  locationOptions,
   onCategoryChange,
   onLocationChange,
   onContentChange,
@@ -432,7 +277,6 @@ function MobileMarketFilters({
   categoryFilter: "all" | MarketItemCategory;
   locationFilter: string;
   contentFilter: string;
-  locationOptions: string[];
   onCategoryChange: (value: "all" | MarketItemCategory) => void;
   onLocationChange: (value: string) => void;
   onContentChange: (value: string) => void;
@@ -462,7 +306,6 @@ function MobileMarketFilters({
             value={locationFilter}
             onChange={(event) => onLocationChange(event.target.value)}
             placeholder={t.market.area_short_placeholder}
-            list="market-location-options"
             style={mobileFilterControlStyle}
           />
         </label>
@@ -476,28 +319,8 @@ function MobileMarketFilters({
           />
         </label>
       </div>
-
-      <datalist id="market-location-options">
-        {locationOptions.map((location) => (
-          <option key={location} value={location} />
-        ))}
-      </datalist>
     </section>
   );
-}
-
-function buildLocationText(profile?: ProfileBrief | null) {
-  if (!profile) return "";
-
-  const parts = [
-    profile.country_name,
-    profile.region_name,
-    profile.city_name,
-  ].filter(Boolean);
-
-  if (parts.length > 0) return parts.join(" · ");
-
-  return "";
 }
 
 const pageStyle: CSSProperties = {
@@ -603,10 +426,10 @@ const mobileFilterPanelStyle: CSSProperties = {
   background: "#fff",
   border: "1px solid #e4ece0",
   borderRadius: 14,
-  padding: 8,
+  padding: 6,
   display: "grid",
-  gap: 8,
-  marginBottom: 10,
+  gap: 4,
+  marginBottom: 6,
   overflowX: "visible",
 };
 
@@ -629,7 +452,7 @@ const mobileFilterContentFieldStyle: CSSProperties = {
 const mobileFilterControlStyle: CSSProperties = {
   width: "100%",
   minWidth: 0,
-  height: 36,
+  height: 34,
   border: "1px solid #dfe8da",
   borderRadius: 9,
   background: "#fff",
@@ -680,214 +503,6 @@ const listStyle: CSSProperties = {
   display: "grid",
   gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
   gap: 7,
-};
-
-const cardStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "88px minmax(0, 1fr)",
-  gap: 8,
-  textDecoration: "none",
-  color: "inherit",
-  background: "#fff",
-  border: "1px solid #e4ece0",
-  borderRadius: 14,
-  padding: 7,
-  alignItems: "start",
-  boxShadow: "0 8px 20px rgba(32,56,24,0.04)",
-};
-
-const cardImageStyle: CSSProperties = {
-  width: "88px",
-  height: "88px",
-  objectFit: "cover",
-  borderRadius: 12,
-  background: "#f0f4ed",
-  border: "1px solid #e4ece0",
-};
-
-const cardImageFallbackStyle: CSSProperties = {
-  width: "88px",
-  height: "88px",
-  borderRadius: 12,
-  background: "#edf4e8",
-  border: "1px solid #e4ece0",
-  color: "#6f7b69",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  fontSize: 13,
-  fontWeight: 700,
-};
-
-const cardContentStyle: CSSProperties = {
-  minWidth: 0,
-  minHeight: 88,
-  display: "flex",
-  flexDirection: "column",
-};
-
-const cardHeaderStyle: CSSProperties = {
-  display: "flex",
-  justifyContent: "space-between",
-  gap: 6,
-  alignItems: "flex-start",
-  flexWrap: "nowrap",
-  marginBottom: 3,
-};
-
-const badgeRowStyle: CSSProperties = {
-  display: "flex",
-  gap: 4,
-  minWidth: 0,
-  overflow: "hidden",
-  flexWrap: "nowrap",
-};
-
-const typeBadgeStyle: CSSProperties = {
-  borderRadius: 999,
-  background: "#edf4e8",
-  color: "#4f7b45",
-  padding: "2px 6px",
-  fontSize: 11,
-  fontWeight: 700,
-};
-
-const categoryBadgeStyle: CSSProperties = {
-  borderRadius: 999,
-  background: "#f5f3e8",
-  color: "#7a6b35",
-  padding: "2px 6px",
-  fontSize: 11,
-  fontWeight: 700,
-};
-
-const timeStyle: CSSProperties = {
-  color: "#8a9585",
-  fontSize: 11,
-  lineHeight: 1.25,
-  whiteSpace: "nowrap",
-};
-
-const cardTitleStyle: CSSProperties = {
-  margin: 0,
-  color: "#1f2a1f",
-  fontSize: 16,
-  lineHeight: 1.25,
-  fontWeight: 700,
-  display: "-webkit-box",
-  WebkitLineClamp: 2,
-  WebkitBoxOrient: "vertical",
-  overflow: "hidden",
-};
-
-const descriptionStyle: CSSProperties = {
-  margin: "3px 0 0",
-  color: "#5f6a5b",
-  fontSize: 13,
-  lineHeight: 1.35,
-  display: "-webkit-box",
-  WebkitLineClamp: 1,
-  WebkitBoxOrient: "vertical",
-  overflow: "hidden",
-};
-
-const infoGridStyle: CSSProperties = {
-  display: "grid",
-  gap: 1,
-  marginTop: "auto",
-  paddingTop: 3,
-};
-
-const mobileCardMetaStyle: CSSProperties = {
-  minWidth: 0,
-  display: "flex",
-  alignItems: "center",
-  gap: 4,
-  marginTop: "auto",
-  paddingTop: 4,
-  color: "#778173",
-  fontSize: 12,
-  lineHeight: 1.25,
-  overflow: "hidden",
-  whiteSpace: "nowrap",
-};
-
-const mobileCardMetaDividerStyle: CSSProperties = {
-  color: "#acb5a8",
-  flexShrink: 0,
-};
-
-const mobileCardSourceStyle: CSSProperties = {
-  minWidth: 0,
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
-};
-
-const infoLineStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "auto minmax(0, 1fr)",
-  gap: 4,
-  alignItems: "baseline",
-  color: "#6b7665",
-  fontSize: 12,
-  lineHeight: 1.25,
-};
-
-const infoLabelStyle: CSSProperties = {
-  color: "#8a9585",
-  fontWeight: 700,
-};
-
-const infoValueStyle: CSSProperties = {
-  minWidth: 0,
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
-};
-
-const sourceValueStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "baseline",
-  gap: 3,
-  flexWrap: "nowrap",
-  overflow: "hidden",
-  whiteSpace: "nowrap",
-};
-
-const sourceUserStyle: CSSProperties = {
-  color: "#7b8676",
-  fontSize: 12,
-  fontWeight: 600,
-};
-
-const sourceArchiveStyle: CSSProperties = {
-  minWidth: 0,
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
-  color: "#2f3a2f",
-  fontSize: 12,
-  fontWeight: 700,
-};
-
-const sourceSystemStyle: CSSProperties = {
-  color: "#4f7b45",
-  fontSize: 12,
-  fontWeight: 700,
-  background: "#edf4e8",
-  borderRadius: 999,
-  padding: "1px 6px",
-};
-
-const sourceMissingStyle: CSSProperties = {
-  color: "#9aa398",
-  fontSize: 12,
-};
-
-const sourceDividerStyle: CSSProperties = {
-  color: "#c1cbbb",
-  fontSize: 12,
 };
 
 const emptyStyle: CSSProperties = {

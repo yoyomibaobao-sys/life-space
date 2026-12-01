@@ -16,7 +16,11 @@ import { formatPreciseDateTime } from "@/lib/date-time";
 import { buildLoginHref } from "@/lib/auth-return";
 import {
   getMarketItemCategoryOptions,
-  getMarketPostTypeOptions,
+  isValidMarketItemCategory,
+  isValidMarketPostType,
+  marketListingFields,
+  normalizeMarketTransactionMethods,
+  type MarketTransactionMethod,
   type MarketItemCategory,
   type MarketPostType,
 } from "@/lib/market-types";
@@ -49,6 +53,8 @@ import {
 import { getStoredLanguage, getTranslations } from "@/lib/i18n";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { extractExternalHttpUrl } from "@/lib/external-url";
+import { MarketTypePriceFields, MarketTransactionFields } from "@/components/market/MarketListingFields";
+import { marketRegionSnapshot, type MarketRegionFields } from "@/lib/market-region";
 
 type ArchiveOption = {
   id: string;
@@ -131,7 +137,10 @@ export function NewMarketPostContent({
   const [itemCategory, setItemCategory] =
     useState<MarketItemCategory>("seedling");
   const [archiveId, setArchiveId] = useState("");
-  const [locationText, setLocationText] = useState("");
+  const [price, setPrice] = useState("");
+  const [transactionMethods, setTransactionMethods] = useState<MarketTransactionMethod[]>([]);
+  const [transactionPlace, setTransactionPlace] = useState("");
+  const [publishedRegion, setPublishedRegion] = useState<MarketRegionFields>({});
   const [externalUrl, setExternalUrl] = useState("");
 
   const [sourceRecordId, setSourceRecordId] = useState("");
@@ -187,8 +196,7 @@ export function NewMarketPostContent({
       ]);
 
       const profile = (profileResult.data || null) as ProfileLocation | null;
-      const defaultLocation = buildLocationText(profile);
-      setLocationText(defaultLocation);
+      setPublishedRegion(marketRegionSnapshot(profile));
 
       const archiveRows = (archivesResult.data || []) as ArchiveOption[];
       setArchives(archiveRows);
@@ -287,10 +295,6 @@ export function NewMarketPostContent({
     pendingImagesRef.current.forEach((image) => URL.revokeObjectURL(image.previewUrl));
   }, []);
 
-  const selectedArchive = useMemo(() => {
-    return archives.find((item) => item.id === archiveId) || null;
-  }, [archives, archiveId]);
-
   const selectedSourceMediaRows = useMemo(() => {
     return selectedSourceMediaIds
       .map((id) => sourceMediaOptions.find((item) => item.id === id) || null)
@@ -365,7 +369,8 @@ export function NewMarketPostContent({
 
     const safeTitle = title.trim();
     const safeDescription = description.trim();
-    const safeLocation = locationText.trim();
+    const region = marketRegionSnapshot(publishedRegion);
+    const safeLocation = [region.country_name, region.region_name, region.city_name].filter(Boolean).join(" · ");
     const safeExternalUrl = extractExternalHttpUrl(externalUrl);
 
     if (externalUrl.trim() && !safeExternalUrl) {
@@ -377,6 +382,8 @@ export function NewMarketPostContent({
       setErrorMsg(t.market.title_required);
       return;
     }
+    if (!isValidMarketItemCategory(itemCategory)) { setErrorMsg(t.market.category_required); return; }
+    if (!isValidMarketPostType(postType)) { setErrorMsg(t.market.type_required); return; }
 
     if (pendingImages.length > 0 && (await isStorageUploadMaintenance())) {
       setErrorMsg(t.market.upload_maintenance);
@@ -399,6 +406,8 @@ export function NewMarketPostContent({
         post_type: postType,
         item_category: itemCategory,
         location_text: safeLocation || null,
+        ...region,
+        ...marketListingFields(postType, price, transactionMethods, transactionPlace),
         external_url: safeExternalUrl || null,
         external_label: null,
         cover_image_url: null,
@@ -644,25 +653,18 @@ export function NewMarketPostContent({
             </section>
 
             <div>
-              <label style={labelStyle}>{t.market.type}</label>
-              <select
-                value={postType}
-                onChange={(event) =>
-                  setPostType(event.target.value as MarketPostType)
-                }
+              <label style={labelStyle}>{t.market.title_label} *</label>
+              <input required
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
                 style={inputStyle}
-              >
-                {getMarketPostTypeOptions(language).map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
+                placeholder={t.market.title_placeholder}
+              />
             </div>
 
             <div>
-              <label style={labelStyle}>{t.market.category}</label>
-              <select
+              <label style={labelStyle}>{t.market.category} *</label>
+              <select required
                 value={itemCategory}
                 onChange={(event) =>
                   setItemCategory(event.target.value as MarketItemCategory)
@@ -677,13 +679,27 @@ export function NewMarketPostContent({
               </select>
             </div>
 
+            <MarketTypePriceFields type={postType} price={price} setType={setPostType} setPrice={setPrice} labelStyle={labelStyle} inputStyle={inputStyle} />
+
             <div>
-              <label style={labelStyle}>{t.market.title_label}</label>
+              <label style={labelStyle}>{t.market.optional_external_link}</label>
               <input
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
+                value={externalUrl}
+                onChange={(event) => setExternalUrl(event.target.value)}
                 style={inputStyle}
-                placeholder={t.market.title_placeholder}
+                placeholder={t.market.external_link_placeholder}
+              />
+            </div>
+
+            <MarketTransactionFields methods={transactionMethods} place={transactionPlace} setMethods={setTransactionMethods} setPlace={setTransactionPlace} labelStyle={labelStyle} inputStyle={inputStyle} />
+
+            <div>
+              <label style={labelStyle}>{t.market.description}</label>
+              <textarea
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                style={textareaStyle}
+                placeholder={t.market.description_placeholder}
               />
             </div>
 
@@ -709,53 +725,11 @@ export function NewMarketPostContent({
               </select>
             </div>
 
-            {selectedArchive ? (
-              <div style={archiveHintStyle}>
-                {t.market.linked_archive}{selectedArchive.title || t.market.unnamed_project}
-              </div>
-            ) : null}
-
             {sourceRecordHint ? (
               <div style={sourceRecordHintStyle}>
                 {t.market.source_record}{sourceRecordHint}
               </div>
             ) : null}
-
-            <div>
-              <label style={labelStyle}>{t.market.transaction_area}</label>
-              <input
-                value={locationText}
-                onChange={(event) => setLocationText(event.target.value)}
-                style={inputStyle}
-                placeholder={t.market.transaction_area_placeholder}
-              />
-              <div style={coverHintStyle}>
-                {t.market.transaction_area_hint}
-              </div>
-            </div>
-
-            <div>
-              <label style={labelStyle}>{t.market.optional_external_link}</label>
-              <input
-                value={externalUrl}
-                onChange={(event) => setExternalUrl(event.target.value)}
-                style={inputStyle}
-                placeholder={t.market.external_link_placeholder}
-              />
-              <div style={coverHintStyle}>
-                {t.market.external_link_hint}
-              </div>
-            </div>
-
-            <div>
-              <label style={labelStyle}>{t.market.description}</label>
-              <textarea
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-                style={textareaStyle}
-                placeholder={t.market.description_placeholder}
-              />
-            </div>
           </div>
 
           <div style={noticeStyle}>
@@ -784,20 +758,6 @@ export function NewMarketPostContent({
 
 function formatSourceRecordTime(value?: string | null) {
   return formatPreciseDateTime(value);
-}
-
-function buildLocationText(profile?: ProfileLocation | null) {
-  if (!profile) return "";
-
-  const parts = [
-    profile.country_name,
-    profile.region_name,
-    profile.city_name,
-  ].filter(Boolean);
-
-  if (parts.length > 0) return parts.join(" · ");
-
-  return profile.location || "";
 }
 
 const pageStyle: CSSProperties = {
@@ -842,13 +802,13 @@ const subtitleStyle: CSSProperties = {
 
 const formStyle: CSSProperties = {
   display: "grid",
-  gap: 12,
-  marginTop: 16,
+  gap: 8,
+  marginTop: 10,
 };
 
 const labelStyle: CSSProperties = {
   display: "block",
-  marginBottom: 5,
+  marginBottom: 3,
   color: "#5e6959",
   fontSize: 13,
   fontWeight: 700,
@@ -858,23 +818,23 @@ const inputStyle: CSSProperties = {
   width: "100%",
   boxSizing: "border-box",
   border: "1px solid #d8e3d3",
-  borderRadius: 12,
-  padding: "10px 11px",
+  borderRadius: 9,
+  padding: "7px 9px",
   fontSize: 14,
   outline: "none",
 };
 
 const textareaStyle: CSSProperties = {
   ...inputStyle,
-  minHeight: 120,
+  minHeight: 82,
   resize: "vertical",
   lineHeight: 1.6,
 };
 
 const imagePickerSectionStyle: CSSProperties = {
   display: "grid",
-  gap: 10,
-  padding: 12,
+  gap: 6,
+  padding: 8,
   border: "1px solid #dfe8da",
   borderRadius: 16,
   background: "#fafcf8",

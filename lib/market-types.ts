@@ -26,7 +26,13 @@ export type MarketPostRow = {
   description: string | null;
   post_type: MarketPostType;
   item_category: MarketItemCategory;
-  location_text: string | null;
+  location_text: string | null; // Legacy published region; never use for new transaction-place text.
+  country_name?: string | null;
+  region_name?: string | null;
+  city_name?: string | null;
+  price_text?: string | null;
+  transaction_methods?: MarketTransactionMethod[] | null;
+  transaction_place?: string | null;
   external_url?: string | null;
   external_label?: string | null;
   cover_image_url: string | null;
@@ -47,10 +53,10 @@ export const MARKET_POST_TYPE_OPTIONS: {
   value: MarketPostType;
   label: string;
 }[] = [
-  { value: "offer", label: "出让" },
-  { value: "exchange", label: "交换" },
+  { value: "offer", label: "出售" },
   { value: "gift", label: "赠送" },
   { value: "wanted", label: "求购" },
+  { value: "exchange", label: "交换" },
 ];
 
 export const MARKET_ITEM_CATEGORY_OPTIONS: {
@@ -72,10 +78,10 @@ export const MARKET_ITEM_CATEGORY_OPTIONS: {
 export function getMarketPostTypeOptions(language: Language = "zh") {
   if (language !== "en") return MARKET_POST_TYPE_OPTIONS;
   return [
-    { value: "offer" as const, label: "Offer" },
-    { value: "exchange" as const, label: "Exchange" },
+    { value: "offer" as const, label: "For sale" },
     { value: "gift" as const, label: "Give away" },
     { value: "wanted" as const, label: "Wanted" },
+    { value: "exchange" as const, label: "Exchange" },
   ];
 }
 
@@ -113,6 +119,50 @@ export function getMarketItemCategoryLabel(
     getMarketItemCategoryOptions(language).find((item) => item.value === value)?.label ||
     (language === "en" ? "Other" : "其他")
   );
+}
+
+export type MarketTransactionMethod = "pickup" | "courier" | "delivery_to_place";
+
+export function getMarketTransactionMethodOptions(language: Language = "zh") {
+  return [
+    { value: "pickup" as const, label: language === "zh" ? "自提" : "Pickup" },
+    { value: "courier" as const, label: language === "zh" ? "快递" : "Courier" },
+    { value: "delivery_to_place" as const, label: language === "zh" ? "送到指定地点" : "Delivery to specified place" },
+  ];
+}
+export function marketTypeHasPrice(type: string | null | undefined) {
+  return type === "offer" || type === "wanted";
+}
+export function getMarketPrice(item: Pick<MarketPostRow, "post_type" | "price_text">) {
+  return marketTypeHasPrice(item.post_type) ? item.price_text?.trim() || "" : "";
+}
+export function normalizeMarketTransactionMethods(value: unknown): MarketTransactionMethod[] {
+  if (!Array.isArray(value)) return [];
+  return getMarketTransactionMethodOptions().map(x => x.value).filter(x => value.includes(x));
+}
+export function formatMarketTransactionMethods(value: unknown, language: Language = "zh") {
+  const selected = normalizeMarketTransactionMethods(value);
+  return getMarketTransactionMethodOptions(language).filter(x => selected.includes(x.value)).map(x => x.label).join(language === "zh" ? "、" : ", ");
+}
+export function marketListingFields(type: MarketPostType, price: string, methods: MarketTransactionMethod[], place: string) {
+  return {
+    price_text: marketTypeHasPrice(type) ? price.trim() || null : null,
+    transaction_methods: normalizeMarketTransactionMethods(methods),
+    transaction_place: place.trim() || null,
+  };
+}
+export function isValidMarketPostType(value: unknown): value is MarketPostType {
+  return MARKET_POST_TYPE_OPTIONS.some(item => item.value === value);
+}
+export function isValidMarketItemCategory(value: unknown): value is MarketItemCategory {
+  return MARKET_ITEM_CATEGORY_OPTIONS.some(item => item.value === value);
+}
+export function getMarketUpdatedTime(item: Pick<MarketPostRow, "updated_at" | "published_at" | "created_at">) {
+  const published = item.published_at || item.created_at;
+  return item.updated_at && new Date(item.updated_at).getTime() > new Date(published).getTime() ? item.updated_at : null;
+}
+export function getMarketCardTime(item: Pick<MarketPostRow, "updated_at" | "published_at" | "created_at">) {
+  return getMarketUpdatedTime(item) || item.published_at || item.created_at;
 }
 
 export function formatMarketTime(value?: string | null) {
