@@ -20,6 +20,7 @@ test("market publication timestamp is schema-backed and legacy rows are backfill
     /update public\.market_posts\s+set published_at = created_at\s+where published_at is null/i,
   );
   assert.match(migration, /alter column published_at set default now\(\)/i);
+  assert.match(migration, /array\['view_count', 'updated_at', 'published_at'\]/i);
 });
 
 test("market publication timestamp is server-owned on insert and re-publication", () => {
@@ -35,6 +36,7 @@ test("SQL integration fixture checks migration state and trigger lifecycle", () 
   for (const marker of [
     "market_posts.published_at default is missing",
     "market_posts legacy publication timestamps were not backfilled",
+    "publication backfill changed updated_at",
     "new market publication timestamp was not server-set",
     "ending a listing changed its publication timestamp",
     "re-publishing a listing did not refresh its publication timestamp",
