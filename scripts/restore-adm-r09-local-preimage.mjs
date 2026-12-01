@@ -48,10 +48,21 @@ export function buildAdmR09LocalReplaySql(actual) {
     return "ALTER POLICY "+qi(p.policyname)+" ON "+qi(p.schemaname)+"."+qi(p.tablename)+" "+clauses.join(" ")+";";
   });
   if(changes.length!==11) throw Error("Missing signed policy");
+  // pg_policies deparses expressions against the current role and search path.
+  // Reproduce the ordinary migration session before comparing exact fingerprints.
+  if (actual.replay_role !== "postgres" || !Array.isArray(actual.replay_search_path) ||
+      !actual.replay_search_path.includes("public") ||
+      actual.replay_search_path.some(s => typeof s !== "string" || !s || s.includes("\u0000"))) {
+    throw Error("Missing ordinary migration session context for R09 replay");
+  }
+  const replayPath = "SET LOCAL search_path TO " + actual.replay_search_path.map(qi).join(", ") + ";";
   return [
     "BEGIN;",
+    "SET LOCAL ROLE postgres;",
+    replayPath,
     assertCatalog(known.actualPolicyMd5,observedStorage.actual),
     ...changes,
+    "RESET ROLE;",
     "SET LOCAL ROLE supabase_storage_admin;",
     "REVOKE ALL ON storage.objects FROM service_role, authenticated, anon, postgres, supabase_storage_admin;",
     "GRANT ALL ON storage.objects TO supabase_storage_admin WITH GRANT OPTION;",
@@ -60,7 +71,10 @@ export function buildAdmR09LocalReplaySql(actual) {
     "GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO anon;",
     "GRANT ALL ON storage.objects TO postgres WITH GRANT OPTION;",
     "RESET ROLE;",
+    "SET LOCAL ROLE postgres;",
+    replayPath,
     assertCatalog(signed.policy_inventory_md5,storage.acl),
+    "RESET ROLE;",
     "COMMIT;"
   ].join("\n")+"\n";
 }

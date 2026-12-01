@@ -23,6 +23,8 @@ with target(schema_name, table_name) as (values
   join target t on t.schema_name=p.schemaname and t.table_name=p.tablename
 )
 select jsonb_build_object(
+  'replay_role', current_user,
+  'replay_search_path', pg_catalog.current_schemas(false),
   'relations', coalesce((select jsonb_agg(to_jsonb(r) order by relation) from rel r), '[]'::jsonb),
   'policies', coalesce((select jsonb_agg(to_jsonb(p) order by schemaname,tablename,policyname) from pol p), '[]'::jsonb)
 );
