@@ -156,6 +156,8 @@ export default function FollowPage() {
   const navigate = (href: string) => { if (!shellNavigate?.(href)) window.location.assign(href); };
   const { language, t } = useLanguage();
   const followT = t.follow;
+  const recordsLabel = shellNavigate ? followT.records : language === "zh" ? "关注的记录" : "Followed records";
+  const experienceLabel = shellNavigate ? followT.experience_cards : language === "zh" ? "关注的经验卡" : "Followed Experience Cards";
   const [loading, setLoading] = useState(true);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [tab, setTab] = useState<TabKey>(() => getInitialTabFromUrl());
@@ -829,13 +831,13 @@ export default function FollowPage() {
           items={[
             {
               key: "projects",
-              label: followT.records,
+              label: recordsLabel,
               active: activeTab === "projects",
               onClick: () => selectTab("projects"),
             },
             {
               key: "experience",
-              label: followT.experience_cards,
+              label: experienceLabel,
               active: activeTab === "experience",
               onClick: () => selectTab("experience"),
             },
@@ -854,8 +856,8 @@ export default function FollowPage() {
           <h1 style={titleStyle}>{followT.title}</h1>
 
           <div style={summaryWrapStyle}>
-            <SummaryCard label={followT.projects} value={projectCards.length} />
-            <SummaryCard label={followT.experience_cards} value={savedExperienceCards.length} />
+            <SummaryCard label={recordsLabel} value={projectCards.length} />
+            <SummaryCard label={experienceLabel} value={savedExperienceCards.length} />
             <SummaryCard label={followT.users} value={userCards.length} />
           </div>
         </section>
@@ -868,14 +870,14 @@ export default function FollowPage() {
             onClick={() => selectTab("projects")}
             style={tabButtonStyle(activeTab === "projects")}
           >
-            {isMobileViewport ? `${followT.projects} (${projectCards.length})` : followT.projects}
+            {recordsLabel}
           </button>
           <button
             type="button"
             onClick={() => selectTab("experience")}
             style={tabButtonStyle(activeTab === "experience")}
           >
-            {followT.experience_cards}
+            {experienceLabel}
           </button>
           <button
             type="button"

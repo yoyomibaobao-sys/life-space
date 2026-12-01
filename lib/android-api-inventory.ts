@@ -15,8 +15,8 @@ export const androidNextApiInventory = {
   "/api/export/my-records": "android-native-binary", // HTTPS environment probe, Bearer auth and native document save
   "/api/account/delete": "web-only",
   "/api/admin/memberships/delete": "web-only",
-  "/api/paypal/status": "web-only",
-  "/api/paypal/checkout": "web-only",
+  "/api/paypal/status": "android-native",
+  "/api/paypal/checkout": "android-native",
   "/api/paypal/return": "web-only",
   "/api/paypal/webhook": "server-only",
   "/api/market/posts/[id]": "web-only",

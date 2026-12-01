@@ -15,7 +15,7 @@ import {
 import type { ArchiveDetailArchive, ArchiveMode } from "@/lib/archive-detail-types";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import PlantingRegionEditor from "@/components/archive/PlantingRegionEditor";
-import type { PlantingRegion } from "@/lib/planting-region";
+import { normalizePlantingRegion, type PlantingRegion } from "@/lib/planting-region";
 
 export default function ArchiveDetailHeader({
   mode,
@@ -174,6 +174,16 @@ export default function ArchiveDetailHeader({
     }
 
     if (change.field === "category") {
+      if (
+        change.value === "plant" &&
+        !normalizePlantingRegion(archive.planting_region)
+      ) {
+        throw new Error(
+          language === "zh"
+            ? "种植地区为必填项，请先填写种植地区。"
+            : "Planting region is required. Fill it in before changing this project to Planting."
+        );
+      }
       if (change.value !== archiveCategory) await onSaveCategory?.(change.value);
       return;
     }

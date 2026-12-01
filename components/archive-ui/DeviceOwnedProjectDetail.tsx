@@ -5,6 +5,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import ArchiveCycleSettings from "@/components/archive-detail/ArchiveCycleSettings";
 import ArchiveOwnerSettingsFields from "@/components/archive-detail/ArchiveOwnerSettingsFields";
 import ArchiveRecordCard from "@/components/archive-detail/ArchiveRecordCard";
+import PendingUploadRail, { type UploadFeedback } from "@/components/mobile/PendingUploadRail";
 import ArchiveProjectDetailView from "@/components/archive-ui/ArchiveProjectDetailView";
 import {
   archiveProjectDetailEmptyStateStyle,
@@ -61,7 +62,7 @@ export default function DeviceOwnedProjectDetail({
   onAddRecord,
   onDeleteArchive,
   onDeleteRecord,
-  onEditPendingRecord, onUploadPendingRecord, uploadingPending,
+  onEditPendingRecord, onUploadPendingRecord, uploadingPending, uploadFeedback,
   onTransferToCloud,
   extra,
   recordComposer,
@@ -78,6 +79,7 @@ export default function DeviceOwnedProjectDetail({
   onEditPendingRecord?: (id: string) => void;
   onUploadPendingRecord?: (id: string) => Promise<void>;
   uploadingPending?: boolean;
+  uploadFeedback?: UploadFeedback;
   onTransferToCloud?: () => void;
   extra?: ReactNode;
   recordComposer?: ReactNode;
@@ -400,8 +402,8 @@ export default function DeviceOwnedProjectDetail({
             item={record}
             index={index}
             mode={editable && !pending ? "owner" : "viewer"}
+            pendingUploadSlot={pending ? <PendingUploadRail language={language} label={language === "zh" ? "上传" : "Upload"} pendingLabel={language === "zh" ? "记录待上传" : "Record pending upload"} busy={uploadingPending} onUpload={onUploadPendingRecord ? () => void onUploadPendingRecord(record.id) : undefined} feedback={uploadFeedback?.recordId === record.id ? uploadFeedback : undefined} /> : undefined}
             pendingActions={pending && onEditPendingRecord ? [
-              {label: language === "zh" ? "上传" : "Upload", disabled: !onUploadPendingRecord || uploadingPending, onClick: () => void onUploadPendingRecord?.(record.id)},
               {label: language === "zh" ? "编辑" : "Edit", disabled: !unattempted || uploadingPending, onClick: () => onEditPendingRecord(record.id)},
               {label: language === "zh" ? "删除" : "Delete", danger: true, disabled: !unattempted || source.sync.operation_kind !== "create-record" || uploadingPending,
                 onClick: () => { setRecordDeleteScope({ archiveId: archive.id, ownerId: currentOwnerId }); setRecordToDelete(source); }}

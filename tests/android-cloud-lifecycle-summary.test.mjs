@@ -15,7 +15,7 @@ const plus = { ...trial, plan: "basic", status: "expired" };
 
 test("retired trials and expired Plus return to Free while unresolved membership stays unknown", () => {
   for (const membership of [trial, plus, { ...trial, status: "trialing" }]) {
-    assert.equal(getMembershipSummary(membership, "zh"), "Free · 永久 30MB");
+    assert.equal(getMembershipSummary(membership, "zh"), "Free · 长期免费 30MB");
     assert.equal(getMembershipSummary(membership, "en"), "Free · 30 MB");
   }
   assert.equal(getMembershipSummary(null, "zh"), "暂时无法读取");

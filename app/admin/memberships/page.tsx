@@ -270,7 +270,7 @@ function getPlanPresetLabel(plan: PlanKey, language: Language) {
 
 function getPlanPresetNote(plan: PlanKey, language: Language) {
   const copy = getTranslations(language).admin_memberships;
-  if (plan === "free" || plan === "trial") return language==="zh" ? "永久30MB · 集市5条" : "Permanent 30MB · 5 marketplace posts";
+  if (plan === "free" || plan === "trial") return language==="zh" ? "长期免费30MB · 集市5条" : "Long-term free 30MB · 5 marketplace posts";
   if (plan === "basic") return copy.plan_basic_note;
   if (plan === "large") return copy.plan_large_note;
   if (plan === "seller") return copy.plan_seller_note;
@@ -2249,7 +2249,7 @@ export default function AdminMembershipsPage({ onBack }: { onBack?: () => void }
                 {!selected.plan && Number(selected.storage_limit_bytes || 0) === 0 && Number(selected.market_post_limit || 0) === 0 ? (
                   <p role="status" style={refundWorkflowNoticeStyle}>
                     {language === "zh"
-                      ? "Free权益差异：当前账号没有会员记录，现有服务端查询返回0容量和0条集市额度；与Free永久30MB、5条的正式口径不一致。不要用云体验30MB／3条代替Free。"
+                      ? "Free权益差异：当前账号没有会员记录，现有服务端查询返回0容量和0条集市额度；与Free长期免费30MB、5条的正式口径不一致。不要用云体验30MB／3条代替Free。"
                       : "Free entitlement mismatch: this account has no membership row, so current server queries return 0 storage and 0 marketplace posts. This differs from the approved Free 30MB/5-post entitlement. Do not substitute the 30MB/3-post cloud trial."}
                   </p>
                 ) : null}

@@ -163,6 +163,7 @@ import {
   withoutCapturedAt,
 } from "@/lib/supabase-schema-compat";
 import { ensureCloudCycles } from "@/lib/local-to-cloud-sync";
+import { refreshCloudOfflineCacheForArchive } from "@/lib/cloud-offline-cache";
 import { mirrorCommittedRecordMedia } from "@/lib/r2-business-media-mirror";
 import { preparePendingSyncPhoto } from "@/lib/pending-sync-photo-guard";
 import { loadCloudProjectTaxonomy } from "@/lib/android-project-taxonomy";
@@ -1528,6 +1529,47 @@ async function syncPendingCloudArchiveUnlocked(params: {
         }
         completed += 1;
         params.onProgress?.({ completed, total, label: "image" });
+      }
+    }
+
+    if (detail.archive.local_role === "cloud-offline-cache" && cloudArchiveId) {
+      const latestDetail = await getLocalArchiveDetail(
+        params.localArchiveId,
+        params.ownerContext,
+        true
+      );
+      const cacheUpdatedAt = Date.parse(
+        latestDetail?.archive.updated_at || detail.archive.updated_at || ""
+      );
+      const hasSyncedLocalOriginals = Boolean(latestDetail?.records.some((record) => {
+        const recordSyncedAt = Date.parse(record.updated_at || record.sync.last_sync_at || "");
+        if (
+          record.sync.status === "synced" &&
+          cleanText(record.sync.cloud_record_id) &&
+          Number.isFinite(cacheUpdatedAt) &&
+          recordSyncedAt > cacheUpdatedAt
+        ) return true;
+        return record.images.some((image) =>
+          image.sync.status === "synced" &&
+          cleanText(image.sync.cloud_media_id) &&
+          Number.isFinite(cacheUpdatedAt) &&
+          Date.parse(image.sync.last_sync_at || "") > cacheUpdatedAt
+        );
+      }));
+
+      if (recordCount > 0 || imageCount > 0 || hasSyncedLocalOriginals) {
+        try {
+          // Refresh the cloud-backed offline copy before removing any synced
+          // upload originals. The cache writer preserves every pending row.
+          await refreshCloudOfflineCacheForArchive(cloudArchiveId, params.ownerContext);
+        } catch (error) {
+          failedCount += 1;
+          const cacheError = errorMessage(error, "离线缓存更新失败。");
+          const cacheWarning = "云端已保存的成功内容未完成本机缓存替换，原始记录和照片已保留。";
+          lastError = lastError
+            ? `${lastError}；${cacheWarning}`
+            : `${cacheWarning}${cacheError}`;
+        }
       }
     }
 

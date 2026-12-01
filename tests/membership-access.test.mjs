@@ -17,7 +17,7 @@ const unifiedVisibilityMigrationPath =
 const paymentOrderMigrationPath =
   "supabase/migrations/20260814022739_add_membership_payment_orders.sql";
 
-test("new registrations stay local-free and expose a one-time claim after confirmation", async () => {
+test("historical trial migrations remain intact and current registration describes long-term Free", async () => {
   const [migration, signupRolloutMigration, claimableTrialMigration, registration, zhCopy] = await Promise.all([
     source(migrationPath),
     source(signupRolloutMigrationPath),
@@ -48,7 +48,8 @@ test("new registrations stay local-free and expose a one-time claim after confir
   );
   assert.match(signupRolloutMigration, /from private\.initialize_new_account/i);
   assert.match(registration, /t\.auth\.registration_intro/);
-  assert.match(zhCopy, /每个正式账号可主动领取一次30MB云端体验/);
+  assert.match(zhCopy, /registration_intro: "[^"]*Free 用户享有30MB长期免费云空间/);
+  assert.doesNotMatch(zhCopy, /registration_intro: "[^"]*领取一次30MB云端体验/);
   assert.match(zhCopy, /处理期/);
 });
 
@@ -392,9 +393,10 @@ test("registered local-free users can consult on active marketplace posts", asyn
   assert.doesNotMatch(marketComments, /canCreateMembershipContent/);
   assert.doesNotMatch(marketComments, /get_my_membership/);
   assert.match(marketComments, /t\.market\.comments_title/);
-  assert.match(marketComments, /t\.market\.comment_permission_hint/);
+  assert.doesNotMatch(marketComments, /t\.market\.comment_permission_hint/);
+  assert.match(marketComments, /!currentUserId \? \([\s\S]*?t\.market\.login_to_comment/);
   assert.match(zhCopy, /comments_title: "咨询与联系"/);
-  assert.match(zhCopy, /本地用户也可咨询/);
+  assert.doesNotMatch(zhCopy, /社区评论、采纳建议和关注仍属于云会员互动/);
   assert.match(enCopy, /comments_title: "Questions & contact"/);
 });
 

@@ -73,14 +73,10 @@ test("online cloud cards use live images even when a cache thumbnail is missing"
   assert.match(shell, /liveCloudCardImageUrl\(archive\)/);
   assert.match(shell, /data-android-live-cloud-list/);
   assert.doesNotMatch(shell, /mappedCloudIds/);
-  const liveBranchStart = shell.indexOf("liveCloudWorkspace ? (");
-  const liveBranch = shell.slice(
-    liveBranchStart,
-    shell.indexOf("            ) : (", liveBranchStart),
-  );
-  assert.match(liveBranch, /cloudListWithDrafts\(filteredCloudArchives, renderCloudProjectCard\)/);
-  assert.doesNotMatch(liveBranch, /data-android-cloud-cache-list/);
-  assert.doesNotMatch(liveBranch, /filteredCloudCaches.map/);
+  assert.match(shell, /data-android-live-cloud-list=\{liveCloudWorkspace \? "true" : undefined\}/);
+  assert.match(shell, /data-android-cloud-cache-list=\{!liveCloudWorkspace \? "true" : undefined\}/);
+  assert.match(shell, /\{liveCloudWorkspace\s*\? \(sourceFilter === "all" \? activeFilteredCloudArchives\.map\(renderCloudProjectCard\) : cloudListWithDrafts\(filteredCloudArchives, renderCloudProjectCard\)\)\s*: \(sourceFilter === "all" \? activeFilteredCloudCaches\.map\(renderCloudCacheCard\) : cloudListWithDrafts\(filteredCloudCaches, renderCloudCacheCard\)\)\}/);
+  assert.match(shell, /key=\{readOwnerContext\.userId\}/);
 });
 
 test("online cloud workspace never falls back to cache cards when live loading fails", () => {
@@ -88,9 +84,9 @@ test("online cloud workspace never falls back to cache cards when live loading f
   assert.match(shell, /const liveCloudWorkspace =\s*online &&\s*Boolean\(authenticatedOwnerContext\) && loadedCloudOwner === authenticatedOwnerContext\?\.userId/);
   assert.match(shell, /cloudError && cloudUserId[\s\S]*notice warning/);
   assert.match(shell, /readOwnerContext && cloudReadable && sourceFilter !== "local" && sourceFilter !== "pending"/);
-  assert.match(shell, /!liveCloudWorkspace &&[\s\S]{0,80}filteredCloudCaches\.length/);
-  assert.match(shell, /liveCloudWorkspace \? \(/);
-  assert.match(shell, /!cloudLoading && !cloudError/);
+  assert.match(shell, /liveCloudWorkspace \? !filteredCloudArchives\.length : !filteredCloudCaches\.length/);
+  assert.match(shell, /cloudLoading \? <section className="panel empty">\{copy\.cloudLoading\}/);
+  assert.match(shell, /!cloudError \? <section className="panel empty">/);
   assert.doesNotMatch(shell, /\(!online \|\| Boolean\(cloudError\)\)[\s\S]*filteredCloudCaches\.length/);
 });
 

@@ -29,10 +29,10 @@ type CardListItem = ExperienceCardListItem & {
 
 export default function MyExperienceCardsPage() {
   const router = useRouter();
-  return <PersonalSpaceWebWorkspace active="experience">{(controls) => <MyExperienceCardsContent mineOnly embeddedSpace spaceControls={controls} onRequireLogin={() => router.replace(buildLoginHref("/experience-cards"))} />}</PersonalSpaceWebWorkspace>;
+  return <PersonalSpaceWebWorkspace active="experience">{(controls, query) => <MyExperienceCardsContent mineOnly embeddedSpace spaceControls={controls} searchQuery={query} onRequireLogin={() => router.replace(buildLoginHref("/experience-cards"))} />}</PersonalSpaceWebWorkspace>;
 }
 
-export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, showSpaceNavigation = false, embeddedSpace = false, spaceControls }: { onRequireLogin: () => void; mineOnly?: boolean; showSpaceNavigation?: boolean; embeddedSpace?: boolean; spaceControls?: ReactNode }) {
+export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, showSpaceNavigation = false, embeddedSpace = false, spaceControls, searchQuery = "", androidPortraitCards = false }: { onRequireLogin: () => void; mineOnly?: boolean; showSpaceNavigation?: boolean; embeddedSpace?: boolean; spaceControls?: ReactNode; searchQuery?: string; androidPortraitCards?: boolean }) {
   const { language, t } = useLanguage();
   const [items, setItems] = useState<CardListItem[]>([]);
   const [savedItems, setSavedItems] = useState<ExperienceCardListItem[]>([]);
@@ -166,11 +166,12 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
     }
   }
 
-  const visibleItems = (activeTab === "mine" ? items : savedItems).filter(item => !mineOnly || category === "all" || item.archiveCategory === category);
+  const query = searchQuery.trim().toLocaleLowerCase();
+  const visibleItems = (activeTab === "mine" ? items : savedItems).filter(item => (!mineOnly || category === "all" || item.archiveCategory === category) && (!query || [item.title, item.description, item.archiveTitle, item.systemName].some(value => value?.toLocaleLowerCase().includes(query))));
 
   const ContentRoot = embeddedSpace ? "div" : "main";
   return (
-    <ContentRoot style={embeddedSpace ? {width: "100%"} : pageStyle} data-mine-only={mineOnly || undefined}>
+    <ContentRoot style={embeddedSpace ? {width: "100%"} : pageStyle} data-mine-only={mineOnly || undefined} data-android-portrait-cards={androidPortraitCards || undefined}>
       {!embeddedSpace && <header style={headerStyle}>
         <div>
           <InternalLink href="/archive" style={backLinkStyle}>
@@ -202,14 +203,14 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
       ) : visibleItems.length === 0 ? (
         <section style={emptyStyle}>
           <h2 style={emptyTitleStyle}>
-            {activeTab === "mine" ? t.experience.no_cards : t.experience.no_saved_cards}
+            {query ? (language === "zh" ? "没有匹配的经验卡" : "No matching Experience Cards") : activeTab === "mine" ? t.experience.no_cards : t.experience.no_saved_cards}
           </h2>
-          <p style={mutedStyle}>
+          {!query && <p style={mutedStyle}>
             {activeTab === "mine"
               ? t.experience.no_cards_hint
               : t.experience.no_saved_cards_hint}
-          </p>
-          {activeTab === "mine" ? (
+          </p>}
+          {!query && activeTab === "mine" ? (
             <InternalLink href="/archive" style={primaryLinkStyle}>{t.experience.choose_project}</InternalLink>
           ) : null}
         </section>

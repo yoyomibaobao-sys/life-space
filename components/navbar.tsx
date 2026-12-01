@@ -376,18 +376,8 @@ export default function Navbar() {
           </NavItem>
 
           <NavItem
-            href="/discover?tab=following"
-            active={
-              pathname === "/discover" && desktopDiscoverTab === "following"
-            }
-            onClick={() => {
-              setDesktopDiscoverTab("following");
-              window.dispatchEvent(
-                new CustomEvent("discover-tab-change", {
-                  detail: "following",
-                }),
-              );
-            }}
+            href={user ? "/follow" : buildLoginHref("/follow")}
+            active={pathname.startsWith("/follow") || (pathname === "/discover" && desktopDiscoverTab === "following")}
           >
             {t.nav.following}
           </NavItem>

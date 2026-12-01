@@ -16,7 +16,7 @@ export default function AndroidMarketDetailController({ id, online, onBack }: {
   return <div data-android-market-detail="true">
     <MobilePageHeaderView title={title || t.market.detail_title} titleText={title || t.market.detail_title}
       showBack ariaLabel={t.nav.back} onBack={onBack} />
-    <MarketDetailController id={id} online={online} onBack={onBack} onDeleted={onBack}
+    <MarketDetailController compactAndroid id={id} online={online} onBack={onBack} onDeleted={onBack}
       onTitleChange={setTitle}
       onExternalLink={(url) => { void Browser.open({ url }); }} />
   </div>;

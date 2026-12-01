@@ -10,6 +10,7 @@ import { getPayPalPaymentCopy } from "@/lib/i18n/paypal-payment";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { supabase } from "@/lib/supabase";
 import { resolveRuntimeCloudUrl } from "@/lib/runtime-cloud-origin";
+import { requestAndroidRemoteApi } from "@/lib/android-remote-api";
 import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 
@@ -123,6 +124,11 @@ export default function MembershipPaymentPage() {
 
     async function loadPayPalStatus() {
       try {
+        if (Capacitor.isNativePlatform()) {
+          const response = await requestAndroidRemoteApi<PayPalStatusResult>("/api/paypal/status");
+          if (active) setPaypalPaymentReady(response.ok && response.data?.enabled === true);
+          return;
+        }
         const response = await fetch(resolveRuntimeCloudUrl("/api/paypal/status"), { cache: "no-store" });
         const result = (await response.json().catch(() => null)) as
           | PayPalStatusResult
@@ -246,12 +252,16 @@ export default function MembershipPaymentPage() {
         headers.Authorization = `Bearer ${session.access_token}`;
       }
 
-      const response = await fetch(resolveRuntimeCloudUrl("/api/paypal/checkout"), {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ paymentId: order.id }),
-      });
-      const result = (await response.json().catch(() => null)) as PayPalCheckoutResult | null;
+      const native = Capacitor.isNativePlatform();
+      const response = native
+        ? await requestAndroidRemoteApi<PayPalCheckoutResult>("/api/paypal/checkout", { method: "POST", json: { paymentId: order.id }, token: session?.access_token || null })
+        : await (async () => {
+          const response = await fetch(resolveRuntimeCloudUrl("/api/paypal/checkout"), {
+            method: "POST", headers, body: JSON.stringify({ paymentId: order.id }),
+          });
+          return { ok: response.ok, data: (await response.json().catch(() => null)) as PayPalCheckoutResult | null };
+        })();
+      const result = response.data;
 
       if (!response.ok || !result?.ok) {
         console.error("start PayPal checkout failed:", result);
@@ -267,8 +277,13 @@ export default function MembershipPaymentPage() {
         return;
       }
 
-      if (Capacitor.isNativePlatform()) {
-        await Browser.open({ url: destination });
+      if (native) {
+        const url = new URL(resolveRuntimeCloudUrl(destination));
+        const expectedSuccessUrl = new URL(resolveRuntimeCloudUrl("/membership/payment/success"));
+        const isSuccess = Boolean(result.redirectUrl) && url.href === expectedSuccessUrl.href;
+        const isApproval = !result.redirectUrl && url.protocol === "https:" && ["www.paypal.com", "paypal.com"].includes(url.hostname) && !url.username && !url.password && !url.port;
+        if (!isSuccess && !isApproval) throw new Error("invalid_paypal_destination");
+        await Browser.open({ url: url.href });
       } else {
         window.location.assign(destination);
       }

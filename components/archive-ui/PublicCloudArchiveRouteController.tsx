@@ -52,5 +52,5 @@ export default function PublicCloudArchiveRouteController({
     backLabel={language === "zh" ? "返回" : "Back"}
     retryLabel={language === "zh" ? "重试" : "Retry"}
     onBack={onBack} onRetry={() => setAttempt((value) => value + 1)} />;
-  return <ReadonlyPublicProjectDetail item={route.publicSummary} language={language} onBack={onBack} />;
+  return <ReadonlyPublicProjectDetail item={route.publicSummary} language={language} onBack={onBack} currentUserId={userId} />;
 }

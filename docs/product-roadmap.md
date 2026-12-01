@@ -4,6 +4,8 @@
 
 本文件只维护阶段、顺序、当前状态和完成条件。具体产品规则以根目录 `AGENTS.md` 为准；权限细节见 `docs/membership-access.md`；正式公开门槛见 `docs/public-launch-checklist.md`。
 
+> 历史方案档案：本文于 2026-10-10 编写，保留当时 PR #95、隔离 QA 和 30MB／90 天云体验方案的历史记录。上述阶段状态与 Trial 方案均已被后续决定取代，不得作为当前开发、会员或发布依据。现行规则以 `AGENTS.md`、`docs/membership-access.md` 和 `docs/public-launch-checklist.md` 为准；Free 长期免费提供 30MB 云空间，不再发放 30MB／90 天体验。
+
 ## 当前基线
 
 - Android single-runtime 核心逻辑已完成本轮代码收口：统一 bundled 登录、云端离线缓存、pending 手动上传、本地项目主动上传云端、Follow 正式页面等。

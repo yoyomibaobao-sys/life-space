@@ -183,7 +183,7 @@ export function getMembershipSummary(
   language: Language = "zh",
 ) {
   if (!membership) return language === "en" ? "Unavailable" : "暂时无法读取";
-  if (!hasActivePlus(membership)) return language === "en" ? "Free · 30 MB" : "Free · 永久 30MB";
+  if (!hasActivePlus(membership)) return language === "en" ? "Free · 30 MB" : "Free · 长期免费 30MB";
   const label = "Plus";
   const status = getMembershipStatusLabel(membership.status, language);
   const days = getDaysRemaining(membership.paid_until);

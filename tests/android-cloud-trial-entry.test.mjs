@@ -4,22 +4,17 @@ import { test } from "node:test";
 
 const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
 
-test("Android cloud trial uses one in-shell entry before the identity card", () => {
-  const profile = read("components/profile/AndroidProfileController.tsx");
-  const view = read("components/profile/MobileProfileView.tsx");
-  const entry = read("components/profile/AndroidCloudTrialEntry.tsx");
-  assert.match(profile, /identityPrelude=\{signedIn && snapshot\.userId \? <AndroidCloudTrialEntry[\s\S]*?key=\{snapshot\.userId\}/);
-  assert.match(view, /\{identityPrelude\}[\s\S]*?<section style=\{profileIdentityCardStyle\}>/);
-  assert.match(entry, /supabase\.auth\.getUser\(\)/);
-  assert.match(entry, /get_my_cloud_trial_offer/);
-  assert.match(entry, /claim_my_cloud_trial/);
-  assert.match(entry, /get_my_cloud_trial_server_time/);
-  assert.match(entry, /AppConfirmDialog[\s\S]*?onConfirm=\{\(\) => void \(confirmKind === "end" \? endEarly\(\) : claim\(\)\)\}/);
-  assert.match(entry, /end_my_cloud_trial_early/);
-  assert.match(entry, /offer\.lifecycle_status !== "active"/);
-  assert.match(entry, /if \(!userId \|\| !online \|\| !offer\?\.can_claim/);
-  assert.doesNotMatch(entry, /Browser\.open|window\.open|life-space\.uk/);
-  assert.match(entry, /开通90天云端试用/);
+test("retired cloud-trial invitation is not shown in profile or My Space", () => {
+  const androidProfile = read("components/profile/AndroidProfileController.tsx");
+  const webProfile = read("app/profile/page.tsx");
+  const webSpace = read("app/archive/page.tsx");
+  const zh = read("lib/i18n/zh.ts");
+  assert.doesNotMatch(androidProfile, /AndroidCloudTrialEntry/);
+  assert.doesNotMatch(webProfile, /CloudTrialEntry/);
+  assert.doesNotMatch(webSpace, /CloudTrialEntry/);
+  assert.doesNotMatch(zh, /trial_title|trial_description|每个正式账号可领取一次30MB云端体验/);
+  assert.match(androidProfile, /RecordPhotoQualityPreference/);
+  assert.match(zh, /data_protection_title: "Plus 回落 Free 后的数据保护特权条款"/);
 });
 
 test("paid and internal accounts do not get the invitation; offline does not claim", () => {
@@ -35,11 +30,12 @@ test("Android My Space offers Free 30MB and paid Plus without exposing retired t
   const shell = read("mobile-offline-src/main.tsx");
   assert.doesNotMatch(shell, /<AndroidCloudTrialReminder|<AndroidCloudTrialEntry|supabase\.rpc\("claim_my_cloud_trial"\)/);
   assert.match(shell, /Free 云空间（30 MB）；Plus 云空间为 1 GB/);
-  assert.match(shell, /联网后可开通 Plus 云会员/);
+  assert.match(shell, /language === "zh" \? "会员类别说明" : "Membership benefits"/);
+  assert.doesNotMatch(shell, /联网后可开通 Plus 云会员/);
   assert.match(shell, /data-android-cloud-access-options="true"/);
   assert.match(shell, /sourceFilter === "cloud" && !offlineOwnerRead && auth\.status !== "checking"/);
   assert.match(shell, /renderCloudAccessOptions\(\)/);
-  assert.match(shell, /openCloudLogin\("membership-payment"\)/);
+  assert.match(shell, /setScreen\(\{ kind: "membership-payment" \}\)/);
   assert.match(shell, /!canCreateMembershipContent\(membership\)/);
   // Historical offer reads may remain for existing data, but must not be a claim entry point.
   assert.match(shell, /supabase\.rpc\("get_my_cloud_trial_offer"\)/);

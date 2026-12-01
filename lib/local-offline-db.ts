@@ -2475,9 +2475,6 @@ export async function listVisibleCloudOfflineArchiveSummaries(
         isLocalArchiveVisibleToOwner(archive, ownerContext)
     )
     .map((archive) => buildSummary(archive, records, images))
-    .filter(
-      (archive) => archive.status === "active" || archive.pending_record_count > 0
-    )
     .sort(
       (a, b) =>
         new Date(b.updated_at || b.created_at).getTime() -
@@ -5327,6 +5324,7 @@ async function replaceCloudOfflineCacheUnlocked(input: {
   updated_at?: string | null;
   is_public?: boolean;
   cycles: CloudOfflineCacheCycleInput[];
+  status?: "active" | "ended";
   cache_revision?: string | null;
   records: CloudOfflineCacheRecordInput[];
   images: CloudOfflineCacheImageInput[];
@@ -5477,8 +5475,8 @@ async function replaceCloudOfflineCacheUnlocked(input: {
     next_cycle_name: normalizeOptionalText(input.next_cycle_name)?.slice(0, 80) || null,
     cycles,
     trashed_cycles: [],
-    status: "active",
-    ended_at: null,
+    status: input.status || "active",
+    ended_at: input.status === "ended" ? previous?.ended_at || null : null,
     created_at: normalizeOptionalText(input.created_at) || previous?.created_at || timestamp,
     updated_at: timestamp,
     local_only: true,

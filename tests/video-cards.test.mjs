@@ -77,7 +77,8 @@ test("video-card categories are flat, All is reserved, and deleting a category p
   assert.match(migration, /btrim\(name\) <> '全部'/);
   assert.match(migration, /lower\(btrim\(name\)\) <> 'all'/);
   assert.match(migration, /category_id uuid references public\.video_card_categories\(id\) on delete set null/);
-  assert.match(myCardsPage, /categoryFilter === "all" \? cards/);
+  assert.match(myCardsPage, /cards\.filter\(card => \(categoryFilter === "all" \|\| card\.category_id === categoryFilter\)/);
+  assert.match(myCardsPage, /searchQuery/);
   assert.match(myCardsPage, /role="menuitemradio"/);
   assert.match(myCardsPage, /assignVideoCardCategory\(cardId, userId, categoryId\)/);
   assert.match(myCardsPage, /删除分类不会删除视频卡/);

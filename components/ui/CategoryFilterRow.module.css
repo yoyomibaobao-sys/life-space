@@ -99,6 +99,8 @@
     scrollbar-width: none;
   }
   :global(.offline-shell) .row.sticky .button { flex: 1 1 auto; min-width: 0; padding-inline: 5px; }
+  :global(.offline-shell) .row:lang(zh).standard, :global(.offline-shell) .row:lang(zh).experience { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  :global(.offline-shell) .row:lang(zh).sticky.standard .button, :global(.offline-shell) .row:lang(zh).sticky.experience .button { flex: 1 1 0; }
 
   .sortSlot {
     position: sticky;

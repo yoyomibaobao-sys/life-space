@@ -19,7 +19,7 @@ export default function AdminMembershipCapacity({metrics,language,loading,error}
   const zh=language==="zh";
   return <>
     <h2>{zh?"会员与容量统计":"Membership and storage"}</h2>
-    <p>{zh?"Free永久30MB，集市5条；Plus 1GB，集市30条。":"Free: permanent 30MB and 5 marketplace posts. Plus: 1GB and 30 posts."}</p>
+    <p>{zh?"Free长期免费30MB，集市5条；Plus 1GB，集市30条。":"Free: long-term free 30MB and 5 marketplace posts. Plus: 1GB and 30 posts."}</p>
     {loading?<p role="status">{zh?"正在读取统计…":"Loading statistics…"}</p>
       :error?<p role="alert">{error}</p>
       :!ready?<p role="alert">{zh?"会员统计暂未就绪，请稍后重试。":"Membership statistics are not ready. Please retry."}</p>

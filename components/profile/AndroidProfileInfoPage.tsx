@@ -84,8 +84,8 @@ export default function AndroidProfileInfoPage({
           <ul style={listStyle}>{localPlan.items.map((item) => <li key={item}>{item}</li>)}</ul>
         </details>
         <details style={detailsStyle}>
-          <summary style={summaryStyle}>{t.membership_page.trial_title}</summary>
-          <p style={detailsBodyStyle}>{t.membership_page.trial_description}</p>
+          <summary style={summaryStyle}>{t.membership_page.data_protection_title}</summary>
+          <ol style={listStyle}>{t.membership_page.data_protection_items.map((item) => <li key={item}>{item}</li>)}</ol>
         </details>
         <details style={detailsStyle}>
           <summary style={summaryStyle}>{t.membership_page.rules_title}</summary>

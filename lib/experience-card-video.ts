@@ -461,20 +461,23 @@ function drawCoverImage(
   image: ExperienceCardVideoImage,
   width: number,
   height: number,
-  progress: number
+  _progress: number
 ) {
   const sourceWidth = image.width;
   const sourceHeight = image.height;
   if (!sourceWidth || !sourceHeight) return;
 
-  const zoom = 1 + progress * 0.035;
-  const scale = Math.max(width / sourceWidth, height / sourceHeight) * zoom;
+  const scale = Math.min(width / sourceWidth, height / sourceHeight);
   const drawWidth = sourceWidth * scale;
   const drawHeight = sourceHeight * scale;
-  const driftX = (progress - 0.5) * width * 0.025;
-  const x = (width - drawWidth) / 2 - driftX;
+  const x = (width - drawWidth) / 2;
   const y = (height - drawHeight) / 2;
+  // Fill only the letterbox behind the original photo; no tint or image filter.
+  context.save();
+  context.fillStyle = "#101710";
+  context.fillRect(0, 0, width, height);
   context.drawImage(image, x, y, drawWidth, drawHeight);
+  context.restore();
 }
 
 function drawSoftBackground(
@@ -563,7 +566,7 @@ function drawBrandPill(
       counterWidth,
       counterHeight,
       22 * scale,
-      "rgba(15,30,17,0.46)"
+      "rgba(15,30,17,0.16)"
     );
     setFont(context, 24 * scale, 750);
     context.fillStyle = "rgba(255,255,255,0.94)";
@@ -627,12 +630,7 @@ function drawIntroScene(
 ) {
   if (image) {
     drawCoverImage(context, image, width, height, progress * 0.45);
-    const overlay = context.createLinearGradient(0, 0, 0, height);
-    overlay.addColorStop(0, "rgba(20,36,22,0.30)");
-    overlay.addColorStop(0.52, "rgba(20,36,22,0.50)");
-    overlay.addColorStop(1, "rgba(20,36,22,0.92)");
-    context.fillStyle = overlay;
-    context.fillRect(0, 0, width, height);
+
   } else {
     drawSoftBackground(context, width, height, "green");
   }
@@ -642,8 +640,12 @@ function drawIntroScene(
 
   const x = 58 * scale;
   const maxWidth = width - x * 2;
+  context.save();
+  context.shadowColor = "rgba(0,0,0,.80)";
+  context.shadowBlur = 5 * scale;
+  context.shadowOffsetY = 1 * scale;
   setFont(context, 30 * scale, 700);
-  context.fillStyle = "rgba(255,255,255,0.78)";
+  context.fillStyle = "rgba(255,255,255,0.90)";
   context.fillText(scene.text, x, height * 0.49);
 
   const fitted = fitWrappedText(
@@ -658,6 +660,7 @@ function drawIntroScene(
   fitted.lines.forEach((line, index) => {
     context.fillText(line, x, height * 0.56 + index * fitted.size * 1.28);
   });
+  context.restore();
 
 }
 
@@ -709,27 +712,7 @@ function drawRecordScene(
     drawSoftBackground(context, width, height, "green");
   }
 
-  const topOverlay = context.createLinearGradient(0, 0, 0, height * 0.25);
-  topOverlay.addColorStop(0, "rgba(12,27,15,0.56)");
-  topOverlay.addColorStop(1, "rgba(12,27,15,0)");
-  context.fillStyle = topOverlay;
-  context.fillRect(0, 0, width, height * 0.27);
-
   const hasCaption = Boolean(scene.text.trim());
-  if (hasCaption) {
-    const bottomOverlayStart = image ? height * 0.66 : height * 0.52;
-    const bottomOverlay = context.createLinearGradient(
-      0,
-      bottomOverlayStart,
-      0,
-      height
-    );
-    bottomOverlay.addColorStop(0, "rgba(15,27,17,0)");
-    bottomOverlay.addColorStop(0.62, "rgba(15,27,17,0.24)");
-    bottomOverlay.addColorStop(1, "rgba(15,27,17,0.62)");
-    context.fillStyle = bottomOverlay;
-    context.fillRect(0, bottomOverlayStart, width, height - bottomOverlayStart);
-  }
 
   const scale = width / EXPERIENCE_CARD_VIDEO_WIDTH;
   drawBrandPill(
@@ -772,15 +755,10 @@ function drawRecordScene(
       bottomPadding;
     const panelY = height - 40 * scale - panelHeight;
 
-    fillRoundedRect(
-      context,
-      panelX,
-      panelY,
-      panelWidth,
-      panelHeight,
-      24 * scale,
-      "rgba(18,31,20,0.64)"
-    );
+    context.save();
+    context.shadowColor = "rgba(0,0,0,.80)";
+    context.shadowBlur = 5 * scale;
+    context.shadowOffsetY = 1 * scale;
 
     const cursorY = panelY + topPadding + fitted.size;
     setFont(context, dateFontSize, 700);
@@ -792,6 +770,7 @@ function drawRecordScene(
       const lineX = index === 0 ? contentX + dateWidth + dateGap : contentX;
       context.fillText(line, lineX, cursorY + index * lineHeight);
     });
+    context.restore();
   }
 
   context.fillStyle = "rgba(255,255,255,0.14)";

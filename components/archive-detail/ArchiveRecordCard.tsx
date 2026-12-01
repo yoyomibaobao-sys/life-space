@@ -1,7 +1,7 @@
 "use client";
 import { localDateTimeInputToIso, toLocalDateTimeInputValue } from "@/lib/date-time";
 
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import InternalLink from "@/components/navigation/InternalLink";
 import DeleteRecordButton from "@/app/archive/[id]/DeleteRecordButton";
 import EditRecord from "@/components/EditRecord";
@@ -44,6 +44,9 @@ type ArchiveRecordCardProps = {
   startTime?: string | null;
   isHighlighted: boolean;
   sameTagLinks: Array<{ tag: string; count: number; href: string }>;
+  linkTagsOnMobile?: boolean;
+  /** Enables Android-app-only record detail actions; omitted by the website. */
+  androidAppMode?: boolean;
   onOpenLightbox: (media: MediaItem[], index: number, record: RecordItem) => void;
   onDeleteMedia: (recordId: string, mediaId: string) => Promise<void>;
   onReplaceMedia?: (
@@ -75,6 +78,7 @@ type ArchiveRecordCardProps = {
   isMobileViewport?: boolean;
   canOpenMediaLightbox?: boolean;
   pendingActions?: Array<{ label: string; onClick: () => void; disabled?: boolean; danger?: boolean }>;
+  pendingUploadSlot?: React.ReactNode;
 };
 
 export default function ArchiveRecordCard({
@@ -89,6 +93,8 @@ export default function ArchiveRecordCard({
   startTime,
   isHighlighted,
   sameTagLinks,
+  linkTagsOnMobile = false,
+  androidAppMode = false,
   onOpenLightbox,
   onDeleteMedia,
   onReplaceMedia,
@@ -107,6 +113,7 @@ export default function ArchiveRecordCard({
   isMobileViewport = false,
   canOpenMediaLightbox = true,
   pendingActions,
+  pendingUploadSlot,
 }: ArchiveRecordCardProps) {
   const { language, t } = useLanguage();
   const copy = t.record;
@@ -262,7 +269,14 @@ export default function ArchiveRecordCard({
       metaText={recordMetaText}
       tone={recordTone}
       statusSlot={
-        !isMobileViewport && statusBadge ? (
+        androidAppMode && isMobileViewport && !isLocalMode ? (
+          <MobileRecordVisibilityControl
+            item={item}
+            archive={archive}
+            canEdit={canEditRecord}
+            onChange={(nextVisibility) => onVisibilityChange(item.id, nextVisibility)}
+          />
+        ) : !isMobileViewport && statusBadge ? (
           <ArchiveStatusBadge kind={statusBadge.kind}>
             {statusBadge.label}
           </ArchiveStatusBadge>
@@ -313,6 +327,7 @@ export default function ArchiveRecordCard({
               />
             ) : null}
 
+            {pendingUploadSlot}
             <div style={mobileRecordTextMenuRowStyle}>
               <div style={mobileRecordTextWrapStyle}>
                 <EditRecord
@@ -366,8 +381,33 @@ export default function ArchiveRecordCard({
                     />
                   ) : null}
 
-                  {menuOpen && !isLocalMode && !pendingActions ? (
+                  {menuOpen && !isLocalMode && !pendingActions && androidAppMode ? (
                     <MobileRecordMoreMenu
+                      archive={archive}
+                      item={item}
+                      readOnly={!canEditRecord}
+                      onSetHelpStatus={async (nextStatus) => {
+                        await onSetHelpStatus(item.id, nextStatus);
+                        setMenuOpen(false);
+                      }}
+                      cycleOptions={cycleOptions}
+                      cycleId={item.cycle_id}
+                      cycleAdjustLabel={cycleTerminology.adjustLabel}
+                      cycleUnassignedOption={cycleTerminology.unassignedOption}
+                      cycleSaving={cycleSaving}
+                      onCycleChange={async (nextCycleId) => {
+                        await handleCycleChange(nextCycleId);
+                        setMenuOpen(false);
+                      }}
+                      onEdit={() => {
+                        setMenuOpen(false);
+                        setEditPanelOpen(true);
+                      }}
+                      onRecordDeleted={onRecordDeleted}
+                    />
+                  ) : null}
+                  {menuOpen && !isLocalMode && !pendingActions && !androidAppMode ? (
+                    <MobileRecordWebMenu
                       archive={archive}
                       item={item}
                       readOnly={!canEditRecord}
@@ -398,7 +438,7 @@ export default function ArchiveRecordCard({
               ) : null}
             </div>
 
-            {canEditRecord && cycleOptions.length > 0 && onCycleChange ? (
+            {!androidAppMode && canEditRecord && cycleOptions.length > 0 && onCycleChange ? (
               <RecordCycleSelector
                 value={item.cycle_id || ""}
                 options={cycleOptions}
@@ -413,23 +453,44 @@ export default function ArchiveRecordCard({
               showLocalStatus ? <MobileLocalRecordMetaRow statusLabel={localStatusLabel} /> : null
             ) : (
               <>
-                <MobileRecordMetaRow
-                  item={item}
-                  archive={archive}
-                  isPlantArchive={isPlantArchive}
-                  statusBadge={statusBadge}
-                  canEdit={canEditRecord}
-                  tagEditorOpen={tagEditorOpen}
-                  onToggleTagEditor={() => setTagEditorOpen((value) => !value)}
-                  onRemoveTag={onRemoveTag}
-                  onAddTag={async (newTag) => {
-                    await onAddTag(item.id, newTag);
-                    setTagEditorOpen(false);
-                  }}
-                  onSetHelpStatus={async (nextStatus) => {
-                    await onSetHelpStatus(item.id, nextStatus);
-                  }}
-                />
+                {androidAppMode ? (
+                  <>
+                    <MobileRecordMetaRow
+                      item={item}
+                      isPlantArchive={isPlantArchive}
+                      canEdit={canEditRecord}
+                      tagEditorOpen={tagEditorOpen}
+                      tagLinks={linkTagsOnMobile ? sameTagLinks : undefined}
+                      onToggleTagEditor={() => setTagEditorOpen((value) => !value)}
+                      onRemoveTag={onRemoveTag}
+                      onAddTag={async (newTag) => {
+                        await onAddTag(item.id, newTag);
+                        setTagEditorOpen(false);
+                      }}
+                    />
+                    {sameTagLinks.length > 0 ? (
+                      <MobileSameTagLinks sameTagLinks={sameTagLinks} />
+                    ) : null}
+                  </>
+                ) : (
+                  <MobileRecordWebMetaRow
+                    item={item}
+                    archive={archive}
+                    isPlantArchive={isPlantArchive}
+                    statusBadge={statusBadge}
+                    canEdit={canEditRecord}
+                    tagEditorOpen={tagEditorOpen}
+                    onToggleTagEditor={() => setTagEditorOpen((value) => !value)}
+                    onRemoveTag={onRemoveTag}
+                    onAddTag={async (newTag) => {
+                      await onAddTag(item.id, newTag);
+                      setTagEditorOpen(false);
+                    }}
+                    onSetHelpStatus={async (nextStatus) => {
+                      await onSetHelpStatus(item.id, nextStatus);
+                    }}
+                  />
+                )}
 
                 <ArchiveCommentsSection
                   recordId={item.id}
@@ -439,6 +500,11 @@ export default function ArchiveRecordCard({
                   initialCommentCount={item.comment_count}
                   showStatusHint={false}
                   compactMobile
+                  trailingAction={androidAppMode && statusBadge ? (
+                    <span style={mobileRecordInlineStatusStyle(statusBadge.kind)}>
+                      {statusBadge.label}
+                    </span>
+                  ) : undefined}
                   onCommentCountChange={(count) =>
                     onCommentCountChange?.(item.id, count)
                   }
@@ -449,6 +515,9 @@ export default function ArchiveRecordCard({
             {editPanelOpen && canEditRecord ? (
               <MobileRecordEditPanel
                 item={item}
+                onCamera={androidAppMode && !isLocalMode ? () => cameraInputRef.current?.click() : undefined}
+                onAlbum={androidAppMode && !isLocalMode ? () => chooseInputRef.current?.click() : undefined}
+                addingMedia={addingMedia}
                 onClose={() => setEditPanelOpen(false)}
                 onSaved={(patch) => {
                   if (!isLocalMode) {
@@ -1116,7 +1185,126 @@ function DesktopRecordMediaGrid({
   );
 }
 
+function MobileRecordVisibilityControl({
+  item,
+  archive,
+  canEdit,
+  onChange,
+}: {
+  item: RecordItem;
+  archive: ArchiveDetailArchive;
+  canEdit: boolean;
+  onChange: (nextVisibility: string) => void | Promise<void>;
+}) {
+  const { language, t } = useLanguage();
+  const copy = t.record;
+  const visibility =
+    item.visibility === "private" || !archive.is_public ? "private" : "public";
+
+  if (!archive.is_public) {
+    return <span style={mobileRecordVisibilityTextStyle}>{copy.project_private_short}</span>;
+  }
+  if (!canEdit) {
+    return (
+      <span style={mobileRecordVisibilityTextStyle}>
+        {visibility === "private" ? copy.private_only : copy.public_discover}
+      </span>
+    );
+  }
+
+  return (
+    <select
+      aria-label={language === "zh" ? "记录可见性" : "Record visibility"}
+      value={visibility}
+      onChange={(event) => void onChange(event.target.value)}
+      style={mobileRecordVisibilitySelectStyle}
+    >
+      <option value="public">{copy.public_discover}</option>
+      <option value="private">{copy.private_only}</option>
+    </select>
+  );
+}
+
 function MobileRecordMoreMenu({
+  archive,
+  item,
+  readOnly,
+  onSetHelpStatus,
+  onEdit,
+  onRecordDeleted,
+  cycleOptions,
+  cycleId,
+  cycleAdjustLabel,
+  cycleUnassignedOption,
+  cycleSaving,
+  onCycleChange,
+}: {
+  archive: ArchiveDetailArchive;
+  item: RecordItem;
+  readOnly: boolean;
+  onSetHelpStatus: (nextStatus: "help" | "resolved" | null) => Promise<void>;
+  onEdit: () => void;
+  onRecordDeleted?: (recordId: string) => void;
+  cycleOptions: Array<{ id: string; label: string }>;
+  cycleId?: string | null;
+  cycleAdjustLabel: string;
+  cycleUnassignedOption: string;
+  cycleSaving: boolean;
+  onCycleChange?: (cycleId: string) => void | Promise<void>;
+}) {
+  const { t } = useLanguage();
+  const copy = t.record;
+  const nextHelpStatus = item.status_tag === "help" ? "resolved" : "help";
+
+  return (
+    <div style={mobileRecordMenuStyle}>
+      {!readOnly ? (
+        <>
+          <button type="button" onClick={onEdit} style={mobileRecordMenuItemStyle}>
+            {copy.edit}
+          </button>
+          <button
+            type="button"
+            onClick={() => void onSetHelpStatus(nextHelpStatus)}
+            style={mobileRecordMenuItemStyle}
+          >
+            {item.status_tag === "help" ? copy.resolved : copy.help_in_progress}
+          </button>
+          <label style={mobileRecordMenuCycleStyle}>
+            <span>{cycleAdjustLabel}</span>
+            <select
+              aria-label={cycleAdjustLabel}
+              value={cycleOptions.some((option) => option.id === cycleId) ? cycleId || "" : ""}
+              disabled={cycleSaving || cycleOptions.length === 0 || !onCycleChange}
+              onChange={(event) => {
+                if (onCycleChange) void onCycleChange(event.target.value);
+              }}
+              style={mobileRecordMenuCycleSelectStyle}
+            >
+              <option value="">{cycleUnassignedOption}</option>
+              {cycleOptions.map((option) => (
+                <option key={option.id} value={option.id}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+          <InternalLink
+            href={`/market/new?archiveId=${archive.id}&recordId=${item.id}`}
+            style={mobileRecordMenuLinkStyle}
+          >
+            {copy.forward_to_market}
+          </InternalLink>
+          <DeleteRecordButton
+            id={item.id}
+            onDeleted={onRecordDeleted}
+            style={mobileRecordMenuDeleteButtonStyle}
+          />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function MobileRecordWebMenu({
   archive,
   item,
   readOnly,
@@ -1173,7 +1361,14 @@ function MobileRecordMoreMenu({
         </>
       ) : null}
       {!readOnly || visibility === "public" ? (
-        <button type="button" onClick={() => onSetVisibility(nextVisibility.value)} disabled={!archive.is_public} style={mobileRecordMenuItemStyle}>{archive.is_public ? nextVisibility.label : copy.project_private_short}</button>
+        <button
+          type="button"
+          onClick={() => onSetVisibility(nextVisibility.value)}
+          disabled={!archive.is_public}
+          style={mobileRecordMenuItemStyle}
+        >
+          {archive.is_public ? nextVisibility.label : copy.project_private_short}
+        </button>
       ) : null}
       {!readOnly ? (
         <button type="button" onClick={onEdit} style={mobileRecordMenuItemStyle}>
@@ -1227,6 +1422,91 @@ function MobileLocalRecordMetaRow({ statusLabel }: { statusLabel?: string }) {
 }
 
 function MobileRecordMetaRow({
+  item,
+  isPlantArchive,
+  canEdit,
+  tagEditorOpen,
+  tagLinks,
+  onToggleTagEditor,
+  onRemoveTag,
+  onAddTag,
+}: {
+  item: RecordItem;
+  isPlantArchive: boolean;
+  canEdit: boolean;
+  tagEditorOpen: boolean;
+  tagLinks?: Array<{tag: string; href: string}>;
+  onToggleTagEditor: () => void;
+  onRemoveTag: (recordId: string, tag: string) => void;
+  onAddTag: (tag: string) => Promise<void>;
+}) {
+  const { t } = useLanguage();
+  const copy = t.record;
+  const tags = Array.isArray(item.display_tags) ? item.display_tags : [];
+
+  if (!tags.length && !(canEdit && isPlantArchive)) return null;
+
+  return (
+    <div style={mobileRecordMetaWrapStyle}>
+      <div style={mobileRecordMetaRowStyle}>
+        {tagLinks && tags.length > 0 ? (
+          <div style={{display:"flex",alignItems:"center",gap:4,flexWrap:"wrap"}}>
+            <TagList tags={tags} editable={canEdit && tagEditorOpen} recordId={item.id} userTags={item.user_behavior_tags} onChange={(tag) => onRemoveTag(item.id, tag)} containerStyle={mobileRecordTagListStyle} tagStyle={mobileRecordTagPillStyle} />
+            {canEdit && isPlantArchive ? <button type="button" onClick={onToggleTagEditor} style={mobileRecordAddTagButtonStyle}>{copy.add_tag}</button> : null}
+          </div>
+        ) : isPlantArchive && tags.length > 0 ? (
+          <button
+            type="button"
+            onClick={canEdit ? onToggleTagEditor : undefined}
+            style={mobileRecordMetaTagsButtonStyle}
+          >
+            <TagList
+              tags={tags}
+              editable={canEdit && tagEditorOpen}
+              recordId={item.id}
+              userTags={item.user_behavior_tags}
+              onChange={(tag) => onRemoveTag(item.id, tag)}
+              containerStyle={mobileRecordTagListStyle}
+              tagStyle={mobileRecordTagPillStyle}
+            />
+          </button>
+        ) : canEdit && isPlantArchive ? (
+          <button
+            type="button"
+            onClick={onToggleTagEditor}
+            style={mobileRecordAddTagButtonStyle}
+          >
+            {copy.add_tag}
+          </button>
+        ) : null}
+      </div>
+
+      {tagEditorOpen && canEdit && isPlantArchive ? (
+        <select
+          onChange={async (event) => {
+            const newTag = event.target.value;
+            event.target.value = "";
+            event.target.blur();
+            if (!newTag) return;
+            await onAddTag(newTag);
+          }}
+          defaultValue=""
+          style={mobileRecordTagEditorSelectStyle}
+          aria-label={copy.select_tag}
+        >
+          <option value="">{copy.select_tag}</option>
+          {RECORD_TAG_OPTIONS.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+      ) : null}
+    </div>
+  );
+}
+
+function MobileRecordWebMetaRow({
   item,
   archive,
   isPlantArchive,
@@ -1335,6 +1615,31 @@ function MobileRecordMetaRow({
   );
 }
 
+function MobileSameTagLinks({
+  sameTagLinks,
+}: {
+  sameTagLinks: Array<{ tag: string; count: number; href: string }>;
+}) {
+  const { language, t } = useLanguage();
+  if (!sameTagLinks.length) return null;
+
+  return (
+    <div style={mobileSameTagLinksStyle}>
+      <span style={mobileSameTagLinksLabelStyle}>{t.record.similar_records}</span>
+      {sameTagLinks.map((linkItem) => (
+        <InternalLink
+          key={linkItem.tag}
+          href={linkItem.href}
+          style={mobileSameTagLinkStyle}
+        >
+          {getBehaviorTagLabel(linkItem.tag, language)}（{linkItem.count}）
+          <UiIcon name="arrow-right" size={12} />
+        </InternalLink>
+      ))}
+    </div>
+  );
+}
+
 function MobileRecordEditPanel({
   item,
   onClose,
@@ -1342,6 +1647,9 @@ function MobileRecordEditPanel({
   onRecordDeleted,
   onSaveOverride,
   onDeleteRequest,
+  onCamera,
+  onAlbum,
+  addingMedia = false,
 }: {
   item: RecordItem;
   onClose: () => void;
@@ -1349,8 +1657,11 @@ function MobileRecordEditPanel({
   onRecordDeleted?: (recordId: string) => void;
   onSaveOverride?: (patch: Partial<RecordItem>) => Promise<void> | void;
   onDeleteRequest?: () => void;
+  onCamera?: () => void;
+  onAlbum?: () => void;
+  addingMedia?: boolean;
 }) {
-  const { language, t } = useLanguage();
+  const { t } = useLanguage();
   const copy = t.record;
   const [note, setNote] = useState(item.note || "");
   const [timeValue, setTimeValue] = useState(toDateTimeLocalValue(item.record_time));
@@ -1412,6 +1723,21 @@ function MobileRecordEditPanel({
             {t.cancel}
           </button>
         </div>
+
+        {onCamera || onAlbum ? (
+          <div style={mobileEditMediaActionsStyle}>
+            {onCamera ? (
+              <button type="button" onClick={onCamera} disabled={addingMedia} style={mobileEditMediaButtonStyle}>
+                {copy.take_photo}
+              </button>
+            ) : null}
+            {onAlbum ? (
+              <button type="button" onClick={onAlbum} disabled={addingMedia} style={mobileEditMediaButtonStyle}>
+                {copy.add_from_album}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
 
         <label style={mobileEditFieldStyle}>
           <span style={mobileEditLabelStyle}>{copy.record_time}</span>
@@ -1522,7 +1848,7 @@ const mobileRecordMenuStyle = {
   top: 34,
   right: 0,
   zIndex: 30,
-  width: 154,
+  width: 190,
   border: "1px solid #e3eadf",
   borderRadius: 12,
   background: "#fff",
@@ -1580,14 +1906,70 @@ const mobileRecordMenuDeleteButtonStyle = {
   zIndex: 10,
 } as const;
 
-const mobileRecordSubMenuItemStyle = {
-  ...mobileRecordMenuItemStyle,
-  minHeight: 30,
-  marginLeft: 8,
-  width: "calc(100% - 8px)",
-  color: "#55704f",
-  background: "#f8fbf6",
+const mobileRecordMenuCycleStyle = {
+  display: "grid",
+  gap: 4,
+  padding: "5px 10px 7px",
+  color: "#667462",
   fontSize: 12,
+  fontWeight: 650,
+} as const;
+
+const mobileRecordMenuCycleSelectStyle = {
+  width: "100%",
+  minWidth: 0,
+  height: 30,
+  border: "1px solid #e1e9dd",
+  borderRadius: 8,
+  background: "#fbfdf9",
+  color: "#42513f",
+  padding: "0 7px",
+  fontSize: 12,
+} as const;
+
+const mobileRecordVisibilitySelectStyle = {
+  maxWidth: 132,
+  height: 25,
+  border: "1px solid #e6ece3",
+  borderRadius: 999,
+  background: "#fbfcfa",
+  color: "#778373",
+  padding: "0 7px",
+  fontSize: 11,
+  fontFamily: "inherit",
+} as const;
+
+const mobileRecordVisibilityTextStyle = {
+  color: "#879184",
+  fontSize: 11,
+  whiteSpace: "nowrap",
+} as const;
+
+const mobileSameTagLinksStyle = {
+  display: "flex",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: 5,
+  marginTop: 3,
+} as const;
+
+const mobileSameTagLinksLabelStyle = {
+  color: "#98a293",
+  fontSize: 11,
+} as const;
+
+const mobileSameTagLinkStyle = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 3,
+  border: "1px solid #e1ecdd",
+  borderRadius: 999,
+  background: "#f8fbf6",
+  color: "#557d4e",
+  padding: "3px 7px",
+  fontSize: 11,
+  lineHeight: 1.25,
+  textDecoration: "none",
 } as const;
 
 const mobileRecordMetaWrapStyle = {
@@ -1634,7 +2016,7 @@ function mobileRecordInlineStatusStyle(kind: "help" | "resolved") {
   } as const;
 }
 
-function mobileRecordHelpSelectStyle(status: RecordItem["status_tag"]): CSSProperties {
+function mobileRecordHelpSelectStyle(status: RecordItem["status_tag"]) {
   const kind = status === "help" ? "help" : status === "resolved" ? "resolved" : null;
   return {
     width: "auto",
@@ -1648,7 +2030,7 @@ function mobileRecordHelpSelectStyle(status: RecordItem["status_tag"]): CSSPrope
     fontWeight: 650,
     padding: "0 8px",
     fontFamily: "inherit",
-  };
+  } as const;
 }
 
 const mobileRecordTagEditorSelectStyle = {
@@ -1661,6 +2043,24 @@ const mobileRecordTagEditorSelectStyle = {
   color: "#536050",
   fontSize: 12,
   padding: "0 8px",
+} as const;
+
+const mobileEditMediaActionsStyle = {
+  display: "flex",
+  flexWrap: "wrap",
+  gap: 8,
+  marginBottom: 10,
+} as const;
+
+const mobileEditMediaButtonStyle = {
+  border: "1px solid #dbe9d6",
+  borderRadius: 999,
+  background: "#f8fbf6",
+  color: "#4c7441",
+  fontSize: 13,
+  fontWeight: 600,
+  padding: "8px 12px",
+  cursor: "pointer",
 } as const;
 
 const mobileEditOverlayStyle = {
@@ -1738,18 +2138,6 @@ const mobileEditTextareaStyle = {
   lineHeight: 1.6,
   resize: "vertical",
   boxSizing: "border-box",
-} as const;
-
-const mobileEditDisabledInputStyle = {
-  ...mobileEditInputStyle,
-  color: "#9aa59a",
-  background: "#f8faf6",
-} as const;
-
-const mobileEditHintStyle = {
-  color: "#8a9588",
-  fontSize: 12,
-  lineHeight: 1.6,
 } as const;
 
 const mobileEditSaveButtonStyle = {

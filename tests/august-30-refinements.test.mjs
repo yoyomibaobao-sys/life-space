@@ -409,7 +409,8 @@ test("public experience exposes a localized desktop search link and keeps mobile
     })("app/experience/page.tsx").default;
     const html = renderToStaticMarkup(React.createElement(Page));
     assert.match(html, /<header class="header mobile-app-desktop-only">/);
-    assert.ok(html.includes(`<h1 class="title">${t.nav.experience}</h1>`));
+    assert.ok(html.includes(`href="/experience" aria-current="page"`));
+    assert.ok(html.includes(language === "zh" ? "公开经验" : "Public experience"));
     assert.ok(html.includes(`href="/experience/search" class="searchLink" aria-label="${t.experience.search_title}"`));
     assert.equal((html.match(/href="\/experience\/search"/g) || []).length, 1);
     assert.doesNotMatch(html, /href="\/login/);

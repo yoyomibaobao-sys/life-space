@@ -27,7 +27,7 @@ type ConfirmTarget =
   | { kind: "category"; id: string; label: string }
   | null;
 
-export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigation = false, embeddedSpace = false, spaceControls }: { onRequireLogin: () => void; showSpaceNavigation?: boolean; embeddedSpace?: boolean; spaceControls?: ReactNode }) {
+export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigation = false, embeddedSpace = false, spaceControls, searchQuery = "" }: { onRequireLogin: () => void; showSpaceNavigation?: boolean; embeddedSpace?: boolean; spaceControls?: ReactNode; searchQuery?: string }) {
   const { language } = useLanguage();
   const english = language === "en";
   const [userId, setUserId] = useState<string | null>(null);
@@ -90,9 +90,10 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
     return () => { active = false; };
   }, [english, onRequireLogin]);
 
+  const query = searchQuery.trim().toLocaleLowerCase();
   const filteredCards = useMemo(
-    () => categoryFilter === "all" ? cards : cards.filter((card) => card.category_id === categoryFilter),
-    [cards, categoryFilter],
+    () => cards.filter(card => (categoryFilter === "all" || card.category_id === categoryFilter) && (!query || [card.title, card.description, card.source_credit, card.category?.name].some(value => value?.toLocaleLowerCase().includes(query)))),
+    [cards, categoryFilter, query],
   );
 
   async function addCategory(newCategoryName: string) {
@@ -255,7 +256,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
       {errorText ? <p role="alert" style={errorStyle}>{errorText}</p> : null}
 
       {loading ? <p role="status">{english ? "Loading…" : "加载中…"}</p> : filteredCards.length === 0 ? (
-        <section style={emptyStyle}>{cards.length === 0 ? copy.empty : copy.emptyFilter}</section>
+        <section style={emptyStyle}>{query ? (english ? "No matching video cards." : "没有匹配的视频卡。") : cards.length === 0 ? copy.empty : copy.emptyFilter}</section>
       ) : (
         <section style={cardsStyle}>
           {filteredCards.map((card) => (

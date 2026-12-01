@@ -7,6 +7,11 @@ import ArchiveOwnerSettingsFields from "@/components/archive-detail/ArchiveOwner
 import ArchiveCycleSettings from "@/components/archive-detail/ArchiveCycleSettings";
 import ArchiveAddRecordSection from "@/components/archive-detail/ArchiveAddRecordSection";
 import ArchiveRecordCard from "@/components/archive-detail/ArchiveRecordCard";
+import AndroidPendingTimelineRecord from "@/components/mobile/AndroidPendingTimelineRecord";
+import type { UploadFeedback } from "@/components/mobile/PendingUploadRail";
+import { mergeAndroidPendingTimeline } from "@/lib/android-pending-timeline";
+import { useAndroidSameTagLinks } from "@/lib/use-android-same-tag-links";
+import type { LocalArchiveDetail } from "@/lib/local-offline-db";
 import ArchiveProjectDetailStatus, { ArchiveProjectDetailLoading } from "@/components/archive-ui/ArchiveProjectDetailStatus";
 import AppConfirmDialog from "@/components/mobile/AppConfirmDialog";
 import {
@@ -20,6 +25,7 @@ import type { MediaItem } from "@/lib/domain-types";
 import { loadCloudArchiveDetail } from "@/lib/cloud-archive-detail";
 import { requestCloudTrash } from "@/lib/cloud-trash";
 import { supabase } from "@/lib/supabase";
+import { showToast } from "@/components/Toast";
 import { clearCloudPickerResume, isAndroidRecordGallery, peekCloudPickerResume, retainCloudPublicationReconciliation } from "@/lib/android-record-gallery";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { getBehaviorRestrictionErrorText } from "@/lib/behavior-restriction-errors";
@@ -39,7 +45,7 @@ type Detail = NonNullable<Awaited<ReturnType<typeof loadCloudArchiveDetail>>>;
 
 // Android's live owner controller shares the website timeline loader and the
 // single detail presentation. Offline cache is rendered by DeviceOwnedProjectDetail.
-export default function CloudArchiveDetailController({ archiveId, userId, onBack, onCacheChanged, initialFiles, initialCapturedAt, initialNote, onRecordCreated, onRecordCancelled, addRecordRequest = 0, showFloatingAdd = true, suspended = false }: {
+export default function CloudArchiveDetailController({ archiveId, userId, onBack, onCacheChanged, initialFiles, initialCapturedAt, initialNote, onRecordCreated, onRecordCancelled, addRecordRequest = 0, showFloatingAdd = true, suspended = false, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, onCancelPendingRecord }: {
   archiveId: string;
   userId: string;
   onBack: () => void;
@@ -52,6 +58,12 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
   addRecordRequest?: number;
   showFloatingAdd?: boolean;
   suspended?: boolean;
+  pendingDetail?: LocalArchiveDetail | null;
+  pendingBusy?: boolean;
+  uploadFeedback?: UploadFeedback;
+  onEditPendingRecord?: (id: string) => void;
+  onUploadPendingRecord?: (id: string) => void;
+  onCancelPendingRecord?: (id: string) => Promise<void>;
 }) {
   const { language, t } = useLanguage();
   const copy = t.archive;
@@ -264,23 +276,30 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     setAddOpen(true);
   }, [addRecordRequest, suspended, auth, hasLiveAccess]);
 
-  async function change(work: () => Promise<unknown>, requiresCloudWrite = true) {
-    if (!hasLiveAccess() || busy || (requiresCloudWrite && !hasPublicationAccess())) return;
+  async function change(work: () => Promise<unknown>, requiresCloudWrite = true, reportToEditor = false) {
+    const failure = language === "zh" ? "未能保存，请确认网络与账号状态后重试。" : "Could not save. Check your network and account, then retry.";
+    if (!hasLiveAccess() || busy || (requiresCloudWrite && !hasPublicationAccess())) {
+      if (reportToEditor) throw new Error(failure);
+      return;
+    }
     setBusy(true);
     setError("");
     try { await work(); if (!hasLiveAccess()) return; await reload(); if (hasLiveAccess()) await onCacheChanged(); }
     catch (cause) {
-      setError(getBehaviorRestrictionErrorText(cause, language) || (cause instanceof Error ? cause.message : String(cause)));
+      const message = getBehaviorRestrictionErrorText(cause, language) || failure;
+      console.warn("Cloud detail update failed", cause);
+      if (reportToEditor) throw new Error(message);
+      setError(message);
       void reload().catch(() => undefined);
     }
     finally { setBusy(false); }
   }
 
-  async function patchArchive(patch: Record<string, unknown>) {
+  async function patchArchive(patch: Record<string, unknown>, reportToEditor = false) {
     await change(async () => {
       const result = await supabase.from("archives").update(patch).eq("id", archiveId).eq("user_id", userId).select("id").single();
       if (result.error) throw result.error;
-    });
+    }, true, reportToEditor);
   }
 
   async function updateCycle(cycle: ArchiveCycle, patch: Record<string, unknown>) {
@@ -309,6 +328,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
   const quarantined = suspended || authPaused || !hasLiveAccess() ||
     writeProof.current.authority !== auth || writeProof.current.epoch !== access.current.epoch ||
     (editorAuthorized.current && !hasPublicationAccess());
+  const sameTagLinksFor = useAndroidSameTagLinks(detail?.archive as ArchiveDetailArchive | undefined, detail?.records || [], !suspended && !identityRevoked && !authDenied);
   const [showVerificationAction, setShowVerificationAction] = useState(false);
   useEffect(() => {
     if (!quarantined || suspended) { setShowVerificationAction(false); return; }
@@ -333,6 +353,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
   />;
 
   const { archive, records, cycles, subTags, groupTags, depths } = detail;
+  const timeline = mergeAndroidPendingTimeline(records, pendingDetail, userId, archiveId);
   const category = (archive.category || "other") as ArchiveCategory;
   const subTag = subTags.find((item) => item.id === archive.sub_tag_id);
   const groupTag = groupTags.find((item) => item.id === archive.group_tag_id);
@@ -457,7 +478,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       </p>
     ) : null}
     <ArchiveProjectDetailView
-      archive={archive} records={records} cycles={cycles} cycleEnabled={Boolean(archive.cycle_enabled)}
+      archive={archive} records={timeline.records} cycles={cycles} cycleEnabled={Boolean(archive.cycle_enabled)}
       mode="owner" capabilities={{ canWriteArchive: canWrite, canAddRecord: canWrite, retainRecordComposer: addOpen && editorAuthorized.current && membershipState !== "denied", canManageCycle: canWrite && Boolean(archive.cycle_enabled), canSaveToLocal: canCopy, canDeleteArchive: true, canToggleVisibility: canWrite }}
       isMobileViewport language={language} copy={copy} username={detail.username || ""}
       archiveDisplayName={archive.system_name || archive.species_name_snapshot || ""}
@@ -466,7 +487,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       archiveGroupLabel={depths[category] >= 3 ? groupTag?.name : null}
       encyclopediaHref={encyclopediaHref}
       systemNameCandidates={candidates} systemNameMode="candidate" latestUpdate={archive.last_record_time || records[0]?.record_time || null}
-      recordCount={Number(archive.record_count || records.length)} durationDays={getDurationDays(archive.created_at || null, archive.status === "ended" ? archive.ended_at || null : null)}
+      recordCount={timeline.records.length} durationDays={getDurationDays(archive.created_at || null, archive.status === "ended" ? archive.ended_at || null : null)}
       viewCount={Number(archive.view_count || 0)}
       statusBadge={archive.help_status === "open" ? recordCopy.help_in_progress : archive.help_status === "resolved" ? recordCopy.resolved : null}
       activeTab={tab} onTabChange={setTab} experienceTabLabel={
@@ -486,19 +507,19 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
         : copy.save_to_device}
       saveToLocalDisabled={busy}
       onDeleteArchive={() => setTrashConfirmOpen(true)}
-      onSaveTitle={(value) => patchArchive({ title: value })}
-      onSaveCategory={(value) => patchArchive({ category: value, sub_tag_id: null, group_tag_id: null })}
+      onSaveTitle={(value) => patchArchive({ title: value }, true)}
+      onSaveCategory={(value) => patchArchive({ category: value, sub_tag_id: null, group_tag_id: null }, true)}
       onSaveSystemName={async (selection) => {
         const resolved = resolveSystemNameSelection(candidates, selection, category);
         await patchArchive({ category: resolved.category, species_id: resolved.plantId,
           species_name_snapshot: resolved.category === "plant" ? resolved.name : null,
           system_name: resolved.category === "plant" ? null : resolved.name,
-          ...(resolved.category !== category ? { sub_tag_id: null, group_tag_id: null } : {}) });
+          ...(resolved.category !== category ? { sub_tag_id: null, group_tag_id: null } : {}) }, true);
       }}
-      onSaveSource={(value) => patchArchive({ source: value || null })}
-      onSaveNote={(value) => patchArchive({ note: value || null })}
-      onSaveArchiveSummary={(value) => patchArchive({ archive_summary: value || null })}
-      onSavePlantingRegion={(region: PlantingRegion) => patchArchive({ planting_region: region })}
+      onSaveSource={(value) => patchArchive({ source: value || null }, true)}
+      onSaveNote={(value) => patchArchive({ note: value || null }, true)}
+      onSaveArchiveSummary={(value) => patchArchive({ archive_summary: value || null }, true)}
+      onSavePlantingRegion={(region: PlantingRegion) => patchArchive({ planting_region: region }, true)}
       storageLabel={copy.cloud_project} storageTone="cloud"
       headerFallbackHref="/archive" headerBackLabel={t.nav.my_space} onHeaderBack={onBack}
       mobileOwnerSettings={<>
@@ -550,9 +571,16 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
         });
         return ok;
       }}
-      renderRecord={(item, index) => <ArchiveRecordCard key={item.id} archive={archive as ArchiveDetailArchive}
+      renderRecord={(item, index) => {
+        const pending = timeline.pending.get(item.id);
+        if (pending) return <AndroidPendingTimelineRecord key={item.id} archive={archive as ArchiveDetailArchive} row={item} record={pending} index={index} language={language}
+          startTime={timeline.records.at(-1)?.record_time || archive.created_at} busy={pendingBusy} feedback={uploadFeedback?.recordId === pending.id ? uploadFeedback : undefined}
+          onEdit={onEditPendingRecord ? () => onEditPendingRecord(pending.id) : undefined}
+          onUpload={onUploadPendingRecord ? () => onUploadPendingRecord(pending.id) : undefined}
+          onCancel={onCancelPendingRecord ? () => onCancelPendingRecord(pending.id) : undefined} />;
+        return <ArchiveRecordCard key={item.id} archive={archive as ArchiveDetailArchive}
         item={item} index={index} mode="owner" cloudWritable={canWrite} startTime={records.at(-1)?.record_time || archive.created_at}
-        isHighlighted={false} sameTagLinks={[]} currentUserId={userId} isMobileViewport
+        isHighlighted={false} sameTagLinks={sameTagLinksFor(item)} linkTagsOnMobile androidAppMode currentUserId={userId} isMobileViewport
         canOpenMediaLightbox
         onOpenLightbox={(media: MediaItem[], imageIndex: number, record: RecordItem) => {
           const images = media.map((m) => ({ id: m.id, recordId: record.id, url: m.display_url || m.url || "", alt: m.original_filename || "" })).filter((m) => m.url);
@@ -578,17 +606,27 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
           const result = await supabase.from("record_tags").update({ is_active: false })
             .eq("record_id", recordId).eq("tag", tag).eq("tag_type", "behavior");
           if (result.error) throw result.error;
-        })} onAddTag={async (recordId, tag) => { await change(async () => {
-          const result = await supabase.from("record_tags").insert([{ record_id: recordId, tag, tag_type: "behavior", source: "user", is_active: true }]);
-          if (result.error) throw result.error;
-        }); }}
+        })}
+        onAddTag={async (recordId, tag) => {
+          const target = records.find(record => record.id === recordId);
+          if (!target || target.display_tags?.includes(tag)) return;
+          try {
+            await change(async () => {
+              const result = await supabase.from("record_tags").upsert([{ record_id: recordId, tag, tag_type: "behavior", source: "user", is_active: true }], { onConflict: "record_id,tag,tag_type" });
+              if (result.error) throw result.error;
+            }, true, true);
+            showToast(recordCopy.tag_added);
+          } catch (cause) {
+            showToast(getBehaviorRestrictionErrorText(cause, language) || recordCopy.add_tag_failed);
+          }
+        }}
         onRecordUpdated={() => void reload()} onNoteSaved={() => void reload()}
         onRecordDeleted={() => void reload()} cycleOptions={cycles.map((c) => ({ id: c.id, label: c.display_name || term.cycleLabel(c.cycle_no) }))}
         onCycleChange={(recordId, cycleId) => change(async () => {
           const result = await supabase.from("records").update({ cycle_id: cycleId }).eq("id", recordId).eq("archive_id", archiveId);
           if (result.error) throw result.error;
         })}
-      />}
+      />; }}
       lightbox={lightbox ? { ...lightbox, metaText: formatDateTime(lightbox.record.record_time),
         dayText: `${recordCopy.day_prefix} ${getDayNumber(records.at(-1)?.record_time || archive.created_at || lightbox.record.record_time, lightbox.record.record_time)}${recordCopy.day_suffix ? ` ${recordCopy.day_suffix}` : ""}`,
         note: lightbox.record.note || "",

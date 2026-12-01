@@ -1,6 +1,7 @@
 "use client";
 
 import { getBehaviorTagLabel } from "@/lib/tag-labels";
+import InternalLink from "@/components/navigation/InternalLink";
 import { supabase } from "@/lib/supabase";
 import { showToast } from "@/components/Toast";
 import UiIcon from "@/components/ui/UiIcon";
@@ -16,6 +17,7 @@ type Props = {
   onChange?: (tag: string, action: "remove") => void;
   containerStyle?: CSSProperties;
   tagStyle?: CSSProperties;
+  links?: Array<{ tag: string; href: string }>;
 };
 
 export default function TagList({
@@ -26,6 +28,7 @@ export default function TagList({
   onChange,
   containerStyle,
   tagStyle,
+  links,
 }: Props) {
   const { language, t } = useLanguage();
 
@@ -62,7 +65,7 @@ export default function TagList({
               ...tagStyle,
             }}
           >
-            {getBehaviorTagLabel(tag, language)}
+            {links?.find(link => link.tag === tag)?.href ? <InternalLink href={links.find(link => link.tag === tag)!.href} style={{ color: "inherit", textDecoration: "none" }}>{getBehaviorTagLabel(tag, language)}</InternalLink> : getBehaviorTagLabel(tag, language)}
 
             {editable && isUserTag && recordId ? (
               <span

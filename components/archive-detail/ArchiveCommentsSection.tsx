@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import InternalLink from "@/components/navigation/InternalLink";
 import { supabase } from "@/lib/supabase";
 import { showToast } from "@/components/Toast";
@@ -32,6 +32,7 @@ export default function ArchiveCommentsSection({
   onCommentCountChange,
   showStatusHint = true,
   compactMobile = false,
+  trailingAction,
 }: {
   recordId: string;
   recordOwnerId: string;
@@ -41,6 +42,7 @@ export default function ArchiveCommentsSection({
   onCommentCountChange?: (count: number) => void;
   showStatusHint?: boolean;
   compactMobile?: boolean;
+  trailingAction?: ReactNode;
 }) {
   const { t } = useLanguage();
   const [comments, setComments] = useState<CommentItem[]>([]);
@@ -319,6 +321,12 @@ export default function ArchiveCommentsSection({
                   : t.archive_comments.comments
               } · ${commentCount}`}
         </button>
+
+        {trailingAction ? (
+          <div style={{ marginLeft: compactMobile ? "auto" : undefined, flexShrink: 0 }}>
+            {trailingAction}
+          </div>
+        ) : null}
 
         {!compactMobile && canWrite ? (
           <button

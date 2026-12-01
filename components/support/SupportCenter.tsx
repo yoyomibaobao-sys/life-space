@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import Link from "@/components/navigation/InternalLink";
 import { useRef, useState, type FormEvent } from "react";
 import { buildLoginHref } from "@/lib/auth-return";
 import { useLanguage } from "@/lib/i18n/useLanguage";
@@ -15,16 +14,16 @@ import styles from "./support.module.css";
 
 const FEEDBACK_EMAIL = "yoyomibaobao@gmail.com";
 
-export default function SupportCenter({ kind, initialTarget = "" }: { kind: SupportSubmissionKind; initialTarget?: string }) {
+export default function SupportCenter({ kind, initialTarget = "", initialSubmission = "" }: { kind: SupportSubmissionKind; initialTarget?: string; initialSubmission?: string }) {
   const { language, t } = useLanguage();
   const copy = getSupportCopy(language);
   const { userId, error, retry } = useSupportIdentity();
-  const params = useSearchParams();
   const [emailStatus, setEmailStatus] = useState("");
   const path = kind === "report" ? "/report" : "/feedback";
-  const returnTo = initialTarget && kind === "report"
-    ? `/report?target=${encodeURIComponent(initialTarget)}`
-    : `${path}${params.toString() ? `?${params.toString()}` : ""}`;
+  const query = new URLSearchParams();
+  if (kind === "report" && getReportTarget(initialTarget)) query.set("target", initialTarget);
+  if (initialSubmission) query.set("submission", initialSubmission);
+  const returnTo = `${path}${query.size ? `?${query.toString()}` : ""}`;
   return <main className={styles.page}>
     <Link href="/profile" className="mobile-app-desktop-only">{copy.back}</Link>
     <h1 className="mobile-app-desktop-only">{kind === "report" ? copy.report : copy.feedback}</h1>
@@ -35,7 +34,7 @@ export default function SupportCenter({ kind, initialTarget = "" }: { kind: Supp
     {error ? <p role="alert" className={styles.error}>{copy.loadError} <button className={styles.secondary} onClick={retry}>{copy.retry}</button></p>
       : userId === undefined ? <p role="status">{copy.loading}</p>
       : !userId ? <section className={styles.card}><p>{copy.signInHint}</p><Link href={buildLoginHref(returnTo)}>{copy.signIn}</Link></section>
-      : <SignedInSupport key={`${userId}-${kind}-${initialTarget || params.get("target") || ""}`} kind={kind} initialTarget={initialTarget} />}
+      : <SignedInSupport key={`${userId}-${kind}-${initialTarget}`} kind={kind} initialTarget={initialTarget} initialSubmission={initialSubmission} userId={userId} />}
     <aside className={styles.card}>
       <h2>{copy.emailTitle}</h2><p className={styles.note}>{copy.emailHint}</p>
       <div className={styles.actions}>
@@ -52,11 +51,10 @@ export default function SupportCenter({ kind, initialTarget = "" }: { kind: Supp
   </main>;
 }
 
-function SignedInSupport({ kind, initialTarget }: { kind: SupportSubmissionKind; initialTarget: string }) {
+function SignedInSupport({ kind, initialTarget, initialSubmission, userId }: { kind: SupportSubmissionKind; initialTarget: string; initialSubmission: string; userId: string }) {
   const { language } = useLanguage();
   const copy = getSupportCopy(language);
-  const params = useSearchParams();
-  const [targetInput, setTargetInput] = useState(initialTarget || params.get("target") || "");
+  const [targetInput, setTargetInput] = useState(initialTarget);
   const [category, setCategory] = useState("");
   const [content, setContent] = useState("");
   const [source, setSource] = useState("");
@@ -79,6 +77,8 @@ function SignedInSupport({ kind, initialTarget }: { kind: SupportSubmissionKind;
     if ((kind === "report" && !target) || (source.trim() && !safeSupportUrl(source))) { setMessage(copy.targetError); return; }
     inFlight.current = true; setSaving(true);
     try {
+      const identity = await supabase.auth.getUser();
+      if (identity.error || identity.data.user?.id !== userId) { setMessage(copy.signInHint); return; }
       const { data, error } = await supabase.rpc("submit_support_submission", {
         p_kind: kind, p_category: category, p_content: content.trim(),
         p_source_url: kind === "report" ? target?.url : safeSupportUrl(source),
@@ -87,7 +87,21 @@ function SignedInSupport({ kind, initialTarget }: { kind: SupportSubmissionKind;
         p_target_url: kind === "report" ? target?.url : null,
       });
       const result = data as SupportRpcResult | null;
-      if (error || !result?.ok) { setMessage(result?.error === "rate_limited" ? copy.rateLimited : copy.submitError); return; }
+      if (error || !result?.ok) {
+        const reason = result?.error;
+        const messages: Record<string, string> = {
+          rate_limited: copy.rateLimited,
+          authentication_required: copy.signInHint,
+          profile_required: language === "zh" ? "请先完善账号资料，再提交。" : "Complete your account profile before submitting.",
+          invalid_target: copy.targetError,
+          target_unavailable: language === "zh" ? "该记录已不可公开访问，请重新选择公开记录。" : "This record is no longer publicly accessible. Select another public record.",
+          invalid_category: copy.required,
+          invalid_content: copy.required,
+        };
+        console.warn("Support submission rejected", error?.code || reason || "unknown");
+        setMessage(reason && messages[reason] || copy.submitError);
+        return;
+      }
       setFailed(false); setMessage(result.duplicate ? copy.duplicate : kind === "report" ? copy.reportSubmitted : copy.submitted);
       if (!result.duplicate) setContent("");
       setSubmittedId(result.id || ""); setRevision(value => value + 1);
@@ -117,6 +131,6 @@ function SignedInSupport({ kind, initialTarget }: { kind: SupportSubmissionKind;
         {message && <p role={failed ? "alert" : "status"} className={failed ? styles.error : styles.message}>{message}</p>}
       </form>
     </section>
-    <SupportHistory kind={kind} revision={revision} highlightedId={submittedId || params.get("submission") || ""} />
+    <SupportHistory kind={kind} revision={revision} highlightedId={submittedId || initialSubmission} />
   </>;
 }

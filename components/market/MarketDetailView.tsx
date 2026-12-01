@@ -12,7 +12,7 @@ import { extractExternalHttpUrl } from "@/lib/external-url";
 import type { LightboxImage } from "@/lib/archive-detail-types";
 import type { MarketDetailPayload, MarketPostDisplayRow, MarketDetailMediaRow as MarketMediaRow } from "@/lib/market-detail-loader";
 
-export default function MarketDetailView({ payload, loading, working, online, onBack, onStatus, onDelete, onExternalLink }: {
+export default function MarketDetailView({ payload, loading, working, online, onBack, onStatus, onDelete, onExternalLink, compactAndroid = false }: {
   payload: MarketDetailPayload | null;
   loading: boolean;
   working: boolean;
@@ -21,6 +21,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
   onStatus: (status: "active" | "ended") => void;
   onDelete: () => void;
   onExternalLink?: (url: string) => void;
+  compactAndroid?: boolean;
 }) {
   const { language, t } = useLanguage();
   const item = payload?.item || null;
@@ -102,7 +103,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
             <UiIcon name="arrow-left" size={15} /> {t.market.back_to_market}
           </button>
 
-          <section style={panelStyle}>
+          <section style={compactAndroid ? { ...panelStyle, padding: 10 } : panelStyle}>
             {coverImageUrl ? (
               <button
                 type="button"
@@ -113,14 +114,14 @@ export default function MarketDetailView({ payload, loading, working, online, on
                 <img
                   src={coverThumbUrl || coverImageUrl}
                   alt={item.title}
-                  style={coverImageStyle}
+                  style={compactAndroid ? { ...coverImageStyle, maxHeight: 300, objectFit: "contain", border: "none", borderRadius: 8 } : coverImageStyle}
                 />
               </button>
             ) : null}
 
             {additionalMarketMedia.length > 0 ? (
-              <section style={marketMediaSectionStyle}>
-                <div style={marketMediaTitleStyle}>{t.market.images}</div>
+              <section style={compactAndroid ? { marginTop: 6 } : marketMediaSectionStyle}>
+                {!compactAndroid ? <div style={marketMediaTitleStyle}>{t.market.images}</div> : null}
                 <div style={marketMediaGridStyle}>
                   {additionalMarketMedia.map((media) => {
                     const mediaImageUrl = media.display_url;
@@ -131,7 +132,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
                         type="button"
                         onClick={() => openMarketLightbox(mediaImageUrl)}
                         aria-label={t.market.open_image_preview}
-                        style={marketMediaItemStyle}
+                        style={compactAndroid ? { ...marketMediaItemStyle, border: "none", borderRadius: 6 } : marketMediaItemStyle}
                       >
                         <img
                           src={media.display_thumb_url || mediaImageUrl}
@@ -146,7 +147,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
               </section>
             ) : null}
 
-            <div style={topRowStyle}>
+            <div style={compactAndroid ? { ...topRowStyle, flexDirection: "column", alignItems: "flex-start", gap: 5 } : topRowStyle}>
               <div style={badgeRowStyle}>
                 <span style={typeBadgeStyle}>
                   {getMarketPostTypeLabel(item.post_type, language)}
@@ -159,7 +160,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
                 ) : null}
               </div>
 
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: compactAndroid ? "flex-start" : "flex-end", gap: compactAndroid ? 2 : 4 }}>
                 <span style={timeStyle}>{t.market.published_time}: {formatPreciseDateTime(item.published_at || item.created_at)}</span>
                 {item.updated_at ? <span style={timeStyle}>{t.market.last_updated_time}: {formatPreciseDateTime(item.updated_at)}</span> : null}
               </div>

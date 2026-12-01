@@ -145,9 +145,22 @@
   scroll-snap-stop: always;
 }
 
+.fullscreenPlayer {
+  margin-inline: auto !important;
+}
+
+/* Desktop only: preserve the existing 9:16 playback stage. Phone viewport stays full-screen. */
+@media (min-width: 760px) and (pointer: fine) {
+  .fullscreenPlayer {
+    width: min(100vw, calc(100dvh * 9 / 16)) !important;
+    height: 100dvh !important;
+  }
+  .fullscreenPhoto { object-fit: contain !important; }
+}
+
 .fullscreenClose {
   position: fixed;
-  top: calc(10px + var(--app-safe-area-top));
+  top: calc(10px + var(--app-safe-area-top, 0px));
   left: 10px;
   z-index: 2500;
   width: 38px;
