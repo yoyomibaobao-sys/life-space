@@ -140,15 +140,15 @@ select set_config(
 select set_config('request.jwt.claim.role', 'authenticated', true);
 set local role authenticated;
 
-do $
+do $active_plus_check$
 begin
   if not public.can_manage_experience_cards() then
     raise exception 'active Plus owner lost experience-card management access';
   end if;
 end;
-$;
+$active_plus_check$;
 
-do $
+do $initial_experience_card_checks$
 declare
   c experience_card_test_context%rowtype;
   v_record_ids uuid[];
@@ -221,7 +221,7 @@ begin
     raise exception 'unlimited source test card could not be deleted';
   end if;
 end;
-$$;
+$initial_experience_card_checks$;
 
 update experience_card_test_context
 set card_id = public.save_experience_card(
