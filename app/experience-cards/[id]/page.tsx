@@ -73,6 +73,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
   const { language, t } = useLanguage();
   const [detail, setDetail] = useState<ExperienceCardDetail | null>(null);
   const [viewerId, setViewerId] = useState<string | null>(null);
+  const [canManageExperienceCards, setCanManageExperienceCards] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [errorText, setErrorText] = useState("");
@@ -98,9 +99,14 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
       data: { user },
     } = await supabase.auth.getUser();
     setViewerId(user?.id || null);
+    setCanManageExperienceCards(false);
     // The backend now permits public card detail to guests; private cards remain owner-only.
     const nextDetail = await loadExperienceCard(id);
     setDetail(nextDetail);
+    if (user?.id && nextDetail?.card.user_id === user.id) {
+      const { data, error } = await supabase.rpc("can_manage_experience_cards");
+      setCanManageExperienceCards(!error && data === true);
+    }
     if (showLoading) setLoading(false);
   }
 
@@ -110,30 +116,31 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
   }, [id]);
 
   const isOwner = Boolean(detail && viewerId === detail.card.user_id);
-  const collapseCurrent = Boolean(collapseTarget && isOwner && editorOpen && editorDirty &&
+  const canManage = Boolean(isOwner && canManageExperienceCards);
+  const collapseCurrent = Boolean(collapseTarget && canManage && editorOpen && editorDirty &&
     collapseTarget.cardId === id && collapseTarget.cardId === detail?.card.id &&
     collapseTarget.ownerId === viewerId && collapseTarget.revision === editorRevision);
   useEffect(() => { setCollapseTarget(null); }, [id, viewerId, editorRevision, editorOpen]);
 
   useEffect(() => {
-    if (!detail || !isOwner) return;
+    if (!detail || !canManage) return;
     if (!renaming) setTitleDraft(detail.card.title);
-  }, [detail, isOwner, renaming]);
+  }, [detail, canManage, renaming]);
 
   useEffect(() => {
-    if (!detail || !isOwner || descriptionEditing) return;
+    if (!detail || !canManage || descriptionEditing) return;
     setDescriptionDraft(detail.card.description || "");
-  }, [descriptionEditing, detail, isOwner]);
+  }, [descriptionEditing, detail, canManage]);
 
   useEffect(() => {
-    if (!detail || !isOwner || window.location.hash !== "#experience-card-editor") {
+    if (!detail || !canManage || window.location.hash !== "#experience-card-editor") {
       return;
     }
     setEditorOpen(true);
     window.requestAnimationFrame(() => {
       editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
-  }, [detail, isOwner]);
+  }, [detail, canManage]);
 
   function scrollToEditor() {
     setRenaming(false);
@@ -144,7 +151,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
   }
 
   function beginRename() {
-    if (!detail || !isOwner) return;
+    if (!detail || !canManage) return;
     if (editorDirty) {
       showToast(t.experience.save_pending_first);
       scrollToEditor();
@@ -171,7 +178,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
   }
 
   async function saveTitle() {
-    if (!detail || !isOwner || titleSaving) return;
+    if (!detail || !canManage || titleSaving) return;
     const nextTitle = titleDraft.trim();
     if (nextTitle.length < 1 || nextTitle.length > 120) {
       setErrorText(t.experience.title_length_error);
@@ -207,7 +214,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
   }
 
   function beginDescriptionEdit() {
-    if (!detail || !isOwner) return;
+    if (!detail || !canManage) return;
     setDescriptionDraft(detail.card.description || "");
     setErrorText("");
     setDescriptionEditing(true);
@@ -228,7 +235,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
   }
 
   async function saveDescription() {
-    if (!detail || !isOwner || descriptionSaving) return;
+    if (!detail || !canManage || descriptionSaving) return;
     const nextDescription = descriptionDraft.trim();
     if (nextDescription.length > 500) {
       setErrorText(t.experience.description_length_error);
@@ -307,7 +314,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
   }
 
   function requestVisibility(nextPublished: boolean) {
-    if (!detail || !isOwner || !requireSavedEditor()) return;
+    if (!detail || !canManage || !requireSavedEditor()) return;
     const isPublished = detail.card.status === "published";
     if (nextPublished === isPublished) return;
     setPendingAction(nextPublished ? "publish" : "unpublish");
@@ -431,7 +438,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
         </div>
 
         <article style={infoColumnStyle}>
-          {isOwner && renaming ? (
+          {canManage && renaming ? (
             <div style={renameEditorStyle}>
               <input
                 autoFocus
@@ -469,7 +476,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
             </div>
           ) : (
             <h1 style={titleStyle}>
-              {isOwner ? (
+              {canManage ? (
                 <button
                   type="button"
                   onClick={beginRename}
@@ -506,7 +513,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
             />
             <div style={overviewStatusItemStyle}>
               <span style={overviewLabelStyle}>{t.experience.status}</span>
-              {isOwner ? (
+              {canManage ? (
                 <div
                   style={visibilityToggleStyle}
                   role="group"
@@ -530,13 +537,15 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
                   </button>
                 </div>
               ) : (
-                <strong style={overviewValueStyle}>{t.experience.public}</strong>
+                <strong style={overviewValueStyle}>
+                  {isOwner && !isPublished ? t.experience.private : t.experience.public}
+                </strong>
               )}
             </div>
-            {isOwner || detail.card.description ? (
+            {canManage || detail.card.description ? (
               <div style={overviewDescriptionItemStyle}>
                 <span style={overviewLabelStyle}>{t.experience.description}</span>
-                {isOwner && descriptionEditing ? (
+                {canManage && descriptionEditing ? (
                   <div style={descriptionEditorStyle}>
                     <textarea
                       autoFocus
@@ -573,7 +582,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
                       </button>
                     </div>
                   </div>
-                ) : isOwner ? (
+                ) : canManage ? (
                   <button
                     type="button"
                     onClick={beginDescriptionEdit}
@@ -736,7 +745,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
         </section>
       ) : null}
 
-      {isOwner ? (
+      {canManage ? (
         <section
           id="experience-card-editor"
           ref={editorRef}
