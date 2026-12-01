@@ -18,6 +18,11 @@ import {
 } from "@/lib/plant-guide-compat";
 import {
   rememberGuideDirectory,
+  rememberPublicGuideCatalogRows,
+  rememberPublicGuideSections,
+  loadOfflinePublicGuideSections,
+  loadOfflineGuideDirectory,
+  getOfflineGuideKey,
   getOfflinePlantCategory,
   type OfflineGuideDirectoryEntry,
 } from "@/lib/offline-guide-directory";
@@ -37,17 +42,17 @@ import { type ArchiveCategory } from "@/lib/archive-categories";
 import {
   getPublicGuideFilterLabel,
   getPublicGuideFilterTraits,
+  getAquaticHabitatTraits,
   getPublicGuideName,
   getPublicGuideSectionName,
   getPublicGuideSummary,
   getPublicGuideTemperatureLabel,
-  getPublicGuideTemperatureMatchLabel,
   matchesPublicGuideFilters,
   publicGuideCopy,
   publicGuideWaterFilterOptions,
   sortPublicGuides,
+  selectActivePublicGuideEntries,
   type PublicGuideEntry,
-  type PublicGuideFilterKey,
   type PublicGuideFilters,
   type PublicGuideSection,
 } from "@/lib/public-guide-library";
@@ -273,6 +278,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
   const [publicGuides, setPublicGuides] = useState<PublicGuideEntry[]>([]);
   const [publicGuideSections, setPublicGuideSections] = useState<PublicGuideSection[]>([]);
   const [publicGuidesLoading, setPublicGuidesLoading] = useState(true);
+  const [offlineAquaticOwner, setOfflineAquaticOwner] = useState<string | null>(null);
   const [publicGuidesError, setPublicGuidesError] = useState(false);
   const [plantCatalogError, setPlantCatalogError] = useState(false);
   const [aliases, setAliases] = useState<AliasItem[]>([]);
@@ -593,18 +599,37 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
     return () => { cancelled = true; };
   }, [offline, offline ? offlineDirectory : null, offlineSignedIn, cacheOwnerId, language]);
 
+  // Online requests must not restart when saving their own directory cache.
+  const offlinePublicDirectory = offline ? offlineDirectory : null;
   useEffect(() => {
-    if (offline) {
-      setPublicGuides(offlineDirectory.filter((entry) => entry.category !== "plant" || entry.source === "public_guide")
-        .map((entry) => ({ id: entry.id || entry.label, category: entry.category || "other",
-          name: entry.label, name_en: entry.nameEn, source: "preset" as const,
-          summary: entry.overviewZh, summary_en: entry.overviewEn, is_active: true })));
-      setPublicGuideSections([]);
+    let cancelled = false;
+    setOfflineAquaticOwner(null);
+    const publicRows = (directory: OfflineGuideDirectoryEntry[]) => selectActivePublicGuideEntries(directory
+      .filter(entry => entry.category !== "plant" || entry.source === "public_guide")
+      .map(entry => ({ id: entry.id || getOfflineGuideKey(entry), category: entry.category || "other",
+        name: entry.label, name_en: entry.nameEn, source: entry.guideSource || "preset" as const,
+        section_id: entry.sectionId, content_template: entry.contentTemplate, sort_order: entry.sortOrder,
+        summary: entry.overviewZh, summary_en: entry.overviewEn, is_active: true })));
+    if (offlinePublicDirectory) {
+      const cached = publicRows(offlinePublicDirectory);
+      setPublicGuides(cached);
+      setPublicGuideSections(loadOfflinePublicGuideSections());
       setPublicGuidesLoading(false);
       setPublicGuidesError(false);
-      return;
+      if (offlineSignedIn && cacheOwnerId) void readMemberGuideLibrary(cacheOwnerId, "guide", language).then(rows => {
+        if (cancelled || !rows) return;
+        const byId = new Map(rows.map(row => [row.id, row.catalog as unknown as PublicGuideEntry]));
+        // Only enrich existing public IDs; never restore removed or renamed
+        // entries from older member snapshots. No filters enter shared storage.
+        setPublicGuides(cached.map(entry => {
+          const member = byId.get(entry.id);
+          if (!member || member.category !== entry.category) return entry;
+          return {...entry, section_id: entry.section_id ?? member.section_id, content_template: entry.content_template ?? member.content_template, content: member.content};
+        }));
+        setOfflineAquaticOwner(cacheOwnerId);
+      });
+      return () => { cancelled = true; };
     }
-    let cancelled = false;
 
     async function loadPublicGuides() {
       const [entryResolved, sectionResolved] = await Promise.all([
@@ -632,7 +657,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
           .order("id", { ascending: true })
           .range(from, to)));
         entryData = (fallback?.data || []) as PublicGuideEntry[];
-        entryError = fallback?.error || entryError;
+        entryError = fallback ? fallback.error : entryError;
       }
 
       if (!cancelled) {
@@ -641,16 +666,22 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
           // Older deployments do not have the public guide table yet. The
           // existing plant guide remains available until the migration lands.
           console.warn("load public guide library failed:", entryError);
-          setPublicGuides([]);
+          const cached = publicRows(loadOfflineGuideDirectory());
+          setPublicGuides(previous => previous.length ? previous.map(({content, content_en, ...entry}) => entry) : cached);
         } else {
-          setPublicGuides(entryData);
+          setPublicGuides(selectActivePublicGuideEntries(entryData));
+          // A successful full catalog read replaces the public snapshot, not
+          // just appends names. No member filters or detail enter public storage.
+          rememberPublicGuideCatalogRows("guide", entryData, true);
         }
 
         if (sectionResult.error) {
           console.warn("load public guide sections failed:", sectionResult.error);
-          setPublicGuideSections([]);
+          setPublicGuideSections(previous => previous.length ? previous : loadOfflinePublicGuideSections());
         } else {
-          setPublicGuideSections((sectionResult.data || []) as PublicGuideSection[]);
+          const sections = (sectionResult.data || []) as PublicGuideSection[];
+          rememberPublicGuideSections(sections);
+          setPublicGuideSections(sections);
         }
         setPublicGuidesLoading(false);
       }
@@ -665,7 +696,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
     return () => {
       cancelled = true;
     };
-  }, [offline, offlineDirectory]);
+  }, [offlinePublicDirectory, offlineSignedIn, cacheOwnerId, language]);
 
   useEffect(() => {
     if (loading || (query && publicGuidesLoading) || !searchStateRestored || pendingScrollYRef.current === null) return;
@@ -810,26 +841,6 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
     offline,
     plants,
   ]);
-
-  useEffect(() => {
-    if (offline || publicGuidesLoading || !publicGuides.length) return;
-
-    const rows: OfflineGuideDirectoryEntry[] = publicGuides.map((entry) => {
-      return {
-        id: entry.id,
-        label: entry.name,
-        nameEn: entry.name_en || undefined,
-        source: "public_guide",
-        category: entry.category,
-        aliases: entry.name_en ? [entry.name_en] : [],
-        searchText: [entry.name, entry.name_en].filter(Boolean).join(" "),
-        overviewZh: getPublicGuideSummary(entry, "zh"),
-        overviewEn: getPublicGuideSummary(entry, "en"),
-      };
-    });
-
-    rememberGuideDirectory(rows);
-  }, [offline, publicGuides, publicGuidesLoading]);
 
   const categories = useMemo(() => {
     const existing = Array.from(
@@ -1728,7 +1739,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
       ) : (
         <PublicGuideLibrary
           category={guideSection}
-          entries={publicGuides.filter((entry) => entry.category === guideSection)}
+          entries={selectActivePublicGuideEntries(publicGuides, guideSection)}
           sections={publicGuideSections.filter((section) => section.category === guideSection)}
           loading={publicGuidesLoading}
           searchInput={searchInput}
@@ -1742,7 +1753,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
           isMobile={isMobileViewport}
           language={language}
           isSignedIn={isSignedIn}
-          hasCloudAccess={hasCloudAccess}
+          hasCloudAccess={offline ? Boolean(offlineSignedIn && cacheOwnerId && offlineAquaticOwner === cacheOwnerId) : hasCloudAccess}
           interestCount={interestCount}
         />
       )}
@@ -1785,13 +1796,14 @@ function PublicGuideLibrary({
   const { t } = useLanguage();
   const globalSearchActive = Boolean(globalResults);
   const copy = publicGuideCopy[language];
-  const orderedEntries = sortPublicGuides(entries);
+  const orderedEntries = sortPublicGuides(selectActivePublicGuideEntries(entries, category));
   const orderedSections = sortPublicGuides(sections).filter((section) =>
     orderedEntries.some((entry) => entry.section_id === section.id),
   );
   const [waterFilters, setWaterFilters] = useState<PublicGuideFilters>({
     light: [],
     temperature: [],
+    waterType: [],
     growthForm: "all",
     difficulty: "all",
   });
@@ -1805,13 +1817,15 @@ function PublicGuideLibrary({
   const activeSection = orderedSections.find(
     (section) => section.id === activeSectionId,
   );
-  const showWaterFilters =
-    category === "insect_fish" &&
-    activeSection?.slug === "aquatic_plants" &&
-    hasCloudAccess;
-  const activeWaterFilterCount = Object.values(waterFilters).filter(
-    (value) => typeof value === "string" ? value !== "all" : value.length > 0,
-  ).length;
+  const waterPlants = activeSection?.slug === "aquatic_plants";
+  const waterAnimals = activeSection?.slug === "fish_crustaceans";
+  const showWaterFilters = category === "insect_fish" && (waterPlants || waterAnimals) && hasCloudAccess;
+  const filterDimensions = waterAnimals
+    ? { temperature: waterFilters.temperature, waterType: waterFilters.waterType, light: [], growthForm: "all", difficulty: "all" }
+    : waterFilters;
+  const activeWaterFilterCount = showWaterFilters ? Object.values(filterDimensions).filter(
+    (value) => typeof value === "string" ? value !== "all" : Boolean(value?.length),
+  ).length : 0;
   const visibleEntries = orderedEntries.filter((entry) => {
     if (activeSectionId !== "all" && entry.section_id !== activeSectionId) {
       return false;
@@ -1819,7 +1833,7 @@ function PublicGuideLibrary({
     if (
       showWaterFilters &&
       entry.section_id === activeSectionId &&
-      !matchesPublicGuideFilters(entry, waterFilters)
+      !matchesPublicGuideFilters(entry, filterDimensions)
     ) {
       return false;
     }
@@ -1830,6 +1844,7 @@ function PublicGuideLibrary({
     setWaterFilters({
       light: [],
       temperature: [],
+      waterType: [],
       growthForm: "all",
       difficulty: "all",
     });
@@ -1838,6 +1853,7 @@ function PublicGuideLibrary({
   function changeSection(sectionId: string) {
     onSectionChange(sectionId);
     if (sectionId !== activeSection?.id) {
+      resetWaterFilters();
       setWaterFiltersOpen(false);
     }
   }
@@ -1849,17 +1865,20 @@ function PublicGuideLibrary({
       (candidate) => candidate.id === entry.section_id,
     );
     const traits = getPublicGuideFilterTraits(entry);
-    const traitLabels = (Object.keys(traits) as PublicGuideFilterKey[])
-      .map((key) => key === "temperature" ? getPublicGuideTemperatureLabel(entry, language) : getPublicGuideFilterLabel(key, traits[key], language))
-      .filter(Boolean)
-      .slice(0, isMobile ? 2 : 4);
-    const temperatureMatch = showWaterFilters
-      ? getPublicGuideTemperatureMatchLabel(entry, waterFilters.temperature, language)
-      : "";
+    const habitat = getAquaticHabitatTraits(entry);
+    const aquatic = category === "insect_fish" && (section?.slug === "aquatic_plants" || section?.slug === "fish_crustaceans");
+    const traitLabels = aquatic && hasCloudAccess
+      ? [
+          ...habitat.temperature.map(value => getPublicGuideFilterLabel("temperature", value, language)),
+          ...habitat.waterType.map(value => getPublicGuideFilterLabel("waterType", value, language)),
+          getPublicGuideTemperatureLabel(entry, language),
+          ...(section?.slug === "aquatic_plants" ? [getPublicGuideFilterLabel("light", traits.light, language)] : []),
+        ].filter(Boolean)
+      : [];
 
     return (
       <Link
-        key={entry.id}
+        key={`${category}:${entry.id}`}
         href={`/plant/guide/${entry.id}?from=${encodeURIComponent(category)}`}
         aria-label={name}
         style={publicGuideCardStyle(isMobile)}
@@ -1882,11 +1901,6 @@ function PublicGuideLibrary({
                 {label}
               </span>
             ))}
-          </span>
-        ) : null}
-        {temperatureMatch ? (
-          <span style={{ display: "block", marginTop: 6, color: "#4f6550", fontSize: 12, lineHeight: 1.5, overflowWrap: "anywhere" }}>
-            {temperatureMatch}
           </span>
         ) : null}
         <span style={publicGuideSummaryStyle(isMobile, isSignedIn)}>{summary}</span>
@@ -1932,7 +1946,7 @@ function PublicGuideLibrary({
       {!globalSearchActive && showWaterFilters && waterFiltersOpen ? (
         <div style={publicGuideWaterFilterPanelStyle}>
           <div style={publicGuideWaterFilterHeadingStyle}>
-            <strong>{copy.waterPlantFilters}</strong>
+            <strong>{waterAnimals ? copy.aquaticAnimalFilters : copy.waterPlantFilters}</strong>
             <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
               {activeWaterFilterCount > 0 ? (
                 <button
@@ -1947,9 +1961,9 @@ function PublicGuideLibrary({
           </div>
           <p style={{ margin: "8px 0", fontSize: 12, color: "#647360", lineHeight: 1.55 }}>{copy.waterFilterHint}</p>
           <div style={publicGuideWaterFilterGridStyle(isMobile)}>
-            {(["light", "temperature"] as const).map((key) => {
+            {(waterAnimals ? (["temperature", "waterType"] as const) : (["temperature", "waterType", "light"] as const)).map((key) => {
               const value = waterFilters[key];
-              const selected = typeof value === "string" ? value === "all" ? [] : [value] : value;
+              const selected = typeof value === "string" ? value === "all" ? [] : [value] : value ?? [];
               return (
                 <fieldset key={key} style={{ margin: 0, padding: 0, border: 0, minWidth: 0, gridColumn: "1 / -1" }}>
                   <legend style={{ padding: 0, marginBottom: 6, fontSize: 13, fontWeight: 700 }}>{copy[key]} · {copy.multiSelect}</legend>
@@ -1960,7 +1974,7 @@ function PublicGuideLibrary({
                         <label key={option.value} style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "7px 9px", border: `1px solid ${checked ? "#96b78b" : "#dce5d8"}`, borderRadius: 10, background: checked ? "#eef6e9" : "#fff", fontSize: 13, cursor: "pointer" }}>
                           <input type="checkbox" checked={checked} onChange={() => setWaterFilters((current) => {
                             const currentValue = current[key];
-                            const choices = typeof currentValue === "string" ? currentValue === "all" ? [] : [currentValue] : currentValue;
+                            const choices = typeof currentValue === "string" ? currentValue === "all" ? [] : [currentValue] : currentValue ?? [];
                             return { ...current, [key]: option.value === "all" ? [] : choices.includes(option.value) ? choices.filter((choice) => choice !== option.value) : [...choices, option.value] };
                           })} />
                           {option.label}
@@ -1971,7 +1985,7 @@ function PublicGuideLibrary({
                 </fieldset>
               );
             })}
-            {(["growthForm", "difficulty"] as const).map((key) => (
+            {waterPlants && (["growthForm", "difficulty"] as const).map((key) => (
                 <FilterSelect
                   key={key}
                   label={copy[key]}
@@ -2000,7 +2014,7 @@ function PublicGuideLibrary({
           {activeSectionId !== "all" || activeWaterFilterCount > 0 ? copy.noMatch : copy.empty}
         </div>
       ) : (
-        <div style={publicGuideGridStyle(isMobile)}>
+        <div key={category} style={publicGuideGridStyle(isMobile)}>
           {visibleEntries.map(renderGuideCard)}
         </div>
       )}

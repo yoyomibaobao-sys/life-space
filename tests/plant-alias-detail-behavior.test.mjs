@@ -126,6 +126,8 @@ function fixture(status, catalogRows = [row]) {
     } }) },
     "@/lib/use-guide-interest-refresh": { useGuideInterestRefresh() {} },
     "@/lib/offline-guide-directory": { getOfflineGuideOverview: () => "", rememberGuideDirectory: () => {} },
+    // This fixture has no pH data. The real helper always returns a card object; its numerical cases have separate tests.
+    "@/lib/plant-detail-utils": { plantPhCard: () => ({ label: "pH", value: null }) },
     "@/lib/plant-env": { getEnvironmentDetailItems: () => [], getEnvironmentTags: () => [] },
     "@/lib/plant-shared": { getPlantGrowthTypeLabel: () => "" },
     "@/lib/media-urls": { resolveMediaDisplayPairs: async () => [] },
