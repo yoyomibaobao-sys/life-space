@@ -38,6 +38,8 @@ test("unknown policy, ACL or relation drift fails closed",()=>{
 test("restore is restricted to historical replay before the unchanged migration",()=>{
   const script=readFileSync(new URL("../scripts/run-isolated-database-tests.sh",import.meta.url),"utf8");
   assert.match(script,/node scripts\/report-adm-r09-preimage\.mjs\r?\n\s+echo "Restoring signed historical ADM R09 local preimage"/);
-  assert.match(script,/restore-adm-r09-local-preimage\.mjs --isolated-replay-only/);
+  assert.match(script,/restore-adm-r09-local-preimage\.mjs --isolated-replay-only \|\s*docker exec --interactive "\$\{database_container\}" \\\s*psql --username=supabase_admin --dbname=postgres "\$\{psql_args\[@\]\}" --file=-/);
+  assert.match(script,/if ! docker inspect "\$\{database_container\}" >\/dev\/null 2>&1; then/);
+  assert.match(script,/run_sql_file\(\) \{[\s\S]*?psql "\$\{psql_args\[@\]\}" --file="\$\{sql_file\}"/);
   assert.match(script,/Restoring signed historical ADM R09 local preimage[\s\S]*?run_sql_file "\$\{migration_file\}"/);
 });

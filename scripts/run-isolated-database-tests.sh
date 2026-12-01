@@ -167,9 +167,17 @@ while IFS= read -r migration_file; do
     psql "${psql_args[@]}" --tuples-only --no-align --file="tests/fixtures/adm-r09-catalog-diagnostics.sql" |
       node scripts/report-adm-r09-preimage.mjs
     echo "Restoring signed historical ADM R09 local preimage"
+    # The signed storage ACL must be restored by its owner. Only this fixture
+    # runs as the administrator in the disposable container we started above;
+    # do not grant role membership or change the ordinary migration connection.
+    if ! docker inspect "${database_container}" >/dev/null 2>&1; then
+      echo "Missing isolated database container: ${database_container}" >&2
+      exit 1
+    fi
     psql "${psql_args[@]}" --tuples-only --no-align --file="tests/fixtures/adm-r09-catalog-diagnostics.sql" |
       node scripts/restore-adm-r09-local-preimage.mjs --isolated-replay-only |
-      psql "${psql_args[@]}" --file=-
+      docker exec --interactive "${database_container}" \
+        psql --username=supabase_admin --dbname=postgres "${psql_args[@]}" --file=-
 
   fi
 
