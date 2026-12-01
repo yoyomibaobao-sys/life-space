@@ -410,6 +410,28 @@ test("successful cloud upload replaces synced originals with offline cache rows 
   assert.equal(state.images[0].id, "local-uploaded-image");
   uploadedImage.sync.cloud_archive_id = ownerMapping;
 
+  // A cloud row cannot acknowledge two different original local rows.
+  state.records.push({ ...state.records[0], id: "duplicate-local-record" });
+  await assert.rejects(realm.__replaceCloudOfflineCacheUnlocked(input), /未逐一核对/);
+  assert.ok(state.records.some((row) => row.id === "duplicate-local-record"));
+  state.records.pop();
+  state.images.push({ ...state.images[0], id: "duplicate-local-image" });
+  await assert.rejects(realm.__replaceCloudOfflineCacheUnlocked(input), /未逐一核对/);
+  assert.ok(state.images.some((row) => row.id === "duplicate-local-image"));
+  state.images.pop();
+
+  // A record with an unresolved photo must keep the record and all its
+  // original images, even when the server snapshot lacks the record.
+  state.images.push({
+    ...state.images[0], id: "still-pending-image",
+    sync: { status: "pending-cloud-sync", pending_fields: [] },
+  });
+  await realm.__replaceCloudOfflineCacheUnlocked({ ...input, records: [], images: [] });
+  assert.ok(state.records.some((row) => row.id === "local-uploaded-record"));
+  assert.ok(state.images.some((row) => row.id === "local-uploaded-image"));
+  assert.ok(state.images.some((row) => row.id === "still-pending-image"));
+  state.images = state.images.filter((row) => row.id !== "still-pending-image");
+
   const result = await realm.__replaceCloudOfflineCacheUnlocked(input);
 
   assert.equal(result.id, "cache-1");
