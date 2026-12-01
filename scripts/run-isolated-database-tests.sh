@@ -181,6 +181,17 @@ while IFS= read -r migration_file; do
 
   fi
 
+  if [[ "$(basename "${migration_file}")" == "20261110032043_r07_remove_membership_market_auto_end.sql" ]]; then
+    echo "Restoring signed historical R07 local function preimage"
+    if ! docker inspect "${database_container}" >/dev/null 2>&1; then
+      echo "Missing isolated database container: ${database_container}" >&2
+      exit 1
+    fi
+    node scripts/restore-r07-local-preimage.mjs --isolated-replay-only |
+      docker exec --interactive "${database_container}" \
+        psql --username=postgres --dbname=postgres "${psql_args[@]}" --file=-
+  fi
+
   run_sql_file "${migration_file}"
 
   if [[ "$(basename "${migration_file}")" == "${maintenance_migration}" ]]; then
