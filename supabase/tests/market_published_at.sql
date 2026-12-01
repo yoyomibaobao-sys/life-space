@@ -52,7 +52,7 @@ CREATE TEMP TABLE market_published_at_backfill_test (
 
 CREATE TRIGGER trg_market_published_at_backfill_test
 BEFORE UPDATE ON market_published_at_backfill_test
-FOR EACH ROW EXECUTE FUNCTION public.set_market_posts_published_at();
+FOR EACH ROW EXECUTE FUNCTION public.set_market_posts_updated_at();
 
 INSERT INTO market_published_at_backfill_test (status, created_at, updated_at)
 VALUES ('ended', '2020-01-01T00:00:00Z', '2021-01-01T00:00:00Z');
