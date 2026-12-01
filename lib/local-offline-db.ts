@@ -5436,6 +5436,44 @@ async function replaceCloudOfflineCacheUnlocked(input: {
       }),
     });
   }
+  // A synced upload receipt is not itself permission to discard the original.
+  // Only a matching cloud snapshot (including a downloaded replacement image)
+  // may replace a non-cache local row. Ordinary cached rows remain disposable.
+  // Check before either SAF or IndexedDB starts replacing the snapshot.
+  const remoteRecordIdsForCleanup = new Set(input.records.map((record) => record.id));
+  const remoteImagesForCleanup = new Map(cachedImages.map((image) => [image.sync.cloud_media_id, image]));
+  const localRecordsForCleanup = new Map(allRecords.filter((record) =>
+    record.archive_id === archiveId).map((record) => [record.id, record]));
+  const unsafeCleanup = () => new Error("云端记录或照片未逐一核对，原始本地记录和照片保持保留。");
+  if (remoteRecordIdsForCleanup.size !== input.records.length ||
+      remoteImagesForCleanup.size !== cachedImages.length) throw unsafeCleanup();
+  for (const record of localRecordsForCleanup.values()) {
+    const sync = normalizeLocalSyncMeta(record.sync);
+    if (isPendingCloudSyncStatus(sync.status) ||
+        (sync.cloud_record_id && record.id === "cloud_cache_record_" + sync.cloud_record_id)) continue;
+    if (sync.status !== "synced" || sync.cloud_archive_id !== cloudArchiveId ||
+        !sync.cloud_record_id || !remoteRecordIdsForCleanup.has(sync.cloud_record_id)) {
+      throw unsafeCleanup();
+    }
+  }
+  for (const image of allImages.filter((row) => row.archive_id === archiveId)) {
+    const sync = normalizeLocalSyncMeta(image.sync);
+    if (isPendingCloudSyncStatus(sync.status) ||
+        (sync.cloud_media_id && image.id === "cloud_cache_media_" + sync.cloud_media_id)) continue;
+    const parent = localRecordsForCleanup.get(image.record_id);
+    const parentSync = parent && normalizeLocalSyncMeta(parent.sync);
+    const replacement = remoteImagesForCleanup.get(sync.cloud_media_id);
+    if (sync.status !== "synced" || sync.cloud_archive_id !== cloudArchiveId ||
+        !sync.cloud_media_id || !sync.cloud_record_id || !parentSync ||
+        parentSync.cloud_archive_id !== cloudArchiveId ||
+        parentSync.cloud_record_id !== sync.cloud_record_id ||
+        !remoteRecordIdsForCleanup.has(sync.cloud_record_id) ||
+        !replacement || replacement.sync.cloud_record_id !== sync.cloud_record_id ||
+        replacement.blob.size <= 0) {
+      throw unsafeCleanup();
+    }
+  }
+
   const archive: LocalArchive = {
     id: archiveId,
     local_role: "cloud-offline-cache",

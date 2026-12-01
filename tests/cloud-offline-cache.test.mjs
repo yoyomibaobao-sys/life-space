@@ -272,7 +272,7 @@ test("successful cloud upload replaces synced originals with offline cache rows 
         record_time: "2026-11-30T07:00:00.000Z",
         created_at: "2026-11-30T07:00:00.000Z",
         updated_at: "2026-12-01T00:00:00.000Z",
-        sync: { status: "synced", cloud_record_id: "cloud-record-1", pending_fields: [] },
+        sync: { status: "synced", cloud_archive_id: "cloud-archive-1", cloud_record_id: "cloud-record-1", pending_fields: [] },
       },
       {
         id: "local-failed-record",
@@ -293,7 +293,7 @@ test("successful cloud upload replaces synced originals with offline cache rows 
         mime_type: "image/jpeg",
         name: "original-uploaded.jpg",
         sort_order: 0,
-        sync: { status: "synced", cloud_record_id: "cloud-record-1", cloud_media_id: "cloud-media-1", pending_fields: [] },
+        sync: { status: "synced", cloud_archive_id: "cloud-archive-1", cloud_record_id: "cloud-record-1", cloud_media_id: "cloud-media-1", pending_fields: [] },
       },
       {
         id: "local-failed-image",
@@ -355,7 +355,7 @@ test("successful cloud upload replaces synced originals with offline cache rows 
     Array,
   };
   vm.runInNewContext(compiled, realm);
-  const result = await realm.__replaceCloudOfflineCacheUnlocked({
+  const input = {
     cloud_archive_id: "cloud-archive-1",
     owner_context: { userId: "owner-1", email: null },
     title: "Garden",
@@ -386,7 +386,31 @@ test("successful cloud upload replaces synced originals with offline cache rows 
       sort_order: 0,
       created_at: "2026-12-01T00:01:00.000Z",
     }],
-  });
+  };
+
+  // A complete-looking response is still insufficient unless all uploaded
+  // original records and photos have a matching cloud identity.
+  const before = JSON.stringify(state);
+  for (const invalid of [
+    { ...input, records: [], images: [] },
+    { ...input, images: [] },
+    { ...input, images: [{ ...input.images[0], id: "other-media" }] },
+    { ...input, images: [{ ...input.images[0], record_id: "other-record" }] },
+    { ...input, images: [{ ...input.images[0], blob: { size: 0 } }] },
+    { ...input, records: [...input.records, ...input.records] },
+    { ...input, images: [...input.images, ...input.images] },
+  ]) {
+    await assert.rejects(realm.__replaceCloudOfflineCacheUnlocked(invalid), /未逐一核对/);
+    assert.equal(JSON.stringify(state), before, "all originals must survive failed verification");
+  }
+  const uploadedImage = state.images[0];
+  const ownerMapping = uploadedImage.sync.cloud_archive_id;
+  uploadedImage.sync.cloud_archive_id = "other-archive";
+  await assert.rejects(realm.__replaceCloudOfflineCacheUnlocked(input), /未逐一核对/);
+  assert.equal(state.images[0].id, "local-uploaded-image");
+  uploadedImage.sync.cloud_archive_id = ownerMapping;
+
+  const result = await realm.__replaceCloudOfflineCacheUnlocked(input);
 
   assert.equal(result.id, "cache-1");
   assert.equal(state.records.some((row) => row.id === "local-uploaded-record"), false);
