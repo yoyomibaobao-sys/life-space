@@ -515,9 +515,27 @@ declare
 begin
   select * into c from experience_card_test_context;
 
-  if not public.unpublish_experience_card(c.card_id) then
-    raise exception 'expired owner could not unpublish an existing card';
+  if public.can_manage_experience_cards() then
+    raise exception 'expired owner retained experience-card management access';
   end if;
+
+  begin
+    perform public.publish_experience_card(c.card_id);
+    raise exception 'expired owner published or re-published an experience card';
+  exception when raise_exception then
+    if sqlerrm <> 'experience_card_cloud_access_required' then
+      raise;
+    end if;
+  end;
+
+  begin
+    perform public.unpublish_experience_card(c.card_id);
+    raise exception 'expired owner changed an experience card visibility';
+  exception when raise_exception then
+    if sqlerrm <> 'experience_card_cloud_access_required' then
+      raise;
+    end if;
+  end;
 
   begin
     perform public.save_experience_card(
@@ -528,6 +546,33 @@ begin
       c.cover_media_id
     );
     raise exception 'expired owner modified an experience card';
+  exception when raise_exception then
+    if sqlerrm <> 'experience_card_cloud_access_required' then
+      raise;
+    end if;
+  end;
+
+  begin
+    perform public.save_experience_card(
+      null,
+      c.archive_id,
+      '过期后不应创建新经验卡',
+      array[c.record_one, c.record_two, c.record_three],
+      c.cover_media_id
+    );
+    raise exception 'expired owner created a new experience card';
+  exception when raise_exception then
+    if sqlerrm <> 'experience_card_cloud_access_required' then
+      raise;
+    end if;
+  end;
+
+  begin
+    perform public.save_experience_card_playback_selection(
+      c.card_id,
+      array[c.cover_media_id]
+    );
+    raise exception 'expired owner changed experience-card media selection';
   exception when raise_exception then
     if sqlerrm <> 'experience_card_cloud_access_required' then
       raise;
@@ -552,6 +597,15 @@ begin
 
   if found then
     raise exception 'expired owner directly updated an experience-card description';
+  end if;
+
+  if not exists (
+    select 1
+    from public.experience_cards
+    where id = c.card_id
+      and status = 'published'
+  ) then
+    raise exception 'expired owner unexpectedly changed the existing card visibility';
   end if;
 
   if not public.delete_experience_card(c.card_id) then
