@@ -270,7 +270,7 @@ begin
       message = 'experience_card_auth_required';
   end if;
   
-  if not private.has_active_plus(v_user_id) then
+  if not public.can_manage_experience_cards() then
     raise exception using
       errcode = 'P0001',
       message = 'experience_card_cloud_access_required';
