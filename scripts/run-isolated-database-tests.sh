@@ -162,6 +162,12 @@ while IFS= read -r migration_file; do
       ;;
   esac
 
+  if [[ "$(basename "${migration_file}")" == "20261108130901_adm_record_moderation_minimal.sql" ]]; then
+    echo "Reporting historical ADM R09 preimage differences"
+    psql "${psql_args[@]}" --tuples-only --no-align --file="tests/fixtures/adm-r09-catalog-diagnostics.sql" |
+      node scripts/report-adm-r09-preimage.mjs
+  fi
+
   run_sql_file "${migration_file}"
 
   if [[ "$(basename "${migration_file}")" == "${maintenance_migration}" ]]; then

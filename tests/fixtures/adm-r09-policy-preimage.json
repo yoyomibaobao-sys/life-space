@@ -1,0 +1,581 @@
+{
+  "source_sha256": "1e9357bff093383b6b343b9500aa3262b615418461422eab7873f61701f8e50e",
+  "policy_inventory_md5": "d3208c0bceae6563bab8f7a55b4bd3d2",
+  "relations": [
+    {
+      "relation": "public.archive_cycles",
+      "owner": "postgres",
+      "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,anon=r/postgres,authenticated=arw/postgres}",
+      "rls": true,
+      "force_rls": false,
+      "kind": "r"
+    },
+    {
+      "relation": "public.archives",
+      "owner": "postgres",
+      "acl": "{postgres=arwdDxtm/postgres,anon=rm/postgres,authenticated=arwm/postgres,service_role=arwdDxtm/postgres}",
+      "rls": true,
+      "force_rls": false,
+      "kind": "r"
+    },
+    {
+      "relation": "public.experience_card_records",
+      "owner": "postgres",
+      "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,anon=r/postgres,authenticated=r/postgres}",
+      "rls": true,
+      "force_rls": false,
+      "kind": "r"
+    },
+    {
+      "relation": "public.experience_cards",
+      "owner": "postgres",
+      "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,anon=r/postgres,authenticated=r/postgres}",
+      "rls": true,
+      "force_rls": false,
+      "kind": "r"
+    },
+    {
+      "relation": "public.market_media",
+      "owner": "postgres",
+      "acl": "{postgres=arwdDxtm/postgres,anon=rm/postgres,authenticated=arwm/postgres,service_role=arwdDxtm/postgres}",
+      "rls": true,
+      "force_rls": false,
+      "kind": "r"
+    },
+    {
+      "relation": "public.market_posts",
+      "owner": "postgres",
+      "acl": "{postgres=arwdDxtm/postgres,anon=rm/postgres,authenticated=arwm/postgres,service_role=arwdDxtm/postgres}",
+      "rls": true,
+      "force_rls": false,
+      "kind": "r"
+    },
+    {
+      "relation": "public.media",
+      "owner": "postgres",
+      "acl": "{postgres=arwdDxtm/postgres,anon=rm/postgres,authenticated=arwm/postgres,service_role=arwdDxtm/postgres}",
+      "rls": true,
+      "force_rls": false,
+      "kind": "r"
+    },
+    {
+      "relation": "public.record_tags",
+      "owner": "postgres",
+      "acl": "{postgres=arwdDxtm/postgres,anon=rm/postgres,authenticated=arwdm/postgres,service_role=arwdDxtm/postgres}",
+      "rls": true,
+      "force_rls": false,
+      "kind": "r"
+    },
+    {
+      "relation": "public.records",
+      "owner": "postgres",
+      "acl": "{postgres=arwdDxtm/postgres,anon=rm/postgres,authenticated=arwm/postgres,service_role=arwdDxtm/postgres}",
+      "rls": true,
+      "force_rls": false,
+      "kind": "r"
+    },
+    {
+      "relation": "public.storage_upload_reservation_paths",
+      "owner": "postgres",
+      "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "rls": true,
+      "force_rls": false,
+      "kind": "r"
+    },
+    {
+      "relation": "public.storage_upload_reservations",
+      "owner": "postgres",
+      "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "rls": true,
+      "force_rls": false,
+      "kind": "r"
+    },
+    {
+      "relation": "public.support_submission_admin_events",
+      "owner": "postgres",
+      "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "rls": true,
+      "force_rls": false,
+      "kind": "r"
+    },
+    {
+      "relation": "public.support_submissions",
+      "owner": "postgres",
+      "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+      "rls": true,
+      "force_rls": false,
+      "kind": "r"
+    },
+    {
+      "relation": "storage.objects",
+      "owner": "supabase_storage_admin",
+      "acl": "{supabase_storage_admin=a*r*w*d*D*x*t*m*/supabase_storage_admin,service_role=arwdDxtm/supabase_storage_admin,authenticated=arwd/supabase_storage_admin,anon=arwd/supabase_storage_admin,postgres=a*r*w*d*D*x*t*m*/supabase_storage_admin}",
+      "rls": true,
+      "force_rls": false,
+      "kind": "r"
+    }
+  ],
+  "policies": [
+    {
+      "schemaname": "public",
+      "tablename": "archive_cycles",
+      "policyname": "archive cycles insert own archive",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = archive_cycles.archive_id) AND (a.user_id = ( SELECT auth.uid() AS uid)) AND (a.trashed_at IS NULL) AND (a.trash_entry_id IS NULL)))) AND (is_user_membership_active(auth.uid()) OR (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = archive_cycles.archive_id) AND (a.user_id = auth.uid()) AND (COALESCE(a.is_public, false) = false) AND (a.help_status = 'none'::text))))))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "archive_cycles",
+      "policyname": "archive cycles select own or public archive",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "cmd": "SELECT",
+      "qual": "((trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = archive_cycles.archive_id) AND (a.trashed_at IS NULL) AND (a.trash_entry_id IS NULL) AND ((a.user_id = auth.uid()) OR (a.is_public = true))))))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "archive_cycles",
+      "policyname": "archive cycles update own archive",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "UPDATE",
+      "qual": "((get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = archive_cycles.archive_id) AND (a.user_id = ( SELECT auth.uid() AS uid)) AND (a.trashed_at IS NULL) AND (a.trash_entry_id IS NULL)))))",
+      "with_check": "((get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = archive_cycles.archive_id) AND (a.user_id = ( SELECT auth.uid() AS uid)) AND (a.trashed_at IS NULL) AND (a.trash_entry_id IS NULL)))) AND (is_user_membership_active(auth.uid()) OR (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = archive_cycles.archive_id) AND (a.user_id = auth.uid()) AND (COALESCE(a.is_public, false) = false) AND (a.help_status = 'none'::text))))))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "archives",
+      "policyname": "archives_insert_own",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((auth.uid() = user_id) AND (get_user_storage_limit_bytes(auth.uid()) > 0) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (is_user_membership_active(auth.uid()) OR ((COALESCE(is_public, false) = false) AND (default_record_visibility = 'private'::text) AND (help_status = 'none'::text))))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "archives",
+      "policyname": "archives_select_own_or_public",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "cmd": "SELECT",
+      "qual": "((trashed_at IS NULL) AND ((is_public IS TRUE) OR (auth.uid() = user_id)))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "archives",
+      "policyname": "archives_update_own",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "UPDATE",
+      "qual": "((( SELECT auth.uid() AS uid) = user_id) AND (get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (trashed_at IS NULL))",
+      "with_check": "((( SELECT auth.uid() AS uid) = user_id) AND (get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (is_user_membership_active(auth.uid()) OR ((COALESCE(is_public, false) = false) AND (default_record_visibility = 'private'::text) AND (help_status = 'none'::text))))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "experience_card_records",
+      "policyname": "experience_card_records_select_accessible_card",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "anon",
+        "authenticated"
+      ],
+      "cmd": "SELECT",
+      "qual": "can_access_experience_card(card_id)",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "experience_cards",
+      "policyname": "experience_cards_select_owner_or_public",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "anon",
+        "authenticated"
+      ],
+      "cmd": "SELECT",
+      "qual": "((user_id = ( SELECT auth.uid() AS uid)) OR is_experience_card_public(id))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "experience_cards",
+      "policyname": "experience_cards_update_description_owner_active",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "UPDATE",
+      "qual": "((user_id = ( SELECT auth.uid() AS uid)) AND is_user_membership_active(( SELECT auth.uid() AS uid)))",
+      "with_check": "((user_id = ( SELECT auth.uid() AS uid)) AND is_user_membership_active(( SELECT auth.uid() AS uid)))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "market_media",
+      "policyname": "market_media_insert_own_post",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((auth.uid() = user_id) AND (EXISTS ( SELECT 1\n   FROM market_posts mp\n  WHERE ((mp.id = market_media.market_post_id) AND (mp.user_id = auth.uid())))))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "market_media",
+      "policyname": "market_media_select_visible_post",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "cmd": "SELECT",
+      "qual": "(EXISTS ( SELECT 1\n   FROM market_posts mp\n  WHERE ((mp.id = market_media.market_post_id) AND ((mp.status = 'active'::text) OR (mp.user_id = auth.uid())))))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "market_media",
+      "policyname": "market_media_update_own_post",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "cmd": "UPDATE",
+      "qual": "((auth.uid() = user_id) AND (EXISTS ( SELECT 1\n   FROM market_posts mp\n  WHERE ((mp.id = market_media.market_post_id) AND (mp.user_id = auth.uid())))))",
+      "with_check": "((auth.uid() = user_id) AND (EXISTS ( SELECT 1\n   FROM market_posts mp\n  WHERE ((mp.id = market_media.market_post_id) AND (mp.user_id = auth.uid())))))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "market_posts",
+      "policyname": "market_posts_insert_own",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((auth.uid() = user_id) AND can_user_create_market_post(auth.uid()))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "market_posts",
+      "policyname": "market_posts_select_public_or_own",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "cmd": "SELECT",
+      "qual": "((status = 'active'::text) OR (auth.uid() = user_id))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "market_posts",
+      "policyname": "market_posts_update_own",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "UPDATE",
+      "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+      "with_check": "((( SELECT auth.uid() AS uid) = user_id) AND (get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "media",
+      "policyname": "media_insert_own_active_record",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((auth.uid() = user_id) AND (upload_reservation_id IS NOT NULL) AND (get_user_storage_limit_bytes(auth.uid()) > 0) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = media.record_id) AND (r.user_id = auth.uid()) AND (r.trashed_at IS NULL) AND (a.user_id = auth.uid()) AND (a.trashed_at IS NULL)))) AND (is_user_membership_active(auth.uid()) OR (EXISTS ( SELECT 1\n   FROM records r\n  WHERE ((r.id = media.record_id) AND (r.user_id = auth.uid()) AND (r.visibility = 'private'::text) AND (r.status_tag IS NULL))))))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "media",
+      "policyname": "media_select_own_or_public_record",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "cmd": "SELECT",
+      "qual": "((trashed_at IS NULL) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = media.record_id) AND (r.trashed_at IS NULL) AND (a.trashed_at IS NULL) AND ((auth.uid() = media.user_id) OR ((r.visibility = 'public'::text) AND (a.is_public IS TRUE)))))))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "media",
+      "policyname": "media_update_own",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "UPDATE",
+      "qual": "((( SELECT auth.uid() AS uid) = user_id) AND (get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (trashed_at IS NULL) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = media.record_id) AND (r.user_id = ( SELECT auth.uid() AS uid)) AND (r.trashed_at IS NULL) AND (a.trashed_at IS NULL)))))",
+      "with_check": "((( SELECT auth.uid() AS uid) = user_id) AND (get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = media.record_id) AND (r.user_id = ( SELECT auth.uid() AS uid)) AND (r.trashed_at IS NULL) AND (a.trashed_at IS NULL)))) AND (is_user_membership_active(auth.uid()) OR (EXISTS ( SELECT 1\n   FROM records r\n  WHERE ((r.id = media.record_id) AND (r.user_id = auth.uid()) AND (r.visibility = 'private'::text) AND (r.status_tag IS NULL))))))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "record_tags",
+      "policyname": "record_tags_delete_own_record",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "cmd": "DELETE",
+      "qual": "(EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = record_tags.record_id) AND (r.user_id = auth.uid()) AND (r.trashed_at IS NULL) AND (a.trashed_at IS NULL))))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "record_tags",
+      "policyname": "record_tags_insert_own_record",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = record_tags.record_id) AND (r.user_id = ( SELECT auth.uid() AS uid)) AND (r.trashed_at IS NULL) AND (a.trashed_at IS NULL)))) AND (is_user_membership_active(auth.uid()) OR (EXISTS ( SELECT 1\n   FROM records r\n  WHERE ((r.id = record_tags.record_id) AND (r.user_id = auth.uid()) AND (r.visibility = 'private'::text) AND (r.status_tag IS NULL))))))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "record_tags",
+      "policyname": "record_tags_select_own_or_public_record",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "cmd": "SELECT",
+      "qual": "(EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = record_tags.record_id) AND (r.trashed_at IS NULL) AND (a.trashed_at IS NULL) AND ((r.user_id = auth.uid()) OR ((r.visibility = 'public'::text) AND (a.is_public IS TRUE))))))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "record_tags",
+      "policyname": "record_tags_update_own_record",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "UPDATE",
+      "qual": "((get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = record_tags.record_id) AND (r.user_id = ( SELECT auth.uid() AS uid)) AND (r.trashed_at IS NULL) AND (a.trashed_at IS NULL)))))",
+      "with_check": "((get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (EXISTS ( SELECT 1\n   FROM (records r\n     JOIN archives a ON ((a.id = r.archive_id)))\n  WHERE ((r.id = record_tags.record_id) AND (r.user_id = ( SELECT auth.uid() AS uid)) AND (r.trashed_at IS NULL) AND (a.trashed_at IS NULL)))) AND (is_user_membership_active(auth.uid()) OR (EXISTS ( SELECT 1\n   FROM records r\n  WHERE ((r.id = record_tags.record_id) AND (r.user_id = auth.uid()) AND (r.visibility = 'private'::text) AND (r.status_tag IS NULL))))))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "records",
+      "policyname": "records_insert_own_active_archive",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((auth.uid() = user_id) AND (get_user_storage_limit_bytes(auth.uid()) > 0) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = records.archive_id) AND (a.user_id = auth.uid()) AND (a.trashed_at IS NULL)))) AND (is_user_membership_active(auth.uid()) OR ((visibility = 'private'::text) AND (status_tag IS NULL))))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "records",
+      "policyname": "records_select_own_or_public",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "public"
+      ],
+      "cmd": "SELECT",
+      "qual": "((trashed_at IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = records.archive_id) AND (a.trashed_at IS NULL) AND ((auth.uid() = records.user_id) OR ((records.visibility = 'public'::text) AND (a.is_public IS TRUE)))))))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "records",
+      "policyname": "records_update_own_archive",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "UPDATE",
+      "qual": "((( SELECT auth.uid() AS uid) = user_id) AND (get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (trashed_at IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = records.archive_id) AND (a.user_id = ( SELECT auth.uid() AS uid)) AND (a.trashed_at IS NULL)))))",
+      "with_check": "((( SELECT auth.uid() AS uid) = user_id) AND (get_user_storage_limit_bytes(( SELECT auth.uid() AS uid)) > 0) AND (trashed_at IS NULL) AND (trash_entry_id IS NULL) AND (EXISTS ( SELECT 1\n   FROM archives a\n  WHERE ((a.id = records.archive_id) AND (a.user_id = ( SELECT auth.uid() AS uid)) AND (a.trashed_at IS NULL)))) AND (is_user_membership_active(auth.uid()) OR ((visibility = 'private'::text) AND (status_tag IS NULL))))"
+    },
+    {
+      "schemaname": "storage",
+      "tablename": "objects",
+      "policyname": "avatars_delete_own_path",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "DELETE",
+      "qual": "((bucket_id = 'avatars'::text) AND (auth.role() = 'authenticated'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))",
+      "with_check": null
+    },
+    {
+      "schemaname": "storage",
+      "tablename": "objects",
+      "policyname": "avatars_insert_own_path",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((bucket_id = 'avatars'::text) AND (auth.role() = 'authenticated'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))"
+    },
+    {
+      "schemaname": "storage",
+      "tablename": "objects",
+      "policyname": "avatars_public_select",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "anon",
+        "authenticated"
+      ],
+      "cmd": "SELECT",
+      "qual": "(bucket_id = 'avatars'::text)",
+      "with_check": null
+    },
+    {
+      "schemaname": "storage",
+      "tablename": "objects",
+      "policyname": "avatars_update_own_path",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "UPDATE",
+      "qual": "((bucket_id = 'avatars'::text) AND (auth.role() = 'authenticated'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))",
+      "with_check": "((bucket_id = 'avatars'::text) AND (auth.role() = 'authenticated'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))"
+    },
+    {
+      "schemaname": "storage",
+      "tablename": "objects",
+      "policyname": "media_delete_own_path",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "DELETE",
+      "qual": "((bucket_id = 'media'::text) AND (auth.role() = 'authenticated'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text) AND can_delete_reserved_media_object(name))",
+      "with_check": null
+    },
+    {
+      "schemaname": "storage",
+      "tablename": "objects",
+      "policyname": "media_insert_own_path",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((bucket_id = 'media'::text) AND (auth.role() = 'authenticated'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text) AND can_upload_reserved_media_object(name, metadata))"
+    },
+    {
+      "schemaname": "storage",
+      "tablename": "objects",
+      "policyname": "media_owner_select",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "SELECT",
+      "qual": "((bucket_id = 'media'::text) AND (auth.role() = 'authenticated'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text) AND can_access_active_owned_media_object(name))",
+      "with_check": null
+    },
+    {
+      "schemaname": "storage",
+      "tablename": "objects",
+      "policyname": "media_public_market_select",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "anon",
+        "authenticated"
+      ],
+      "cmd": "SELECT",
+      "qual": "((bucket_id = 'media'::text) AND can_read_public_market_media_object(name))",
+      "with_check": null
+    },
+    {
+      "schemaname": "storage",
+      "tablename": "objects",
+      "policyname": "media_public_record_select",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "anon",
+        "authenticated"
+      ],
+      "cmd": "SELECT",
+      "qual": "((bucket_id = 'media'::text) AND can_read_public_record_media_object(name))",
+      "with_check": null
+    },
+    {
+      "schemaname": "storage",
+      "tablename": "objects",
+      "policyname": "media_update_own_path",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "UPDATE",
+      "qual": "((bucket_id = 'media'::text) AND (auth.role() = 'authenticated'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text) AND can_access_active_owned_media_object(name))",
+      "with_check": "((bucket_id = 'media'::text) AND (auth.role() = 'authenticated'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text) AND can_upload_reserved_media_object(name, metadata))"
+    },
+    {
+      "schemaname": "storage",
+      "tablename": "objects",
+      "policyname": "payment_proofs_insert_own_path",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((bucket_id = 'payment-proofs'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text) AND (array_length(storage.foldername(name), 1) = 2) AND (name = ((((auth.uid())::text || '/'::text) || (storage.foldername(name))[2]) || '/proof'::text)) AND (EXISTS ( SELECT 1\n   FROM membership_payments mp\n  WHERE (((mp.id)::text = (storage.foldername(objects.name))[2]) AND (mp.user_id = auth.uid()) AND (mp.status = ANY (ARRAY['pending_payment'::text, 'needs_update'::text]))))))"
+    },
+    {
+      "schemaname": "storage",
+      "tablename": "objects",
+      "policyname": "payment_proofs_select_own_or_admin",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "SELECT",
+      "qual": "((bucket_id = 'payment-proofs'::text) AND (((storage.foldername(name))[1] = (auth.uid())::text) OR is_app_admin(auth.uid())))",
+      "with_check": null
+    },
+    {
+      "schemaname": "storage",
+      "tablename": "objects",
+      "policyname": "payment_proofs_update_own_path",
+      "permissive": "PERMISSIVE",
+      "roles": [
+        "authenticated"
+      ],
+      "cmd": "UPDATE",
+      "qual": "((bucket_id = 'payment-proofs'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text) AND (array_length(storage.foldername(name), 1) = 2) AND (name = ((((auth.uid())::text || '/'::text) || (storage.foldername(name))[2]) || '/proof'::text)) AND (EXISTS ( SELECT 1\n   FROM membership_payments mp\n  WHERE (((mp.id)::text = (storage.foldername(objects.name))[2]) AND (mp.user_id = auth.uid()) AND (mp.status = ANY (ARRAY['pending_payment'::text, 'needs_update'::text]))))))",
+      "with_check": "((bucket_id = 'payment-proofs'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text) AND (array_length(storage.foldername(name), 1) = 2) AND (name = ((((auth.uid())::text || '/'::text) || (storage.foldername(name))[2]) || '/proof'::text)) AND (EXISTS ( SELECT 1\n   FROM membership_payments mp\n  WHERE (((mp.id)::text = (storage.foldername(objects.name))[2]) AND (mp.user_id = auth.uid()) AND (mp.status = ANY (ARRAY['pending_payment'::text, 'needs_update'::text]))))))"
+    }
+  ]
+}
