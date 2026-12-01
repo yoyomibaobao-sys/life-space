@@ -52,6 +52,8 @@ test("a visitor sees the plant basic overview while Android auth never resolves"
     "@/lib/use-guide-interest-refresh": { useGuideInterestRefresh() {} },
     "@/lib/plant-guide-compat": { loadPublicPlantCatalogDetail: () => supabase.rpc("get_public_plant_catalog") },
     "@/lib/offline-guide-directory": { getOfflineGuideOverview: () => "", rememberGuideDirectory() {} },
+    // This fixture has no pH data. The real helper always returns a card object; its numerical cases have separate tests.
+    "@/lib/plant-detail-utils": { plantPhCard: () => ({ label: "pH", value: null }) },
     "@/lib/plant-env": { getEnvironmentDetailItems: () => [], getEnvironmentTags: () => [] },
     "@/lib/plant-shared": { getPlantGrowthTypeLabel: () => "" },
     "@/lib/supabase-schema-compat": { isMissingDatabaseFunction: () => false },
