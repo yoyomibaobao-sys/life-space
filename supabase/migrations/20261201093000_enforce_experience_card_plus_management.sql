@@ -1,5 +1,7 @@
 -- Expired Plus owners retain their experience cards but may only delete them.
 -- All card-management writes require the same active Plus predicate used for creation.
+-- This migration is stacked on the market published_at baseline migration
+-- (20261201033058) in the parent PR branch and must be replayed after it.
 begin;
 
 create or replace function public.can_manage_experience_cards()
