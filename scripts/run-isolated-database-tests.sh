@@ -162,6 +162,36 @@ while IFS= read -r migration_file; do
       ;;
   esac
 
+  if [[ "$(basename "${migration_file}")" == "20261108130901_adm_record_moderation_minimal.sql" ]]; then
+    echo "Reporting historical ADM R09 preimage differences"
+    psql "${psql_args[@]}" --tuples-only --no-align --file="tests/fixtures/adm-r09-catalog-diagnostics.sql" |
+      node scripts/report-adm-r09-preimage.mjs
+    echo "Restoring signed historical ADM R09 local preimage"
+    # The signed storage ACL must be restored by its owner. Only this fixture
+    # runs as the administrator in the disposable container we started above;
+    # do not grant role membership or change the ordinary migration connection.
+    if ! docker inspect "${database_container}" >/dev/null 2>&1; then
+      echo "Missing isolated database container: ${database_container}" >&2
+      exit 1
+    fi
+    psql "${psql_args[@]}" --tuples-only --no-align --file="tests/fixtures/adm-r09-catalog-diagnostics.sql" |
+      node scripts/restore-adm-r09-local-preimage.mjs --isolated-replay-only |
+      docker exec --interactive "${database_container}" \
+        psql --username=supabase_admin --dbname=postgres "${psql_args[@]}" --file=-
+
+  fi
+
+  if [[ "$(basename "${migration_file}")" == "20261110032043_r07_remove_membership_market_auto_end.sql" ]]; then
+    echo "Restoring signed historical R07 local function preimage"
+    if ! docker inspect "${database_container}" >/dev/null 2>&1; then
+      echo "Missing isolated database container: ${database_container}" >&2
+      exit 1
+    fi
+    node scripts/restore-r07-local-preimage.mjs --isolated-replay-only |
+      docker exec --interactive "${database_container}" \
+        psql --username=postgres --dbname=postgres "${psql_args[@]}" --file=-
+  fi
+
   run_sql_file "${migration_file}"
 
   if [[ "$(basename "${migration_file}")" == "${maintenance_migration}" ]]; then
