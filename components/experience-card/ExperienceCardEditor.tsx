@@ -25,11 +25,6 @@ import type {
   ExperienceCardSourceRecord,
 } from "@/lib/experience-card-types";
 import { attachMediaDisplayUrls } from "@/lib/media-urls";
-import {
-  hasActivePlus,
-  normalizeMembershipRpcResult,
-  type MyMembership,
-} from "@/lib/membership";
 import { supabase } from "@/lib/supabase";
 import { buildLoginHref, getCurrentInternalPath } from "@/lib/auth-return";
 import { useLanguage } from "@/lib/i18n/useLanguage";
@@ -264,7 +259,7 @@ function ExperienceCardEditorBody({
 
   const [archive, setArchive] = useState<ExperienceCardArchive | null>(null);
   const [records, setRecords] = useState<ExperienceCardSourceRecord[]>([]);
-  const [membership, setMembership] = useState<MyMembership | null>(null);
+  const [canManageExperienceCards, setCanManageExperienceCards] = useState(false);
   const [selectedRecordIds, setSelectedRecordIds] = useState<string[]>([]);
   const [selectedMediaIdsByRecordId, setSelectedMediaIdsByRecordId] = useState<
     Record<string, string[]>
@@ -293,9 +288,8 @@ function ExperienceCardEditorBody({
         return;
       }
 
-      const { data: membershipData } = await supabase.rpc("get_my_membership");
-      const nextMembership = normalizeMembershipRpcResult(membershipData);
-      setMembership(nextMembership);
+      const { data: canManageData, error: canManageError } = await supabase.rpc("can_manage_experience_cards");
+      setCanManageExperienceCards(!canManageError && canManageData === true);
 
       let archiveId = requestedArchiveId;
       let existingRecordIds: string[] = [];
@@ -489,7 +483,7 @@ function ExperienceCardEditorBody({
   const hasChanges = !cardId || currentSnapshot !== initialSnapshot;
   const canPersist =
     Boolean(archive) &&
-    (Boolean(cardId) || hasActivePlus(membership)) &&
+    canManageExperienceCards &&
     title.trim().length >= 1 &&
     title.trim().length <= 120 &&
     selectedRecords.length >= 3 &&
@@ -763,7 +757,7 @@ function ExperienceCardEditorBody({
     );
   }
 
-  if (!cardId && !hasActivePlus(membership)) {
+  if (!canManageExperienceCards) {
     const membershipMessage = (
       <section style={messageCardStyle}>
         <h1 style={titleStyle}>{t.experience.membership_required}</h1>
