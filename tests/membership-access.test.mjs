@@ -395,9 +395,9 @@ test("registered local-free users can consult on active marketplace posts", asyn
   assert.match(marketComments, /t\.market\.comments_title/);
   assert.doesNotMatch(marketComments, /t\.market\.comment_permission_hint/);
   assert.match(marketComments, /!currentUserId \? \([\s\S]*?t\.market\.login_to_comment/);
-  assert.match(zhCopy, /comments_title: "咨询与联系"/);
+  assert.match(zhCopy, /comments_title: "咨询留言"/);
   assert.doesNotMatch(zhCopy, /社区评论、采纳建议和关注仍属于云会员互动/);
-  assert.match(enCopy, /comments_title: "Questions & contact"/);
+  assert.match(enCopy, /comments_title: "Questions and messages"/);
 });
 
 test("record photos are unlimited cumulatively but capped at ten per add operation", async () => {
