@@ -53,7 +53,8 @@ begin
 
   v_definition := lower(v_definition);
 
-  if v_definition not like '%is_user_membership_active%'
+  if v_definition not like '%private.has_active_plus%'
+     or v_definition not like '%experience_card_cloud_access_required%'
      or v_definition not like '%v_card.user_id is distinct from v_user_id%'
      or v_definition not like '%m.id = any(v_media_ids)%'
      or v_definition not like '%cr.record_id = m.record_id%'
