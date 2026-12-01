@@ -39,6 +39,46 @@ BEGIN
 END;
 $$;
 
+
+-- Backfilling published_at must not rewrite the historical updated_at value.
+CREATE TEMP TABLE market_published_at_backfill_test (
+  status text NOT NULL,
+  created_at timestamptz NOT NULL,
+  updated_at timestamptz NOT NULL,
+  ended_at timestamptz,
+  view_count integer NOT NULL DEFAULT 0,
+  published_at timestamptz
+);
+
+CREATE TRIGGER trg_market_published_at_backfill_test
+BEFORE UPDATE ON market_published_at_backfill_test
+FOR EACH ROW EXECUTE FUNCTION public.set_market_posts_updated_at();
+
+INSERT INTO market_published_at_backfill_test (status, created_at, updated_at)
+VALUES ('ended', '2020-01-01T00:00:00Z', '2021-01-01T00:00:00Z');
+
+UPDATE market_published_at_backfill_test
+SET published_at = created_at;
+
+DO $$
+DECLARE
+  v_created timestamptz;
+  v_published timestamptz;
+  v_updated timestamptz;
+BEGIN
+  SELECT created_at, published_at, updated_at
+  INTO v_created, v_published, v_updated
+  FROM market_published_at_backfill_test;
+
+  IF v_published IS DISTINCT FROM v_created THEN
+    RAISE EXCEPTION 'legacy publication timestamp was not backfilled from created_at';
+  END IF;
+  IF v_updated IS DISTINCT FROM '2021-01-01T00:00:00Z'::timestamptz THEN
+    RAISE EXCEPTION 'publication backfill changed updated_at';
+  END IF;
+END;
+$$;
+
 CREATE TEMP TABLE market_published_at_trigger_test (
   status text NOT NULL,
   published_at timestamptz
