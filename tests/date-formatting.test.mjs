@@ -29,7 +29,8 @@ test("dates use one numeric card and precise-time contract", async () => {
   assert.match(notifications, /formatPreciseDateTime/);
   assert.match(marketTypes, /formatMarketTime[\s\S]*?formatCardDate\(value\)/);
   assert.match(marketDetail, /formatPreciseDateTime\(item\.published_at \|\| item\.created_at\)/);
-  assert.match(marketDetail, /formatPreciseDateTime\(item\.updated_at\)/);
+  assert.match(marketDetail, /getMarketUpdatedTime\(item\)/);
+  assert.match(marketDetail, /formatPreciseDateTime\(updated\)/);
   assert.match(profileDates, /formatProfileDate[\s\S]*?formatCardDate\(value\)/);
   assert.match(profileDates, /formatProfileDateTime[\s\S]*?formatPreciseDateTime\(value\)/);
 });

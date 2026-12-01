@@ -1,79 +1,80 @@
+"use client";
+
 import type { CSSProperties } from "react";
-import type { MarketPostDisplayRow, MarketProfileBrief, MarketArchiveBrief } from "@/lib/market-feed";
-import { formatMarketTime, getMarketItemCategoryLabel, getMarketPostTypeLabel } from "@/lib/market-types";
-import { getCompactCardLocation } from "@/lib/card-location";
+import InternalLink from "@/components/navigation/InternalLink";
+import MarketOwnerActions from "@/components/market/MarketOwnerActions";
+import type { MarketPostDisplayRow, MarketProfileBrief } from "@/lib/market-feed";
+import { formatMarketTime, getMarketCardTime, getMarketItemCategoryLabel, getMarketPostTypeLabel, getMarketPrice, formatMarketTransactionMethods } from "@/lib/market-types";
+import { getMarketCity } from "@/lib/market-region";
+import { useLanguage } from "@/lib/i18n/useLanguage";
 
 type Props = {
   item: MarketPostDisplayRow;
   profile?: MarketProfileBrief | null;
-  archive?: MarketArchiveBrief | null;
-  language: "zh" | "en";
-  marketName: string;
-  unsetUsername: string;
-  notProvided: string;
+  compact?: boolean;
+  currentUserId?: string | null;
+  online?: boolean;
+  onChanged?: () => void | Promise<void>;
+  showStatus?: boolean;
 };
 
-export default function MobileMarketFeedCard({
-  item, profile, archive, language, marketName, unsetUsername, notProvided,
-}: Props) {
-  const location = item.location_text ||
-    [profile?.country_name, profile?.region_name, profile?.city_name].filter(Boolean).join(" · ");
+export default function MobileMarketFeedCard({ item, profile, compact, currentUserId, online, onChanged, showStatus }: Props) {
+  const { language, t } = useLanguage();
+  const price = getMarketPrice(item);
+  const city = getMarketCity(item, profile);
+  const method = formatMarketTransactionMethods(item.transaction_methods, language);
   const cover = item.display_cover_thumb_url || item.display_cover_image_url;
+  const own = currentUserId === item.user_id;
   return (
-    <>
-      {cover ? (
-        <img src={cover} alt="" style={imageStyle} loading="lazy" />
-      ) : (
-        <div style={fallbackStyle}>{marketName}</div>
-      )}
+    <article style={mobileMarketCardStyle}>
+      <InternalLink href={`/market/${item.id}`} aria-label={`${t.market.view}：${item.title}`}
+        style={{ position: "absolute", inset: 0, zIndex: 1, borderRadius: 14 }} />
+      {cover ? <img src={cover} alt="" style={imageStyle} loading="lazy" /> :
+        <div style={fallbackStyle}>{t.market.name}</div>}
       <div style={contentStyle}>
         <div style={headerStyle}>
-          <div style={badgesStyle}>
-            <span style={typeStyle}>{getMarketPostTypeLabel(item.post_type, language)}</span>
-            <span style={categoryStyle}>{getMarketItemCategoryLabel(item.item_category, language)}</span>
-          </div>
-          <span style={timeStyle}>{formatMarketTime(item.created_at)}</span>
+          <span style={typeStyle}>{getMarketPostTypeLabel(item.post_type, language)}</span>
+          <span style={categoryStyle}>{getMarketItemCategoryLabel(item.item_category, language)}</span>
+          {!compact && price ? <span style={priceStyle} title={price}>{price}</span> : null}
+          <span style={timeStyle}>{formatMarketTime(getMarketCardTime(item))}</span>
         </div>
+        {compact && price ? <div style={priceStyle} title={price}>{price}</div> : null}
         <h2 style={titleStyle}>{item.title}</h2>
+        {item.description ? <p style={descriptionStyle}>{item.description}</p> : null}
+        {method ? <div style={methodStyle}>{method}</div> : null}
         <div style={metaStyle}>
-          <span>{getCompactCardLocation({ fallback: location }) || notProvided}</span>
-          <span style={{ color: "#acb5a8", flexShrink: 0 }}>·</span>
-          <span style={sourceStyle}>{profile?.username || unsetUsername}{archive?.title ? ` · ${archive.title}` : ""}</span>
+          {city ? <span style={ellipsis}>{city}</span> : null}
+          {city && profile?.username ? <span aria-hidden="true">·</span> : null}
+          {profile?.username ? <InternalLink href={own ? "/archive" : `/user/${item.user_id}`}
+            style={{ ...ellipsis, color: "#4f7b45", position: "relative", zIndex: 2, textDecoration: "none" }}>{profile.username}</InternalLink> : null}
+          {showStatus ? <span style={{ whiteSpace: "nowrap", color: item.status === "ended" ? "#888" : "#4f7b45" }}>{item.status === "ended" ? t.market.ended : t.market.active}</span> : null}
+          <div style={{ flex: 1 }} />
+          <MarketOwnerActions item={item} currentUserId={currentUserId} online={online} onChanged={onChanged} />
         </div>
       </div>
-    </>
+    </article>
   );
 }
 
+const side = 112;
+const ellipsis: CSSProperties = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 export const mobileMarketCardStyle: CSSProperties = {
-  display: "grid", gridTemplateColumns: "88px minmax(0, 1fr)", gap: 8,
-  textDecoration: "none", color: "inherit", background: "#fff",
-  border: "1px solid #e4ece0", borderRadius: 14, padding: 7,
-  alignItems: "start", boxShadow: "0 8px 20px rgba(32,56,24,0.04)",
+  position: "relative", display: "grid", gridTemplateColumns: `${side}px minmax(0, 1fr)`, gap: 8,
+  color: "inherit", background: "#fff", border: "1px solid #e4ece0", borderRadius: 14, padding: 7,
+  alignItems: "start", boxShadow: "0 8px 20px rgba(32,56,24,0.04)", minWidth: 0,
 };
 export const mobileMarketListStyle: CSSProperties = {
   display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 7,
 };
-const imageStyle: CSSProperties = {
-  width: 88, height: 88, objectFit: "cover", borderRadius: 12,
-  background: "#f0f4ed", border: "1px solid #e4ece0",
-};
-const fallbackStyle: CSSProperties = {
-  width: 88, height: 88, borderRadius: 12, background: "#edf4e8",
-  border: "1px solid #e4ece0", color: "#6f7b69", display: "flex",
-  alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700,
-};
-const contentStyle: CSSProperties = {
-  minWidth: 0, minHeight: 88, display: "flex", flexDirection: "column",
-};
-const headerStyle: CSSProperties = {
-  display: "flex", justifyContent: "space-between", gap: 6,
-  alignItems: "flex-start", flexWrap: "nowrap", marginBottom: 3,
-};
-const badgesStyle: CSSProperties = { display: "flex", gap: 4, minWidth: 0, overflow: "hidden", flexWrap: "nowrap" };
-const typeStyle: CSSProperties = { borderRadius: 999, background: "#edf4e8", color: "#4f7b45", padding: "2px 6px", fontSize: 11, fontWeight: 700 };
-const categoryStyle: CSSProperties = { borderRadius: 999, background: "#f5f3e8", color: "#7a6b35", padding: "2px 6px", fontSize: 11, fontWeight: 700 };
-const timeStyle: CSSProperties = { color: "#8a9585", fontSize: 11, lineHeight: 1.25, whiteSpace: "nowrap" };
-const titleStyle: CSSProperties = { margin: 0, color: "#1f2a1f", fontSize: 16, lineHeight: 1.25, fontWeight: 700, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" };
-const metaStyle: CSSProperties = { minWidth: 0, display: "flex", alignItems: "center", gap: 4, marginTop: "auto", paddingTop: 4, color: "#778173", fontSize: 12, lineHeight: 1.25, overflow: "hidden", whiteSpace: "nowrap" };
-const sourceStyle: CSSProperties = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
+const imageStyle: CSSProperties = { width: side, height: side, objectFit: "cover", borderRadius: 12, background: "#f0f4ed", boxSizing: "border-box" };
+const fallbackStyle: CSSProperties = { ...imageStyle, color: "#6f7b69", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700 };
+const contentStyle: CSSProperties = { minWidth: 0, height: side, display: "flex", flexDirection: "column", gap: 2 };
+const headerStyle: CSSProperties = { display: "flex", alignItems: "center", gap: 3, flexShrink: 0, minWidth: 0, height: 18 };
+const typeStyle: CSSProperties = { ...ellipsis, flexShrink: 0, borderRadius: 999, background: "#edf4e8", color: "#4f7b45", padding: "1px 4px", fontSize: 10, fontWeight: 700 };
+const categoryStyle: CSSProperties = { ...typeStyle, flexShrink: 1, background: "#f5f3e8", color: "#7a6b35" };
+const priceStyle: CSSProperties = { ...ellipsis, color: "#a65d37", fontSize: 12, fontWeight: 700, lineHeight: "15px", flexShrink: 0, maxWidth: "100%" };
+const timeStyle: CSSProperties = { ...ellipsis, marginLeft: "auto", flexShrink: 1, color: "#8a9585", fontSize: 10 };
+const titleStyle: CSSProperties = { ...ellipsis, margin: 0, color: "#1f2a1f", fontSize: 15, lineHeight: "19px", fontWeight: 700, flexShrink: 0 };
+const descriptionStyle: CSSProperties = { margin: 0, color: "#5f6a5b", fontSize: 12, lineHeight: "15px", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", minHeight: 0, maxHeight: 30, flex: "0 1 auto", overflowWrap: "anywhere" };
+const methodStyle: CSSProperties = { ...ellipsis, color: "#778173", fontSize: 11, lineHeight: "13px", flexShrink: 0 };
+const metaStyle: CSSProperties = { minWidth: 0, display: "flex", alignItems: "center", gap: 4, marginTop: "auto", color: "#778173", fontSize: 11, lineHeight: "17px", flexShrink: 0, height: 20 };

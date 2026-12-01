@@ -18,6 +18,7 @@ import type { ExperienceCardListItem, ExperienceCardRow } from "@/lib/experience
 import { guideText, guideTextItems } from "@/lib/guide-content-display";
 import { getEnvironmentDetailItems, getEnvironmentTags } from "@/lib/plant-env";
 import { getPlantGrowthTypeLabel } from "@/lib/plant-shared";
+import { plantPhCard } from "@/lib/plant-detail-utils";
 import { resolveMediaDisplayPairs } from "@/lib/media-urls";
 import {
   loadPlantBasicOverviewsCompat,
@@ -132,32 +133,6 @@ function formatRange(
 function scoreLabel(value: unknown) {
   if (isEmpty(value)) return null;
   return `${value}/10`;
-}
-
-function phRequirementLabel(value: unknown, copy: PlantDetailCopy) {
-  if (isEmpty(value)) return null;
-
-  const score = Number(value);
-  if (Number.isNaN(score)) return null;
-
-  if (score <= 2) return copy.ph_very_broad;
-  if (score <= 4) return copy.ph_broad;
-  if (score <= 6) return copy.ph_moderate;
-  if (score <= 8) return copy.ph_sensitive;
-  return copy.ph_very_sensitive;
-}
-
-function phRequirementText(
-  parameters: PlantParametersRow | null | undefined,
-  copy: PlantDetailCopy
-) {
-  const sensitivity = phRequirementLabel(parameters?.ph_sensitivity_score, copy);
-  const phRange = formatRange(parameters?.ph_min, parameters?.ph_max, copy);
-
-  if (!sensitivity && !phRange) return null;
-  if (sensitivity && phRange) return `${sensitivity}（pH ${phRange}）`;
-  if (sensitivity) return sensitivity;
-  return `${copy.suitable_ph} ${phRange}`;
 }
 
 function difficultyMeta(value: unknown, copy: PlantDetailCopy) {
@@ -1578,7 +1553,7 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
     { label: copy.parameter_labels.soil_moisture, value: scoreLabel(parameters?.soil_moisture_score) },
     { label: copy.parameter_labels.soil_aeration, value: scoreLabel(parameters?.soil_aeration_score) },
     { label: copy.parameter_labels.soil_fertility, value: scoreLabel(parameters?.soil_fertility_score) },
-    { label: copy.parameter_labels.soil_ph, value: phRequirementText(parameters, copy) },
+    plantPhCard(parameters, plant?.id, language),
     { label: copy.parameter_labels.drought, value: scoreLabel(parameters?.drought_score) },
     { label: copy.parameter_labels.growth_speed, value: scoreLabel(parameters?.growth_speed_score) },
     { label: copy.parameter_labels.disease_risk, value: scoreLabel(parameters?.disease_risk_score) },

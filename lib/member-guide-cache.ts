@@ -160,7 +160,7 @@ export async function refreshMemberGuideLibrary(ownerId: string, kind: GuideCach
         if (session.error || session.data.session?.user.id !== ownerId || !stillCurrent()) return false;
         // All pages are accepted together. Interrupted updates never replace the old library.
         const saved = await write("bundle:" + cacheKey, {ownerId,kind,language,pages,checkedAt:Date.now()} satisfies Bundle);
-        if (stillCurrent()) rememberPublicGuideCatalogRows(kind, pages.flatMap(page => page.rows.map(row => row.catalog)));
+        if (stillCurrent()) rememberPublicGuideCatalogRows(kind, pages.flatMap(page => page.rows.map(row => row.catalog)), true, true);
         return saved;
       }
     }

@@ -20,7 +20,9 @@ test("Follow and Market retain their formal page shell while dropping stale live
 test("Market internal detail shares loader and view, and only external links use Browser", () => {
   assert.deepEqual(parseAndroidShellPath("/market/post-1"), { kind: "market-detail", id: "post-1" });
   assert.equal(getAndroidRouteCapability("/market/post-1"), "online-controller");
-  assert.equal(getAndroidRouteCapability("/market/post-1/edit"), "online-web");
+  assert.equal(getAndroidRouteCapability("/market/post-1/edit"), "online-controller");
+  assert.deepEqual(parseAndroidShellPath("/market/post-1/edit"), { kind: "market-edit", id: "post-1" });
+  assert.match(read("mobile-offline-src/main.tsx"), /<EditMarketPostContent/);
   const web = read("app/market/[id]/page.tsx");
   const controller = read("components/market/MarketDetailController.tsx");
   const android = read("components/market/AndroidMarketDetailController.tsx");

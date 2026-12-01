@@ -14,6 +14,7 @@ export type AndroidShellRouteKind =
   | "market"
   | "market-mine"
   | "market-new"
+  | "market-edit"
   | "market-detail"
   | "guides"
   | "interests"
@@ -57,7 +58,6 @@ const WEB_ROUTES = [
   /^\/profile\/(?:helpful|flowers|account|backup|export|orders|followers)(?:\/|$)/,
   /^\/user(?:\/|$)/, /^\/legal(?:\/|$)/, /^\/feedback(?:\/|$)/,
   /^\/(?:reset-password|auth|download|app-update|notifications|report)(?:\/|$)/,
-  /^\/market\/[^/]+\/edit(?:\/|$)/,
 ];
 
 export function getAndroidRouteCapability(pathname: string): AndroidRouteCapability {
@@ -73,7 +73,7 @@ export function getAndroidRouteCapability(pathname: string): AndroidRouteCapabil
   if (path === "/discover" || path === "/discover/search" || path === "/experience" ||
       path === "/video-cards" || path === "/video-cards/new" || /^\/video-cards\/[^/]+\/edit$/.test(path) ||
       path === "/experience-cards" || /^\/experience-cards\/[^/]+$/.test(path) || path === "/follow" || path === "/market" ||
-      path === "/market/mine" || path === "/market/new" || /^\/market\/[^/]+$/.test(path) || /^\/archive\//.test(path)) return "online-controller";
+      path === "/market/mine" || path === "/market/new" || /^\/market\/[^/]+\/edit$/.test(path) || /^\/market\/[^/]+$/.test(path) || /^\/archive\//.test(path)) return "online-controller";
   if (WEB_ROUTES.some((pattern) => pattern.test(path))) return "online-web";
   return "unsupported";
 }
@@ -229,6 +229,8 @@ export function parseAndroidShellPath(
   if (path === "/market") return { kind: "market" };
   if (path === "/market/mine") return { kind: "market-mine" };
   if (path === "/market/new") return { kind: "market-new" };
+  const marketEdit = path.match(/^\/market\/([^/]+)\/edit$/);
+  if (marketEdit) return { kind: "market-edit", id: decodeURIComponent(marketEdit[1]) };
   const marketDetail = path.match(/^\/market\/([^/]+)$/);
   if (marketDetail) return { kind: "market-detail", id: decodeURIComponent(marketDetail[1]) };
   if (path === "/plant") return { kind: "guides" };

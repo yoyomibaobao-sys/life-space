@@ -197,6 +197,7 @@ import FollowPage from "@/app/follow/page";
 import MarketPage from "@/app/market/page";
 import { MyMarketPostsContent } from "@/app/market/mine/page";
 import { NewMarketPostContent } from "@/app/market/new/page";
+import { EditMarketPostContent } from "@/app/market/[id]/edit/page";
 import AndroidExperienceCardDetail from "@/components/experience-card/AndroidExperienceCardDetail";
 import MyVideoCardsContent from "@/components/video-card/MyVideoCardsContent";
 import { VideoCardEditorContent } from "@/components/video-card/VideoCardEditor";
@@ -371,6 +372,7 @@ type Screen =
   | { kind: "market" }
   | { kind: "market-mine" }
   | { kind: "market-new"; search?: string }
+  | { kind: "market-edit"; id: string }
   | { kind: "market-detail"; id: string }
   | { kind: "guides" }
   | { kind: "interests"; section: string }
@@ -776,7 +778,7 @@ function App() {
     } else {
       shellStackRef.current.push(next);
     }
-    if (next.kind === "market-detail") marketDetailSourceKindRef.current = leaving.kind;
+    if (next.kind === "market-detail" && leaving.kind !== "market-edit") marketDetailSourceKindRef.current = leaving.kind;
     const step = describeShellHistoryPush({
       replace: replacing,
       current: window.history.state,
@@ -1826,6 +1828,10 @@ function App() {
       setScreen({ kind: "market-new", search });
       return true;
     }
+    if (routed.kind === "market-edit" && routed.id) {
+      setScreen({ kind: "market-edit", id: routed.id });
+      return true;
+    }
     if (routed.kind === "market-detail" && routed.id) {
       setScreen({ kind: "market-detail", id: routed.id });
       return true;
@@ -2665,13 +2671,13 @@ function App() {
     if (item.id === "market") {
       return {
         ...item,
-        active: screen.kind === "market" || screen.kind === "market-mine" || screen.kind === "market-new" || screen.kind === "market-detail",
+        active: screen.kind === "market" || screen.kind === "market-mine" || screen.kind === "market-new" || screen.kind === "market-edit" || screen.kind === "market-detail",
         onSelect: () => setScreen({ kind: "market" }),
       };
     }
     return {
       ...item,
-      active: !["activity", "experience", "my-experience", "experience-new", "experience-detail", "following", "market", "market-mine", "market-new", "market-detail", "guides", "plant-detail", "guide-detail", "discover-search", "public-detail"].includes(screen.kind),
+      active: !["activity", "experience", "my-experience", "experience-new", "experience-detail", "following", "market", "market-mine", "market-new", "market-edit", "market-detail", "guides", "plant-detail", "guide-detail", "discover-search", "public-detail"].includes(screen.kind),
       onSelect: goList,
     };
   }) as [
@@ -2681,7 +2687,7 @@ function App() {
     MobileBottomNavigationItem,
   ];
 
-  const homeSectionOwnsTopNav = ["list", "activity", "discover-search", "experience", "my-experience", "experience-new", "experience-detail", "guides", "following", "market", "market-mine", "market-new", "market-detail", "profile", "project-categories", "plant-detail", "guide-detail", "public-detail"].includes(screen.kind);
+  const homeSectionOwnsTopNav = ["list", "activity", "discover-search", "experience", "my-experience", "experience-new", "experience-detail", "guides", "following", "market", "market-mine", "market-new", "market-edit", "market-detail", "profile", "project-categories", "plant-detail", "guide-detail", "public-detail"].includes(screen.kind);
   const detailOwnsTopNav = ["detail", "cloud-detail", "public-cloud-detail", "edit-project", "new-record", "edit-record", "new-project", "project-destination"].includes(screen.kind);
   const storageUsedBytes = Math.max(0, Number(spaceProfile?.storage_used || 0));
   const storageLimitBytes = Math.max(
@@ -3381,6 +3387,12 @@ function App() {
           />
         </div>;
       })() : null}
+
+      {screen.kind === "market-edit" ? <div data-android-shell-page="market-edit">
+        {online ? <EditMarketPostContent key={screen.id} id={screen.id}
+          onRequireLogin={() => openCloudLogin("market-mine", undefined, `/market/${screen.id}/edit`)}
+          onSaved={postId => setScreen({ kind: "market-detail", id: postId }, true)} /> : <MobileNetworkUnavailableState />}
+      </div> : null}
 
       {screen.kind === "market-detail" ? <AndroidMarketDetailController id={screen.id}
         online={online} onBack={backFromMarketDetail} /> : null}

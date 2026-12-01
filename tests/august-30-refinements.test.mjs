@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,7 +18,7 @@ function createLoader(stubs = {}, environment = {}) {
   const cache = new Map();
   function load(path) {
     let file = resolve(root, path);
-    if (!existsSync(file)) file = [".ts", ".tsx", "/index.ts"].map((suffix) => file + suffix).find(existsSync);
+    if (!existsSync(file) || statSync(file).isDirectory()) file = [".ts", ".tsx", "/index.ts"].map((suffix) => file + suffix).find(candidate => existsSync(candidate) && statSync(candidate).isFile());
     assert.ok(file, `Missing test module: ${path}`);
     if (cache.has(file)) return cache.get(file).exports;
     const loadedModule = { exports: {} };
@@ -266,14 +266,15 @@ test("summary truncation never cuts emoji families or combining characters", () 
   assert.equal(fitInlineSummary("👨‍👩‍👧‍👦e\u0301继续成长", fits), "👨‍👩‍👧‍👦e\u0301…");
 });
 
-test("market/card locations show only city, then region, then country", () => {
+test("general card locations retain the fallback chain; market cards display city only", () => {
   assert.equal(getCompactCardLocation({ city: "宁波市", region: "浙江省", country: "中国" }), "宁波");
   assert.equal(getCompactCardLocation({ city: " ", region: "浙江省", country: "中国" }), "浙江");
   assert.equal(getCompactCardLocation({ city: null, region: "", country: "中国" }), "中国");
   assert.equal(getCompactCardLocation({ fallback: "中国 · 浙江 · 宁波市" }), "宁波");
   assert.equal(getCompactCardLocation({ city: "New York", region: "New York", country: "USA" }), "New York");
   assert.equal(getCompactCardLocation({}), "");
-  assert.match(source("app/market/page.tsx"), /getCompactCardLocation/);
+  assert.match(source("app/market/page.tsx"), /<MobileMarketFeedCard/);
+  assert.match(source("components/market/MobileMarketFeedCard.tsx"), /getMarketCity\(item, profile\)/);
 });
 
 test("all project categories use periods while stored custom names remain authoritative", () => {
@@ -650,7 +651,15 @@ test("water-temperature filters use numeric reference overlaps, not guessed qual
   const unknown = waterEntry("未核实水草");
   assert.equal(guideLibrary.matchesPublicGuideFilters(unknown, { ...emptyWaterFilters, temperature: ["c22_26"] }), false);
   assert.equal(guideLibrary.matchesPublicGuideFilters(unknown, { ...emptyWaterFilters, temperature: ["unknown"] }), true);
-  assert.match(guideLibrary.getPublicGuideTemperatureLabel(unknown, "zh"), /待确认/);
+  assert.equal(guideLibrary.getPublicGuideTemperatureLabel(unknown, "zh"), "");
+  assert.equal(guideLibrary.getPublicGuideTemperatureLabel(unknown, "en"), "");
+  for (const category of ["plant", "system", "insect_fish", "other"]) {
+    const noRange = entry(category, "No measured water temperature", { content: { filters: {} } });
+    assert.equal(guideLibrary.getPublicGuideTemperatureLabel(noRange, "zh"), "");
+  }
+  assert.equal(guideLibrary.getPublicGuideFilterLabel("temperature", "unknown", "zh"), "");
+  assert.equal(guideLibrary.getPublicGuideFilterLabel("difficulty", "unknown", "en"), "");
+  assert.equal(guideLibrary.getPublicGuideFilterLabel("light", "low_medium", "zh"), "弱至中光");
   const { temperature_min_c, temperature_max_c, ...unverifiedFilters } = plant.content.filters;
   assert.equal(guideLibrary.matchesPublicGuideFilters({ ...plant, source: "approved", content: { filters: unverifiedFilters } }, { ...emptyWaterFilters, temperature: ["c22_26"] }), false, "never apply a preset to a user's guide by name");
 });
@@ -690,13 +699,16 @@ test("temperature result labels show only the actual overlap and preserve gaps b
   assert.equal(guideLibrary.getPublicGuideTemperatureLabel(hornwort, "en"), "1–28°C");
 });
 
-test("plant filters remain unchanged while only water plants expose multi-select conditions", () => {
+test("plant filters remain unchanged while aquatic plants and fish expose habitat conditions", () => {
   const page = source("app/plant/page.tsx");
   assert.match(page, /useState<EnvironmentFilters>\(\{\s*light: "all",\s*water: "all",\s*temperature: "all",\s*scene: "all",\s*indoor: "all"/);
   assert.match(page, /matchesEnvironmentFilters\(/);
-  assert.match(page, /\["light", "temperature"\] as const/);
+  assert.match(page, /\["temperature", "waterType", "light"\] as const/);
+  assert.match(page, /\["temperature", "waterType"\] as const/);
   assert.match(page, /type="checkbox" checked=\{checked\}/);
-  assert.match(page, /activeSection\?\.slug === "aquatic_plants" &&\s*hasCloudAccess/);
+  assert.match(page, /activeSection\?\.slug === "aquatic_plants"/);
+  assert.match(page, /activeSection\?\.slug === "fish_crustaceans"/);
+  assert.match(page, /\(waterPlants \|\| waterAnimals\) && hasCloudAccess/);
 });
 
 test("guide directory URLs preserve the global query and original browsing category", () => {
@@ -1141,4 +1153,42 @@ test("new soil presets have bilingual practical content without replacing approv
   const burntEarth = JSON.stringify(getPracticalGuideContent(entry("system", "焖烧土堆"), "zh"));
   assert.match(burntEarth, /不属于微生物堆肥/);
   assert.match(burntEarth, /不提供点火/);
+});
+
+test("pH displays numerical evidence, not inferred tolerance scores", () => {
+  const { phRequirementText } = load("lib/plant-detail-utils.ts");
+  assert.equal(phRequirementText({ ph_min: 6, ph_max: 7.5, ph_sensitivity_score: 1 }), "pH 6–7.5");
+  assert.equal(phRequirementText({ ph_min: 4.5, ph_max: 5.5, ph_sensitivity_score: 9 }, "en"), "pH 4.5–5.5");
+  assert.equal(phRequirementText({ ph_sensitivity_score: 2 }), null);
+  assert.equal(phRequirementText({ ph_min: 8, ph_max: 4 }), null);
+  assert.equal(phRequirementText({ ph_min: "unknown", ph_max: 20 }), null);
+});
+test("aquatic habitat categories use reviewed explicit classifications, not tolerance limits or name", () => {
+  const base = { light: [], temperature: [], waterType: [], growthForm: "all", difficulty: "all" };
+  const row = (name, filters) => entry("insect_fish", name, { content: { filters } });
+  const cool = row("金鱼", { temperature_regimes: ["cool_ambient"], water_types: ["freshwater"] });
+  const both = row("金鱼藻", { temperature_regimes: ["cool_ambient", "tropical"], water_types: ["freshwater"] });
+  const tropical = row("测试海水鱼", { temperature_regimes: ["tropical"], water_types: ["marine"] });
+  const unclassified = row("水榕", { temperature: "warm", temperature_min_c: 22, temperature_max_c: 28 });
+  assert.equal(guideLibrary.matchesPublicGuideFilters(cool, { ...base, temperature: ["cool_ambient"], waterType: ["freshwater"] }), true);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(cool, { ...base, temperature: ["tropical"] }), false);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(both, { ...base, temperature: ["tropical"] }), true);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(tropical, { ...base, temperature: ["tropical"], waterType: ["marine", "brackish"] }), true);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(tropical, { ...base, temperature: ["tropical"], waterType: ["freshwater"] }), false);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(unclassified, base), true);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(unclassified, { ...base, temperature: ["tropical"] }), false);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(unclassified, { ...base, waterType: ["freshwater"] }), false);
+  assert.deepEqual(guideLibrary.getAquaticHabitatTraits(row("unknown", { temperature_regimes: ["unknown", "tropical", "tropical"], water_types: ["unknown"] })), { temperature: ["tropical"], waterType: [] });
+  assert.deepEqual(guideLibrary.publicGuideWaterFilterOptions.zh.temperature.map(x => x.value), ["all", "cool_ambient", "tropical"]);
+  assert.deepEqual(guideLibrary.publicGuideWaterFilterOptions.zh.waterType.map(x => x.value), ["all", "freshwater", "marine", "brackish"]);
+});
+
+test("pH cards distinguish confirmed media and retain explicit acid-soil exceptions", () => {
+  const { plantPhCard } = load("lib/plant-detail-utils.ts");
+  const params = {ph_min:6,ph_max:7.5};
+  assert.equal(plantPhCard(params,"d7233ec3-78eb-4f91-a03c-1cd0acc32f05").label,"酸碱度（介质未注明）");
+  assert.equal(plantPhCard({...params,ph_medium:"water"},null).label,"水体酸碱度");
+  assert.equal(plantPhCard({...params,ph_medium:"substrate"},null,"en").label,"Substrate pH");
+  assert.equal(plantPhCard({ph_min:4.5,ph_max:5.5},"9e7bd8ee-ab72-46e0-82b1-1946f2930ad7").value,"pH 4.5–5.5 · 喜酸性土");
+  assert.equal(plantPhCard({...params,ph_sensitivity_score:1},"ordinary").value,"pH 6–7.5");
 });

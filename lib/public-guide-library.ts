@@ -72,7 +72,23 @@ export type PublicGuideFilterTraits = {
 };
 
 export type PublicGuideFilterKey = keyof PublicGuideFilterTraits;
-export type PublicGuideFilters = Record<PublicGuideFilterKey, string | readonly string[]>;
+export type PublicGuideFilterChoice = string | readonly string[];
+export type PublicGuideFilters = Record<PublicGuideFilterKey, PublicGuideFilterChoice> & {
+  waterType?: PublicGuideFilterChoice;
+};
+export type AquaticHabitatKey = "temperature" | "waterType";
+
+export function getAquaticHabitatTraits(entry: Pick<PublicGuideEntry, "content">) {
+  const filters = isRecord(entry.content) && isRecord(entry.content.filters) ? entry.content.filters : {};
+  const choices = (raw: unknown, allowed: readonly string[]) =>
+    Array.isArray(raw) ? [...new Set(raw.filter((value): value is string => typeof value === "string" && allowed.includes(value)))] : [];
+  // Only explicitly reviewed habitat classifications are used. A minimum or
+  // maximum tolerated temperature is not an aquarium husbandry classification.
+  return {
+    temperature: choices(filters.temperature_regimes, ["cool_ambient", "tropical"]),
+    waterType: choices(filters.water_types, ["freshwater", "marine", "brackish"]),
+  };
+}
 
 export const publicGuideCopy = {
   zh: {
@@ -92,11 +108,13 @@ export const publicGuideCopy = {
     hideFilters: "收起筛选",
     clearFilters: "清除筛选",
     light: "光照",
-    temperature: "水温（℃）",
+    temperature: "水温类型",
+    waterType: "水体类型",
+    aquaticAnimalFilters: "鱼虾蟹筛选",
     referenceTemperature: "参考水温范围",
     temperatureReferenceNote: "资料所列范围，并非全程最适温度。",
     multiSelect: "可多选",
-    waterFilterHint: "同一条件选中任一项即可，不同条件同时满足。水温按资料范围初筛，结果标出实际匹配部分，不代表整个区间都适合。",
+    waterFilterHint: "同类条件选中任一项即可，不同条件同时满足。仅按已核实的适养环境筛选。",
     growthForm: "生长方式",
     difficulty: "难度",
     overviewPractice: "概要与实操",
@@ -137,11 +155,13 @@ export const publicGuideCopy = {
     hideFilters: "Hide filters",
     clearFilters: "Clear filters",
     light: "Light",
-    temperature: "Water temperature (°C)",
+    temperature: "Temperature type",
+    waterType: "Water type",
+    aquaticAnimalFilters: "Fish and crustacean filters",
     referenceTemperature: "Reference water-temperature range",
     temperatureReferenceNote: "Published range, not an optimum throughout.",
     multiSelect: "Select multiple",
-    waterFilterHint: "Match any choice within a condition and every selected condition. Temperature results show the actual overlap with the published range, not suitability throughout the selected band.",
+    waterFilterHint: "Match any choice within a condition and every selected condition. Only reviewed habitat classifications are used.",
     growthForm: "Growth form",
     difficulty: "Difficulty",
     overviewPractice: "Overview & practice",
@@ -177,13 +197,14 @@ export const publicGuideWaterFilterOptions = {
     ],
     temperature: [
       { value: "all", label: "全部水温" },
-      { value: "c0_10", label: "0–10℃" },
-      { value: "c10_18", label: "10–18℃" },
-      { value: "c18_22", label: "18–22℃" },
-      { value: "c22_26", label: "22–26℃" },
-      { value: "c26_30", label: "26–30℃" },
-      { value: "c30_plus", label: "30℃以上" },
-      { value: "unknown", label: "水温待确认" },
+      { value: "cool_ambient", label: "冷水／常温" },
+      { value: "tropical", label: "热带" },
+    ],
+    waterType: [
+      { value: "all", label: "全部水体" },
+      { value: "freshwater", label: "淡水" },
+      { value: "marine", label: "海水" },
+      { value: "brackish", label: "汽水" },
     ],
     growthForm: [
       { value: "all", label: "全部生长方式" },
@@ -210,13 +231,14 @@ export const publicGuideWaterFilterOptions = {
     ],
     temperature: [
       { value: "all", label: "All temperatures" },
-      { value: "c0_10", label: "0–10°C" },
-      { value: "c10_18", label: "10–18°C" },
-      { value: "c18_22", label: "18–22°C" },
-      { value: "c22_26", label: "22–26°C" },
-      { value: "c26_30", label: "26–30°C" },
-      { value: "c30_plus", label: "Above 30°C" },
-      { value: "unknown", label: "Range unverified" },
+      { value: "cool_ambient", label: "Cool / ambient" },
+      { value: "tropical", label: "Tropical" },
+    ],
+    waterType: [
+      { value: "all", label: "All water types" },
+      { value: "freshwater", label: "Freshwater" },
+      { value: "marine", label: "Marine" },
+      { value: "brackish", label: "Brackish" },
     ],
     growthForm: [
       { value: "all", label: "All growth forms" },
@@ -301,23 +323,19 @@ export function getPublicGuideFilterTraits(
 }
 
 export function getPublicGuideFilterLabel(
-  key: PublicGuideFilterKey,
+  key: PublicGuideFilterKey | "waterType",
   value: string | undefined,
   language: PublicGuideLanguage,
 ) {
-  if (!value) return "";
+  if (!value || value === "all" || value === "unknown") return "";
   const option = publicGuideWaterFilterOptions[language][key].find(
     (item) => item.value === value,
   );
   const legacyLabels: Record<string, readonly [string, string]> = {
     low_medium: ["弱至中光", "Low to medium"],
     medium_high: ["中至强光", "Medium to high"],
-    temperate: ["偏凉，数值待确认", "Cooler; range unverified"],
-    warm: ["偏暖，数值待确认", "Warmer; range unverified"],
-    temperate_warm: ["凉至暖，数值待确认", "Cool to warm; range unverified"],
-    cool_warm: ["宽温，数值待确认", "Broad range; unverified"],
   };
-  return option?.label || legacyLabels[value]?.[language === "en" ? 1 : 0] || value;
+  return option?.label || (key === "light" ? legacyLabels[value]?.[language === "en" ? 1 : 0] : "") || "";
 }
 
 export function matchesPublicGuideFilters(
@@ -330,10 +348,16 @@ export function matchesPublicGuideFilters(
     medium_high: ["medium", "high"],
     stem_floating: ["stem", "floating"],
   };
-  return (Object.keys(filters) as PublicGuideFilterKey[]).every((key) => {
-    const selected = typeof filters[key] === "string" ? [filters[key]] : filters[key];
+  const habitat = getAquaticHabitatTraits(entry);
+  return (Object.keys(filters) as (PublicGuideFilterKey | "waterType")[]).every((key) => {
+    const choice = filters[key];
+    const selected = typeof choice === "string" ? [choice] : choice ?? [];
     if (!selected.length || selected.includes("all")) return true;
     return selected.some((value) => {
+      if (key === "waterType") return habitat.waterType.includes(value);
+      if (key === "temperature" && ["cool_ambient", "tropical"].includes(value)) return habitat.temperature.includes(value);
+      // Keep the older numeric matcher compatible for stored callers; the UI
+      // no longer offers these bands or the unknown choice.
       if (key === "temperature" && (value.startsWith("c") && value !== "cool_warm" || value === "unknown")) {
         return matchesAquaticTemperature(entry, value);
       }
@@ -345,7 +369,7 @@ export function matchesPublicGuideFilters(
 
 export function getPublicGuideTemperatureLabel(entry: PublicGuideEntry, language: PublicGuideLanguage) {
   const range = getAquaticTemperatureReference(entry);
-  return range ? `${range.min}–${range.max}${language === "en" ? "°C" : "℃"}` : language === "en" ? "Range unverified" : "水温待确认";
+  return range ? `${range.min}–${range.max}${language === "en" ? "°C" : "℃"}` : "";
 }
 
 export function getPublicGuideTemperatureMatchLabel(
@@ -357,6 +381,16 @@ export function getPublicGuideTemperatureMatchLabel(
   if (!matches.length) return "";
   const ranges = matches.map((range) => `${range.min}–${range.max}${language === "en" ? "°C" : "℃"}`);
   return language === "en" ? `Matched range: ${ranges.join(", ")}` : `本次匹配：${ranges.join("、")}`;
+}
+
+/** One active directory entry per stable ID; never reconcile cards across categories. */
+export function selectActivePublicGuideEntries(entries: readonly PublicGuideEntry[], category?: ArchiveCategory) {
+  const byId = new Map<string, PublicGuideEntry>();
+  for (const entry of entries) {
+    if (!entry.id || entry.is_active === false) continue;
+    byId.set(entry.id, entry);
+  }
+  return Array.from(byId.values()).filter(entry => !category || entry.category === category);
 }
 
 export function sortPublicGuides<T extends { sort_order?: number | null; name: string }>(

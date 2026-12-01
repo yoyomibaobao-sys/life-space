@@ -9,14 +9,13 @@ import { requestMarketPostDeletion } from "@/lib/market-media-storage";
 import { supabase } from "@/lib/supabase";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
-export default function MarketDetailController({ id, online, onBack, onDeleted, onExternalLink, onTitleChange, compactAndroid = false }: {
+export default function MarketDetailController({ id, online, onBack, onDeleted, onExternalLink, onTitleChange }: {
   id: string;
   online: boolean;
   onBack: () => void;
   onDeleted: () => void;
   onExternalLink?: (url: string) => void;
   onTitleChange?: (title: string) => void;
-  compactAndroid?: boolean;
 }) {
   const { t } = useLanguage();
   const [payload, setPayload] = useState<MarketDetailPayload | null>(null);
@@ -82,7 +81,7 @@ export default function MarketDetailController({ id, online, onBack, onDeleted, 
   }
 
   return <>
-    <MarketDetailView compactAndroid={compactAndroid} payload={online ? payload : null} loading={online && loading} working={working} online={online}
+    <MarketDetailView payload={online ? payload : null} loading={online && loading} working={working} online={online}
       onBack={onBack} onStatus={(status) => void updateStatus(status)}
       onDelete={() => {
         const item = payload?.item;

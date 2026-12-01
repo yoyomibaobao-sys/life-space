@@ -137,10 +137,12 @@ test("offline guests retain the simplified tier; verified Owners may restore pro
   assert.doesNotMatch(guideCache, /cleanParameters\(row\.parametersZh\)/);
   assert.doesNotMatch(guideCache, /getEnvironmentDetailItems\(/);
   assert.match(plantIndex, /if \(offline \|\| loading \|\| !plants\.length\) return/);
-  assert.match(plantIndex, /overviewZh: getPublicGuideSummary\(entry, "zh"\)/);
+  assert.match(plantIndex, /rememberPublicGuideCatalogRows\("guide", entryData, true\)/);
+  assert.match(guideCache, /overviewZh: text\(kind === "plant" \? catalog.summary_zh : catalog.summary\)/);
   assert.doesNotMatch(plantIndex, /parametersZh: hasCloudAccess \? zh\.parameters/);
   assert.match(detail, /canReadFull && content\.parameters\.length > 0/);
-  assert.match(plantIndex, /overviewEn: getPublicGuideSummary\(entry, "en"\)/);
+  assert.match(guideCache, /overviewEn: text\(catalog.summary_en\)/);
+  assert.doesNotMatch(guideCache, /content: catalog.content/);
   assert.doesNotMatch(plantIndex, /\.select\("[^"]*content, content_en/);
 });
 
