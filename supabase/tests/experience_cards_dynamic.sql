@@ -140,7 +140,15 @@ select set_config(
 select set_config('request.jwt.claim.role', 'authenticated', true);
 set local role authenticated;
 
-do $$
+do $
+begin
+  if not public.can_manage_experience_cards() then
+    raise exception 'active Plus owner lost experience-card management access';
+  end if;
+end;
+$;
+
+do $
 declare
   c experience_card_test_context%rowtype;
   v_record_ids uuid[];
