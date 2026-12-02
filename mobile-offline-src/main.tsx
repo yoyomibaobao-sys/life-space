@@ -3354,10 +3354,10 @@ function App() {
       {screen.kind === "market-detail" ? <AndroidMarketDetailController id={screen.id}
         online={online} onBack={backFromMarketDetail} /> : null}
 
-      {screen.kind === "video-cards" ? <MyVideoCardsContent embeddedSpace spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={requireVideoLogin} /> : null}
+      {(screen.kind === "video-cards" || (online && auth.status === "signed-in" && cloudUserId && screen.kind === "my-experience")) ? <div key={"video-cards-" + cloudUserId + "-" + auth.status + "-" + online} style={{ display: screen.kind === "video-cards" ? "contents" : "none" }}><MyVideoCardsContent embeddedSpace spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={requireVideoLogin} /></div> : null}
       {screen.kind === "video-editor" ? <VideoCardEditorContent key={screen.id || "new"} cardId={screen.id}
         onRequireLogin={requireVideoLogin} onSaved={() => { if (cloudUserId && online) void loadShellIdentity(cloudUserId); setScreen({ kind: "video-cards" }); }} /> : null}
-      {screen.kind === "my-experience" ? <MyExperienceCardsContent mineOnly embeddedSpace androidPortraitCards spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={() => openCloudLogin("profile", undefined, "/experience-cards")} /> : null}
+      {(screen.kind === "my-experience" || (online && auth.status === "signed-in" && cloudUserId && screen.kind === "video-cards")) ? <div key={"my-experience-" + cloudUserId + "-" + auth.status + "-" + online} style={{ display: screen.kind === "my-experience" ? "contents" : "none" }}><MyExperienceCardsContent mineOnly embeddedSpace androidPortraitCards spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={() => openCloudLogin("profile", undefined, "/experience-cards")} /></div> : null}
       {screen.kind === "experience-new" ? (() => {
         const params = new URLSearchParams((screen.search || "").replace(/^\?/, ""));
         return <div data-android-shell-page="experience-new">

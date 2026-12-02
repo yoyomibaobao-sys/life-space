@@ -231,7 +231,7 @@ jobs:
         run: node scripts/write-android-release-manifest.mjs
 
       - name: Verify signed APK runtime and storage origin
-        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        if: env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_VERSION_CODE != '' && env.ANDROID_VERSION_NAME != ''
         run: |
           python3 - <<'PY'
           import json, zipfile

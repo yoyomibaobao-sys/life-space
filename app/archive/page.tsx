@@ -2040,7 +2040,7 @@ export default function ArchivePage() {
     { value: "name" as const, label: language === "en" ? "Name" : "名称" },
   ];
   const archiveSortSlot = (
-    <CategorySortControl value={sortMode} options={archiveSortOptions} onChange={setSortMode} language={language} />
+    <CategorySortControl portalMenu value={sortMode} options={archiveSortOptions} onChange={setSortMode} language={language} />
   );
 
   const workspaceFiltersSlot =
