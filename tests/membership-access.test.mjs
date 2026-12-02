@@ -512,16 +512,36 @@ test("market activation is serialized for inserts and reactivation", async () =>
   );
 });
 
+test("R03(5) keeps ordinary public records open to visitors and admin-hidden records owner-only in Discover", async () => {
+  const [migration, dynamicTest] = await Promise.all([
+    source("supabase/migrations/20261202090000_restore_guest_public_record_browsing.sql"),
+    source("supabase/tests/membership_access_dynamic.sql")
+  ]);
+
+  assert.match(migration, /create or replace function public\.is_record_effectively_public/);
+  assert.doesNotMatch(migration, /\(select auth\.uid\(\)\)\s+is not null/);
+  assert.match(migration, /coalesce\(s\.is_hidden, false\) is false/);
+  assert.match(migration, /r\.user_id = \(select auth\.uid\(\)\)/);
+  assert.match(dynamicTest, /visitor lost ordinary public-record browsing/);
+  assert.match(dynamicTest, /author could not see their admin-hidden record in Discover/);
+  assert.match(dynamicTest, /author was notified about the admin hide action/);
+});
+
 test("the approved matrix and transition rules are documented", async () => {
   const docs = await source("docs/membership-access.md");
 
-  assert.match(docs, /\| 游客 \| Free \| Plus \|/);
-  assert.match(docs, /指引简化概要 \| ✓ \| ✓ \| ✓/);
-  assert.match(docs, /云空间容量 \| 0 \| 30MB \| 1GB/);
-  assert.match(docs, /完整种植参数、生长周期与养护指引 \| — \| ✓ \| ✓/);
-  assert.match(docs, /评论、回复、关注、收藏、有帮助 \| — \| ✓ \| ✓/);
-  assert.match(docs, /创建经验卡、视频卡 \| — \| — \| ✓/);
-  assert.match(docs, /公开经验卡、公开视频卡 \| ✓ \| ✓ \| ✓/);
+  assert.match(docs, /R03修\(5\)/);
+  assert.match(docs, /\| 游客 \| 原 Free \| 有效 Plus \| Plus 降级 Free \|/);
+  assert.match(docs, /指引概要 \| ✓ \| ✓ \| ✓ \| ✓/);
+  assert.match(docs, /云空间容量 \| 无 \| 30MB \| 1GB \| 30MB/);
+  assert.match(docs, /完整种植参数、生长周期与养护指引 \| — \| ✓ \| ✓ \| ✓/);
+  assert.match(docs, /普通公开记录 \| ✓ \| ✓ \| ✓ \| ✓/);
+  assert.match(docs, /评论、回复、关注用户／项目记录／经验卡、有帮助反馈、举报 \| — \| ✓ \| ✓ \| ✓/);
+  assert.match(docs, /创建经验卡／视频卡 \| — \| — \| ✓ \| —/);
+  assert.match(docs, /公开经验卡 \| ✓ \| ✓ \| ✓ \| ✓/);
+  assert.match(docs, /公开视频卡 \| ✓ \| ✓ \| ✓ \| ✓/);
+  assert.match(docs, /集市同时发布额度 \| 0 条 \| 0 条 \| 30 条 \| 0 条/);
+  assert.match(docs, /没有规定游客浏览列表只显示 3 条/);
   assert.match(docs, /只有报名时仍有效的云会员可以申请试用／试种/);
   assert.match(docs, /商社会员面向个人经营者、苗圃、农场、工作室、小型商家和协作团队/);
   assert.match(docs, /商社空间＋成员账号/);
