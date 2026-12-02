@@ -1776,7 +1776,7 @@ as $$
     select 1 from public.storage_upload_reservation_paths rp
     join public.storage_upload_reservations r on r.id=rp.reservation_id
     where rp.owner_user_id=auth.uid() and r.owner_user_id=auth.uid()
-      and r.status='reserved' and rp.active and rp.object_path=p_object_name
+      and r.status = 'reserved' and rp.active and rp.object_path=p_object_name
       and coalesce(p_metadata->>'contentLength',p_metadata->>'size','') ~ '^[0-9]+$'
       and coalesce(p_metadata->>'contentLength',p_metadata->>'size')::bigint <= rp.reserved_bytes
       and (r.target_type<>'media' or (
