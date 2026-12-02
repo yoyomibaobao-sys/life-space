@@ -558,19 +558,15 @@ test("the approved matrix and transition rules are documented", async () => {
   assert.match(docs, /主动公开、或在本次报名中明确授权展示的种植经验/);
   assert.match(docs, /不得读取或披露报名者的私密项目、私密记录/);
   assert.match(docs, /¥64\/年或 US\$8\/year/);
-  assert.match(docs, /现有 4 个内部试用账号保留原到期日、原容量和原集市额度/);
+  assert.match(docs, /新注册的正式账号直接属于 Free/);
+  assert.match(docs, /Free 长期免费提供 30MB 云空间，不是限期试用/);
+  assert.match(docs, /不再向新账号发放 30MB／90 天云端体验/);
+  assert.match(docs, /Plus 到期回落 Free 后，云空间额度变为 30MB/);
+  assert.match(docs, /所有原发布中的集市内容自动结束/);
+  assert.match(docs, /历史 Trial／旧云体验字段及记录只为兼容、审计和既有账号保护保留/);
+  assert.match(docs, /现有内部测试账号保留原有容量、到期日和集市额度/);
+  assert.match(docs, /全量数据库、网页和 Android 回归检测通过后，才允许合并 main/);
   assert.match(docs, /已结束的集市条目不占 30 条额度/);
-  assert.match(docs, /先执行可领取云体验 migration，再发布/);
-  assert.match(docs, /存储安全线只暂停新领取，不阻断注册/);
-  assert.match(docs, /处理期结束后立即停止访问原体验云资料，但不自动物理删除/);
-  assert.match(docs, /管理员按五个互不重叠的区间多选、预览、二次确认及分批重试/);
-  assert.match(docs, /已确认且未撤销的付费历史永久排除/);
-  assert.match(docs, /处理期结束前7天额外发送一次站内关键提醒/);
-  assert.match(docs, /可在同一节点发送一封 SMTP 邮件/);
-  assert.match(docs, /会员到期未续费后，未由用户主动删除的云端内容长期保留并只读/);
-  assert.match(docs, /可随时、多次保存到本机/);
-  assert.match(docs, /允许查看、导出、删除和公开转私密/);
-  assert.match(docs, /禁止新增、编辑、上传、互动、重新发布以及私密转公开/);
 });
 
 test("Plus expiry preserves existing records, photos and cards", async () => {
