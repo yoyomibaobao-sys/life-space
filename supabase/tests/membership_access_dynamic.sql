@@ -606,7 +606,7 @@ insert into public.app_admins (user_id)
 select admin_user
 from membership_access_test_context c
 where not exists (
-  select 1 from public.app_admins a where a.user_id = c.other_user
+  select 1 from public.app_admins a where a.user_id = c.admin_user
 );
 
 create temporary table membership_moderation_notice_baseline (
@@ -664,7 +664,7 @@ reset role;
 
 select set_config(
   'request.jwt.claim.sub',
-  (select admin_user::text from membership_access_test_context),
+  (select local_user::text from membership_access_test_context),
   true
 );
 select set_config('request.jwt.claim.role', 'authenticated', true);
@@ -687,7 +687,7 @@ reset role;
 
 select set_config(
   'request.jwt.claim.sub',
-  (select local_user::text from membership_access_test_context),
+  (select other_user::text from membership_access_test_context),
   true
 );
 select set_config('request.jwt.claim.role', 'authenticated', true);
@@ -727,7 +727,7 @@ $$;
 
 select set_config(
   'request.jwt.claim.sub',
-  (select other_user::text from membership_access_test_context),
+  (select admin_user::text from membership_access_test_context),
   true
 );
 select set_config('request.jwt.claim.role', 'authenticated', true);
