@@ -513,9 +513,10 @@ test("market activation is serialized for inserts and reactivation", async () =>
 });
 
 test("R03(5) keeps ordinary public records open to visitors and admin-hidden records owner-only in Discover", async () => {
-  const [migration, dynamicTest] = await Promise.all([
+  const [migration, dynamicTest, acceptance] = await Promise.all([
     source("supabase/migrations/20261202090000_restore_guest_public_record_browsing.sql"),
-    source("supabase/tests/membership_access_dynamic.sql")
+    source("supabase/tests/membership_access_dynamic.sql"),
+    source("docs/LifeSpace_权限全量验收规则_R02_20261202.md")
   ]);
 
   assert.match(migration, /create or replace function public\.is_record_effectively_public/);
@@ -525,6 +526,7 @@ test("R03(5) keeps ordinary public records open to visitors and admin-hidden rec
   assert.match(dynamicTest, /visitor lost ordinary public-record browsing/);
   assert.match(dynamicTest, /author could not see their admin-hidden record in Discover/);
   assert.match(dynamicTest, /author was notified about the admin hide action/);
+  assert.match(acceptance, /PRJ-12[\\s\\S]*?允许；不得将新建／上传容量限制擅自套用于已有记录编辑/);
 });
 
 test("the approved matrix and transition rules are documented", async () => {
