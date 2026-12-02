@@ -668,36 +668,22 @@ function DesktopAndMobileRecordActions({
       }}
     >
       {archive.is_public ? (
-        readOnly ? (
-          item.visibility === "public" ? (
-            <button
-              type="button"
-              onClick={() => void onVisibilityChange(item.id, "private")}
-              style={smallActionButtonStyle("#fff", "#60705d", "#dfe5dc")}
-            >
-              {copy.set_private}
-            </button>
-          ) : (
-            <ArchiveStatusBadge>{copy.private_only}</ArchiveStatusBadge>
-          )
-        ) : (
-          <select
-            value={item.visibility || "public"}
-            onChange={async (event) => {
-              await onVisibilityChange(item.id, event.target.value);
-            }}
-            style={{
-              fontSize: 12,
-              borderRadius: 999,
-              border: "1px solid #dfe5dc",
-              padding: "6px 10px",
-              background: "#fff",
-            }}
-          >
-            <option value="public">{copy.public_discover}</option>
-            <option value="private">{copy.private_only}</option>
-          </select>
-        )
+        <select
+          value={item.visibility || "public"}
+          onChange={async (event) => {
+            await onVisibilityChange(item.id, event.target.value);
+          }}
+          style={{
+            fontSize: 12,
+            borderRadius: 999,
+            border: "1px solid #dfe5dc",
+            padding: "6px 10px",
+            background: "#fff",
+          }}
+        >
+          <option value="public">{copy.public_discover}</option>
+          <option value="private">{copy.private_only}</option>
+        </select>
       ) : (
         <ArchiveStatusBadge>{copy.project_private}</ArchiveStatusBadge>
       )}
@@ -1172,7 +1158,7 @@ function MobileRecordMoreMenu({
           )}
         </>
       ) : null}
-      {!readOnly || visibility === "public" ? (
+      {archive.is_public ? (
         <button type="button" onClick={() => onSetVisibility(nextVisibility.value)} disabled={!archive.is_public} style={mobileRecordMenuItemStyle}>{archive.is_public ? nextVisibility.label : copy.project_private_short}</button>
       ) : null}
       {!readOnly ? (

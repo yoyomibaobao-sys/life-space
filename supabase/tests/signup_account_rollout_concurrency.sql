@@ -144,9 +144,9 @@ begin
     select count(*)
     from public.profiles as p
     where p.id in (c.user_one, c.user_two)
-      and p.storage_limit = 0
+      and p.storage_limit = 30000000
   ) <> 2 then
-    raise exception 'formal accounts did not start with zero cloud capacity';
+    raise exception 'formal accounts did not start with long-term 30MB capacity';
   end if;
 
   if (
@@ -279,43 +279,47 @@ declare
 begin
   select * into c from public.signup_account_rollout_test_context;
 
-  if (select count(*) from private.cloud_trial_claims where user_id = c.user_one) <> 1 then
-    raise exception 'concurrent claim created more or fewer than one ledger row';
+  -- Both concurrent attempts must fail without creating or mutating account data,
+  -- even with the old claims_enabled fixture deliberately set true.
+  if exists (select 1 from private.cloud_trial_claims where user_id = c.user_one)
+    or exists (select 1 from public.user_memberships where user_id = c.user_one) then
+    raise exception 'retired concurrent claim created legacy membership data';
   end if;
-
-  if (
-    select count(*)
-    from private.cloud_trial_claims as claim
-    join public.user_memberships as membership
-      on membership.user_id = claim.user_id
-    where claim.user_id = c.user_one
-      and claim.trial_ends_at = claim.claimed_at + interval '90 days'
-      and claim.cleanup_due_at = claim.trial_ends_at + interval '30 days'
-      and membership.plan = 'trial'
-      and membership.status = 'trialing'
-      and membership.trial_started_at = claim.claimed_at
-      and membership.trial_ends_at = claim.trial_ends_at
-      and membership.storage_limit_bytes = 30000000
-  ) <> 1 then
-    raise exception 'claim did not create the fixed 30 MB / 90-day membership';
-  end if;
-
-  if (select storage_limit from public.profiles where id = c.user_one) <> 30000000 then
-    raise exception 'claim did not synchronize profile capacity';
-  end if;
-
-  if (
-    select count(*)
-    from cloud_trial_claim_results
-    where result like 'true:%'
-  ) <> 2 then
-    raise exception 'concurrent claim calls were not idempotent successes';
+  if (select count(*) from cloud_trial_claim_results where result like 'false:%') <> 2 then
+    raise exception 'retired concurrent claims were not both rejected';
   end if;
 end;
 $$;
 
 select extensions.dblink_disconnect('cloud_trial_claim_one');
 select extensions.dblink_disconnect('cloud_trial_claim_two');
+
+-- Seed a historical legacy claim directly in this isolated test database.
+-- Keep legacy lifecycle/expiry/notification tests independent from new signup.
+insert into private.cloud_trial_claims
+  (user_id, claimed_at, trial_ends_at, cleanup_due_at, storage_limit_bytes, market_post_limit)
+select user_one, now(), now() + interval '90 days', now() + interval '120 days',
+  30000000, 3 from public.signup_account_rollout_test_context;
+insert into public.user_memberships
+  (user_id, plan, status, trial_started_at, trial_ends_at, storage_limit_bytes, base_market_post_limit)
+select user_id, 'trial', 'trialing', claimed_at, trial_ends_at, storage_limit_bytes, market_post_limit
+from private.cloud_trial_claims
+where user_id = (select user_one from public.signup_account_rollout_test_context);
+update public.users set cloud_enabled = true
+where id = (select user_one from public.signup_account_rollout_test_context);
+
+do $$
+declare
+  v_id uuid := (select user_one from public.signup_account_rollout_test_context);
+begin
+  perform set_config('request.jwt.claim.sub', v_id::text, true);
+  if not exists (select 1 from public.claim_my_cloud_trial() c
+    where c.ok and c.already_claimed)
+    or (select count(*) from private.cloud_trial_claims where user_id=v_id) <> 1 then
+    raise exception 'historical claim readback was not preserved';
+  end if;
+end;
+$$;
 
 -- A confirmed paid term permanently excludes a formal account from claiming
 -- the one-time free trial, even when it does not currently have active access.
@@ -365,7 +369,7 @@ $$;
 delete from public.membership_payments
 where user_id = (select user_two from public.signup_account_rollout_test_context);
 
--- One active 30 MB commitment plus the next 30 MB claim exceeds this 30 MB
+-- Historical claim plus a retired new claim at the old 30 MB
 -- safety line. Registration remains intact while only the second claim pauses.
 update private.cloud_trial_settings
 set platform_storage_pause_bytes = 30000000,
@@ -385,8 +389,8 @@ begin
   into v_ok, v_reason
   from public.claim_my_cloud_trial() as claim;
 
-  if coalesce(v_ok, false) or v_reason <> 'storage_safety_threshold' then
-    raise exception 'storage safety line did not pause only the new claim';
+  if coalesce(v_ok, false) or v_reason <> 'claims_disabled' then
+    raise exception 'retired claim did not remain blocked under storage pressure';
   end if;
 
   if not exists (
@@ -401,163 +405,86 @@ begin
 end;
 $$;
 
--- If the daily worker first runs inside the final seven days, it sends only
--- the timely seven-day notice and marks the stale 30-day milestone as skipped.
+-- R03(5): old trial deadlines must not enqueue deletions or send obsolete
+-- countdown notices. Preserve both the historical claim and actual content.
 update private.cloud_trial_claims as claim
-set
-  claimed_at = now() - interval '84 days',
-  trial_ends_at = now() + interval '6 days',
-  cleanup_due_at = now() + interval '96 days',
-  trial_thirty_day_notice_sent_at = null,
-  trial_seven_day_notice_sent_at = null,
-  expiry_notice_sent_at = null,
-  cleanup_thirty_day_notice_sent_at = null,
-  cleanup_seven_day_notice_sent_at = null,
-  cleanup_started_at = null,
-  cleanup_completed_at = null,
-  cleanup_last_attempt_at = null,
-  cleanup_attempt_count = 0,
-  cleanup_last_error_code = null,
-  updated_at = now()
-where claim.user_id = (
-  select user_one from public.signup_account_rollout_test_context
-);
+set claimed_at=now()-interval '181 days',
+    trial_ends_at=now()-interval '91 days',
+    cleanup_due_at=now()-interval '1 day',
+    cleanup_started_at=null, cleanup_completed_at=null,
+    cleanup_last_attempt_at=null, cleanup_attempt_count=0,
+    cleanup_last_error_code=null, updated_at=now()
+where claim.user_id=(select user_one from public.signup_account_rollout_test_context);
 
 update public.user_memberships as membership
-set
-  status = 'trialing',
-  trial_started_at = claim.claimed_at,
-  trial_ends_at = claim.trial_ends_at,
-  updated_at = now()
-from private.cloud_trial_claims as claim
-where membership.user_id = claim.user_id
-  and claim.user_id = (
-    select user_one from public.signup_account_rollout_test_context
-  );
+set status='expired',trial_started_at=claim.claimed_at,
+    trial_ends_at=claim.trial_ends_at,updated_at=now()
+from private.cloud_trial_claims claim
+where membership.user_id=claim.user_id
+  and claim.user_id=(select user_one from public.signup_account_rollout_test_context);
 
-select public.process_cloud_trial_lifecycle(25);
-select public.process_cloud_trial_lifecycle(25);
+-- Use fixed, synthetic fixture identifiers in the disposable database.
+insert into public.archives(id,user_id,title,category,is_public,system_name)
+select '93a30305-0000-4000-8000-000000000001'::uuid,user_one,
+       'R03 historical trial preservation','other',false,'R03 history'
+from public.signup_account_rollout_test_context;
 
-do $$
-declare
-  c public.signup_account_rollout_test_context%rowtype;
-begin
-  select * into c from public.signup_account_rollout_test_context;
-
-  if (
-    select count(*)
-    from public.notifications as n
-    where n.user_id = c.user_one
-      and n.type = 'cloud_trial'
-      and n.metadata->>'event' in ('trial_thirty_days', 'trial_seven_days')
-  ) <> 1 then
-    raise exception 'late lifecycle run created duplicate 30-day and 7-day notices';
-  end if;
-
-  if not exists (
-    select 1
-    from public.notifications as n
-    where n.user_id = c.user_one
-      and n.metadata->>'event' = 'trial_seven_days'
-  ) then
-    raise exception 'final seven-day site notice was not created';
-  end if;
-
-  if exists (
-    select 1
-    from private.cloud_trial_claims as claim
-    where claim.user_id = c.user_one
-      and (
-        claim.trial_thirty_day_notice_sent_at is null
-        or claim.trial_seven_day_notice_sent_at is null
-      )
-  ) then
-    raise exception 'stale trial notice milestone was not closed';
-  end if;
-end;
-$$;
-
--- At the end of the handling period, an empty never-paid trial finishes in
--- one idempotent pass and the account is presented as a local user again.
-update private.cloud_trial_claims as claim
-set
-  claimed_at = now() - interval '181 days',
-  trial_ends_at = now() - interval '91 days',
-  cleanup_due_at = now() - interval '1 day',
-  cleanup_started_at = null,
-  cleanup_completed_at = null,
-  cleanup_last_attempt_at = null,
-  cleanup_attempt_count = 0,
-  cleanup_last_error_code = null,
-  updated_at = now()
-where claim.user_id = (
-  select user_one from public.signup_account_rollout_test_context
-);
-
-update public.user_memberships as membership
-set
-  status = 'trialing',
-  trial_started_at = claim.claimed_at,
-  trial_ends_at = claim.trial_ends_at,
-  updated_at = now()
-from private.cloud_trial_claims as claim
-where membership.user_id = claim.user_id
-  and claim.user_id = (
-    select user_one from public.signup_account_rollout_test_context
-  );
-
-select public.process_cloud_trial_lifecycle(25);
+insert into public.records(id,archive_id,user_id,note,visibility)
+select '93a30305-0000-4000-8000-000000000002'::uuid,
+       '93a30305-0000-4000-8000-000000000001'::uuid,
+       user_one,'R03 historical note','private'
+from public.signup_account_rollout_test_context;
 
 do $$
 declare
   c public.signup_account_rollout_test_context%rowtype;
+  before_claim jsonb;
+  after_claim jsonb;
+  before_jobs bigint;
+  before_notices bigint;
+  result jsonb;
 begin
   select * into c from public.signup_account_rollout_test_context;
-
-  if not exists (
-    select 1
-    from private.cloud_trial_claims as claim
-    where claim.user_id = c.user_one
-      and claim.cleanup_started_at is not null
-      and claim.cleanup_completed_at is not null
-      and claim.cleanup_attempt_count = 1
-  ) then
-    raise exception 'empty expired trial did not complete its lifecycle';
+  select to_jsonb(claim) into before_claim from private.cloud_trial_claims claim
+    where claim.user_id=c.user_one;
+  select count(*) into before_jobs from public.storage_deletion_jobs where owner_user_id=c.user_one;
+  select count(*) into before_notices from public.notifications where user_id=c.user_one;
+  for attempt in 1..2 loop
+    result:=public.process_cloud_trial_lifecycle(25);
+    if coalesce((result->>'cleanup_started')::integer,-1)<>0
+      or coalesce((result->>'cleanup_completed')::integer,-1)<>0
+      or coalesce((result->>'notifications_created')::integer,-1)<>0 then
+      raise exception 'retired lifecycle executed old cleanup/notification';
+    end if;
+  end loop;
+  select to_jsonb(claim) into after_claim from private.cloud_trial_claims claim
+    where claim.user_id=c.user_one;
+  if before_claim is distinct from after_claim then
+    raise exception 'retired lifecycle changed historical claim ledger';
   end if;
-
-  if not exists (
-    select 1
-    from public.user_memberships as membership
-    where membership.user_id = c.user_one
-      and membership.status = 'expired'
-  ) then
-    raise exception 'expired trial membership audit row was not retained';
+  if not exists(select 1 from public.archives where id='93a30305-0000-4000-8000-000000000001'
+    and title='R03 historical trial preservation')
+    or not exists(select 1 from public.records where id='93a30305-0000-4000-8000-000000000002'
+    and note='R03 historical note') then
+    raise exception 'retired lifecycle deleted historical project or record';
   end if;
-
-  perform set_config('request.jwt.claim.sub', c.user_one::text, true);
-  if exists (select 1 from public.get_my_membership()) then
-    raise exception 'completed trial was not presented as local-free access';
+  if before_jobs<>(select count(*) from public.storage_deletion_jobs where owner_user_id=c.user_one)
+    or before_notices<>(select count(*) from public.notifications where user_id=c.user_one) then
+    raise exception 'retired lifecycle created deletion jobs or stale notices';
+  end if;
+  perform set_config('request.jwt.claim.sub',c.user_one::text,true);
+  if not exists(select 1 from public.get_my_membership() m where m.storage_limit_bytes=30000000) then
+    raise exception 'historical trial owner did not return to long-term Free capacity';
+  end if;
+  if has_function_privilege('authenticated','public.process_cloud_trial_lifecycle(integer)','EXECUTE') then
+    raise exception 'ordinary account may execute privileged maintenance RPC';
   end if;
 end;
 $$;
 
-select public.process_cloud_trial_lifecycle(25);
-
-do $$
-declare
-  c public.signup_account_rollout_test_context%rowtype;
-begin
-  select * into c from public.signup_account_rollout_test_context;
-  if (
-    select count(*)
-    from public.notifications as n
-    where n.user_id = c.user_one
-      and n.metadata->>'event' in ('cleanup_started', 'cleanup_completed')
-  ) <> 2 then
-    raise exception 'completed lifecycle was not idempotent';
-  end if;
-end;
-$$;
+-- Clean up only the explicitly-created test fixture rows.
+delete from public.records where id='93a30305-0000-4000-8000-000000000002';
+delete from public.archives where id='93a30305-0000-4000-8000-000000000001';
 
 delete from public.user_memberships
 where user_id in (
@@ -608,7 +535,7 @@ where singleton;
 update private.cloud_trial_settings
 set
   platform_storage_pause_bytes = 700000000,
-  claims_enabled = true,
+  claims_enabled = false,
   updated_at = now()
 where singleton;
 

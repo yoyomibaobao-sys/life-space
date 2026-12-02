@@ -125,8 +125,8 @@ declare
     select local_user from membership_access_test_context
   );
 begin
-  if (select storage_limit from public.profiles where id = v_local_user) <> 0 then
-    raise exception 'local-free profile did not start with zero cloud capacity';
+  if (select storage_limit from public.profiles where id = v_local_user) <> 30000000 then
+    raise exception 'Free profile did not receive long-term 30MB capacity';
   end if;
 end;
 $$;
@@ -231,6 +231,11 @@ begin
      or (select storage_limit from public.profiles where id = c.trial_user)
        <> 300000000 then
     raise exception 'profile capacity did not synchronize from memberships';
+  end if;
+
+  if public.get_user_market_post_limit(c.local_user) <> 0
+    or public.get_user_market_post_limit(c.cloud_user) <> 30 then
+    raise exception 'R03(5) Free/Plus market quota mismatch';
   end if;
 
   if public.get_user_market_post_limit(c.trial_user) <> 3 then
@@ -483,6 +488,28 @@ set
   paid_until = now() - interval '1 day'
 from membership_access_test_context c
 where m.user_id = c.expired_user;
+
+-- Simulate retained Plus data exceeding the new Free limit.
+update public.profiles p set storage_used=30000001
+from membership_access_test_context c where p.id=c.expired_user;
+
+do $$
+declare c membership_access_test_context%rowtype;
+begin
+  select * into c from membership_access_test_context;
+  if not exists (select 1 from public.market_posts mp where mp.id=c.expired_active_market_id
+    and mp.status='ended' and mp.title='expired-active-fixture' and mp.ended_at is not null) then
+    raise exception 'R03(5) downgrade did not end and retain the active market listing';
+  end if;
+  if not exists (select 1 from public.market_posts mp where mp.id=c.expired_ended_market_id
+    and mp.status='ended' and mp.title='expired-ended-fixture') then
+    raise exception 'R03(5) downgrade changed an already ended listing';
+  end if;
+  if public.process_market_membership_downgrades(25) <> 0 then
+    raise exception 'R03(5) repeated downgrade sweep was not idempotent';
+  end if;
+end;
+$$;
 
 -- Visitors: directory columns and ordinary public content remain readable,
 -- while overview text, guide details, and guide-related records stay hidden.
@@ -824,13 +851,13 @@ begin
     null;
   end;
 
-  begin
-    insert into public.follows (follower_id, following_id)
-    values (c.local_user, c.other_user);
-    raise exception 'local-free account created a follow';
-  exception when insufficient_privilege then
-    null;
-  end;
+  -- R03(5) COM-06: all registered users may follow.
+  insert into public.follows (follower_id, following_id)
+  values (c.local_user, c.other_user);
+  if not exists (select 1 from public.follows
+    where follower_id=c.local_user and following_id=c.other_user) then
+    raise exception 'Free account could not follow another registered user';
+  end if;
 
   begin
     insert into public.record_likes (record_id, user_id)
@@ -840,13 +867,20 @@ begin
     null;
   end;
 
-  begin
-    insert into public.comments (record_id, user_id, content)
-    values (c.record_id, c.local_user, 'should be rejected');
-    raise exception 'local-free account created a comment';
-  exception when insufficient_privilege then
-    null;
-  end;
+  -- R03(5) COM-02: Free can comment on an accessible public record.
+  insert into public.comments (record_id, user_id, content)
+  values (c.record_id, c.local_user, 'Free comment allowed');
+  if not exists (select 1 from public.comments
+    where record_id=c.record_id and user_id=c.local_user and content='Free comment allowed') then
+    raise exception 'Free account could not comment';
+  end if;
+
+  if not public.can_edit_own_cloud_record() or not public.can_add_own_cloud_content()
+    or not exists (select 1 from public.get_my_membership() m
+      where m.plan='free' and m.storage_limit_bytes=30000000 and m.market_post_limit=0
+      and m.can_create_content and not m.can_create_market_post) then
+    raise exception 'R03(5) Free cloud permissions or effective membership RPC incorrect';
+  end if;
 
   insert into public.market_comments (
     market_post_id,
@@ -1167,13 +1201,30 @@ begin
     raise exception 'expired owner lost read access to retained cloud content';
   end if;
 
-  update public.archives
-  set title = 'expired-edit-should-not-apply'
-  where id = c.expired_archive_id;
-  get diagnostics v_rows = row_count;
-  if v_rows <> 0 then
-    raise exception 'expired account edited retained cloud content';
+  if public.can_edit_own_cloud_record() or public.can_add_own_cloud_content() then
+    raise exception 'over-capacity downgraded account is not read-only';
   end if;
+  begin
+    update public.archives set title = 'expired-edit-should-not-apply'
+    where id = c.expired_archive_id;
+    if found then raise exception 'expired account edited retained cloud content'; end if;
+  exception when insufficient_privilege then
+    if sqlerrm <> 'cloud_downgrade_read_only' then raise; end if;
+  end;
+  begin
+    update public.records set note='forbidden over-capacity edit'
+    where id=c.expired_record_id;
+    if found then raise exception 'over-capacity downgrade edited existing record'; end if;
+  exception when insufficient_privilege then
+    if sqlerrm <> 'cloud_downgrade_read_only' then raise; end if;
+  end;
+  begin
+    update public.records set status_tag='help'
+    where id=c.expired_record_id;
+    if found then raise exception 'over-capacity downgrade changed help status'; end if;
+  exception when insufficient_privilege then
+    if sqlerrm <> 'cloud_capacity_exceeded' then raise; end if;
+  end;
 
   if not public.make_my_archive_private(c.expired_archive_id) then
     raise exception 'expired account could not make its project private';
@@ -1193,21 +1244,32 @@ begin
     raise exception 'visibility downgrade did not make project records private';
   end if;
 
-  begin
-    perform public.make_my_archive_public(c.expired_archive_id);
-    raise exception 'expired account republished a private project';
-  exception when raise_exception then
-    if sqlerrm <> 'membership_inactive' then
-      raise;
-    end if;
-  end;
+  -- R03(5) PRJ-19/DOWN-19: the existing owner can switch both ways.
+  if not public.make_my_archive_public(c.expired_archive_id) then
+    raise exception 'downgraded owner could not republish a private project';
+  end if;
 
-  update public.archives
-  set is_public = true
-  where id = c.expired_archive_id;
-  get diagnostics v_rows = row_count;
-  if v_rows <> 0 then
-    raise exception 'expired account changed a private project back to public';
+  if not exists (
+    select 1 from public.archives a
+    where a.id = c.expired_archive_id and a.is_public
+      and a.default_record_visibility = 'public'
+  ) or not exists (
+    select 1 from public.records r
+    where r.id = c.expired_record_id and r.visibility = 'public'
+  ) then
+    raise exception 'downgraded project publication did not propagate';
+  end if;
+
+  if not public.make_my_archive_private(c.expired_archive_id) then
+    raise exception 'downgraded owner could not switch visibility back';
+  end if;
+
+  -- Direct owner visibility updates must also retain their narrow permission.
+  update public.archives set is_public=true, default_record_visibility='public'
+  where id=c.expired_archive_id;
+  get diagnostics v_rows=row_count;
+  if v_rows <> 1 then
+    raise exception 'over-capacity owner could not switch project visibility';
   end if;
 
   begin
@@ -1234,24 +1296,28 @@ begin
     raise exception 'expired account started a new archive cycle';
   end if;
 
-  if not public.end_my_market_post(c.expired_active_market_id) then
-    raise exception 'expired account could not end an existing market post';
+  -- R03(5) MKT-08/13/15/17C: downgrade does not permit manual writes.
+  if public.get_user_market_post_limit(c.expired_user) <> 0 then
+    raise exception 'downgraded account retained market publishing quota';
   end if;
-
-  if not exists (
-    select 1
-    from public.market_posts
-    where id = c.expired_active_market_id
-      and status = 'ended'
-  ) then
-    raise exception 'expired account could not end an existing market post';
+  if public.end_my_market_post(c.expired_active_market_id) then
+    raise exception 'downgraded account manually ended an existing market post';
+  end if;
+  update public.market_posts set title = 'forbidden downgrade edit'
+  where id = c.expired_active_market_id;
+  get diagnostics v_rows = row_count;
+  if v_rows <> 0 then
+    raise exception 'downgraded account edited market content';
   end if;
 
   begin
     update public.market_posts
     set status = 'active'
     where id = c.expired_ended_market_id;
-    raise exception 'expired account reactivated an ended market post';
+    get diagnostics v_rows = row_count;
+    if v_rows <> 0 then
+      raise exception 'expired account reactivated an ended market post';
+    end if;
   exception
     when insufficient_privilege then
       null;
@@ -1291,6 +1357,35 @@ end;
 $$;
 
 reset role;
+-- R03(5) DOWN-25/26/27: at exactly 30MB, recover edit access.
+update public.profiles p set storage_used=30000000
+from membership_access_test_context c where p.id=c.expired_user;
+select set_config('request.jwt.claim.sub',(select expired_user::text from membership_access_test_context),true);
+select set_config('request.jwt.claim.role','authenticated',true);
+set local role authenticated;
+do $$
+begin
+  if not public.can_edit_own_cloud_record() or not public.can_add_own_cloud_content() then
+    raise exception 'downgraded account failed to regain permitted rights at 30MB';
+  end if;
+  if has_function_privilege('authenticated','public.process_market_membership_downgrades(integer)','EXECUTE') then
+    raise exception 'ordinary user can invoke privileged downgrade sweep';
+  end if;
+end;
+$$;
+reset role;
+
+-- Reopening Plus must not automatically reactivate ended listings.
+update public.user_memberships m set plan='basic',status='active',paid_until=now()+interval '1 year'
+from membership_access_test_context c where m.user_id=c.expired_user;
+do $$
+begin
+  if exists (select 1 from public.market_posts mp join membership_access_test_context c
+    on mp.user_id=c.expired_user where mp.status='active') then
+    raise exception 'renewal automatically reactivated old market posts';
+  end if;
+end;
+$$;
 select set_config('request.jwt.claim.sub', '', true);
 select set_config('request.jwt.claim.role', '', true);
 

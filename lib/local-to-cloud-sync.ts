@@ -1,6 +1,6 @@
 import { normalizePlantingRegion } from "@/lib/planting-region";
 import { createImageThumbnailFile, standardizeRecordPhotoFile } from "@/lib/image-compression";
-import { uploadMediaStorageObject } from "@/lib/media-storage-upload";
+import { uploadMediaStorageObject, assertRecordPhotoAttachmentsVerified } from "@/lib/media-storage-upload";
 import { mirrorCommittedRecordMedia } from "@/lib/r2-business-media-mirror";
 import {
   completeLocalArchiveCloudTransfer,
@@ -588,6 +588,9 @@ export async function uploadLocalImageToCloud(params: {
       }
     }
 
+    cleanupAllowed = false;
+    await assertRecordPhotoAttachmentsVerified([fileName, uploadedThumbPath]);
+    cleanupAllowed = true;
     const actualBytes = uploadFile.size + uploadedThumbBytes;
     const mediaPayload = {
       id: targetMediaId,

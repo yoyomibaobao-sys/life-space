@@ -5,6 +5,7 @@ import { build } from "esbuild";
 
 const mockAdmin = 'export function getSupabaseAdmin() { return globalThis.__auditTest.client; }';
 const mockWorker = [
+  'export async function runMarketMembershipDowngrades() { globalThis.__auditTest.marketCalls++; return 2; }',
   'export async function runCloudTrialLifecycle() {',
   ' const t=globalThis.__auditTest; t.lifecycleCalls++;',
   ' if (t.workerFails && t.lifecycleCalls === 1) throw Error("internal worker failure");',
@@ -34,7 +35,7 @@ async function loadRoute() {
 }
 
 function freshState() {
-  const f={writes:[],lifecycleCalls:0,deletionCalls:0,workerFails:false,auditFails:false,lifecycleCleanupFails:0,deletionFails:0,deletionRetryScheduled:0};
+  const f={writes:[],marketCalls:0,lifecycleCalls:0,deletionCalls:0,workerFails:false,auditFails:false,lifecycleCleanupFails:0,deletionFails:0,deletionRetryScheduled:0};
   const response=async()=>({error:f.auditFails?new Error("simulated QA audit unavailable"):null});
   f.client={from(name) {
     assert.equal(name,"maintenance_run_audits");
@@ -66,14 +67,14 @@ test("missing secret and unauthorized callers never trigger audit or cleanup",as
   process.env.CRON_SECRET="QA_FAKE_CRON_SECRET";
   assert.equal((await api.GET(call())).status,401);
   assert.equal((await api.GET(call({authorization:"Bearer wrong"}))).status,401);
-  assert.equal(f.writes.length,0);assert.equal(f.lifecycleCalls,0);assert.equal(f.deletionCalls,0);
+  assert.equal(f.writes.length,0);assert.equal(f.marketCalls,0);assert.equal(f.lifecycleCalls,0);assert.equal(f.deletionCalls,0);
 });
 
 test("authorized Vercel Cron records zero-PII counts and preserves original response",async()=>{
   const api=await loadRoute();const f=freshState();process.env.CRON_SECRET="QA_FAKE_CRON_SECRET";
   const r=await api.GET(call({authorization:"Bearer QA_FAKE_CRON_SECRET","user-agent":"vercel-cron/1.0"}));
   assert.equal(r.status,200);const body=await r.json();
-  assert.equal(body.storageDeletion.claimed,4);
+  assert.equal(body.storageDeletion.claimed,4);assert.equal(body.marketPostsEnded,2);assert.equal(f.marketCalls,1);
   assert.equal(f.lifecycleCalls,2);assert.equal(f.deletionCalls,1);
   assert.deepEqual(f.writes.map(x=>x[0]),["insert","update"]);
   assert.equal(f.writes[0][1].source,"vercel");assert.equal(f.writes[0][1].status,"running");

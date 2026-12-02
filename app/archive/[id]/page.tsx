@@ -16,7 +16,7 @@ import {
   createImageThumbnailFile,
   standardizeRecordPhotoFile,
 } from "@/lib/image-compression";
-import { uploadMediaStorageObject } from "@/lib/media-storage-upload";
+import { uploadMediaStorageObject, assertRecordPhotoAttachmentsVerified } from "@/lib/media-storage-upload";
 import { mirrorCommittedRecordMedia } from "@/lib/r2-business-media-mirror";
 import { showToast } from "@/components/Toast";
 import ArchiveAddRecordSection from "@/components/archive-detail/ArchiveAddRecordSection";
@@ -79,6 +79,7 @@ import {
 } from "@/lib/archive-detail-utils";
 import {
   canCreateMembershipContent,
+  hasActivePlus,
   getCreateContentBlockedText,
   getStorageLimitExceededText,
   normalizeMembershipRpcResult,
@@ -917,7 +918,7 @@ saveRecentArchiveBrowse({
     if (!isOwner) return;
 
     const nextValue = !activeArchive.is_public;
-    if (nextValue && !requireCloudWriteAccess()) return;
+    // Visibility is an independent owner right, even when cloud capacity is exceeded.
 
     const { data: visibilityResult, error } = await supabase.rpc(
       nextValue ? "make_my_archive_public" : "make_my_archive_private",
@@ -1639,6 +1640,7 @@ saveRecentArchiveBrowse({
         }
       }
 
+      await assertRecordPhotoAttachmentsVerified([fileName, uploadedThumbPath]);
       const actualBytes = file.size + uploadedThumbBytes;
 
       const mediaPayload = {
@@ -2021,7 +2023,7 @@ saveRecentArchiveBrowse({
 
   async function handleRecordVisibilityChange(recordId: string, nextVisibility: string) {
     if (!isOwner) return;
-    if (nextVisibility !== "private" && !requireCloudWriteAccess()) return;
+    if (nextVisibility !== "private" && !activeArchive.is_public) return;
 
     const { data, error } = nextVisibility === "private"
       ? await supabase.rpc("make_my_record_private", { p_record_id: recordId })
@@ -2112,7 +2114,7 @@ saveRecentArchiveBrowse({
         canManageCycle: mode === "owner" && canWriteCloud && cycleEnabled,
         canSaveToLocal: canSaveCloudLocally,
         canDeleteArchive: isOwner,
-        canToggleVisibility: isOwner && canWriteCloud,
+        canToggleVisibility: isOwner,
       }}
       isMobileViewport={isMobileViewport}
       language={language}
@@ -2152,7 +2154,7 @@ saveRecentArchiveBrowse({
         <ArchiveExperienceCards
           archiveId={activeArchive.id}
           isOwner={isOwner}
-          canCreate={canWriteCloud}
+          canCreate={isOwner && hasActivePlus(ownerMembership)}
           onCountChange={setExperienceCardCount}
         />
       }
@@ -2251,6 +2253,7 @@ saveRecentArchiveBrowse({
             ended={activeArchive.status === "ended"}
             isPublic={Boolean(activeArchive.is_public)}
             canWrite={canWriteCloud}
+            canToggleVisibility={isOwner}
             busy={Boolean(mobileArchiveSavingField)}
             onChangeSubcategory={(value) =>
               void updateArchiveTaxonomy(value || normalizeArchiveCategory(activeArchive.category))

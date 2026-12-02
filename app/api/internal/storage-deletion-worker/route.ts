@@ -3,6 +3,7 @@ import { maintenanceRunSource, writeMaintenanceRunAudit } from "@/lib/server/mai
 
 import {
   runCloudTrialLifecycle,
+  runMarketMembershipDowngrades,
   runStorageDeletionWorkerBatches,
 } from "@/lib/server/storage-deletion-worker";
 
@@ -51,6 +52,7 @@ export async function GET(request: Request) {
   await writeMaintenanceRunAudit({ id: auditId, source: maintenanceRunSource(request), status: "running" });
 
   try {
+    const marketPostsEnded = await runMarketMembershipDowngrades(25);
     const lifecycleBeforeDeletion = await runCloudTrialLifecycle(25);
     const storageDeletion = await runStorageDeletionWorkerBatches({
       maxBatches: 5,
@@ -73,6 +75,7 @@ export async function GET(request: Request) {
     });
     return noStoreJson(
       {
+        marketPostsEnded,
         cloudTrialLifecycle: {
           beforeDeletion: lifecycleBeforeDeletion,
           afterDeletion: lifecycleAfterDeletion,

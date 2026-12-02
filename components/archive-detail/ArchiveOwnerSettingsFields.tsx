@@ -19,6 +19,7 @@ export default function ArchiveOwnerSettingsFields({
   canWrite,
   busy,
   showVisibility = true,
+  canToggleVisibility = canWrite,
   footerAction,
   onChangeSubcategory,
   onChangeGroup,
@@ -36,6 +37,7 @@ export default function ArchiveOwnerSettingsFields({
   canWrite: boolean;
   busy: boolean;
   showVisibility?: boolean;
+  canToggleVisibility?: boolean;
   footerAction?: { label: string; onClick: () => void; disabled?: boolean };
   onChangeSubcategory: (value: string) => void;
   onChangeGroup: (value: string) => void;
@@ -49,7 +51,7 @@ export default function ArchiveOwnerSettingsFields({
     ? groupTags.filter((tag) => String(tag.sub_tag_id) === subTagId)
     : [];
 
-  if (!canWrite && !(showVisibility && isPublic)) return null;
+  if (!canWrite && !(showVisibility && canToggleVisibility)) return null;
 
   return (
     <section style={fieldsStyle} aria-label={copy.project_settings}>
@@ -113,7 +115,7 @@ export default function ArchiveOwnerSettingsFields({
         </div>
       ) : null}
 
-      {showVisibility && (canWrite || isPublic) ? (
+      {showVisibility && canToggleVisibility ? (
         <div style={actionRowStyle}>
           <span style={labelStyle}>{copy.visibility}</span>
           <SegmentedChoice
@@ -121,7 +123,7 @@ export default function ArchiveOwnerSettingsFields({
             value={isPublic ? "public" : "private"}
             options={[
               { value: "private", label: copy.private_only },
-              { value: "public", label: copy.public_discover, disabled: !canWrite },
+              { value: "public", label: copy.public_discover },
             ]}
             disabled={busy}
             onChange={() => onTogglePublic?.()}

@@ -104,7 +104,7 @@ test("expired cloud access is database-enforced read-only with narrow downgrade 
   assert.match(visibilityMigration, /if not public\.is_user_membership_active\(v_user_id\)/i);
   assert.match(visibilityMigration, /set visibility = 'public'/i);
   assert.match(visibilityMigration, /set visibility = 'private'/i);
-  assert.match(databaseTest, /expired account republished a private project/);
+  assert.match(databaseTest, /downgraded owner could not republish a private project/);
   assert.match(recordCard, /readOnly=\{!canEditRecord\}/);
   assert.match(marketPage, /rpc\("end_my_market_post"/);
   assert.match(archiveListPage, /const mobileCreateHref =/);
@@ -485,7 +485,7 @@ test("client-side entitlement checks fail closed when membership is absent", asy
     membership,
     /canCreateMembershipMarketPost[\s\S]*?can_create_market_post === true/
   );
-  assert.match(membership, /hasActivePlus[\s\S]*?can_create_content !== true/);
+  assert.match(membership, /hasActivePlus[\s\S]*?if \(!membership \|\|/);
   assert.match(membership, /membership\.plan !== "basic" && membership\.plan !== "large"/);
   assert.match(membership, /membership\.status !== "active" && membership\.status !== "past_due"/);
   assert.match(membership, /!membership\.paid_until/);

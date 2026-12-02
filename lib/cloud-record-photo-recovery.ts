@@ -1,7 +1,7 @@
 import type { PhotoQuality } from "./record-photo-quality";
 import { supabase } from "@/lib/supabase";
 import { standardizeRecordPhotoFile, createImageThumbnailFile } from "@/lib/image-compression";
-import { uploadMediaStorageObject } from "@/lib/media-storage-upload";
+import { uploadMediaStorageObject, assertRecordPhotoAttachmentsVerified } from "@/lib/media-storage-upload";
 import { mirrorCommittedRecordMedia } from "@/lib/r2-business-media-mirror";
 import { reserveStorageUpload, settleStorageUploadReservation } from "@/lib/storage-usage";
 import { canCreateMembershipContent, normalizeMembershipRpcResult } from "@/lib/membership";
@@ -264,6 +264,7 @@ async function uploadMissingPhotos(original: RecoveryEntry) {
     }
     if (!row) {
       await checkOwner(entry.ownerId, entry.archiveId, entry.recordId);
+      await assertRecordPhotoAttachmentsVerified([photo.path, photo.thumbPath]);
       const size = photo.image.size + (photo.thumbnail?.size || 0);
       const payload = {
         id: photo.mediaId, record_id: entry.recordId, user_id: entry.ownerId,

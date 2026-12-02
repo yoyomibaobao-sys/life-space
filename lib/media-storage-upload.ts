@@ -1,4 +1,6 @@
 import { supabase } from "@/lib/supabase";
+import { Capacitor } from "@capacitor/core";
+import { requestAndroidRemoteApi } from "@/lib/android-remote-api";
 
 type MediaStorageUploadOptions = {
   cacheControl?: string;
@@ -101,5 +103,38 @@ export async function uploadMediaStorageObject(
       error: error instanceof Error ? error : new Error("Storage upload failed"),
       failure_kind: "unknown",
     };
+  }
+}
+
+// The object is already staged under its reservation. Ask the authenticated
+// server to inspect its actual bytes before the media row is attached. A
+// failed/unknown verification is not an instruction to delete the object.
+export async function assertRecordPhotoAttachmentsVerified(
+  paths: Array<string | null | undefined>
+): Promise<void> {
+  const { data: { session }, error } = await supabase.auth.getSession();
+  if (error || !session?.access_token) throw new Error("record_photo_verification_auth_required");
+  for (const path of paths) {
+    if (!path) continue;
+    if (!path.startsWith(session.user.id + "/")) throw new Error("record_photo_not_owned");
+    const route = "/api/media/verify-record-photo";
+    if (Capacitor.isNativePlatform()) {
+      const result = await requestAndroidRemoteApi<{ status?: string; error?: string }>(route, {
+        method: "POST", token: session.access_token, json: { path },
+      });
+      if (!result.ok || !["verified", "plus"].includes(result.data?.status || "")) {
+        throw new Error(result.data?.error || "record_photo_verification_pending");
+      }
+    } else {
+      const response = await fetch(route, {
+        method: "POST", credentials: "same-origin", redirect: "error",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify({ path }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !["verified", "plus"].includes(result?.status)) {
+        throw new Error(result?.error || "record_photo_verification_pending");
+      }
+    }
   }
 }

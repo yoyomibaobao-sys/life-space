@@ -857,3 +857,21 @@ test("personal space navigation exposes Experience Cards alongside projects and 
   assert.match(personalSpace, /select\("id", \{ count: "exact", head: true \}\)/);
   assert.doesNotMatch(personalSpace, /集中查看和管理全部项目的经验卡/);
 });
+
+
+test("R03 owner editing is Plus-only while local MP4 and visibility remain owner rights", async () => {
+  const [detail, panel, migration] = await Promise.all([
+    source("app/experience-cards/[id]/page.tsx"),
+    source("components/experience-card/ExperienceCardVideoPanel.tsx"),
+    source("supabase/migrations/20261202090001_r03_5_permission_enforcement.sql"),
+  ]);
+  assert.match(detail, /const canEditCard = isOwner && hasActivePlus\(membership\)/);
+  assert.match(detail, /async function saveTitle\(\) \{\s*if \(!detail \|\| !canEditCard/);
+  assert.match(detail, /async function saveDescription\(\) \{\s*if \(!detail \|\| !canEditCard/);
+  assert.match(detail, /function generateVideo\(\) \{\s*if \(!isOwner \|\| !requireSavedEditor\(\)\) return;/);
+  assert.match(detail, /function requestVisibility\(nextPublished: boolean\) \{\s*if \(!detail \|\| !isOwner/);
+  assert.match(panel, /if \(readOnly\) \{\s*setCacheLoading\(false\);\s*return[\s\S]*?void getCachedExperienceCardVideo/);
+  assert.match(panel, /validCached && detail\.sourceIsComplete && validCached\.sourceSignature !== sourceSignature/);
+  assert.match(panel, /else if \(detail\.sourceIsComplete\) \{\s*clearGeneratedVideo\(\);\s*void deleteCachedExperienceCardVideo/);
+  assert.match(migration, /FUNCTION public\.save_experience_card_playback_selection[\s\S]*?if not public\.is_user_membership_active\(v_user_id\)/);
+});

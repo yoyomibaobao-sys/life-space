@@ -332,6 +332,7 @@ export default function ArchiveProjectDetailView({
               <ArchiveDetailHeader
                 mode={mode}
                 canWriteCloud={capabilities.canWriteArchive}
+                canToggleVisibility={capabilities.canToggleVisibility}
                 archive={archive}
                 username={username}
                 archiveDisplayName={archiveDisplayName}

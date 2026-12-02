@@ -337,11 +337,17 @@ const ExperienceCardVideoPanel = forwardRef<
     setErrorText("");
     setCacheLoading(true);
 
+    // Public viewers must never load an owner's locally generated MP4 or
+    // private playback preferences, even on a shared device.
+    if (readOnly) {
+      setCacheLoading(false);
+      return () => { cancelled = true; };
+    }
     void getCachedExperienceCardVideo(detail.card.id)
       .then(async (cached) => {
         if (cancelled) return;
         let validCached = cached;
-        if (validCached && validCached.sourceSignature !== sourceSignature) {
+        if (validCached && detail.sourceIsComplete && validCached.sourceSignature !== sourceSignature) {
           await deleteCachedExperienceCardVideo(detail.card.id).catch(
             () => undefined
           );
@@ -400,15 +406,20 @@ const ExperienceCardVideoPanel = forwardRef<
     };
     // The signature captures every source field used by the generated video.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [detail.card.id]);
+  }, [detail.card.id, readOnly]);
 
   useEffect(() => {
     if (previousSourceSignatureRef.current === sourceSignature) return;
     previousSourceSignatureRef.current = sourceSignature;
-    clearGeneratedVideo();
-    void deleteCachedExperienceCardVideo(detail.card.id).catch(
-      () => undefined
-    );
+    if (readOnly) {
+      clearGeneratedVideo();
+    } else if (detail.sourceIsComplete) {
+      clearGeneratedVideo();
+      void deleteCachedExperienceCardVideo(detail.card.id).catch(
+        () => undefined
+      );
+    }
+    // Missing source records are not permission to destroy an existing MP4.
 
     setSelectedImageByRecordId((current) => {
       const next = reconcileImageSelection(detail, current);
@@ -423,7 +434,7 @@ const ExperienceCardVideoPanel = forwardRef<
             : currentCover && nextSelectedUrls.includes(currentCover)
             ? currentCover
             : nextSelectedUrls[0] || null;
-        persistVideoSelectionPreference(detail, next, nextCover);
+        if (!readOnly) persistVideoSelectionPreference(detail, next, nextCover);
         return nextCover;
       });
       return next;
@@ -452,7 +463,7 @@ const ExperienceCardVideoPanel = forwardRef<
             preferredCoverUrl,
           ],
         };
-        persistVideoSelectionPreference(detail, next, preferredCoverUrl);
+        if (!readOnly) persistVideoSelectionPreference(detail, next, preferredCoverUrl);
         return next;
       });
       setCoverImageUrl(preferredCoverUrl);
@@ -585,7 +596,7 @@ const ExperienceCardVideoPanel = forwardRef<
       if (nextCover !== coverImageUrl) {
         onCoverMediaIdChange?.(getCoverMediaId(detail, nextCover));
       }
-      persistVideoSelectionPreference(detail, next, nextCover);
+      if (!readOnly) persistVideoSelectionPreference(detail, next, nextCover);
       return next;
     });
     onSelectionChange?.();
@@ -599,7 +610,7 @@ const ExperienceCardVideoPanel = forwardRef<
     const nextCover = getDefaultCoverImageUrl(detail, next, coverMediaId);
     setSelectedImageByRecordId(next);
     setCoverImageUrl(nextCover);
-    persistVideoSelectionPreference(detail, next, nextCover);
+    if (!readOnly) persistVideoSelectionPreference(detail, next, nextCover);
     onSelectionChange?.();
   }
 
@@ -634,12 +645,11 @@ const ExperienceCardVideoPanel = forwardRef<
   }
 
   async function handleGenerate() {
-    if (generating) return;
+    if (readOnly || generating) return;
     if (imageLoading || cacheLoading) {
       showToast(t.experience.preparing_images);
       return;
     }
-    clearGeneratedVideo();
     setErrorText("");
     setProgress(0);
     setGenerating(true);
@@ -689,7 +699,7 @@ const ExperienceCardVideoPanel = forwardRef<
   }
 
   function downloadVideo(showMessage = true) {
-    if (!videoBlob || !videoUrl) return;
+    if (readOnly || !videoBlob || !videoUrl) return;
     const link = document.createElement("a");
     link.href = videoUrl;
     link.download = filename;
@@ -700,7 +710,7 @@ const ExperienceCardVideoPanel = forwardRef<
   }
 
   async function shareVideo() {
-    if (!videoBlob) return;
+    if (readOnly || !videoBlob) return;
     const file = new File([videoBlob], filename, { type: "video/mp4" });
 
     try {

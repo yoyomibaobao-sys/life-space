@@ -22,6 +22,7 @@ export default function ArchiveDetailHeader({
   canWriteCloud = true,
   archive,
   username,
+  canToggleVisibility,
   archiveDisplayName,
   archiveCategoryLabel,
   archiveSubcategoryLabel,
@@ -54,6 +55,7 @@ export default function ArchiveDetailHeader({
 }: {
   mode: ArchiveMode;
   canWriteCloud?: boolean;
+  canToggleVisibility?: boolean;
   archive: ArchiveDetailArchive;
   username: string;
   archiveDisplayName: string;
@@ -269,7 +271,7 @@ export default function ArchiveDetailHeader({
                 {archive.status === "ended" ? copy.restore : copy.end}
               </button>
             ) : null}
-            {canWriteCloud || archive.is_public ? (
+            {(canToggleVisibility ?? (canWriteCloud || archive.is_public)) ? (
               <button type="button" onClick={onToggleArchiveVisibility} style={profileActionButtonStyle}>
                 {archive.is_public ? copy.set_private : copy.set_public}
               </button>

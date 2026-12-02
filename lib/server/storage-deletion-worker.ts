@@ -74,6 +74,15 @@ function toSafeCount(value: unknown) {
   return Number.isFinite(parsed) && parsed >= 0 ? Math.trunc(parsed) : 0;
 }
 
+export async function runMarketMembershipDowngrades(limit = 25): Promise<number> {
+  const supabase = getSupabaseAdmin();
+  const result = await supabase.rpc("process_market_membership_downgrades", {
+    p_limit: Math.min(Math.max(Math.trunc(limit), 1), 100),
+  });
+  if (result.error) throw new Error("market_membership_downgrades_rpc_failed");
+  return toSafeCount(result.data);
+}
+
 export async function runCloudTrialLifecycle(
   limit = 25
 ): Promise<CloudTrialLifecycleSummary> {

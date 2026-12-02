@@ -183,7 +183,7 @@ export function getMembershipSummary(
   language: Language = "zh",
 ) {
   if (!membership) return language === "en" ? "Unavailable" : "暂时无法读取";
-  if (!hasActivePlus(membership)) return language === "en" ? "Free · 30 MB" : "Free · 永久 30MB";
+  if (!hasActivePlus(membership)) return language === "en" ? "Free · 30 MB" : "Free · 长期免费 30MB";
   const label = "Plus";
   const status = getMembershipStatusLabel(membership.status, language);
   const days = getDaysRemaining(membership.paid_until);
@@ -214,9 +214,9 @@ export function canCreateMembershipMarketPost(membership?: MyMembership | null) 
 }
 
 export function hasActivePlus(membership?: MyMembership | null) {
-  // B R08 paid plan/status and server write permission; retain C's current
-  // paid_until guard. Free cloud write rights never grant full Guide access.
-  if (membership?.can_create_content !== true ||
+  // Membership identity and remaining storage are separate: an over-capacity
+  // Plus account remains Plus and may still edit existing content.
+  if (!membership ||
       (membership.plan !== "basic" && membership.plan !== "large") ||
       (membership.status !== "active" && membership.status !== "past_due") ||
       !membership.paid_until) return false;
