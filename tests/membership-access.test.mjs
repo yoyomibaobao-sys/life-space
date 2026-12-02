@@ -525,7 +525,14 @@ test("R03(5) keeps ordinary public records open to visitors and admin-hidden rec
   assert.match(migration, /grant execute on function public\.is_record_hidden_for_current_owner\(uuid\)[\s\S]*?to anon, authenticated, service_role/);
   const discoveryViews = migration.slice(migration.indexOf("create or replace view public.discovery_feed_view"));
   assert.doesNotMatch(discoveryViews, /from public\.record_moderation_states/);
-  assert.doesNotMatch(migration, /\(select auth\.uid\(\)\)\s+is not null/);
+  const effectivePublicStart = migration.indexOf("create or replace function public.is_record_effectively_public");
+  const hiddenForOwnerStart = migration.indexOf("create or replace function public.is_record_hidden_for_current_owner");
+  const discoveryFeedStart = migration.indexOf("create or replace view public.discovery_feed_view");
+  assert.ok(effectivePublicStart >= 0 && hiddenForOwnerStart > effectivePublicStart && discoveryFeedStart > hiddenForOwnerStart);
+  const effectivePublicFunction = migration.slice(effectivePublicStart, hiddenForOwnerStart);
+  const hiddenForOwnerFunction = migration.slice(hiddenForOwnerStart, discoveryFeedStart);
+  assert.doesNotMatch(effectivePublicFunction, /\(select auth\.uid\(\)\)\s+is not null/);
+  assert.match(hiddenForOwnerFunction, /and \(select auth\.uid\(\)\) is not null/);
   assert.match(migration, /coalesce\(s\.is_hidden, false\) is false/);
   assert.match(migration, /r\.user_id = \(select auth\.uid\(\)\)/);
   assert.match(dynamicTest, /visitor lost ordinary public-record browsing/);
