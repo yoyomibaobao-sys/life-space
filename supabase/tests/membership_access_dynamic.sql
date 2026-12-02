@@ -838,10 +838,10 @@ begin
     raise exception 'registered local-free account could not read the core parameter subset';
   end if;
 
-  if (select count(*) from public.plant_care_guides where plant_id = c.plant_id) <> 0
-     or (select count(*) from public.plant_parameters where species_id = c.plant_id) <> 0
-     or (select count(*) from public.plant_growth_cycle where species_id = c.plant_id) <> 0 then
-    raise exception 'local-free account read cloud-only plant guidance';
+  if (select count(*) from public.plant_care_guides where plant_id = c.plant_id) <> 1
+     or (select count(*) from public.plant_parameters where species_id = c.plant_id) <> 1
+     or (select count(*) from public.plant_growth_cycle where species_id = c.plant_id) <> 1 then
+    raise exception 'R03 Free account lost complete plant guidance';
   end if;
 
   begin
@@ -1013,10 +1013,18 @@ declare
 begin
   select * into c from membership_access_test_context;
 
-  if public.has_active_cloud_access()
-     or not public.can_add_own_cloud_content()
-     or (select count(*) from public.plant_parameters where species_id = c.plant_id) <> 1
-     or not exists(select 1 from public.get_my_membership() m
+  if public.has_active_cloud_access() then
+    raise exception 'legacy Trial retained paid entitlement';
+  end if;
+  if not public.can_add_own_cloud_content() then
+    raise exception 'legacy Trial lost Free creation within capacity';
+  end if;
+  if (select count(*) from public.plant_care_guides where plant_id=c.plant_id) <> 1
+     or (select count(*) from public.plant_parameters where species_id=c.plant_id) <> 1
+     or (select count(*) from public.plant_growth_cycle where species_id=c.plant_id) <> 1 then
+    raise exception 'legacy Trial lost registered full guidance';
+  end if;
+  if not exists(select 1 from public.get_my_membership() m
        where m.plan='free' and m.status='active' and m.storage_limit_bytes=30000000
          and m.market_post_limit=0 and m.trial_ends_at is null
          and m.can_create_content and not m.can_create_market_post) then
@@ -1149,9 +1157,13 @@ declare
 begin
   select * into c from membership_access_test_context;
 
-  if public.has_active_cloud_access()
-     or (select count(*) from public.plant_parameters where species_id = c.plant_id) <> 0 then
-    raise exception 'expired account retained cloud-only access';
+  if public.has_active_cloud_access() then
+    raise exception 'expired account retained paid access';
+  end if;
+  if (select count(*) from public.plant_care_guides where plant_id=c.plant_id) <> 1
+     or (select count(*) from public.plant_parameters where species_id=c.plant_id) <> 1
+     or (select count(*) from public.plant_growth_cycle where species_id=c.plant_id) <> 1 then
+    raise exception 'R03 downgraded Free account lost complete guidance';
   end if;
 
   if not exists (

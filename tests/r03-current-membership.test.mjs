@@ -13,6 +13,49 @@ function definition(name) {
   return sql.slice(start, end + 3);
 }
 const id = n => "00000000-0000-4000-8000-" + String(n).padStart(12,"0");
+test("R03 full guidance RLS allows registered Free, Plus and downgraded users but denies visitors and inactive species", async () => {
+  const db = new PGlite();
+  const tables = ["plant_care_guides","plant_parameters","plant_growth_cycle","plant_light_cycle","plant_temperature_ranges","plant_parameter_score_guides"];
+  try {
+    await db.exec(`
+      create role anon; create role authenticated;
+      create schema auth;
+      grant usage on schema auth,public to anon,authenticated;
+      create function auth.uid() returns uuid language sql stable as
+        $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+      create table public.plant_species(id uuid primary key,is_active boolean);
+      insert into public.plant_species values ('${id(10)}',true),('${id(11)}',false);
+      grant select on public.plant_species to authenticated;
+    `);
+    for (const table of tables) {
+      const col = table === "plant_care_guides" ? "plant_id" : "species_id";
+      await db.exec(`
+        create table public.${table}(${col} uuid, details text);
+        insert into public.${table} values ('${id(10)}','active'),('${id(11)}','inactive');
+        alter table public.${table} enable row level security;
+        grant select on public.${table} to authenticated;
+        create policy ${table}_select_cloud_member on public.${table} for select to authenticated using(false);
+      `);
+    }
+    const start = sql.indexOf("-- R03(5): full active-plant guidance");
+    const end = sql.indexOf("-- R03(5) EXP-03",start);
+    assert.ok(start >= 0 && end > start);
+    await db.exec(sql.slice(start,end));
+    for (const n of [1,2,3,4]) {
+      await db.exec("reset role; set role authenticated");
+      await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id(n)]);
+      for (const table of tables) {
+        const {rows} = await db.query("select details from public." + table + " order by details");
+        assert.deepEqual(rows.map(r=>r.details),table==="plant_parameter_score_guides"?["active","inactive"]:["active"]);
+      }
+    }
+    await db.query("select set_config('request.jwt.claim.sub','',false)");
+    for (const table of tables) assert.equal((await db.query("select details from public."+table)).rows.length,0);
+    await db.exec("reset role; set role anon");
+    for (const table of tables) await assert.rejects(db.query("select details from public."+table),/permission denied/);
+  } finally { await db.close(); }
+});
+
 test("R03 current entitlement ignores all historic Trial dates and quotas, and serializes paid market activation", async () => {
   const db = new PGlite();
   try {

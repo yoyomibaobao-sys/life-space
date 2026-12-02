@@ -1,5 +1,30 @@
 begin;
 
+-- R03(5): full active-plant guidance is a registered-user right.
+-- Keep the existing authenticated-only table ACLs and active species filter.
+alter policy plant_care_guides_select_cloud_member on public.plant_care_guides
+  using ((select auth.uid()) is not null and exists (
+    select 1 from public.plant_species ps
+    where ps.id=plant_care_guides.plant_id and ps.is_active=true));
+alter policy plant_parameters_select_cloud_member on public.plant_parameters
+  using ((select auth.uid()) is not null and exists (
+    select 1 from public.plant_species ps
+    where ps.id=plant_parameters.species_id and ps.is_active=true));
+alter policy plant_growth_cycle_select_cloud_member on public.plant_growth_cycle
+  using ((select auth.uid()) is not null and exists (
+    select 1 from public.plant_species ps
+    where ps.id=plant_growth_cycle.species_id and ps.is_active=true));
+alter policy plant_light_cycle_select_cloud_member on public.plant_light_cycle
+  using ((select auth.uid()) is not null and exists (
+    select 1 from public.plant_species ps
+    where ps.id=plant_light_cycle.species_id and ps.is_active=true));
+alter policy plant_temperature_ranges_select_cloud_member on public.plant_temperature_ranges
+  using ((select auth.uid()) is not null and exists (
+    select 1 from public.plant_species ps
+    where ps.id=plant_temperature_ranges.species_id and ps.is_active=true));
+alter policy plant_parameter_score_guides_select_cloud_member on public.plant_parameter_score_guides
+  using ((select auth.uid()) is not null);
+
 -- R03(5) EXP-03 through EXP-09 and VID-04 through VID-08.
 -- Separate paid content editing from owner visibility and deletion.
 create or replace function public.can_edit_own_plus_content()
