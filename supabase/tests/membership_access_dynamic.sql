@@ -652,10 +652,18 @@ declare
   c membership_access_test_context%rowtype;
 begin
   select * into c from membership_access_test_context;
+  if public.is_record_hidden_for_current_owner(c.record_id) then
+    raise exception 'visitor learned the admin-hidden state of a record';
+  end if;
   if exists (
     select 1 from public.discovery_feed_view v where v.record_id = c.record_id
   ) then
     raise exception 'visitor saw an admin-hidden record in Discover';
+  end if;
+  if exists (
+    select 1 from public.discovery_project_feed_view v where v.archive_id = c.archive_id
+  ) then
+    raise exception 'visitor saw a project whose only public record is admin-hidden';
   end if;
 end;
 $$;
@@ -675,10 +683,18 @@ declare
   c membership_access_test_context%rowtype;
 begin
   select * into c from membership_access_test_context;
+  if public.is_record_hidden_for_current_owner(c.record_id) then
+    raise exception 'another user learned the admin-hidden state of a record';
+  end if;
   if exists (
     select 1 from public.discovery_feed_view v where v.record_id = c.record_id
   ) then
     raise exception 'another user saw an admin-hidden record in Discover';
+  end if;
+  if exists (
+    select 1 from public.discovery_project_feed_view v where v.archive_id = c.archive_id
+  ) then
+    raise exception 'another user saw a project whose only public record is admin-hidden';
   end if;
 end;
 $$;
@@ -698,6 +714,9 @@ declare
   c membership_access_test_context%rowtype;
 begin
   select * into c from membership_access_test_context;
+  if not public.is_record_hidden_for_current_owner(c.record_id) then
+    raise exception 'author could not verify their own admin-hidden state';
+  end if;
   if not exists (
     select 1 from public.discovery_feed_view v where v.record_id = c.record_id
   ) then
