@@ -544,7 +544,7 @@ test("the approved matrix and transition rules are documented", async () => {
   assert.match(docs, /完整种植参数、生长周期与养护指引 \| — \| ✓ \| ✓ \| ✓/);
   assert.match(docs, /普通公开记录 \| ✓ \| ✓ \| ✓ \| ✓/);
   assert.match(docs, /编辑本人云端记录 \\| — \\| 允许 \\| 允许 \\| 30MB 内允许，超过 30MB 禁止/);
-  assert.match(docs, /评论、回复、关注用户／项目记录／经验卡、有帮助反馈、举报 \| — \| ✓ \| ✓ \| ✓/);
+  assert.match(docs, /评论、回复、关注用户／项目记录／经验卡、收藏经验卡、有帮助反馈、举报 \| — \| ✓ \| ✓ \| ✓/);
   assert.match(docs, /创建经验卡／视频卡 \| — \| — \| ✓ \| —/);
   assert.match(docs, /公开经验卡 \| ✓ \| ✓ \| ✓ \| ✓/);
   assert.match(docs, /公开视频卡 \| ✓ \| ✓ \| ✓ \| ✓/);
