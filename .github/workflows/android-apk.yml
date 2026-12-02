@@ -99,7 +99,7 @@ jobs:
       NEXT_PUBLIC_R2_MEDIA_MIRROR_SCOPE: production
       ANDROID_VERSION_CODE: ${{ inputs.version_code || '' }}
       ANDROID_VERSION_NAME: ${{ inputs.version_name || '' }}
-      ANDROID_SINGLE_RUNTIME: ${{ inputs.single_runtime_acceptance == true && '1' || '' }}
+      ANDROID_SINGLE_RUNTIME: '1'
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -110,7 +110,6 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Require Turnstile for single-runtime acceptance
-        if: ${{ inputs.single_runtime_acceptance == true }}
         run: |
           if [ -z "${NEXT_PUBLIC_TURNSTILE_SITE_KEY}" ]; then
             echo "NEXT_PUBLIC_TURNSTILE_SITE_KEY is required for ANDROID_SINGLE_RUNTIME acceptance APKs."
@@ -173,25 +172,7 @@ jobs:
       - name: Run Android shell contracts
         run: npm run test:android:acceptance
 
-      - name: Verify bundled Android shell is browser-safe
-        if: ${{ inputs.single_runtime_acceptance != true }}
-        run: |
-          test -s mobile-shell/index.html
-          test -s mobile-shell/offline.html
-          grep -q 'LifeSpace·自然' mobile-shell/index.html
-          grep -q 'id="root"' mobile-shell/offline.html
-          grep -q '/__internal/r2/business-media/mirror' mobile-shell/offline.html
-          if grep -q 'lifespace-site-media-qa-20261028' mobile-shell/offline.html; then
-            echo "QA media origin leaked into the formal Android offline shell."
-            exit 1
-          fi
-          if grep -q 'process\.env\.' mobile-shell/offline.html; then
-            echo "Bundled Android shell still contains unresolved process.env references."
-            exit 1
-          fi
-
       - name: Verify single-runtime acceptance document
-        if: ${{ inputs.single_runtime_acceptance == true }}
         run: |
           test -s mobile-shell/index.html
           grep -q 'id="root"' mobile-shell/index.html

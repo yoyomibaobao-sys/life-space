@@ -57,7 +57,6 @@ import { requestCloudTrash } from "@/lib/cloud-trash";
 import {
   createLocalTaxonomyItem,
   deleteLocalArchive,
-  cancelNeverUploadedCloudArchive,
   deleteLocalTaxonomyItem,
   markLocalArchiveForOwner,
   renameLocalTaxonomyItem,
@@ -85,7 +84,7 @@ import {
 import { Capacitor } from "@capacitor/core";
 import { getAndroidAuthSnapshot, resolveAndroidReadOwner } from "@/lib/android-auth-state";
 import { LOCAL_ORIGIN_MIGRATED_EVENT } from "@/lib/local-origin-migration";
-import { PENDING_CLOUD_SYNC_UPDATED_EVENT, syncPendingCloudArchive, discardUnattemptedPendingArchiveEdit } from "@/lib/pending-cloud-sync";
+import { PENDING_CLOUD_SYNC_UPDATED_EVENT, syncPendingCloudArchive } from "@/lib/pending-cloud-sync";
 import { buildAndroidCloudWorkspace, type PendingCloudProject } from "@/lib/android-cloud-workspace";
 import {
   refreshCloudOfflineCaches,
@@ -182,8 +181,7 @@ export default function ArchivePage() {
   const [activeSource, setActiveSource] = useState<ArchiveSourceFilter>("cloud");
   const [w5UploadingKey, setW5UploadingKey] = useState<string | null>(null);
   const [archiveDecision, setArchiveDecision] = useState<
-    ({ kind: "public" | "end"; archiveId: string } |
-      { kind: "pending"; key: string; archiveId: string; creating: boolean }) &
+    { kind: "public" | "end"; archiveId: string } &
     { ownerId: string; epoch: number } | null>(null);
   const [decisionBusy, setDecisionBusy] = useState(false);
   const [taxonomyDecision, setTaxonomyDecision] = useState<{
@@ -1178,8 +1176,7 @@ export default function ArchivePage() {
 
   useEffect(() => {
     let mounted = true;
-    const sourceParam = new URLSearchParams(window.location.search).get("source");
-    setActiveSource(isCapacitorAndroid() && sourceParam === "pending" ? "pending" : "cloud");
+    setActiveSource("cloud");
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return;
@@ -1328,25 +1325,17 @@ export default function ArchivePage() {
   }), [localArchives, w5CloudCaches, w5Online, authorizedArchives, pendingCloudSyncSummaries, currentOwnerContext?.userId]);
   const decisionOwnerCurrent = Boolean(archiveDecision && archiveDecision.epoch === ownerEpochRef.current &&
     archiveDecision.ownerId === sessionOwnerRef.current && archiveDecision.ownerId === currentOwnerContext?.userId);
-  const decisionArchive = decisionOwnerCurrent && archiveDecision && archiveDecision.kind !== "pending" &&
+  const decisionArchive = decisionOwnerCurrent && archiveDecision &&
     isVerifiedOwner(archiveDecision.ownerId) && canCreateMembershipContent(membership)
     ? archives.find((item) => item.id === archiveDecision.archiveId && item.user_id === archiveDecision.ownerId &&
         (archiveDecision.kind === "public" ? !item.is_public : item.status !== "ended"))
-    : undefined;
-  const decisionPending = decisionOwnerCurrent && archiveDecision?.kind === "pending" && !w5UploadingKey
-    ? w5Workspace.pending.find((item) => item.key === archiveDecision.key && item.summaries.length === 1 &&
-        item.summaries[0].local_archive_id === archiveDecision.archiveId &&
-        item.summaries[0].archive_create_pending === archiveDecision.creating &&
-        (archiveDecision.creating || (item.summaries[0].archive_update_pending &&
-          !item.summaries[0].record_count && !item.summaries[0].image_count)))
     : undefined;
   async function confirmArchiveDecision() {
     if (!archiveDecision || decisionBusy || !decisionOwnerCurrent) return;
     const target = archiveDecision;
     setDecisionBusy(true);
     try {
-      if (target.kind === "pending" && decisionPending) await w5CancelPending(decisionPending, true);
-      else if (target.kind === "public" && decisionArchive) await toggleArchivePublic(decisionArchive, true);
+      if (target.kind === "public" && decisionArchive) await toggleArchivePublic(decisionArchive, true);
       else if (target.kind === "end" && decisionArchive) await updateArchiveStatus(decisionArchive, "ended", true);
     } finally {
       setArchiveDecision(null);
@@ -1502,7 +1491,7 @@ export default function ArchivePage() {
   const endedArchives = filteredArchives.filter((item) => item.status === "ended");
   const activeLocalArchives = filteredLocalArchives.filter((item) => item.status !== "ended");
   const endedLocalArchives = filteredLocalArchives.filter((item) => item.status === "ended");
-  const showCloudArchives = activeSource !== "local" && activeSource !== "pending";
+  const showCloudArchives = activeSource !== "local";
   const showLocalArchives = false;
   const showCloudEndedList =
     showCloudArchives && Boolean(currentOwnerContext?.userId) && endedArchives.length > 0;
@@ -1585,40 +1574,8 @@ export default function ArchivePage() {
     } finally { setW5UploadingKey(null); }
   }
 
-  async function w5CancelPending(item: PendingCloudProject<LocalArchiveSummary, ArchiveItem>, approved = false) {
-    if (!currentOwnerContext?.userId || w5UploadingKey || item.summaries.length !== 1) return;
-    const ownerId = currentOwnerContext.userId;
-    const epoch = ownerEpochRef.current;
-    const summary = item.summaries[0];
-    const { data } = await supabase.auth.getUser();
-    if (data.user?.id !== currentOwnerContext.userId) {
-      showToast(t.archive_workspace.pending_cancel_account_changed); return;
-    }
-    const creating = summary.archive_create_pending;
-    const projectEdit = !creating && summary.archive_update_pending &&
-      !summary.record_count && !summary.image_count;
-    if (!creating && !projectEdit) {
-      showToast(t.archive_workspace.pending_cancel_blocked); return;
-    }
-    if (!approved) {
-      if (ownerEpochRef.current !== epoch || sessionOwnerRef.current !== ownerId) return;
-      setArchiveDecision({ kind: "pending", key: item.key, archiveId: summary.local_archive_id, creating,
-        ownerId, epoch });
-      return;
-    }
-    if (ownerEpochRef.current !== epoch || sessionOwnerRef.current !== ownerId) return;
-    setW5UploadingKey(item.key);
-    try {
-      if (creating) await cancelNeverUploadedCloudArchive(summary.local_archive_id, currentOwnerContext);
-      else await discardUnattemptedPendingArchiveEdit(summary.local_archive_id, currentOwnerContext);
-      await loadLocalArchives(currentOwnerContext);
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : t.archive_workspace.pending_cancel_failed);
-    } finally { setW5UploadingKey(null); }
-  }
-
   function renderW5PendingItem(item: PendingCloudProject<LocalArchiveSummary, ArchiveItem>) {
-    if (activeSource === "pending" && w5FocusedPendingKey === item.key && currentOwnerContext) {
+    if (w5FocusedPendingKey === item.key && currentOwnerContext) {
       return <section key={item.key} data-w5-pending-only-detail="true">
         <button type="button" onClick={() => setW5FocusedPendingKey(null)}>{t.archive_workspace.pending_back}</button>
         <h2>{item.local?.title || item.cache?.title || item.cloud?.title || item.summaries[0]?.title}</h2>
@@ -1637,9 +1594,6 @@ export default function ArchivePage() {
       </section>;
     }
     const summary = item.summaries[0];
-    const canCancel = item.summaries.length === 1 &&
-      (summary.archive_create_pending ||
-      (summary.archive_update_pending && !summary.record_count && !summary.image_count));
     return (
       <section key={item.key} data-w5-pending-item={item.key} style={{ border: "1px solid #dbe0d8", borderRadius: 12, padding: 12, marginBottom: 10 }}>
         <strong>{item.local?.title || item.cache?.title || item.cloud?.title || summary.title}</strong>
@@ -1647,26 +1601,18 @@ export default function ArchivePage() {
           {item.failed ? t.archive_workspace.pending_retry : item.creating ? t.archive_workspace.pending_create_cloud_project : t.archive_workspace.pending_upload} · {item.recordCount} {t.archive.pending_sync_record_unit} · {item.imageCount} {t.archive.pending_sync_photo_unit}
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button type="button" onClick={() => { setActiveSource("pending"); setW5FocusedPendingKey(item.key); }}>{t.archive_workspace.pending_view}</button>
+          <button type="button" onClick={() => { setW5FocusedPendingKey(item.key); }}>{t.archive_workspace.pending_view}</button>
           <button type="button" disabled={Boolean(w5UploadingKey)} onClick={() => void w5UploadPending(item)}>
             {item.failed ? t.archive_workspace.pending_retry_action : t.archive_workspace.pending_upload_action}
           </button>
-          <button type="button" disabled={!canCancel || Boolean(w5UploadingKey)}
-            title={canCancel ? "将再次执行安全检查，危险状态会阻断" : "当前无法安全取消，请保留原件"}
-            onClick={() => void w5CancelPending(item)}>{t.archive_workspace.pending_cancel_action}</button>
         </div>
-        {!canCancel ? <div style={{ fontSize: 12, marginTop: 5 }}>
-          {t.archive_workspace.pending_cancel_safety_hint}
-        </div> : null}
       </section>
     );
   }
 
   function handleSelectSource(nextSource: ArchiveSourceFilter) {
     updateFilterWithoutJump(() => {
-      setActiveSource(
-        isCapacitorAndroid() && nextSource === "pending" ? "pending" : "cloud"
-      );
+      setActiveSource("cloud");
       setW5FocusedPendingKey(null);
       setActiveSubTag(null);
       setActiveGroupTag(null);
@@ -2576,34 +2522,26 @@ export default function ArchivePage() {
           storageUsagePercent={storageUsagePercent}
           storageTotalLabel={storageTotalLabel}
           profileHref="/profile"
-          notificationSlot={<><MobileNotificationLink />{activeSource !== "pending" && <Link href={mobileCreateHref} style={personalSpaceCreateProjectStyle}>+{t.nav.project}</Link>}</>}
+          notificationSlot={<><MobileNotificationLink />{<Link href={mobileCreateHref} style={personalSpaceCreateProjectStyle}>+{t.nav.project}</Link>}</>}
           language={language}
         />
         ) : null}
         sourceOptions={[
           { value: "cloud", label: t.archive_workspace.cloud_space, count: isCapacitorAndroid() ? w5Workspace.counts.cloud : archiveCount },
-          ...(isCapacitorAndroid() && currentOwnerContext?.userId ? [{ value: "pending" as const, label: t.archive_workspace.temporary_space, count: w5Workspace.pending.length }] : []),
         ]}
         activeSource={activeSource}
         onSelectSource={handleSelectSource}
-        onCreateArchive={(category) => { if (activeSource !== "pending") handleCreateFromWorkspace(category); }}
+        onCreateArchive={(category) => { handleCreateFromWorkspace(category); }}
         createDisabled={createDisabled}
         createDisabledTitle={createDisabledText}
         createDisabledHref={createDisabled ? "/membership" : undefined}
-        showCreateToolbar={!isMobileViewport && activeSource !== "pending"}
+        showCreateToolbar={!isMobileViewport}
         showSourceSwitcher={isCapacitorAndroid()}
         packVisibleSources={isCapacitorAndroid()}
         sectionNavSlot={<><PersonalSpaceSectionNav active="projects" language={language} projectCount={archiveCount} experienceCount={experienceCardCount} videoCount={videoCardCount} onSearch={() => { setSpaceSearchOpen(v => !v); if (spaceSearchOpen) setSearchKeyword(""); }} searchExpanded={spaceSearchOpen} />{spaceSearchOpen && <PersonalSpaceSearchInput language={language} value={searchKeyword} onChange={setSearchKeyword} />}</>}
         filtersSlot={workspaceFiltersSlot}
         noticeSlot={workspaceNoticeSlot}
       >
-        {isCapacitorAndroid() && activeSource === "pending" ? (
-          !currentOwnerContext?.userId ? <div style={emptyPanelStyle}>{t.archive_workspace.pending_login_required}</div> :
-          localLoading ? <div style={emptyPanelStyle}>{t.archive_workspace.pending_loading}</div> :
-          localError ? <div style={emptyPanelStyle}>{localError}</div> :
-          w5Workspace.pending.length ? <section data-w5-temporary-space="true">{w5Workspace.pending.filter((item) => !w5FocusedPendingKey || item.key === w5FocusedPendingKey).map(renderW5PendingItem)}</section> :
-          <div style={emptyPanelStyle}>{t.archive_workspace.pending_empty}</div>
-        ) : null}
         {isCapacitorAndroid() && (activeSource === "cloud" || activeSource === "all") && currentOwnerContext?.userId ? (
           <section data-w5-cloud-pending="true">
             {w5Workspace.pending.filter((item) => !item.cloud).map(renderW5PendingItem)}
@@ -2685,15 +2623,12 @@ export default function ArchivePage() {
         /> : null}
       </ConfirmDialog>
       <ConfirmDialog
-        open={Boolean(decisionArchive || decisionPending)}
-        title={archiveDecision?.kind === "pending" ? t.archive_workspace.pending_cancel_action : t.confirm}
+        open={Boolean(decisionArchive)}
+        title={t.confirm}
         message={archiveDecision?.kind === "public" ? t.archive_workspace.confirm_public_project
-          : archiveDecision?.kind === "end" ? t.archive.end_project_message
-            : archiveDecision?.kind === "pending" && archiveDecision.creating
-              ? t.archive_workspace.pending_cancel_create_confirm : t.archive_workspace.pending_cancel_edit_confirm}
+          : t.archive.end_project_message}
         confirmDisabled={decisionBusy}
         cancelDisabled={decisionBusy}
-        danger={archiveDecision?.kind === "pending"}
         onClose={() => setArchiveDecision(null)}
         onConfirm={confirmArchiveDecision}
       />
@@ -3141,4 +3076,4 @@ const localProjectRailSyncButtonStyle: CSSProperties = {
   fontWeight: 800,
 };
 
-type ArchiveSourceFilter = "all" | "cloud" | "pending" | "local";
+type ArchiveSourceFilter = "all" | "cloud" | "local";

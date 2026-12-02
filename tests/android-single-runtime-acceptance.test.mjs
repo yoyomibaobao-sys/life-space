@@ -146,7 +146,7 @@ test("workflow can dispatch single-runtime acceptance without publishing website
   assert.match(workflow, /single_runtime_acceptance:/);
   assert.match(workflow, /type: boolean/);
   assert.match(workflow, /ANDROID_SINGLE_RUNTIME:/);
-  assert.match(workflow, /inputs\.single_runtime_acceptance == true && '1'/);
+  assert.match(workflow, /ANDROID_SINGLE_RUNTIME: '1'/);
   assert.match(workflow, /Require Turnstile for single-runtime acceptance/);
   assert.match(workflow, /Verify single-runtime acceptance document/);
   assert.match(workflow, /data-android-runtime="bundled"/);

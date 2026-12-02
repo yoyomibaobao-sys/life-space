@@ -89,21 +89,12 @@ test("local space preference controls workspace sources and creation without a l
   assert.deepEqual(capabilities.quickAddExistingSources(false, false, false), []);
 });
 
-test("center action opens the in-app camera, supports album or skip, then preserves draft through project choice", () => {
+test("center action chooses a project without requiring a photo", () => {
   const shell = read("mobile-offline-src/main.tsx");
-  const camera = read("components/mobile/AndroidQuickCamera.tsx");
-  assert.match(shell, /onClick=\{\(\) => setScreen\(\{ kind: "quick-add" \}\)\}/);
-  assert.match(shell, /screen\.kind === "quick-add"[\s\S]*<AndroidQuickCamera/);
-  assert.match(camera, /getUserMedia/);
-  assert.match(camera, /onAlbum/);
-  assert.match(camera, /onSkip/);
-  assert.match(shell, /onAlbum=\{\(\) => void openQuickAddAlbum\(\)\}/);
-  assert.match(shell, /if \(!isAndroidRecordGallery\(\)\) \{ quickGallery\.current\?\.click\(\); return; \}/);
-  assert.match(shell, /await pickAndroidRecordPhotos\(\)/);
-  assert.match(shell, /await acceptQuickAddImageFiles\(files, "gallery"\)/);
-  assert.match(shell, /skipQuickAddPhotos[\s\S]*files: \[\][\s\S]*setScreen\(\{ kind: "choose-project" \}\)/);
+  assert.ok(shell.includes("onClick={startQuickRecord}"));
+  assert.doesNotMatch(shell, /AndroidQuickCamera|openQuickAddAlbum|临时空间/);
+  assert.match(shell, /startQuickRecord[\s\S]*files: \[\][\s\S]*setScreen\(\{ kind: "choose-project" \}\)/);
   assert.doesNotMatch(shell, /quick-add-album/);
-  assert.match(shell, /acceptQuickAddImageFiles[\s\S]*setQuickAddDraft\(\{ files, capturedAt, source, note: "" \}\)[\s\S]*setScreen\(\{ kind: "choose-project" \}\)/);
   assert.match(shell, /kind: "cloud-login"; returnTo: "choose-project"/);
   assert.match(shell, /openCloudLogin\("choose-project"\)/);
   assert.match(shell, /destinations\.length === 1 && destinations\[0\] !== "login"[\s\S]*kind: "new-project"/);

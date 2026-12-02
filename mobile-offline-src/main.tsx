@@ -106,7 +106,6 @@ import { localArchiveToProjectView } from "@/components/archive-ui/localArchiveP
 import MobileBottomNavigationView, {
   type MobileBottomNavigationItem,
 } from "@/components/mobile/MobileBottomNavigationView";
-import AndroidQuickCamera from "@/components/mobile/AndroidQuickCamera";
 import { canCancelPendingTimelineRecord } from "@/lib/android-pending-timeline";
 import PendingUploadRail, { type UploadFeedback } from "@/components/mobile/PendingUploadRail";
 import AppConfirmDialog from "@/components/mobile/AppConfirmDialog";
@@ -165,7 +164,7 @@ import { syncLocalArchiveToCloud, type LocalToCloudVisibility } from "@/lib/loca
 import { canAddLocalArchiveRecord } from "@/lib/local-archive-detail-adapters";
 import { readCloudTaxonomySnapshot } from "@/lib/cloud-taxonomy-snapshot";
 import { createLiveCloudArchive } from "@/lib/android-live-cloud-create";
-import { canReadAndroidCloudWorkspace, chooseProjectSources, projectCreationDestinations, type CreationDestination, type QuickAddDraft, type QuickAddSource } from "@/lib/android-creation-capabilities";
+import { canReadAndroidCloudWorkspace, chooseProjectSources, projectCreationDestinations, type CreationDestination, type QuickAddDraft } from "@/lib/android-creation-capabilities";
 import { formatStorage } from "@/lib/user-profile-shared";
 import {
   hasActivePlus,
@@ -243,7 +242,7 @@ import {
 const MAX_PHOTOS = 10;
 
 type Language = "zh" | "en";
-type ShellSourceFilter = "all" | "cloud" | "pending" | "local";
+type ShellSourceFilter = "all" | "cloud" | "local";
 
 // W5 keeps the online Android workspace focused on cloud projects and the
 // existing pending-upload queue. Hiding the legacy source tabs does not delete
@@ -356,7 +355,6 @@ type Screen =
   | { kind: "check-email"; email: string }
   | { kind: "new-project"; guide?: SystemNameCandidate; destination?: CreationDestination; returnGuide?: { kind: "plant-detail"; id: string } | { kind: "guide-detail"; guideKey: string; guideId?: string } }
   | { kind: "project-destination" }
-  | { kind: "quick-add" }
   | { kind: "cloud-login"; returnTo: "choose-project" | "project-destination" | "list-cloud" | "profile" | "following" | "market-mine" | "market-new" | "interests" | "trash" | "local-transfer" | "membership-payment"; archiveId?: string; returnPath?: string }
   | { kind: "local-transfer"; archiveId: string }
   | { kind: "activity" }
@@ -718,33 +716,7 @@ function App() {
   const [trashMoveConfirm, setTrashMoveConfirm] = useState<null | { message: string; action: () => void }>(null);
   const [pendingCancelTarget, setPendingCancelTarget] = useState<null | { key: string; archiveId: string; ownerId: string; creating: boolean; screen: Screen }>(null);
   const [taxonomySyncWarning, setTaxonomySyncWarning] = useState<string | null>(null);
-  const quickGallery = useRef<HTMLInputElement>(null);
-  async function acceptQuickAddImageFiles(images: File[], source: QuickAddSource) {
-    const validImages = images.filter((file) => file.type.startsWith("image/"));
-    if (validImages.length > MAX_PHOTOS) showToast(copy.photoLimit);
-    const files = validImages.slice(0, MAX_PHOTOS);
-    if (!files.length) return;
-    const capturedAt = await Promise.all(files.map(async (file) => {
-      const metadataTime = await readImageCapturedAt(file).catch(() => null);
-      return metadataTime || (source === "camera" ? new Date(file.lastModified || Date.now()).toISOString() : null);
-    }));
-    setQuickAddDraft({ files, capturedAt, source, note: "" });
-    setScreen({ kind: "choose-project" });
-  }
-  async function acceptQuickAddFiles(list: FileList | null, source: QuickAddSource) {
-    await acceptQuickAddImageFiles(Array.from(list || []), source);
-  }
-  async function openQuickAddAlbum() {
-    if (!isAndroidRecordGallery()) { quickGallery.current?.click(); return; }
-    try {
-      const { files, truncated } = await pickAndroidRecordPhotos();
-      if (truncated) showToast(copy.photoLimit);
-      await acceptQuickAddImageFiles(files, "gallery");
-    } catch {
-      showToast(language === "zh" ? "无法读取图库照片。" : "Unable to read gallery photos.");
-    }
-  }
-  function skipQuickAddPhotos() {
+  function startQuickRecord() {
     setQuickAddDraft({ files: [], capturedAt: [], source: "camera", note: "" });
     setScreen({ kind: "choose-project" });
   }
@@ -2168,7 +2140,7 @@ function App() {
       ? cachedTaxonomy
       : [];
   const selectedTaxonomy = sourceFilter === "local" ? localTaxonomy
-    : sourceFilter === "cloud" || sourceFilter === "pending" ? currentCloudTaxonomy : [...currentCloudTaxonomy, ...localTaxonomy];
+    : sourceFilter === "cloud" ? currentCloudTaxonomy : [...currentCloudTaxonomy, ...localTaxonomy];
   const visibleSubcategories = selectedTaxonomy.filter((item) => item.kind === "subcategory" && item.category === categoryFilter);
   const visibleGroups = selectedTaxonomy.filter((item) => item.kind === "group" && item.parentId === subcategoryFilter);
   const subcategoryLabel = selectedTaxonomy.find((item) => item.id === subcategoryFilter)?.label;
@@ -2191,7 +2163,7 @@ function App() {
   function canDiscardProject(item: PendingCloudProject<LocalArchiveSummary, CloudArchiveSummary>) {
     const summary = item.summaries[0];
     const archive = item.local || item.cache;
-    return item.summaries.length === 1 && archive?.id === summary.local_archive_id &&
+    return !item.recordCount && !item.imageCount && item.summaries.length === 1 && archive?.id === summary.local_archive_id &&
       archive.local_owner_user_id === authenticatedOwnerContext?.userId && (archive.sync.attempt_count === 0 || (item.creating && archive.sync.status === "failed" && !item.recordCount && !item.imageCount)) &&
       (item.creating || (summary.archive_update_pending && !item.recordCount && !item.imageCount));
   }
@@ -2817,8 +2789,6 @@ function App() {
               ? { label: copy.all, count: workspace.counts.all }
               : value === "cloud"
                 ? { label: language === "zh" ? "我的项目" : "My projects", count: cloudSourceCount }
-                : value === "pending"
-                  ? { label: language === "zh" ? "临时空间" : "Temporary", count: workspace.pending.length }
                   : { label: copy.local, count: workspace.counts.local }),
           }))}
           activeSource={sourceFilter}
@@ -2899,7 +2869,7 @@ function App() {
             {online && authenticatedOwnerContext && cloudUserId ? <PendingUploadRail language={language} label={language === "zh" ? "一键上传" : "Upload all"} pendingLabel="" busy={Boolean(syncingArchiveId)} onUpload={() => void uploadAllPending()} feedback={syncingArchiveId === "all" ? scopedUploadFeedback : undefined} /> : null}
           </div>}
           {sourceFilter === "cloud" && !offlineOwnerRead && auth.status !== "checking" && (auth.status !== "signed-in" || !canCreateMembershipContent(membership)) ? renderCloudAccessOptions() : null}
-          {readOwnerContext && cloudReadable && sourceFilter !== "local" && sourceFilter !== "pending" ? (
+          {readOwnerContext && cloudReadable && sourceFilter !== "local" ? (
             <>
               {cloudError && cloudUserId ? <section className="notice warning"><p>{cloudError}</p></section> : null}
               <div className="project-list" key={readOwnerContext.userId}
@@ -2916,7 +2886,7 @@ function App() {
             </>
           ) : null}
 
-          {localSpaceEnabled && sourceFilter !== "cloud" && sourceFilter !== "pending" ? (
+          {localSpaceEnabled && sourceFilter !== "cloud" ? (
             filteredLocalArchives.length ? (
               <div className="project-list">
                 {(sourceFilter === "all" ? activeFilteredLocalArchives : orderedFilteredLocalArchives).map(renderLocalProjectCard)}
@@ -2953,15 +2923,6 @@ function App() {
         </div>
       ) : null}
 
-      {screen.kind === "quick-add" ? (
-        <AndroidQuickCamera
-          language={language}
-          onCapture={(file) => acceptQuickAddImageFiles([file], "camera")}
-          onAlbum={() => void openQuickAddAlbum()}
-          onSkip={skipQuickAddPhotos}
-          onCancel={() => { setQuickAddDraft(null); goList(); }}
-        />
-      ) : null}
 
       {screen.kind === "new-project" ? (
         auth.status !== "signed-in" && !canCreatePendingCloud ? (
@@ -3667,7 +3628,6 @@ function App() {
           </section>
         </div>;
       })() : null}
-      <input ref={quickGallery} type="file" accept="image/*" multiple hidden onChange={(event) => { void acceptQuickAddFiles(event.target.files, "gallery"); event.target.value = ""; }} />
       {screen.kind === "settings" ? <div data-android-shell-page="settings"><MobilePageHeaderView title={copy.settings} titleText={copy.settings} showBack ariaLabel={copy.back} onBack={returnToProfile} /><section className="panel"><div className="property-row"><span>{copy.language}</span><SegmentedChoice label={copy.language} value={language} options={[{ value: "zh", label: "中文" }, { value: "en", label: "English" }]} onChange={toggleLanguage} /></div><p className="project-meta">{copy.offlineBody}</p><div className="action-row"><button type="button" className="secondary-button" onClick={reconnect}>{copy.reconnect}</button>{auth.status === "signed-in" ? <button type="button" className="danger-button" onClick={() => void explicitAndroidLogout()}>{copy.logout}</button> : null}</div></section></div> : null}
       {!["welcome", "register", "check-email"].includes(screen.kind) ? <MobileBottomNavigationView
         ariaLabel={language === "zh" ? "主导航" : "Main navigation"}
@@ -3715,7 +3675,7 @@ function App() {
                 className="quick-add"
                 aria-label={copy.addRecord}
                 title={copy.addRecord}
-                onClick={() => setScreen({ kind: "quick-add" })}
+                onClick={startQuickRecord}
               >
                 <UiIcon name="plus" size={25} strokeWidth={2.2} />
               </button>
@@ -3739,12 +3699,12 @@ function App() {
       />
       <AppConfirmDialog
         open={Boolean(confirmedPendingProject)}
-        title={language === "zh" ? "取消待上传" : "Cancel pending upload"}
+        title={language === "zh" ? "确认操作" : "Confirm"}
         message={confirmedPendingProject?.creating
           ? (language === "zh" ? "移除此项目的本机待上传内容？云端已有项目会保留。" : "Remove this local draft and its pending contents? Existing cloud projects are retained.")
           : (language === "zh" ? "放弃此次待上传修改，恢复云端项目内容？" : "Discard pending changes and restore cloud project details?")}
         cancelLabel={language === "zh" ? "返回" : "Back"}
-        confirmLabel={language === "zh" ? "确认取消" : "Confirm cancellation"}
+        confirmLabel={language === "zh" ? "确认" : "Confirm"}
         destructive
         onCancel={() => setPendingCancelTarget(null)}
         onConfirm={() => { if (confirmedPendingProject) void cancelPendingCreatedProject(confirmedPendingProject); }}
