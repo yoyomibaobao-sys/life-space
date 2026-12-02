@@ -39,14 +39,21 @@ test("Android copy commits complete bytes to SAF before an IDB mirror", async ()
   assert.match(commit, /entry\.records\.length === entry\.records\.length|row\.records\.length === entry\.records\.length/);
 });
 
-test("Android copy action is available only in allowed readonly periods and verifies cloud metadata", async () => {
-  const [controller, workflow] = await Promise.all([
+test("R03 owner copy is independent of membership and verifies cloud metadata", async () => {
+  const [controller, workflow, page] = await Promise.all([
     source("components/archive-ui/CloudArchiveDetailController.tsx"),
     source("lib/cloud-to-local-save.ts"),
+    source("app/archive/[id]/page.tsx"),
   ]);
   assert.match(controller, /mobileOwnerSettings=\{<>[\s\S]*?canCopy \? \(/);
   assert.match(controller, /onClick=\{\(\) => setCopyConfirmOpen\(true\)\}/);
-  assert.match(controller, /offer\?\.lifecycle_status === "handling_period"/);
+  assert.match(controller, /next\.archive\.user_id !== userId[\s\S]*?setCanCopy\(true\)/);
+  assert.match(controller, /if \(!hasLiveAccess\(\) \|\| busy \|\| !canCopy\) return;/);
+  assert.match(page, /const canSaveCloudLocally = isOwner;/);
+  assert.doesNotMatch(controller, /get_my_cloud_trial_offer|handling_period/);
+  assert.doesNotMatch(workflow, /get_my_membership|get_my_cloud_trial_offer|endedTrial|endedPlus/);
+  assert.match(workflow, /identity\.data\.user\?\.id !== userId/);
+  assert.match(workflow, /await assertCloudCopyEntitlement\(userId\);\s*const localArchive = await completeCloudArchiveLocalImport/);
   assert.match(workflow, /const contentFields: Array<keyof CloudArchiveRow>/);
   assert.match(workflow, /currentArchive\[field\]/);
   assert.doesNotMatch(workflow, /select\("id,user_id,updated_at"\)/);

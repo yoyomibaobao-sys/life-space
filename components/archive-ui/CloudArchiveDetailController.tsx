@@ -24,7 +24,7 @@ import { clearCloudPickerResume, isAndroidRecordGallery, peekCloudPickerResume, 
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { getBehaviorRestrictionErrorText } from "@/lib/behavior-restriction-errors";
 import { getDurationDays } from "@/lib/follow-utils";
-import { canCreateMembershipContent, hasActivePlus, normalizeCloudTrialOfferRpcResult, normalizeMembershipRpcResult } from "@/lib/membership";
+import { canCreateMembershipContent, hasActivePlus, normalizeMembershipRpcResult } from "@/lib/membership";
 import type { PlantingRegion } from "@/lib/planting-region";
 import { getArchiveCycleTerminology } from "@/lib/archive-cycle-terminology";
 import { getSystemNameCandidates } from "@/lib/system-name-candidates";
@@ -132,6 +132,8 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       setCanWrite(false);
       setCanCreateExperience(false);
       setCanEditExistingRecord(false);
+      setCanCopy(false);
+      setCopyConfirmOpen(false);
       recordEditProof.current = { authority: null, epoch: -1, allowed: false };
       setMembershipState("checking");
     });
@@ -174,15 +176,15 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     setCanWrite(false);
     setCanCreateExperience(false);
     setCanEditExistingRecord(false);
+    setCanCopy(false);
     recordEditProof.current = { authority: null, epoch, allowed: false };
     setMembershipState("checking");
     const accept = () => hasLiveAccess() && authority === getAndroidAuthSnapshot() &&
       access.current.epoch === epoch && latestRead.current === request;
     try {
-      const [next, membership, offerResult, recordEditResult] = await Promise.all([
+      const [next, membership, recordEditResult] = await Promise.all([
         loadCloudArchiveDetail(archiveId, userId),
         Promise.resolve(supabase.rpc("get_my_membership")).catch(() => ({ data: null, error: true })),
-        supabase.rpc("get_my_cloud_trial_offer"),
         Promise.resolve(supabase.rpc("can_edit_own_cloud_record")).catch(() => ({ data: null, error: true })),
       ]);
       if (!accept()) return;
@@ -197,7 +199,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       }
       setDetail(next);
       const entitlement = membership.error ? null : normalizeMembershipRpcResult(membership.data);
-      const offer = offerResult.error ? null : normalizeCloudTrialOfferRpcResult(offerResult.data);
       const known = typeof entitlement?.can_create_content === "boolean";
       const allowed = known && canCreateMembershipContent(entitlement);
       setMembershipState(known ? (allowed ? "allowed" : "denied") : "unknown");
@@ -215,11 +216,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
         editorAuthorized.current = false;
         setAddOpen(false);
       }
-      setCanCopy(Boolean(entitlement && entitlement.can_create_content === false &&
-        (entitlement.plan === "trial"
-          ? offer?.lifecycle_status === "handling_period"
-          : (entitlement.plan === "basic" || entitlement.plan === "large" || entitlement.plan === "seller") &&
-            entitlement.status !== "active")));
+      setCanCopy(true);
       setStatus("ready");
       // Preserve the existing one-use restoration contract, after fresh Owner
       // and project authorization. A suspended or superseded read cannot reopen.

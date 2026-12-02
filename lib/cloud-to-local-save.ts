@@ -3,7 +3,6 @@ import { readRecordLocations } from "@/lib/record-location-cloud";
 import type { ArchiveCategory } from "@/lib/archive-categories";
 import type { MediaItem } from "@/lib/domain-types";
 import { isAndroidSafAvailable } from "@/lib/local-saf-native";
-import { normalizeCloudTrialOfferRpcResult, normalizeMembershipRpcResult } from "@/lib/membership";
 import type { LocalArchive, LocalRecord, LocalImage } from "@/lib/local-offline-db";
 import {
   abortCloudArchiveLocalImport,
@@ -442,23 +441,8 @@ async function assertCloudCopyEntitlement(userId: string) {
   if (identity.error || identity.data.user?.id !== userId) {
     throw new CloudToLocalSaveError("not_authenticated", "Please sign in again.");
   }
-  const [memberResult, offerResult] = await Promise.all([
-    supabase.rpc("get_my_membership"),
-    supabase.rpc("get_my_cloud_trial_offer"),
-  ]);
-  if (memberResult.error || offerResult.error) {
-    throw new CloudToLocalSaveError("read_failed", "Cloud entitlement could not be verified.");
-  }
-  const member = normalizeMembershipRpcResult(memberResult.data);
-  const offer = normalizeCloudTrialOfferRpcResult(offerResult.data);
-  const endedTrial = member?.plan === "trial" && member.can_create_content === false &&
-    offer?.claimed === true && offer.lifecycle_status === "handling_period";
-  const endedPlus = (member?.plan === "basic" || member?.plan === "large" ||
-    member?.plan === "seller") && member.status !== "active" &&
-    member.can_create_content === false;
-  if (!endedTrial && !endedPlus) {
-    throw new CloudToLocalSaveError("verification_failed", "Saving a cloud project locally is only available after cloud access ends.");
-  }
+  // R03: exporting one's own data is independent of quota or paid status.
+  // Owner-scoped reads and identity revalidation before durable commit remain mandatory.
 }
 
 export async function findSavedLocalCopy(

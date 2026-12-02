@@ -709,8 +709,7 @@ saveRecentArchiveBrowse({
   const isOwner = me === activeArchive.user_id;
   const canWriteCloud = isOwner && canCreateMembershipContent(ownerMembership);
   const canEditExistingRecord = isOwner && ownerCanEditRecord;
-  const canSaveCloudLocally = isOwner && ownerMembership?.can_create_content === false &&
-    ownerMembership.plan !== "admin";
+  const canSaveCloudLocally = isOwner;
   const mode: ArchiveMode = isOwner ? ((modeParam as ArchiveMode | null) || "owner") : "viewer";
   const cycleEnabled = typeof activeArchive.cycle_enabled === "boolean"
     ? activeArchive.cycle_enabled

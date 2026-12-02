@@ -103,7 +103,8 @@ test("cloud cache cards have no copy action; live owner detail gates single-proj
   assert.doesNotMatch(card, /saveLocalCopy|refreshLocalCopy|openLocalCopy/);
   const cloud = read("components/archive-ui/CloudArchiveDetailController.tsx");
   assert.match(cloud, /canSaveToLocal: canCopy/);
-  assert.match(cloud, /entitlement\.can_create_content === false/);
+  assert.match(cloud, /next\.archive\.user_id !== userId[\s\S]*?setCanCopy\(true\)/);
+  assert.match(cloud, /if \(!hasLiveAccess\(\) \|\| busy \|\| !canCopy\) return;/);
   assert.match(cloud, /onSaveToLocal[\s\S]*?saveToLocalLabel/);
   assert.match(cloud, /saveCloudArchiveToLocal/);
   assert.match(cloud, /<ArchiveProjectDetailView/);
