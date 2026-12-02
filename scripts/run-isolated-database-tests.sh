@@ -162,6 +162,102 @@ while IFS= read -r migration_file; do
       ;;
   esac
 
+  if [[ "$(basename "${migration_file}")" == "20261108130901_adm_record_moderation_minimal.sql" ]]; then
+    echo "Inspecting the disposable local database's R09 preimage (read-only; no baseline mutation)"
+    psql "${psql_args[@]}" <<'SQL'
+\echo === R09 preimage relation owner / ACL / RLS ===
+select
+  n.nspname as schema_name,
+  c.relname as table_name,
+  pg_catalog.pg_get_userbyid(c.relowner) as owner_name,
+  c.relrowsecurity as rls_enabled,
+  c.relforcerowsecurity as force_rls,
+  coalesce(c.relacl::text, '<default>') as acl
+from pg_catalog.pg_class c
+join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+where (n.nspname, c.relname) in (
+  ('public','archives'),
+  ('public','archive_cycles'),
+  ('public','record_tags'),
+  ('public','records'),
+  ('public','media'),
+  ('public','experience_cards'),
+  ('public','experience_card_records'),
+  ('public','market_posts'),
+  ('public','market_media'),
+  ('public','storage_upload_reservations'),
+  ('public','storage_upload_reservation_paths'),
+  ('public','support_submissions'),
+  ('public','support_submission_admin_events'),
+  ('storage','objects')
+)
+order by n.nspname, c.relname;
+
+\echo === R09 preimage policy count / inventory hash ===
+select
+  count(*) as policy_count,
+  md5(coalesce(string_agg(
+    concat_ws(
+      chr(31), p.schemaname, p.tablename, p.policyname, p.permissive,
+      array_to_string(p.roles, ','), p.cmd, coalesce(p.qual, ''),
+      coalesce(p.with_check, '')
+    ),
+    chr(30) order by p.schemaname, p.tablename, p.policyname
+  ), '')) as policy_inventory_md5
+from pg_catalog.pg_policies p
+where (p.schemaname, p.tablename) in (
+  ('public','archives'),
+  ('public','archive_cycles'),
+  ('public','record_tags'),
+  ('public','records'),
+  ('public','media'),
+  ('public','experience_cards'),
+  ('public','experience_card_records'),
+  ('public','market_posts'),
+  ('public','market_media'),
+  ('public','storage_upload_reservations'),
+  ('public','storage_upload_reservation_paths'),
+  ('public','support_submissions'),
+  ('public','support_submission_admin_events'),
+  ('storage','objects')
+);
+
+\echo === R09 preimage policy details ===
+select
+  p.schemaname,
+  p.tablename,
+  p.policyname,
+  p.permissive,
+  array_to_string(p.roles, ',') as roles,
+  p.cmd,
+  md5(concat_ws(
+    chr(31), p.schemaname, p.tablename, p.policyname, p.permissive,
+    array_to_string(p.roles, ','), p.cmd, coalesce(p.qual, ''),
+    coalesce(p.with_check, '')
+  )) as policy_md5,
+  coalesce(p.qual, '') as using_expression,
+  coalesce(p.with_check, '') as with_check_expression
+from pg_catalog.pg_policies p
+where (p.schemaname, p.tablename) in (
+  ('public','archives'),
+  ('public','archive_cycles'),
+  ('public','record_tags'),
+  ('public','records'),
+  ('public','media'),
+  ('public','experience_cards'),
+  ('public','experience_card_records'),
+  ('public','market_posts'),
+  ('public','market_media'),
+  ('public','storage_upload_reservations'),
+  ('public','storage_upload_reservation_paths'),
+  ('public','support_submissions'),
+  ('public','support_submission_admin_events'),
+  ('storage','objects')
+)
+order by p.schemaname, p.tablename, p.policyname;
+SQL
+  fi
+
   run_sql_file "${migration_file}"
 
   if [[ "$(basename "${migration_file}")" == "${maintenance_migration}" ]]; then
