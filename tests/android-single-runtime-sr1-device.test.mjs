@@ -94,7 +94,7 @@ test("online cloud workspace never falls back to cache cards when live loading f
   assert.doesNotMatch(shell, /\(!online \|\| Boolean\(cloudError\)\)[\s\S]*filteredCloudCaches\.length/);
 });
 
-test("cloud cache cards have no copy action; live owner detail gates single-project copy", () => {
+test("cloud cache cards and live owner detail have no independent cloud project copy action", () => {
   const shell = read("mobile-offline-src/main.tsx");
   const card = shell.slice(
     shell.indexOf("function renderCloudProjectCard"),
@@ -102,11 +102,7 @@ test("cloud cache cards have no copy action; live owner detail gates single-proj
   );
   assert.doesNotMatch(card, /saveLocalCopy|refreshLocalCopy|openLocalCopy/);
   const cloud = read("components/archive-ui/CloudArchiveDetailController.tsx");
-  assert.match(cloud, /canSaveToLocal: canCopy/);
-  assert.match(cloud, /next\.archive\.user_id !== userId[\s\S]*?setCanCopy\(true\)/);
-  assert.match(cloud, /if \(!hasLiveAccess\(\) \|\| busy \|\| !canCopy\) return;/);
-  assert.match(cloud, /onSaveToLocal[\s\S]*?saveToLocalLabel/);
-  assert.match(cloud, /saveCloudArchiveToLocal/);
+  assert.doesNotMatch(cloud, /canSaveToLocal|onSaveToLocal|saveCloudArchiveToLocal|saveToDevice/);
   assert.match(cloud, /<ArchiveProjectDetailView/);
   assert.match(cloud, /<ArchiveExperienceCards/);
 });

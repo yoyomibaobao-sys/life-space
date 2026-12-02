@@ -200,15 +200,6 @@ export function canCreateMembershipContent(membership?: MyMembership | null) {
   return membership?.can_create_content === true;
 }
 
-export type CloudToLocalMode = "copy" | "move";
-
-/** Saving a project locally always retains its cloud original. */
-export function getCloudToLocalMode(
-  _membership?: MyMembership | null
-): CloudToLocalMode {
-  return "copy";
-}
-
 export function canCreateMembershipMarketPost(membership?: MyMembership | null) {
   return membership?.can_create_market_post === true;
 }

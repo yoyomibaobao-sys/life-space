@@ -48,11 +48,11 @@ export default function AndroidCloudTrialReminder({
   const zh = language === "zh";
   const message = handling
     ? (zh
-      ? `云端体验已结束，处理期剩余 ${days} 天。云端现为只读，请及时逐个保存到本机或备份。`
-      : `Cloud trial ended. ${days} days remain in the read-only period. Save projects locally or export a backup.`)
+      ? `云端体验已结束，处理期剩余 ${days} 天。云端现为只读，请及时导出备份。`
+      : `Cloud trial ended. ${days} days remain in the read-only period. Export a backup.`)
     : (zh
-      ? `云端体验即将结束，剩余 ${days} 天。请及时备份；结束后可逐个保存云端项目到本机。`
-      : `Cloud trial ends in ${days} days. Back up your data; afterward, projects can be saved locally one by one.`);
+      ? `云端体验即将结束，剩余 ${days} 天。请及时备份。`
+      : `Cloud trial ends in ${days} days. Back up your data.`);
   return (
     <section data-android-cloud-trial-reminder={handling ? "handling" : "active"} style={noticeStyle}>
       <span>{message}</span>

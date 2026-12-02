@@ -115,13 +115,6 @@ import {
   getCloudArchiveCategoryDepths,
   type ArchiveCategoryDepths,
 } from "@/lib/archive-category-settings";
-import {
-  CloudToLocalSaveError,
-  findSavedLocalCopy,
-  saveCloudArchiveToLocal,
-  type CloudToLocalSaveProgress,
-} from "@/lib/cloud-to-local-save";
-
 async function readArchiveWithDeadline<T>(request: PromiseLike<T>, timeoutMs = 20000): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -171,7 +164,6 @@ function Content({ id }: { id: string }) {
   const [cycleBusy, setCycleBusy] = useState(false);
   const [cycleSettingsSaving, setCycleSettingsSaving] = useState(false);
   const [me, setMe] = useState<string | null | undefined>(undefined);
-  const [meEmail, setMeEmail] = useState<string | null>(null);
   const [username, setUsername] = useState("");
   const [ownerAvatarUrl, setOwnerAvatarUrl] = useState<string | null>(null);
   const [sameTagCounts, setSameTagCounts] = useState<Record<string, number>>({});
@@ -222,11 +214,6 @@ function Content({ id }: { id: string }) {
   const [helpBusy, setHelpBusy] = useState(false);
   useEffect(() => { setHelpTarget(null); }, [id, me, reloadKey]);
   const [isDeletingArchive, setIsDeletingArchive] = useState(false);
-  const [localCopyId, setLocalCopyId] = useState<string | null>(null);
-  const [saveToLocalConfirmOpen, setSaveToLocalConfirmOpen] = useState(false);
-  const [saveToLocalRunning, setSaveToLocalRunning] = useState(false);
-  const [saveToLocalProgress, setSaveToLocalProgress] =
-    useState<CloudToLocalSaveProgress | null>(null);
   const [ownerMembership, setOwnerMembership] = useState<MyMembership | null>(null);
   const [ownerMembershipLoaded, setOwnerMembershipLoaded] = useState(false);
   const [ownerCanEditRecord, setOwnerCanEditRecord] = useState(false);
@@ -261,7 +248,6 @@ function Content({ id }: { id: string }) {
 
       const currentUserId = session?.user?.id ?? null;
       setMe(currentUserId);
-      setMeEmail(session?.user?.email || null);
 
       const { data: archiveData, error: archiveError } = await readArchiveWithDeadline(supabase
         .from("archives")
@@ -278,18 +264,13 @@ function Content({ id }: { id: string }) {
       const isOwnerView = currentUserId === archiveData.user_id;
       setArchive(archiveData as ArchiveDetailArchive);
       if (isOwnerView && currentUserId) {
-        const [savedLocalCopy, membershipResult, recordEditResult] = await Promise.all([
-          readArchiveWithDeadline(findSavedLocalCopy(archiveData.id, {
-            userId: currentUserId,
-            email: session?.user?.email || null,
-          }), 10000).catch(() => null),
+        const [membershipResult, recordEditResult] = await Promise.all([
           readArchiveWithDeadline(supabase.rpc("get_my_membership"), 10000)
             .catch((error) => ({ data: null, error })),
           readArchiveWithDeadline(supabase.rpc("can_edit_own_cloud_record"), 10000)
             .catch((error) => ({ data: null, error })),
         ]);
         if (cancelled) return;
-        setLocalCopyId(savedLocalCopy?.id || null);
         setOwnerCanEditRecord(!recordEditResult.error && recordEditResult.data === true);
         if (membershipResult.error) {
           console.error("load archive owner membership error:", membershipResult.error);
@@ -299,7 +280,6 @@ function Content({ id }: { id: string }) {
         }
         setOwnerMembershipLoaded(true);
       } else {
-        setLocalCopyId(null);
         setOwnerMembership(null);
         setOwnerMembershipLoaded(true);
       }
@@ -709,7 +689,6 @@ saveRecentArchiveBrowse({
   const isOwner = me === activeArchive.user_id;
   const canWriteCloud = isOwner && canCreateMembershipContent(ownerMembership);
   const canEditExistingRecord = isOwner && ownerCanEditRecord;
-  const canSaveCloudLocally = isOwner;
   const mode: ArchiveMode = isOwner ? ((modeParam as ArchiveMode | null) || "owner") : "viewer";
   const cycleEnabled = typeof activeArchive.cycle_enabled === "boolean"
     ? activeArchive.cycle_enabled
@@ -750,16 +729,6 @@ saveRecentArchiveBrowse({
   const mobileGuideCandidates = filterSystemNameCandidates(
     archiveProfileSystemNameCandidateList, mobileArchiveName, mobileArchiveCategory,
   );
-  const saveToLocalActionLabel = saveToLocalRunning
-    ? saveToLocalProgress?.phase === "downloading"
-      ? `${archiveCopy.save_to_device_downloading} ${saveToLocalProgress.completed}/${saveToLocalProgress.total}`
-      : saveToLocalProgress?.phase === "saving"
-        ? archiveCopy.save_to_device_finalizing
-        : archiveCopy.save_to_device_reading
-    : localCopyId
-      ? (language === "zh" ? "已保存到本机 · 打开" : "Saved locally · Open")
-      : archiveCopy.save_to_device;
-
   if (!isOwner && !activeArchive.is_public) {
     return <ArchivePrivateState />;
   }
@@ -1002,77 +971,6 @@ saveRecentArchiveBrowse({
     showToast(archiveCopy.moved_to_trash);
     router.replace("/archive");
     router.refresh();
-  }
-
-  function getSaveToLocalErrorText(error: unknown) {
-    if (!(error instanceof CloudToLocalSaveError)) {
-      return archiveCopy.save_to_device_verify_failed;
-    }
-
-    if (error.code === "not_authenticated") {
-      return archiveCopy.save_to_device_login_required;
-    }
-    if (error.code === "not_owner") {
-      return archiveCopy.save_to_device_owner_only;
-    }
-    if (error.code === "not_found") {
-      return archiveCopy.save_to_device_not_found;
-    }
-    if (error.code === "read_failed") {
-      return archiveCopy.save_to_device_read_failed;
-    }
-    if (error.code === "not_enough_space") {
-      return archiveCopy.save_to_device_space_low;
-    }
-    if (error.code === "download_failed") {
-      return archiveCopy.save_to_device_download_failed;
-    }
-    if (error.code === "cloud_move_failed") {
-      return archiveCopy.transfer_to_device_failed;
-    }
-    if (error.code === "cloud_restore_failed") {
-      return archiveCopy.transfer_to_device_restore_failed;
-    }
-    return archiveCopy.save_to_device_verify_failed;
-  }
-
-  function openSaveToLocalPrompt() {
-    if (!isOwner || !me) {
-      showToast(
-        me
-          ? archiveCopy.save_to_device_owner_only
-          : archiveCopy.save_to_device_login_required
-      );
-      return;
-    }
-    if (!canSaveCloudLocally) return;
-    if (localCopyId) { router.push(`/local/archive/${localCopyId}`); return; }
-    setSaveToLocalConfirmOpen(true);
-  }
-
-  async function confirmSaveToLocal() {
-    if (!isOwner || !me || saveToLocalRunning) return;
-
-    setSaveToLocalConfirmOpen(false);
-    setSaveToLocalRunning(true);
-    setSaveToLocalProgress({ phase: "reading", completed: 0, total: 0 });
-
-    try {
-      const result = await saveCloudArchiveToLocal({
-        cloudArchiveId: activeArchive.id,
-        ownerContext: { userId: me, email: meEmail },
-        mode: "copy",
-        onProgress: setSaveToLocalProgress,
-      });
-      setLocalCopyId(result.localArchiveId);
-      showToast(archiveCopy.save_to_device_success);
-      router.push(`/local/archive/${result.localArchiveId}`);
-    } catch (error) {
-      showToast(getSaveToLocalErrorText(error));
-    } finally {
-      setSaveToLocalRunning(false);
-      setSaveToLocalProgress(null);
-    }
   }
 
   function beginMobileArchiveEdit(field: MobileArchiveEditableField) {
@@ -2117,7 +2015,6 @@ saveRecentArchiveBrowse({
         canWriteArchive: canWriteCloud,
         canAddRecord: mode === "owner" && canWriteCloud,
         canManageCycle: mode === "owner" && canWriteCloud && cycleEnabled,
-        canSaveToLocal: canSaveCloudLocally,
         canDeleteArchive: isOwner,
         canToggleVisibility: isOwner,
       }}
@@ -2169,9 +2066,6 @@ saveRecentArchiveBrowse({
       onToggleArchiveStatus={() =>
         void updateArchiveStatus(activeArchive.status === "ended" ? "active" : "ended")
       }
-      onSaveToLocal={openSaveToLocalPrompt}
-      saveToLocalLabel={saveToLocalActionLabel}
-      saveToLocalDisabled={saveToLocalRunning}
       onDeleteArchive={() => setDeleteArchiveDialogOpen(true)}
       onSaveTitle={async (nextTitle) => {
         setMobileArchiveTitle(nextTitle);
@@ -2277,18 +2171,6 @@ saveRecentArchiveBrowse({
               onSave={saveArchiveCycleSettings}
             />
           ) : null}
-          {canSaveCloudLocally ? <button
-            type="button"
-            onClick={openSaveToLocalPrompt}
-            disabled={saveToLocalRunning}
-            style={{
-              ...mobileArchiveSaveLocalButtonStyle,
-              opacity: saveToLocalRunning ? 0.55 : 1,
-              cursor: saveToLocalRunning ? "not-allowed" : "pointer",
-            }}
-          >
-            {saveToLocalActionLabel}
-          </button> : null}
           <button
             type="button"
             onClick={() => setDeleteArchiveDialogOpen(true)}
@@ -2393,21 +2275,6 @@ saveRecentArchiveBrowse({
             }}
             onConfirm={confirmUnfollowProject}
             danger
-          />
-          <ConfirmDialog
-            open={saveToLocalConfirmOpen}
-            title={archiveCopy.save_to_device_title}
-            message={language === "zh"
-              ? "云端原项目保持不变；本机将新增独立副本。若有未上传的记录或图片，请先处理。"
-              : "The cloud original stays unchanged. A separate local copy will be created. Resolve pending records or photos first."}
-            confirmText={archiveCopy.save_to_device}
-            cancelText={t.cancel}
-            onClose={() => {
-              if (!saveToLocalRunning) setSaveToLocalConfirmOpen(false);
-            }}
-            onConfirm={() => void confirmSaveToLocal()}
-            confirmDisabled={saveToLocalRunning}
-            cancelDisabled={saveToLocalRunning}
           />
           <ConfirmDialog
             open={deleteArchiveDialogOpen}
@@ -3025,21 +2892,6 @@ const mobileArchiveInlineEditStyle: CSSProperties = {
   fontWeight: 700,
   textDecoration: "underline",
   textUnderlineOffset: 3,
-  cursor: "pointer",
-};
-
-const mobileArchiveSaveLocalButtonStyle: CSSProperties = {
-  display: "block",
-  width: "100%",
-  minHeight: 44,
-  margin: "12px 0 4px",
-  border: "1px solid #b8d0ad",
-  borderRadius: 999,
-  background: "#fff",
-  color: "#356b34",
-  padding: "8px 14px",
-  fontSize: 14,
-  fontWeight: 800,
   cursor: "pointer",
 };
 

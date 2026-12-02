@@ -41,7 +41,6 @@ export type ArchiveProjectDetailCapabilities = {
   // Retains only an already-authorized open editor; grants no action capability.
   retainRecordComposer?: boolean;
   canManageCycle: boolean;
-  canSaveToLocal?: boolean;
   canDeleteArchive?: boolean;
   canToggleVisibility?: boolean;
 };
@@ -88,9 +87,6 @@ export default function ArchiveProjectDetailView({
   mobileOwnerSettings,
   onToggleArchiveVisibility,
   onToggleArchiveStatus,
-  onSaveToLocal,
-  saveToLocalLabel,
-  saveToLocalDisabled,
   onDeleteArchive,
   onSaveTitle,
   onSaveCategory,
@@ -170,9 +166,6 @@ export default function ArchiveProjectDetailView({
   mobileOwnerSettings?: ReactNode;
   onToggleArchiveVisibility: () => void;
   onToggleArchiveStatus?: () => void;
-  onSaveToLocal?: () => void;
-  saveToLocalLabel?: string;
-  saveToLocalDisabled?: boolean;
   onDeleteArchive?: () => void;
   onSaveTitle?: (value: string) => Promise<void> | void;
   onSaveCategory?: (value: ArchiveCategory) => Promise<void> | void;
@@ -349,9 +342,6 @@ export default function ArchiveProjectDetailView({
                 showProfileActions={!isMobileViewport}
                 onToggleArchiveVisibility={onToggleArchiveVisibility}
                 onToggleArchiveStatus={onToggleArchiveStatus}
-                onSaveToLocal={onSaveToLocal}
-                saveToLocalLabel={saveToLocalLabel}
-                saveToLocalDisabled={saveToLocalDisabled}
                 onDeleteArchive={onDeleteArchive}
                 onSaveTitle={onSaveTitle}
                 onSaveCategory={onSaveCategory}

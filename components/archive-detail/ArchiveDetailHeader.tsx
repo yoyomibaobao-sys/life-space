@@ -35,9 +35,6 @@ export default function ArchiveDetailHeader({
   systemNameMode,
   onToggleArchiveVisibility,
   onToggleArchiveStatus,
-  onSaveToLocal,
-  saveToLocalLabel,
-  saveToLocalDisabled,
   onDeleteArchive,
   onSaveTitle,
   onSaveCategory,
@@ -70,9 +67,6 @@ export default function ArchiveDetailHeader({
   systemNameMode?: "candidate" | "text";
   onToggleArchiveVisibility: () => void;
   onToggleArchiveStatus?: () => void;
-  onSaveToLocal?: () => void;
-  saveToLocalLabel?: string;
-  saveToLocalDisabled?: boolean;
   onDeleteArchive?: () => void;
   onSaveTitle?: (value: string) => Promise<void> | void;
   onSaveCategory?: (value: ArchiveCategory) => Promise<void> | void;
@@ -252,20 +246,6 @@ export default function ArchiveDetailHeader({
       profileActions={
         showProfileActions && mode === "owner" ? (
           <>
-            {onSaveToLocal && saveToLocalLabel ? (
-              <button
-                type="button"
-                onClick={onSaveToLocal}
-                disabled={saveToLocalDisabled}
-                style={{
-                  ...profileActionButtonStyle,
-                  opacity: saveToLocalDisabled ? 0.55 : 1,
-                  cursor: saveToLocalDisabled ? "not-allowed" : "pointer",
-                }}
-              >
-                {saveToLocalLabel}
-              </button>
-            ) : null}
             {canWriteCloud ? (
               <button type="button" onClick={onToggleArchiveStatus} style={profileActionButtonStyle}>
                 {archive.status === "ended" ? copy.restore : copy.end}

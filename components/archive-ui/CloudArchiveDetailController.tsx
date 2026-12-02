@@ -12,7 +12,6 @@ import AppConfirmDialog from "@/components/mobile/AppConfirmDialog";
 import {
   type ArchiveProjectDetailTabId,
 } from "@/components/archive-ui/archiveProjectDetailLayout";
-import InternalLink from "@/components/navigation/InternalLink";
 import type { ArchiveCycle, ArchiveDetailArchive, LightboxImage, RecordItem } from "@/lib/archive-detail-types";
 import type { ArchiveCategory } from "@/lib/archive-categories";
 import { getArchiveCategoryLabel } from "@/lib/archive-categories";
@@ -33,7 +32,6 @@ import { uploadCloudRecordImages } from "@/lib/cloud-record-media";
 import { isAndroidOnline } from "@/lib/android-connectivity";
 import { getAndroidAuthSnapshot, revalidateAndroidAuthSession, useAndroidAuthState } from "@/lib/android-auth-state";
 import { formatDateTime, getDayNumber } from "@/lib/archive-detail-utils";
-import { saveCloudArchiveToLocal } from "@/lib/cloud-to-local-save";
 
 type Detail = NonNullable<Awaited<ReturnType<typeof loadCloudArchiveDetail>>>;
 
@@ -65,9 +63,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
   const [canWrite, setCanWrite] = useState(false);
   const [canCreateExperience, setCanCreateExperience] = useState(false);
   const [canEditExistingRecord, setCanEditExistingRecord] = useState(false);
-  const [canCopy, setCanCopy] = useState(false);
-  const [copyConfirmOpen, setCopyConfirmOpen] = useState(false);
-  const [savedCopyId, setSavedCopyId] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<Awaited<ReturnType<typeof getSystemNameCandidates>>>([]);
   const [lightbox, setLightbox] = useState<{ images: LightboxImage[]; index: number; record: RecordItem } | null>(null);
   const [experienceCardCount, setExperienceCardCount] = useState(0);
@@ -132,8 +127,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       setCanWrite(false);
       setCanCreateExperience(false);
       setCanEditExistingRecord(false);
-      setCanCopy(false);
-      setCopyConfirmOpen(false);
       recordEditProof.current = { authority: null, epoch: -1, allowed: false };
       setMembershipState("checking");
     });
@@ -176,7 +169,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     setCanWrite(false);
     setCanCreateExperience(false);
     setCanEditExistingRecord(false);
-    setCanCopy(false);
     recordEditProof.current = { authority: null, epoch, allowed: false };
     setMembershipState("checking");
     const accept = () => hasLiveAccess() && authority === getAndroidAuthSnapshot() &&
@@ -216,7 +208,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
         editorAuthorized.current = false;
         setAddOpen(false);
       }
-      setCanCopy(true);
       setStatus("ready");
       // Preserve the existing one-use restoration contract, after fresh Owner
       // and project authorization. A suspended or superseded read cannot reopen.
@@ -305,22 +296,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       const result = await supabase.from("archive_cycles").update(patch).eq("id", cycle.id).eq("archive_id", archiveId).select("id").single();
       if (result.error) throw result.error;
     });
-  }
-
-  async function saveToDevice() {
-    if (!hasLiveAccess() || busy || !canCopy) return;
-    setCopyConfirmOpen(false);
-    setBusy(true);
-    setError("");
-    try {
-      const result = await saveCloudArchiveToLocal({
-        cloudArchiveId: archiveId, ownerContext: { userId }, mode: "copy",
-      });
-      setSavedCopyId(result.localArchiveId);
-      await onCacheChanged();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    } finally { setBusy(false); }
   }
 
   const quarantined = suspended || authPaused || !hasLiveAccess() ||
@@ -460,12 +435,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     onKeyDownCapture={(event) => { if (!hasVerifiedOwner()) { event.preventDefault(); event.stopPropagation(); } }}
     onSubmitCapture={(event) => { if (!hasVerifiedOwner()) { event.preventDefault(); event.stopPropagation(); } }}>
     {error ? <p role="alert" style={{ color: "#a33622", padding: "8px 16px" }}>{error}</p> : null}
-    {savedCopyId ? <p role="status" style={{ padding: "8px 16px" }}>
-      {language === "zh" ? "已保存独立本机副本。" : "Independent local copy saved."}{" "}
-      <InternalLink href={`/local/archive/${savedCopyId}`}>
-        {language === "zh" ? "打开本机项目" : "Open local project"}
-      </InternalLink>
-    </p> : null}
     {peekCloudPickerResume(userId, archiveId)?.phase === "reconcile-only" ? (
       <p role="status" style={{ margin: "8px 16px", color: "#805d26" }}>
         {language === "zh"
@@ -475,7 +444,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     ) : null}
     <ArchiveProjectDetailView
       archive={archive} records={records} cycles={cycles} cycleEnabled={Boolean(archive.cycle_enabled)}
-      mode="owner" capabilities={{ canWriteArchive: canWrite, canAddRecord: canWrite, retainRecordComposer: addOpen && editorAuthorized.current && membershipState !== "denied", canManageCycle: canWrite && Boolean(archive.cycle_enabled), canSaveToLocal: canCopy, canDeleteArchive: true, canToggleVisibility: true }}
+      mode="owner" capabilities={{ canWriteArchive: canWrite, canAddRecord: canWrite, retainRecordComposer: addOpen && editorAuthorized.current && membershipState !== "denied", canManageCycle: canWrite && Boolean(archive.cycle_enabled), canDeleteArchive: true, canToggleVisibility: true }}
       isMobileViewport language={language} copy={copy} username={detail.username || ""}
       archiveDisplayName={archive.system_name || archive.species_name_snapshot || ""}
       archiveCategoryLabel={getArchiveCategoryLabel(category, language)}
@@ -497,11 +466,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
         if (result.error || result.data !== true) throw result.error || new Error(recordCopy.visibility_update_failed);
       }, false)}
       onToggleArchiveStatus={requestArchiveStatusChange}
-      onSaveToLocal={() => { if (canCopy && !busy && isAndroidOnline()) setCopyConfirmOpen(true); }}
-      saveToLocalLabel={savedCopyId
-        ? (language === "zh" ? "已保存到本机 · 打开" : "Saved locally · Open")
-        : copy.save_to_device}
-      saveToLocalDisabled={busy}
       onDeleteArchive={() => setTrashConfirmOpen(true)}
       onSaveTitle={(value) => patchArchive({ title: value })}
       onSaveCategory={(value) => patchArchive({ category: value, sub_tag_id: null, group_tag_id: null })}
@@ -519,15 +483,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       storageLabel={copy.cloud_project} storageTone="cloud"
       headerFallbackHref="/archive" headerBackLabel={t.nav.my_space} onHeaderBack={onBack}
       mobileOwnerSettings={<>
-        {canCopy ? (
-          <button type="button" className="secondary-button"
-            disabled={busy || !isAndroidOnline()}
-            onClick={() => setCopyConfirmOpen(true)}>
-            {savedCopyId
-              ? (language === "zh" ? "已保存到本机 · 打开" : "Saved locally · Open")
-              : copy.save_to_device}
-          </button>
-        ) : null}
         <ArchiveOwnerSettingsFields category={category} subTagId={typeof archive.sub_tag_id === "string" ? archive.sub_tag_id : null}
           groupTagId={typeof archive.group_tag_id === "string" ? archive.group_tag_id : null}
           subTags={subTags} groupTags={groupTags} maxDepth={depths[category]}
@@ -639,17 +594,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       confirmLabel={t.confirm}
       onCancel={() => setPendingDecision(null)}
       onConfirm={confirmDecision}
-    />
-    <AppConfirmDialog
-      open={copyConfirmOpen}
-      title={language === "zh" ? "保存到本机" : "Save to device"}
-      message={language === "zh"
-        ? "云端原项目保持不变；本机将新增独立副本。若有待上传的记录或图片，请先处理。"
-        : "The cloud original stays unchanged. Resolve pending records or photos before creating a separate local copy."}
-      cancelLabel={language === "zh" ? "取消" : "Cancel"}
-      confirmLabel={language === "zh" ? "确认保存" : "Save"}
-      onCancel={() => setCopyConfirmOpen(false)}
-      onConfirm={() => void saveToDevice()}
     />
     <AppConfirmDialog
       open={trashConfirmOpen}
