@@ -79,7 +79,7 @@ begin
   begin
     insert into public.record_tags(record_id,tag,tag_type,source,is_active)
       values(c.record_one,'cross-owner-tag','behavior','user',true);
-    raise exception 'Non-owner tagged another user's record';
+    raise exception 'Non-owner tagged a record belonging to another user';
   exception when insufficient_privilege then null;
   end;
 end;
