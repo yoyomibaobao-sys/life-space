@@ -17,13 +17,14 @@ const unifiedVisibilityMigrationPath =
 const paymentOrderMigrationPath =
   "supabase/migrations/20260814022739_add_membership_payment_orders.sql";
 
-test("new registrations stay local-free and expose a one-time claim after confirmation", async () => {
-  const [migration, signupRolloutMigration, claimableTrialMigration, registration, zhCopy] = await Promise.all([
+test("historical signup migrations remain inspectable while registration describes current long-term Free", async () => {
+  const [migration, signupRolloutMigration, claimableTrialMigration, registration, zhCopy, enCopy] = await Promise.all([
     source(migrationPath),
     source(signupRolloutMigrationPath),
     source(claimableTrialMigrationPath),
     source("app/register/page.tsx"),
     source("lib/i18n/zh.ts"),
+    source("lib/i18n/en.ts"),
   ]);
 
   assert.match(
@@ -48,8 +49,12 @@ test("new registrations stay local-free and expose a one-time claim after confir
   );
   assert.match(signupRolloutMigration, /from private\.initialize_new_account/i);
   assert.match(registration, /t\.auth\.registration_intro/);
-  assert.match(zhCopy, /每个正式账号可主动领取一次30MB云端体验/);
-  assert.match(zhCopy, /处理期/);
+  const zhIntro = zhCopy.match(/registration_intro: "([^"]+)"/)?.[1];
+  const enIntro = enCopy.match(/registration_intro: "([^"]+)"/)?.[1];
+  assert.match(zhIntro, /Free 用户享有30MB长期免费云空间额度/);
+  assert.doesNotMatch(zhIntro, /领取|体验|90天|处理期|清除/);
+  assert.match(enIntro, /30 MB of long-term free cloud storage/);
+  assert.doesNotMatch(enIntro, /claim|trial|90 days|handling period|removed/i);
 });
 
 test("the public membership page treats a missing auth session as signed out", async () => {
