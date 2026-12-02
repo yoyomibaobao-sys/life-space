@@ -288,21 +288,14 @@ test("cloud project edits track only cloud-backed fields while local grouping st
   assert.equal(summaries[0].image_count, 0);
 });
 
-test("a fresh cloud snapshot cannot overwrite a local copy with pending work", async () => {
+test("retired cloud copy creation is unavailable and historical pending work survives", async () => {
   await fixture();
   await dbModule.createLocalRecord({
     archive_id: "cloud-local-copy",
     note: "必须保留的离线记录",
   });
 
-  await assert.rejects(
-    dbModule.beginCloudArchiveLocalImport({
-      cloud_archive_id: cloudArchiveId,
-      cycles: [],
-      owner_context: owner,
-    }),
-    /不能用云端快照覆盖/,
-  );
+  assert.equal(dbModule.beginCloudArchiveLocalImport, undefined);
   const detail = await dbModule.getLocalArchiveDetail("cloud-local-copy", owner);
   assert.ok(detail.records.some((record) => record.note === "必须保留的离线记录"));
 });

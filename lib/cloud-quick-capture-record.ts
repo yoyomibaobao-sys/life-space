@@ -1,6 +1,6 @@
 import { loadDefaultRecordLocation } from "@/lib/record-location";
 import { createImageThumbnailFile, standardizeRecordPhotoFile } from "@/lib/image-compression";
-import { uploadMediaStorageObject } from "@/lib/media-storage-upload";
+import { uploadMediaStorageObject, assertRecordPhotoAttachmentsVerified } from "@/lib/media-storage-upload";
 import { mirrorCommittedRecordMedia } from "@/lib/r2-business-media-mirror";
 import { readImageCapturedAt } from "@/lib/photo-metadata";
 import {
@@ -120,6 +120,12 @@ async function uploadQuickCapturePhoto({
     }
   }
 
+  try {
+    await assertRecordPhotoAttachmentsVerified([storagePath, savedThumbPath]);
+  } catch {
+    // Keep the created record and staged bytes for owner reconciliation.
+    throw new CloudQuickCaptureError("save_pending");
+  }
   const actualBytes = uploadBytes + savedThumbBytes;
   const mediaPayload = {
     id: mediaId,

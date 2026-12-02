@@ -21,7 +21,7 @@ function reset(status="failed",outcome="definite-rejection",attempt=1,mode="succ
   state={
     auth:owner, mode,mediaError:false,storageError:false,
     remoteMedia:new Map(),remoteObjects:new Set(),writes:0,
-    storagePosts:[],reserves:[],settles:0,prepared:0,
+    storagePosts:[],verificationPosts:[],reserves:[],settles:0,prepared:0,
     reservationMessage:null,reservationStatus:null,injectRace:false,
     archives:new Map([[archiveId,{id:archiveId,user_id:owner,is_public:false,default_record_visibility:"private",trashed_at:null}]]),
     records:new Map([[recordId,{id:recordId,archive_id:archiveId,user_id:owner,trashed_at:null}]]),
@@ -37,7 +37,7 @@ function reset(status="failed",outcome="definite-rejection",attempt=1,mode="succ
 const fakeSupabase={
   auth:{
     getUser:async()=>({data:{user:{id:state.auth}},error:null}),
-    getSession:async()=>({data:{session:{access_token:"test-token"}},error:null}),
+    getSession:async()=>({data:{session:{access_token:"test-token",user:{id:state.auth}}},error:null}),
   },
   from(table){
     const predicates=[];let payload=null;
@@ -74,6 +74,16 @@ const fakeSupabase={
   }
 };
 globalThis.fetch=async(input,init)=>{
+  if(input==="/api/media/verify-record-photo"){
+    assert.equal(init.method,"POST");
+    assert.equal(init.headers.Authorization,"Bearer test-token");
+    const {path:key}=JSON.parse(init.body);
+    assert.ok(key.startsWith(owner+"/"));
+    assert.ok(state.remoteObjects.has(key),"verification requires a staged object");
+    state.verificationPosts.push(key);
+    if(state.mode==="verify503")return new Response('{"error":"unavailable"}',{status:503});
+    return new Response('{"status":"verified"}',{status:200});
+  }
   const url=new URL(input);
   assert.equal(url.origin,"https://sr01.invalid","test must not reach QA or production");
   assert.equal(init.method,"POST");
@@ -133,6 +143,7 @@ const stubs={
     "export const discardVerifiedPendingRecordEdit=async()=>{};"
   ].join("\n"),
   "@/lib/supabase":"export const supabase=globalThis.__sr01.supabase;",
+  "@/lib/android-remote-api":"export async function requestAndroidRemoteApi(){throw Error('Unexpected native transport in web retry fixture')}",
   // QA R2 shadow mirror is disabled in this historical source-upload retry
   // suite; the real R2 journal/retry flows run in dedicated R2 tests.
   "@/lib/r2-business-media-mirror":"export const mirrorCommittedRecordMedia=async()=> 'disabled';",
@@ -199,11 +210,23 @@ test("403 confirmed failure then one safe retry preserves all identities",async(
   assert.ok(state.reserves.every(x=>x.reservationId===opId));
   assert.equal(state.remoteMedia.size,1);
   assert.equal(state.remoteObjects.size,2);
+  assert.deepEqual(new Set(state.verificationPosts),new Set(Object.values(pathPair())));
   assert.deepEqual(new Set(state.storagePosts.slice(-2).map(x=>x.key)),new Set(Object.values(pathPair())));
   assert.ok(state.storagePosts.slice(-2).every(x=>x.upsert==="false"));
   const again=await send();assert.equal(again.success,true);
   assert.equal(state.storagePosts.length,3);
   assert.equal(state.writes,1);
+});
+
+test("failed staged photo verification blocks media attachment and retains retry state",async()=>{
+  reset("pending-cloud-sync",null,0,"verify503");
+  const result=await send();
+  assert.equal(result.success,false);
+  assert.equal(state.remoteObjects.size,2);
+  assert.equal(state.remoteMedia.size,0);
+  assert.equal(state.writes,0);
+  assert.equal(state.settles,0);
+  assert.notEqual(img().sync.status,"synced");
 });
 
 test("historical UNKNOWN / in-flight / null outcomes block remote writes",async()=>{

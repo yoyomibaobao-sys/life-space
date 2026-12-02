@@ -172,7 +172,7 @@ export default function AndroidCloudTrialEntry({
         open={confirmKind !== null}
         title={confirmKind === "end" ? (zh ? "提前结束云体验" : "End trial early") : title}
         message={confirmKind === "end"
-          ? (zh ? "结束后剩余免费体验不能恢复。云端立即只读，从现在起有30天可逐项保存到本机、备份或开通 Plus。" : "Remaining trial time cannot be restored. Cloud content becomes read-only now, with 30 days to save projects locally, export, or subscribe to Plus.")
+          ? (zh ? "结束后剩余免费体验不能恢复。云端立即只读，从现在起有30天可导出备份或开通 Plus。" : "Remaining trial time cannot be restored. Cloud content becomes read-only now, with 30 days to export a backup, or subscribe to Plus.")
           : (zh ? "确认领取一次性 30MB、90天云体验？领取不会上传或公开本地资料。" : "Claim the one-time 30 MB, 90-day cloud trial? Local data will not be uploaded or published.")}
         cancelLabel={zh ? "取消" : "Cancel"}
         confirmLabel={confirmKind === "end" ? (zh ? "确认结束" : "End trial") : (zh ? "确认领取" : "Claim")}

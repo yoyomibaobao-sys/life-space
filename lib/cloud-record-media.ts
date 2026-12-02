@@ -2,7 +2,7 @@ import { supabase } from "@/lib/supabase";
 import { createImageThumbnailFile, standardizeRecordPhotoFile } from "@/lib/image-compression";
 import { readImageCapturedAt } from "@/lib/photo-metadata";
 import { limitRecordPhotoBatch } from "@/lib/record-photo-batches";
-import { uploadMediaStorageObject } from "@/lib/media-storage-upload";
+import { uploadMediaStorageObject, assertRecordPhotoAttachmentsVerified } from "@/lib/media-storage-upload";
 import { mirrorCommittedRecordMedia } from "@/lib/r2-business-media-mirror";
 import { isStorageUploadMaintenance } from "@/lib/storage-upload-maintenance";
 import { canCreateMembershipContent, normalizeMembershipRpcResult } from "@/lib/membership";
@@ -67,6 +67,7 @@ export async function uploadCloudRecordImages({ recordId, files, userId }: {
       const thumbResult = await uploadMediaStorageObject(thumbPath, thumb, { contentType: thumb.type || "image/jpeg" });
       if (!thumbResult.error) committedThumb = thumbPath;
     }
+    await assertRecordPhotoAttachmentsVerified([path, committedThumb]);
     const actualBytes = file.size + (committedThumb ? thumb!.size : 0);
     const payload = {
       id: mediaId, record_id: recordId, type: "image", url: null, user_id: userId,

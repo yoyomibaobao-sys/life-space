@@ -17,13 +17,14 @@ const unifiedVisibilityMigrationPath =
 const paymentOrderMigrationPath =
   "supabase/migrations/20260814022739_add_membership_payment_orders.sql";
 
-test("new registrations stay local-free and expose a one-time claim after confirmation", async () => {
-  const [migration, signupRolloutMigration, claimableTrialMigration, registration, zhCopy] = await Promise.all([
+test("historical signup migrations remain inspectable while registration describes current long-term Free", async () => {
+  const [migration, signupRolloutMigration, claimableTrialMigration, registration, zhCopy, enCopy] = await Promise.all([
     source(migrationPath),
     source(signupRolloutMigrationPath),
     source(claimableTrialMigrationPath),
     source("app/register/page.tsx"),
     source("lib/i18n/zh.ts"),
+    source("lib/i18n/en.ts"),
   ]);
 
   assert.match(
@@ -48,8 +49,12 @@ test("new registrations stay local-free and expose a one-time claim after confir
   );
   assert.match(signupRolloutMigration, /from private\.initialize_new_account/i);
   assert.match(registration, /t\.auth\.registration_intro/);
-  assert.match(zhCopy, /每个正式账号可主动领取一次30MB云端体验/);
-  assert.match(zhCopy, /处理期/);
+  const zhIntro = zhCopy.match(/registration_intro: "([^"]+)"/)?.[1];
+  const enIntro = enCopy.match(/registration_intro: "([^"]+)"/)?.[1];
+  assert.match(zhIntro, /Free 用户享有30MB长期免费云空间额度/);
+  assert.doesNotMatch(zhIntro, /领取|体验|90天|处理期|清除/);
+  assert.match(enIntro, /30 MB of long-term free cloud storage/);
+  assert.doesNotMatch(enIntro, /claim|trial|90 days|handling period|removed/i);
 });
 
 test("the public membership page treats a missing auth session as signed out", async () => {
@@ -104,7 +109,7 @@ test("expired cloud access is database-enforced read-only with narrow downgrade 
   assert.match(visibilityMigration, /if not public\.is_user_membership_active\(v_user_id\)/i);
   assert.match(visibilityMigration, /set visibility = 'public'/i);
   assert.match(visibilityMigration, /set visibility = 'private'/i);
-  assert.match(databaseTest, /expired account republished a private project/);
+  assert.match(databaseTest, /downgraded owner could not republish a private project/);
   assert.match(recordCard, /readOnly=\{!canEditRecord\}/);
   assert.match(marketPage, /rpc\("end_my_market_post"/);
   assert.match(archiveListPage, /const mobileCreateHref =/);
@@ -485,7 +490,7 @@ test("client-side entitlement checks fail closed when membership is absent", asy
     membership,
     /canCreateMembershipMarketPost[\s\S]*?can_create_market_post === true/
   );
-  assert.match(membership, /hasActivePlus[\s\S]*?can_create_content !== true/);
+  assert.match(membership, /hasActivePlus[\s\S]*?if \(!membership \|\|/);
   assert.match(membership, /membership\.plan !== "basic" && membership\.plan !== "large"/);
   assert.match(membership, /membership\.status !== "active" && membership\.status !== "past_due"/);
   assert.match(membership, /!membership\.paid_until/);
@@ -512,16 +517,56 @@ test("market activation is serialized for inserts and reactivation", async () =>
   );
 });
 
+test("R03(5) keeps ordinary public records open to visitors and admin-hidden records owner-only in Discover", async () => {
+  const [migration, dynamicTest, acceptance] = await Promise.all([
+    source("supabase/migrations/20261202090000_restore_guest_public_record_browsing.sql"),
+    source("supabase/tests/membership_access_dynamic.sql"),
+    source("docs/LifeSpace_权限全量验收规则_R02_20261202.md")
+  ]);
+
+  assert.match(migration, /create or replace function public\.is_record_effectively_public/);
+  assert.match(migration, /create or replace function public\.is_record_hidden_for_current_owner/);
+  assert.match(migration, /r\.user_id = \(select auth\.uid\(\)\)/);
+  assert.match(migration, /grant execute on function public\.is_record_hidden_for_current_owner\(uuid\)[\s\S]*?to anon, authenticated, service_role/);
+  const discoveryViews = migration.slice(migration.indexOf("create or replace view public.discovery_feed_view"));
+  assert.doesNotMatch(discoveryViews, /from public\.record_moderation_states/);
+  const effectivePublicStart = migration.indexOf("create or replace function public.is_record_effectively_public");
+  const hiddenForOwnerStart = migration.indexOf("create or replace function public.is_record_hidden_for_current_owner");
+  const discoveryFeedStart = migration.indexOf("create or replace view public.discovery_feed_view");
+  assert.ok(effectivePublicStart >= 0 && hiddenForOwnerStart > effectivePublicStart && discoveryFeedStart > hiddenForOwnerStart);
+  const effectivePublicFunction = migration.slice(effectivePublicStart, hiddenForOwnerStart);
+  const hiddenForOwnerFunction = migration.slice(hiddenForOwnerStart, discoveryFeedStart);
+  assert.doesNotMatch(effectivePublicFunction, /\(select auth\.uid\(\)\)\s+is not null/);
+  assert.match(hiddenForOwnerFunction, /and \(select auth\.uid\(\)\) is not null/);
+  assert.match(migration, /coalesce\(s\.is_hidden, false\) is false/);
+  assert.match(migration, /r\.user_id = \(select auth\.uid\(\)\)/);
+  assert.match(dynamicTest, /visitor lost ordinary public-record browsing/);
+  assert.match(dynamicTest, /visitor could not browse the ordinary public record in Discover/);
+  assert.match(dynamicTest, /visitor could not browse the public project in Discover/);
+  assert.match(dynamicTest, /admin_user uuid not null/);
+  assert.match(dynamicTest, /admin could not hide a public record/);
+  assert.match(dynamicTest, /another user saw an admin-hidden record in Discover/);
+  assert.match(dynamicTest, /author could not see their admin-hidden record in Discover/);
+  assert.match(dynamicTest, /author was notified about the admin hide action/);
+  assert.match(acceptance, /PRJ-12[\s\S]*?允许；不得将新建／上传容量限制擅自套用于已有记录编辑/);
+});
+
 test("the approved matrix and transition rules are documented", async () => {
   const docs = await source("docs/membership-access.md");
 
-  assert.match(docs, /\| 游客 \| Free \| Plus \|/);
-  assert.match(docs, /指引简化概要 \| ✓ \| ✓ \| ✓/);
-  assert.match(docs, /云空间容量 \| 0 \| 30MB \| 1GB/);
-  assert.match(docs, /完整种植参数、生长周期与养护指引 \| — \| ✓ \| ✓/);
-  assert.match(docs, /评论、回复、关注、收藏、有帮助 \| — \| ✓ \| ✓/);
-  assert.match(docs, /创建经验卡、视频卡 \| — \| — \| ✓/);
-  assert.match(docs, /公开经验卡、公开视频卡 \| ✓ \| ✓ \| ✓/);
+  assert.match(docs, /R03修\(5\)/);
+  assert.match(docs, /\| 游客 \| 原 Free \| 有效 Plus \| Plus 降级 Free \|/);
+  assert.match(docs, /指引概要 \| ✓ \| ✓ \| ✓ \| ✓/);
+  assert.match(docs, /云空间容量 \| 无 \| 30MB \| 1GB \| 30MB/);
+  assert.match(docs, /完整种植参数、生长周期与养护指引 \| — \| ✓ \| ✓ \| ✓/);
+  assert.match(docs, /普通公开记录 \| ✓ \| ✓ \| ✓ \| ✓/);
+  assert.match(docs, /编辑本人云端记录 \\| — \\| 允许 \\| 允许 \\| 30MB 内允许，超过 30MB 禁止/);
+  assert.match(docs, /评论、回复、关注用户／项目记录／经验卡、收藏经验卡、有帮助反馈、举报 \| — \| ✓ \| ✓ \| ✓/);
+  assert.match(docs, /创建经验卡／视频卡 \| — \| — \| ✓ \| —/);
+  assert.match(docs, /公开经验卡 \| ✓ \| ✓ \| ✓ \| ✓/);
+  assert.match(docs, /公开视频卡 \| ✓ \| ✓ \| ✓ \| ✓/);
+  assert.match(docs, /集市同时发布额度 \| 0 条 \| 0 条 \| 30 条 \| 0 条/);
+  assert.match(docs, /没有规定游客浏览列表只显示 3 条/);
   assert.match(docs, /只有报名时仍有效的云会员可以申请试用／试种/);
   assert.match(docs, /商社会员面向个人经营者、苗圃、农场、工作室、小型商家和协作团队/);
   assert.match(docs, /商社空间＋成员账号/);
@@ -530,19 +575,15 @@ test("the approved matrix and transition rules are documented", async () => {
   assert.match(docs, /主动公开、或在本次报名中明确授权展示的种植经验/);
   assert.match(docs, /不得读取或披露报名者的私密项目、私密记录/);
   assert.match(docs, /¥64\/年或 US\$8\/year/);
-  assert.match(docs, /现有 4 个内部试用账号保留原到期日、原容量和原集市额度/);
+  assert.match(docs, /新注册的正式账号直接属于 Free/);
+  assert.match(docs, /Free 长期免费提供 30MB 云空间，不是限期试用/);
+  assert.match(docs, /不再向新账号发放 30MB／90 天云端体验/);
+  assert.match(docs, /Plus 到期回落 Free 后，云空间额度变为 30MB/);
+  assert.match(docs, /所有原发布中的集市内容自动结束/);
+  assert.match(docs, /历史 Trial／旧云体验字段及记录只为兼容、审计和既有账号保护保留/);
+  assert.match(docs, /现有内部测试账号保留原有容量、到期日和集市额度/);
+  assert.match(docs, /全量数据库、网页和 Android 回归检测通过后，才允许合并 main/);
   assert.match(docs, /已结束的集市条目不占 30 条额度/);
-  assert.match(docs, /先执行可领取云体验 migration，再发布/);
-  assert.match(docs, /存储安全线只暂停新领取，不阻断注册/);
-  assert.match(docs, /处理期结束后立即停止访问原体验云资料，但不自动物理删除/);
-  assert.match(docs, /管理员按五个互不重叠的区间多选、预览、二次确认及分批重试/);
-  assert.match(docs, /已确认且未撤销的付费历史永久排除/);
-  assert.match(docs, /处理期结束前7天额外发送一次站内关键提醒/);
-  assert.match(docs, /可在同一节点发送一封 SMTP 邮件/);
-  assert.match(docs, /会员到期未续费后，未由用户主动删除的云端内容长期保留并只读/);
-  assert.match(docs, /可随时、多次保存到本机/);
-  assert.match(docs, /允许查看、导出、删除和公开转私密/);
-  assert.match(docs, /禁止新增、编辑、上传、互动、重新发布以及私密转公开/);
 });
 
 test("Plus expiry preserves existing records, photos and cards", async () => {
@@ -588,7 +629,7 @@ test("membership fixtures keep guide usage linked to real auth identities", asyn
 
   assert.ok(authInsert > fixture.indexOf("insert into public.users"));
   assert.ok(authInsert < fixture.indexOf("insert into public.archives"));
-  assert.match(fixture, /c\.local_user, c\.cloud_user, c\.trial_user, c\.expired_user, c\.other_user/);
+  assert.match(fixture, /c\.local_user, c\.cloud_user, c\.trial_user, c\.expired_user, c\.other_user, c\.admin_user/);
   assert.match(fixture, /candidate\.created_by = c\.other_user/);
   assert.match(fixture, /usage\.archive_id = c\.archive_id/);
   assert.doesNotMatch(fixture, /disable trigger|session_replication_role/i);

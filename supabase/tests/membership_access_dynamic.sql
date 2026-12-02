@@ -9,6 +9,7 @@ create temporary table membership_access_test_context (
   trial_user uuid not null,
   expired_user uuid not null,
   other_user uuid not null,
+  admin_user uuid not null,
   plant_id uuid not null,
   archive_id uuid not null,
   record_id uuid not null,
@@ -24,6 +25,7 @@ grant select on membership_access_test_context to anon, authenticated;
 
 insert into membership_access_test_context
 select
+  gen_random_uuid(),
   gen_random_uuid(),
   gen_random_uuid(),
   gen_random_uuid(),
@@ -53,6 +55,9 @@ select expired_user, 'membership-expired', true
 from membership_access_test_context
 union all
 select other_user, 'membership-other', true
+from membership_access_test_context
+union all
+select admin_user, 'membership-admin', true
 from membership_access_test_context;
 
 do $$
@@ -70,6 +75,8 @@ begin
       select expired_user from membership_access_test_context
       union all
       select other_user from membership_access_test_context
+      union all
+      select admin_user from membership_access_test_context
     )
   ) then
     raise exception 'new public.users rows still received automatic trial memberships';
@@ -91,6 +98,9 @@ select expired_user, 'membership-expired'
 from membership_access_test_context
 union all
 select other_user, 'membership-other'
+from membership_access_test_context
+union all
+select admin_user, 'membership-admin'
 from membership_access_test_context;
 
 -- Guide candidate authors/usages reference auth.users. Seed matching identities
@@ -106,7 +116,7 @@ select
   now()
 from membership_access_test_context c
 cross join lateral unnest(array[
-  c.local_user, c.cloud_user, c.trial_user, c.expired_user, c.other_user
+  c.local_user, c.cloud_user, c.trial_user, c.expired_user, c.other_user, c.admin_user
 ]) as fixture(user_id);
 
 do $$
@@ -115,8 +125,8 @@ declare
     select local_user from membership_access_test_context
   );
 begin
-  if (select storage_limit from public.profiles where id = v_local_user) <> 0 then
-    raise exception 'local-free profile did not start with zero cloud capacity';
+  if (select storage_limit from public.profiles where id = v_local_user) <> 30000000 then
+    raise exception 'Free profile did not receive long-term 30MB capacity';
   end if;
 end;
 $$;
@@ -213,18 +223,25 @@ begin
       and m.storage_limit_bytes = 300000000
       and m.base_market_post_limit = 3
   ) then
-    raise exception 'legacy trial limits were not preserved';
+    raise exception 'historical trial row was overwritten';
   end if;
 
   if (select storage_limit from public.profiles where id = c.cloud_user)
        <> 1000000000
      or (select storage_limit from public.profiles where id = c.trial_user)
-       <> 300000000 then
+       <> 30000000 then
     raise exception 'profile capacity did not synchronize from memberships';
   end if;
 
-  if public.get_user_market_post_limit(c.trial_user) <> 3 then
-    raise exception 'reserved market add-on changed the launch quota';
+  if public.get_user_market_post_limit(c.local_user) <> 0
+    or public.get_user_market_post_limit(c.cloud_user) <> 30 then
+    raise exception 'R03(5) Free/Plus market quota mismatch';
+  end if;
+
+  if public.get_user_market_post_limit(c.trial_user) <> 0
+    or public.is_user_membership_active(c.trial_user)
+    or public.get_user_storage_limit_bytes(c.trial_user) <> 30000000 then
+    raise exception 'historical Trial or reserved add-on changed current Free rights';
   end if;
 end;
 $$;
@@ -474,6 +491,28 @@ set
 from membership_access_test_context c
 where m.user_id = c.expired_user;
 
+-- Simulate retained Plus data exceeding the new Free limit.
+update public.profiles p set storage_used=30000001
+from membership_access_test_context c where p.id=c.expired_user;
+
+do $$
+declare c membership_access_test_context%rowtype;
+begin
+  select * into c from membership_access_test_context;
+  if not exists (select 1 from public.market_posts mp where mp.id=c.expired_active_market_id
+    and mp.status='ended' and mp.title='expired-active-fixture' and mp.ended_at is not null) then
+    raise exception 'R03(5) downgrade did not end and retain the active market listing';
+  end if;
+  if not exists (select 1 from public.market_posts mp where mp.id=c.expired_ended_market_id
+    and mp.status='ended' and mp.title='expired-ended-fixture') then
+    raise exception 'R03(5) downgrade changed an already ended listing';
+  end if;
+  if public.process_market_membership_downgrades(25) <> 0 then
+    raise exception 'R03(5) repeated downgrade sweep was not idempotent';
+  end if;
+end;
+$$;
+
 -- Visitors: directory columns and ordinary public content remain readable,
 -- while overview text, guide details, and guide-related records stay hidden.
 select set_config('request.jwt.claim.sub', '', true);
@@ -521,6 +560,18 @@ begin
       and r.visibility = 'public'
   ) then
     raise exception 'visitor lost ordinary public-record browsing';
+  end if;
+
+  if not exists (
+    select 1 from public.discovery_feed_view v where v.record_id = c.record_id
+  ) then
+    raise exception 'visitor could not browse the ordinary public record in Discover';
+  end if;
+
+  if not exists (
+    select 1 from public.discovery_project_feed_view v where v.archive_id = c.archive_id
+  ) then
+    raise exception 'visitor could not browse the public project in Discover';
   end if;
 
   begin
@@ -579,6 +630,174 @@ $$;
 
 reset role;
 
+-- Admin-hidden public records disappear for everyone except the author in Discover.
+insert into public.app_admins (user_id)
+select admin_user
+from membership_access_test_context c
+where not exists (
+  select 1 from public.app_admins a where a.user_id = c.admin_user
+);
+
+create temporary table membership_moderation_notice_baseline (
+  notification_count bigint not null
+) on commit drop;
+
+insert into membership_moderation_notice_baseline(notification_count)
+select count(*)
+from public.notifications n
+where n.user_id = (select other_user from membership_access_test_context);
+
+select set_config(
+  'request.jwt.claim.sub',
+  (select admin_user::text from membership_access_test_context),
+  true
+);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+set local role authenticated;
+
+do $$
+declare
+  c membership_access_test_context%rowtype;
+  v_result jsonb;
+begin
+  select * into c from membership_access_test_context;
+  v_result := public.admin_moderate_record(
+    c.record_id, 'hide', 'other_severe', null, gen_random_uuid(), 0::bigint, null
+  );
+  if coalesce((v_result->>'ok')::boolean, false) is not true then
+    raise exception 'admin could not hide a public record: %', v_result;
+  end if;
+end;
+$$;
+
+reset role;
+
+select set_config('request.jwt.claim.sub', '', true);
+select set_config('request.jwt.claim.role', 'anon', true);
+set local role anon;
+
+do $$
+declare
+  c membership_access_test_context%rowtype;
+begin
+  select * into c from membership_access_test_context;
+  if public.is_record_hidden_for_current_owner(c.record_id) then
+    raise exception 'visitor learned the admin-hidden state of a record';
+  end if;
+  if exists (
+    select 1 from public.discovery_feed_view v where v.record_id = c.record_id
+  ) then
+    raise exception 'visitor saw an admin-hidden record in Discover';
+  end if;
+  if exists (
+    select 1 from public.discovery_project_feed_view v where v.archive_id = c.archive_id
+  ) then
+    raise exception 'visitor saw a project whose only public record is admin-hidden';
+  end if;
+end;
+$$;
+
+reset role;
+
+select set_config(
+  'request.jwt.claim.sub',
+  (select local_user::text from membership_access_test_context),
+  true
+);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+set local role authenticated;
+
+do $$
+declare
+  c membership_access_test_context%rowtype;
+begin
+  select * into c from membership_access_test_context;
+  if public.is_record_hidden_for_current_owner(c.record_id) then
+    raise exception 'another user learned the admin-hidden state of a record';
+  end if;
+  if exists (
+    select 1 from public.discovery_feed_view v where v.record_id = c.record_id
+  ) then
+    raise exception 'another user saw an admin-hidden record in Discover';
+  end if;
+  if exists (
+    select 1 from public.discovery_project_feed_view v where v.archive_id = c.archive_id
+  ) then
+    raise exception 'another user saw a project whose only public record is admin-hidden';
+  end if;
+end;
+$$;
+
+reset role;
+
+select set_config(
+  'request.jwt.claim.sub',
+  (select other_user::text from membership_access_test_context),
+  true
+);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+set local role authenticated;
+
+do $$
+declare
+  c membership_access_test_context%rowtype;
+begin
+  select * into c from membership_access_test_context;
+  if not public.is_record_hidden_for_current_owner(c.record_id) then
+    raise exception 'author could not verify their own admin-hidden state';
+  end if;
+  if not exists (
+    select 1 from public.discovery_feed_view v where v.record_id = c.record_id
+  ) then
+    raise exception 'author could not see their admin-hidden record in Discover';
+  end if;
+  if not exists (
+    select 1 from public.discovery_project_feed_view v where v.archive_id = c.archive_id
+  ) then
+    raise exception 'author could not see their admin-hidden project in Discover';
+  end if;
+end;
+$$;
+
+reset role;
+
+do $$
+declare
+  c membership_access_test_context%rowtype;
+begin
+  select * into c from membership_access_test_context;
+  if (select notification_count from membership_moderation_notice_baseline)
+     <> (select count(*) from public.notifications n where n.user_id = c.other_user) then
+    raise exception 'author was notified about the admin hide action';
+  end if;
+end;
+$$;
+
+select set_config(
+  'request.jwt.claim.sub',
+  (select admin_user::text from membership_access_test_context),
+  true
+);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+set local role authenticated;
+
+do $$
+declare
+  c membership_access_test_context%rowtype;
+  v_result jsonb;
+begin
+  select * into c from membership_access_test_context;
+  v_result := public.admin_moderate_record(
+    c.record_id, 'restore', null, null, gen_random_uuid(), 1::bigint, null
+  );
+  if coalesce((v_result->>'ok')::boolean, false) is not true then
+    raise exception 'admin could not restore the public record after visibility test: %', v_result;
+  end if;
+end;
+$$;
+
+reset role;
+
 -- Registered local-free: overview, narrow core parameters, and marketplace
 -- consultation work; full guidance, social writes, and publishing still fail.
 select set_config(
@@ -619,10 +838,10 @@ begin
     raise exception 'registered local-free account could not read the core parameter subset';
   end if;
 
-  if (select count(*) from public.plant_care_guides where plant_id = c.plant_id) <> 0
-     or (select count(*) from public.plant_parameters where species_id = c.plant_id) <> 0
-     or (select count(*) from public.plant_growth_cycle where species_id = c.plant_id) <> 0 then
-    raise exception 'local-free account read cloud-only plant guidance';
+  if (select count(*) from public.plant_care_guides where plant_id = c.plant_id) <> 1
+     or (select count(*) from public.plant_parameters where species_id = c.plant_id) <> 1
+     or (select count(*) from public.plant_growth_cycle where species_id = c.plant_id) <> 1 then
+    raise exception 'R03 Free account lost complete plant guidance';
   end if;
 
   begin
@@ -634,13 +853,13 @@ begin
     null;
   end;
 
-  begin
-    insert into public.follows (follower_id, following_id)
-    values (c.local_user, c.other_user);
-    raise exception 'local-free account created a follow';
-  exception when insufficient_privilege then
-    null;
-  end;
+  -- R03(5) COM-06: all registered users may follow.
+  insert into public.follows (follower_id, following_id)
+  values (c.local_user, c.other_user);
+  if not exists (select 1 from public.follows
+    where follower_id=c.local_user and following_id=c.other_user) then
+    raise exception 'Free account could not follow another registered user';
+  end if;
 
   begin
     insert into public.record_likes (record_id, user_id)
@@ -650,13 +869,20 @@ begin
     null;
   end;
 
-  begin
-    insert into public.comments (record_id, user_id, content)
-    values (c.record_id, c.local_user, 'should be rejected');
-    raise exception 'local-free account created a comment';
-  exception when insufficient_privilege then
-    null;
-  end;
+  -- R03(5) COM-02: Free can comment on an accessible public record.
+  insert into public.comments (record_id, user_id, content)
+  values (c.record_id, c.local_user, 'Free comment allowed');
+  if not exists (select 1 from public.comments
+    where record_id=c.record_id and user_id=c.local_user and content='Free comment allowed') then
+    raise exception 'Free account could not comment';
+  end if;
+
+  if not public.can_edit_own_cloud_record() or not public.can_add_own_cloud_content()
+    or not exists (select 1 from public.get_my_membership() m
+      where m.plan='free' and m.storage_limit_bytes=30000000 and m.market_post_limit=0
+      and m.can_create_content and not m.can_create_market_post) then
+    raise exception 'R03(5) Free cloud permissions or effective membership RPC incorrect';
+  end if;
 
   insert into public.market_comments (
     market_post_id,
@@ -771,7 +997,7 @@ $$;
 
 reset role;
 
--- Existing trials keep cloud rights and their original three-post quota.
+-- Historical Trial users have the same current rights as ordinary Free.
 select set_config(
   'request.jwt.claim.sub',
   (select trial_user::text from membership_access_test_context),
@@ -787,27 +1013,23 @@ declare
 begin
   select * into c from membership_access_test_context;
 
-  if not public.has_active_cloud_access()
-     or (select count(*) from public.plant_parameters where species_id = c.plant_id) <> 1 then
-    raise exception 'active legacy trial lost cloud-member rights';
+  if public.has_active_cloud_access() then
+    raise exception 'legacy Trial retained paid entitlement';
   end if;
-
-  for v_index in 1..3 loop
-    insert into public.market_posts (
-      user_id,
-      title,
-      post_type,
-      item_category,
-      status
-    )
-    values (
-      c.trial_user,
-      format('trial-active-%s', v_index),
-      'offer',
-      'seed',
-      'active'
-    );
-  end loop;
+  if not public.can_add_own_cloud_content() then
+    raise exception 'legacy Trial lost Free creation within capacity';
+  end if;
+  if (select count(*) from public.plant_care_guides where plant_id=c.plant_id) <> 1
+     or (select count(*) from public.plant_parameters where species_id=c.plant_id) <> 1
+     or (select count(*) from public.plant_growth_cycle where species_id=c.plant_id) <> 1 then
+    raise exception 'legacy Trial lost registered full guidance';
+  end if;
+  if not exists(select 1 from public.get_my_membership() m
+       where m.plan='free' and m.status='active' and m.storage_limit_bytes=30000000
+         and m.market_post_limit=0 and m.trial_ends_at is null
+         and m.can_create_content and not m.can_create_market_post) then
+    raise exception 'legacy Trial did not receive effective Free rights';
+  end if;
 
   begin
     insert into public.market_posts (
@@ -819,17 +1041,17 @@ begin
     )
     values (
       c.trial_user,
-      'trial-fourth-rejected',
+      'trial-publication-rejected',
       'offer',
       'seed',
       'active'
     );
-    raise exception 'trial exceeded its original three-post quota';
+    raise exception 'historical Trial incorrectly published a new market post';
   exception
     when insufficient_privilege then
       null;
     when raise_exception then
-      if sqlerrm <> 'market_post_limit_reached' then
+      if sqlerrm <> 'membership_inactive' then
         raise;
       end if;
   end;
@@ -838,27 +1060,21 @@ begin
     update public.market_posts
     set status = 'active'
     where id = c.trial_ended_market_id;
-    raise exception 'ended trial post bypassed the active quota on reactivation';
+    if found then raise exception 'historical Trial reactivated an ended market post'; end if;
   exception
     when insufficient_privilege then
       null;
     when raise_exception then
-      if sqlerrm <> 'market_post_limit_reached' then
+      if sqlerrm <> 'membership_inactive' then
         raise;
       end if;
   end;
 
-  update public.market_posts
-  set status = 'ended'
-  where user_id = c.trial_user
-    and title = 'trial-active-1';
-
-  update public.market_posts
-  set status = 'active'
-  where id = c.trial_ended_market_id;
-
-  if public.get_user_active_market_post_count(c.trial_user) <> 3 then
-    raise exception 'ended-to-active quota transition produced the wrong count';
+  if public.get_user_active_market_post_count(c.trial_user) <> 0
+     or not exists(select 1 from public.market_posts
+       where id=c.trial_ended_market_id and status='ended'
+         and title='trial-ended-reactivation-fixture') then
+    raise exception 'historical ended market post was modified or removed';
   end if;
 end;
 $$;
@@ -941,9 +1157,13 @@ declare
 begin
   select * into c from membership_access_test_context;
 
-  if public.has_active_cloud_access()
-     or (select count(*) from public.plant_parameters where species_id = c.plant_id) <> 0 then
-    raise exception 'expired account retained cloud-only access';
+  if public.has_active_cloud_access() then
+    raise exception 'expired account retained paid access';
+  end if;
+  if (select count(*) from public.plant_care_guides where plant_id=c.plant_id) <> 1
+     or (select count(*) from public.plant_parameters where species_id=c.plant_id) <> 1
+     or (select count(*) from public.plant_growth_cycle where species_id=c.plant_id) <> 1 then
+    raise exception 'R03 downgraded Free account lost complete guidance';
   end if;
 
   if not exists (
@@ -977,13 +1197,30 @@ begin
     raise exception 'expired owner lost read access to retained cloud content';
   end if;
 
-  update public.archives
-  set title = 'expired-edit-should-not-apply'
-  where id = c.expired_archive_id;
-  get diagnostics v_rows = row_count;
-  if v_rows <> 0 then
-    raise exception 'expired account edited retained cloud content';
+  if public.can_edit_own_cloud_record() or public.can_add_own_cloud_content() then
+    raise exception 'over-capacity downgraded account is not read-only';
   end if;
+  begin
+    update public.archives set title = 'expired-edit-should-not-apply'
+    where id = c.expired_archive_id;
+    if found then raise exception 'expired account edited retained cloud content'; end if;
+  exception when insufficient_privilege then
+    if sqlerrm <> 'cloud_downgrade_read_only' then raise; end if;
+  end;
+  begin
+    update public.records set note='forbidden over-capacity edit'
+    where id=c.expired_record_id;
+    if found then raise exception 'over-capacity downgrade edited existing record'; end if;
+  exception when insufficient_privilege then
+    if sqlerrm <> 'cloud_downgrade_read_only' then raise; end if;
+  end;
+  begin
+    update public.records set status_tag='help'
+    where id=c.expired_record_id;
+    if found then raise exception 'over-capacity downgrade changed help status'; end if;
+  exception when insufficient_privilege then
+    if sqlerrm <> 'cloud_capacity_exceeded' then raise; end if;
+  end;
 
   if not public.make_my_archive_private(c.expired_archive_id) then
     raise exception 'expired account could not make its project private';
@@ -1003,21 +1240,32 @@ begin
     raise exception 'visibility downgrade did not make project records private';
   end if;
 
-  begin
-    perform public.make_my_archive_public(c.expired_archive_id);
-    raise exception 'expired account republished a private project';
-  exception when raise_exception then
-    if sqlerrm <> 'membership_inactive' then
-      raise;
-    end if;
-  end;
+  -- R03(5) PRJ-19/DOWN-19: the existing owner can switch both ways.
+  if not public.make_my_archive_public(c.expired_archive_id) then
+    raise exception 'downgraded owner could not republish a private project';
+  end if;
 
-  update public.archives
-  set is_public = true
-  where id = c.expired_archive_id;
-  get diagnostics v_rows = row_count;
-  if v_rows <> 0 then
-    raise exception 'expired account changed a private project back to public';
+  if not exists (
+    select 1 from public.archives a
+    where a.id = c.expired_archive_id and a.is_public
+      and a.default_record_visibility = 'public'
+  ) or not exists (
+    select 1 from public.records r
+    where r.id = c.expired_record_id and r.visibility = 'public'
+  ) then
+    raise exception 'downgraded project publication did not propagate';
+  end if;
+
+  if not public.make_my_archive_private(c.expired_archive_id) then
+    raise exception 'downgraded owner could not switch visibility back';
+  end if;
+
+  -- Direct owner visibility updates must also retain their narrow permission.
+  update public.archives set is_public=true, default_record_visibility='public'
+  where id=c.expired_archive_id;
+  get diagnostics v_rows=row_count;
+  if v_rows <> 1 then
+    raise exception 'over-capacity owner could not switch project visibility';
   end if;
 
   begin
@@ -1044,24 +1292,28 @@ begin
     raise exception 'expired account started a new archive cycle';
   end if;
 
-  if not public.end_my_market_post(c.expired_active_market_id) then
-    raise exception 'expired account could not end an existing market post';
+  -- R03(5) MKT-08/13/15/17C: downgrade does not permit manual writes.
+  if public.get_user_market_post_limit(c.expired_user) <> 0 then
+    raise exception 'downgraded account retained market publishing quota';
   end if;
-
-  if not exists (
-    select 1
-    from public.market_posts
-    where id = c.expired_active_market_id
-      and status = 'ended'
-  ) then
-    raise exception 'expired account could not end an existing market post';
+  if public.end_my_market_post(c.expired_active_market_id) then
+    raise exception 'downgraded account manually ended an existing market post';
+  end if;
+  update public.market_posts set title = 'forbidden downgrade edit'
+  where id = c.expired_active_market_id;
+  get diagnostics v_rows = row_count;
+  if v_rows <> 0 then
+    raise exception 'downgraded account edited market content';
   end if;
 
   begin
     update public.market_posts
     set status = 'active'
     where id = c.expired_ended_market_id;
-    raise exception 'expired account reactivated an ended market post';
+    get diagnostics v_rows = row_count;
+    if v_rows <> 0 then
+      raise exception 'expired account reactivated an ended market post';
+    end if;
   exception
     when insufficient_privilege then
       null;
@@ -1101,6 +1353,121 @@ end;
 $$;
 
 reset role;
+-- R03(5) DOWN-25/26/27: at exactly 30MB, recover edit access.
+update public.profiles p set storage_used=30000000
+from membership_access_test_context c where p.id=c.expired_user;
+select set_config('request.jwt.claim.sub',(select expired_user::text from membership_access_test_context),true);
+select set_config('request.jwt.claim.role','authenticated',true);
+set local role authenticated;
+do $$
+begin
+  if not public.can_edit_own_cloud_record() or not public.can_add_own_cloud_content() then
+    raise exception 'downgraded account failed to regain permitted rights at 30MB';
+  end if;
+  if has_function_privilege('authenticated','public.process_market_membership_downgrades(integer)','EXECUTE') then
+    raise exception 'ordinary user can invoke privileged downgrade sweep';
+  end if;
+end;
+$$;
+reset role;
+
+-- Reopening Plus must not automatically reactivate ended listings.
+update public.user_memberships m set plan='basic',status='active',paid_until=now()+interval '1 year'
+from membership_access_test_context c where m.user_id=c.expired_user;
+do $$
+begin
+  if exists (select 1 from public.market_posts mp join membership_access_test_context c
+    on mp.user_id=c.expired_user where mp.status='active') then
+    raise exception 'renewal automatically reactivated old market posts';
+  end if;
+end;
+$$;
+-- PRJ-12/14: an original Free or paid Plus owner may edit existing
+-- record text even when their quota is exceeded. New content remains denied.
+insert into public.archives(id,user_id,title,category,is_public,system_name)
+select '93a30305-0000-4000-8000-000000000011'::uuid,local_user,'Free existing project','other',false,'R03 Free'
+from membership_access_test_context
+union all
+select '93a30305-0000-4000-8000-000000000012'::uuid,cloud_user,'Plus existing project','other',false,'R03 Plus'
+from membership_access_test_context;
+insert into public.records(id,archive_id,user_id,note,visibility)
+select '93a30305-0000-4000-8000-000000000013'::uuid,
+  '93a30305-0000-4000-8000-000000000011'::uuid,local_user,'old Free note','private'
+from membership_access_test_context
+union all
+select '93a30305-0000-4000-8000-000000000014'::uuid,
+  '93a30305-0000-4000-8000-000000000012'::uuid,cloud_user,'old Plus note','private'
+from membership_access_test_context;
+update public.profiles p set storage_used=case when p.id=c.local_user then 30000001 else 1000000001 end
+from membership_access_test_context c where p.id in (c.local_user,c.cloud_user);
+set local role authenticated;
+do $$
+declare c membership_access_test_context%rowtype;
+begin
+  select * into c from membership_access_test_context;
+  perform set_config('request.jwt.claim.sub',c.local_user::text,true);
+  if not public.can_edit_own_cloud_record() or public.can_add_own_cloud_content() then
+    raise exception 'over-capacity original Free entitlement is incorrect';
+  end if;
+  update public.records set note='edited Free note' where id='93a30305-0000-4000-8000-000000000013';
+  if not found then raise exception 'over-capacity Free existing record edit denied'; end if;
+  perform set_config('request.jwt.claim.sub',c.cloud_user::text,true);
+  if not public.can_edit_own_cloud_record() or public.can_add_own_cloud_content() then
+    raise exception 'over-capacity Plus entitlement is incorrect';
+  end if;
+  update public.records set note='edited Plus note' where id='93a30305-0000-4000-8000-000000000014';
+  if not found then raise exception 'over-capacity Plus existing record edit denied'; end if;
+  update public.records set note='cross-account edit' where id='93a30305-0000-4000-8000-000000000013';
+  if found then raise exception 'cross-account record edit permitted'; end if;
+end;
+$$;
+reset role;
+
+-- VID-01 through VID-10: create while Plus, downgrade, retain visibility
+-- and deletion, and deny content edits and cross-account private reads.
+select set_config('request.jwt.claim.sub',(select cloud_user::text from membership_access_test_context),true);
+set local role authenticated;
+select set_config('r03.video_card_id',public.create_video_card('R03 video','https://youtu.be/dQw4w9WgXcQ')::text,true);
+reset role;
+update public.user_memberships m set status='expired',paid_until=now()-interval '1 day'
+from membership_access_test_context c where m.user_id=c.cloud_user;
+set local role authenticated;
+do $$
+declare v_id uuid := current_setting('r03.video_card_id')::uuid;
+begin
+  update public.video_cards set visibility='public' where id=v_id;
+  if not found then raise exception 'downgraded owner cannot publish existing video card'; end if;
+  begin
+    update public.video_cards set title='forbidden video edit' where id=v_id;
+    if found then raise exception 'downgraded owner edited video content'; end if;
+  exception when insufficient_privilege then
+    if sqlerrm <> 'video_card_plus_required' then raise; end if;
+  end;
+  update public.video_cards set visibility='private' where id=v_id;
+  if not found then raise exception 'downgraded owner cannot make video card private'; end if;
+end;
+$$;
+reset role;
+select set_config('request.jwt.claim.sub',(select admin_user::text from membership_access_test_context),true);
+set local role authenticated;
+do $$
+begin
+  if exists(select 1 from public.video_cards where id=current_setting('r03.video_card_id')::uuid) then
+    raise exception 'admin read another owner private video card';
+  end if;
+end;
+$$;
+reset role;
+select set_config('request.jwt.claim.sub',(select cloud_user::text from membership_access_test_context),true);
+set local role authenticated;
+do $$
+begin
+  delete from public.video_cards where id=current_setting('r03.video_card_id')::uuid;
+  if not found then raise exception 'downgraded owner cannot delete own video card'; end if;
+end;
+$$;
+reset role;
+
 select set_config('request.jwt.claim.sub', '', true);
 select set_config('request.jwt.claim.role', '', true);
 

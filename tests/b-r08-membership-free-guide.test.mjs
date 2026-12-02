@@ -48,6 +48,5 @@ test("Plus status excludes missing, Free, trial, admin, inactive, and inconsiste
   }
   assert.equal(membership.getUserTypeLabel({ signedIn: false }), "游客");
   assert.equal(membership.getUserTypeLabel({ signedIn: true, failed: true }), "暂时无法读取");
-  // Retain C-only cloud copy semantics while accepting the B shared-module delta.
-  assert.equal(membership.getCloudToLocalMode({ plan: "basic", status: "active" }), "copy");
+  assert.equal(membership.getCloudToLocalMode, undefined);
 });

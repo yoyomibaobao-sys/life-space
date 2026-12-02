@@ -880,6 +880,12 @@ export async function generateExperienceCardMp4(
   const scenes = options.scenes || buildExperienceCardVideoScenes(options.detail);
   const duration = getExperienceCardVideoDuration(scenes);
   const images = options.images || new Map<string, ExperienceCardVideoImage>();
+  // A failed source read is not a deliberate removal of photos. Never replace
+  // an existing export with a silently incomplete render.
+  if (!options.detail.sourceIsComplete ||
+      scenes.some(scene => scene.imageUrl && !images.has(scene.imageUrl))) {
+    throw new Error("experience_card_video_image_source_incomplete");
+  }
   const {
     BufferTarget,
     CanvasSource,

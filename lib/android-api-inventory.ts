@@ -6,6 +6,7 @@ export const androidNextApiInventory = {
   "/api/archives/[id]": "android-native",
   "/api/records/[id]": "android-native",
   "/api/media/[id]": "android-native",
+  "/api/media/verify-record-photo": "android-native", // owner reservation verification, Bearer-only native transport
   "/api/media/record-image": "android-public-native", // opt-in same-origin image GET, guest/public or owner after server authorization
   "/api/trash": "android-native",
   "/api/trash/empty": "android-native",

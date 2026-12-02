@@ -489,7 +489,7 @@ function ExperienceCardEditorBody({
   const hasChanges = !cardId || currentSnapshot !== initialSnapshot;
   const canPersist =
     Boolean(archive) &&
-    (Boolean(cardId) || hasActivePlus(membership)) &&
+    hasActivePlus(membership) &&
     title.trim().length >= 1 &&
     title.trim().length <= 120 &&
     selectedRecords.length >= 3 &&
@@ -763,7 +763,7 @@ function ExperienceCardEditorBody({
     );
   }
 
-  if (!cardId && !hasActivePlus(membership)) {
+  if (!hasActivePlus(membership)) {
     const membershipMessage = (
       <section style={messageCardStyle}>
         <h1 style={titleStyle}>{t.experience.membership_required}</h1>

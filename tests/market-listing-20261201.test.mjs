@@ -11,6 +11,17 @@ async function load(file) {
 const types=await load("lib/market-types.ts");
 const region=await load("lib/market-region.ts");
 const routes=await load("lib/android-shell-app-routes.ts");
+const marketMigration=fs.readFileSync(path.join(root,"supabase/migrations/20261201033058_market_listing_fields_20261201.sql"),"utf8");
+test("market publication timestamp has a schema column, legacy backfill and server-owned lifecycle trigger",()=>{
+  assert.match(marketMigration,/add column if not exists published_at timestamptz/);
+  assert.match(marketMigration,/update public\.market_posts\s+set published_at = created_at\s+where published_at is null/i);
+  assert.match(marketMigration,/alter column published_at set default now\(\)/i);
+  assert.match(marketMigration,/create(?: or replace)? function public\.set_market_posts_published_at\(\)/i);
+  assert.match(marketMigration,/new\.published_at := clock_timestamp\(\)/i);
+  assert.match(marketMigration,/new\.status = 'active' and old\.status = 'ended'/i);
+  assert.match(marketMigration,/new\.published_at := old\.published_at/i);
+  assert.match(marketMigration,/before insert or update of status, published_at/i);
+});
 test("four stable types and conditional free-text price",()=>{
   assert.deepEqual(types.getMarketPostTypeOptions("zh").map(x=>x.label),["出售","赠送","求购","交换"]);
   assert.deepEqual(types.getMarketPostTypeOptions("en").map(x=>x.value),["offer","gift","wanted","exchange"]);

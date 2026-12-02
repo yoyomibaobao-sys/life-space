@@ -24,6 +24,7 @@ import {
 import { normalizePlantingRegion } from "@/lib/planting-region";
 import { getAndroidConnectivitySnapshot, isAndroidOnline, recheckAndroidConnectivity } from "@/lib/android-connectivity";
 import {
+  assertRecordPhotoAttachmentsVerified,
   isDefiniteStorageUploadRejection,
   uploadMediaStorageObject,
 } from "@/lib/media-storage-upload";
@@ -938,6 +939,7 @@ async function syncImage(params: {
       }
     }
 
+    await assertRecordPhotoAttachmentsVerified([storagePath, uploadedThumbPath]);
     const actualBytes = uploadFile.size + uploadedThumbBytes;
     const mediaPayload = {
       id: mediaId,

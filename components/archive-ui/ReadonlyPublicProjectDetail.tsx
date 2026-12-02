@@ -87,7 +87,7 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack }: 
   return <ArchiveProjectDetailView
     archive={archive} records={records} cycles={[]} cycleEnabled={false}
     mode="viewer" capabilities={{ canWriteArchive: false, canAddRecord: false, canManageCycle: false,
-      canFollow: false, canSaveToLocal: false, canToggleVisibility: false }}
+      canFollow: false, canToggleVisibility: false }}
     isMobileViewport language={language} copy={t.archive}
     username={item.profile_display_name || ""}
     archiveDisplayName={archive.system_name || archive.species_name_snapshot || item.system_name || ""}

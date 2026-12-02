@@ -55,21 +55,22 @@ union all
 select other_user_id, 'market-capacity-other', true from market_capacity_test_context;
 
 insert into public.profiles (id, username, storage_used, storage_limit)
-select user_id, 'market-capacity-user', 1000, 10000 from market_capacity_test_context
+select user_id, 'market-capacity-user', 1000, 1000000000 from market_capacity_test_context
 union all
-select other_user_id, 'market-capacity-other', 0, 10000 from market_capacity_test_context;
+select other_user_id, 'market-capacity-other', 0, 1000000000 from market_capacity_test_context;
 
 insert into public.user_memberships (
-  user_id, plan, status, trial_started_at, trial_ends_at, storage_limit_bytes
+  user_id, plan, status, paid_until, storage_limit_bytes
 )
-select user_id, 'trial', 'trialing', now(), now() + interval '1 day', 10000
+select user_id, 'basic', 'active', now() + interval '1 day', 1000000000
 from market_capacity_test_context
 union all
-select other_user_id, 'trial', 'trialing', now(), now() + interval '1 day', 10000
+select other_user_id, 'basic', 'active', now() + interval '1 day', 1000000000
 from market_capacity_test_context
 on conflict (user_id) do update set
+  plan = excluded.plan,
   status = excluded.status,
-  trial_ends_at = excluded.trial_ends_at,
+  paid_until = excluded.paid_until,
   storage_limit_bytes = excluded.storage_limit_bytes;
 
 insert into public.archives (id, user_id, title, category, is_public)

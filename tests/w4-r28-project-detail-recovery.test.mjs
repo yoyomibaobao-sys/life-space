@@ -43,7 +43,7 @@ test("authentication and private-archive reads are bounded and terminal", () => 
 });
 
 test("local-cache and membership lookups cannot indefinitely block legitimate owner reads", () => {
-  assert.ok(/readArchiveWithDeadline\(findSavedLocalCopy\(/.test(source), "Missing contract: /readArchiveWithDeadline\\(findSavedLocalCopy\\(/");
+  assert.doesNotMatch(source, /findSavedLocalCopy/);
   assert.ok(/readArchiveWithDeadline\(supabase\.rpc\("get_my_membership"\), 10000\)/.test(source), "Missing contract: /readArchiveWithDeadline\\(supabase\\.rpc\\(\"get_my_membership\"\\), 10000\\)/");
   assert.ok(/\.catch\(\(error\) => \(\{ data: null, error \}\)\)/.test(source), "Missing contract: /\\.catch\\(\\(error\\) => \\(\\{ data: null, error \\}\\)\\)/");
   assert.ok(/if \(membershipResult\.error\)[\s\S]{0,230}setOwnerMembership\(null\)/.test(source), "Missing contract: /if \\(membershipResult\\.error\\)[\\s\\S]{0,230}setOwnerMembership\\(null\\)/");

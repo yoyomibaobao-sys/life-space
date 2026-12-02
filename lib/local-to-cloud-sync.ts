@@ -1,6 +1,6 @@
 import { normalizePlantingRegion } from "@/lib/planting-region";
 import { createImageThumbnailFile, standardizeRecordPhotoFile } from "@/lib/image-compression";
-import { uploadMediaStorageObject } from "@/lib/media-storage-upload";
+import { uploadMediaStorageObject, assertRecordPhotoAttachmentsVerified } from "@/lib/media-storage-upload";
 import { mirrorCommittedRecordMedia } from "@/lib/r2-business-media-mirror";
 import {
   completeLocalArchiveCloudTransfer,
@@ -463,6 +463,39 @@ export async function ensureCloudCycles(params: {
   return cycleIdMap;
 }
 
+// Upload only an absent object, or resume the exact previously staged bytes.
+// A rejected/ambiguous read is never evidence of absence.
+async function stageLocalTransferObject(path: string, file: Blob, ownerId: string) {
+  const assertOwner = async () => {
+    const { data, error } = await supabase.auth.getUser();
+    if (error || data.user?.id !== ownerId || !path.startsWith(ownerId + "/"))
+      throw new Error("图片上传账号已变化，请重新登录。");
+  };
+  const state = async () => {
+    await assertOwner();
+    const { data, error } = await supabase.storage.from("media").download(path);
+    if (error) {
+      const code = Number((error as { statusCode?: string | number }).statusCode || 0);
+      if ([400, 404].includes(code) && /not.found|does.not.exist/i.test(error.message)) return "missing" as const;
+      throw new Error("无法确认已上传图片，请稍后重试。");
+    }
+    if (!data || data.size !== file.size) throw new Error("已上传图片与本机素材不一致，原资料已保留。");
+    const [a,b] = await Promise.all([data.arrayBuffer(),file.arrayBuffer()]);
+    const aa = new Uint8Array(a), bb = new Uint8Array(b);
+    if (!aa.every((byte,index) => byte === bb[index]))
+      throw new Error("已上传图片与本机素材不一致，原资料已保留。");
+    return "present" as const;
+  };
+  if (await state() === "present") return;
+  await assertOwner();
+  const result = await uploadMediaStorageObject(path,file,{contentType:file.type || "image/jpeg",upsert:false});
+  if (result.error) {
+    if (await state() === "present") return;
+    throw result.error;
+  }
+  if (await state() !== "present") throw new Error("图片上传状态待确认，原资料已保留。");
+}
+
 export async function uploadLocalImageToCloud(params: {
   image: LocalImage;
   cloudRecordId: string;
@@ -495,12 +528,13 @@ export async function uploadLocalImageToCloud(params: {
   const thumbnail = await createImageThumbnailFile(uploadFile);
   const thumbFile = thumbnail.wasGenerated ? thumbnail.file : null;
   const safeName = safeFileName(uploadFile.name);
-  const targetMediaId = crypto.randomUUID();
   const fileName = `${params.userId}/${params.cloudRecordId}/local-${params.image.id}-${safeName}`;
   const thumbName = thumbFile
     ? `${params.userId}/${params.cloudRecordId}/thumbs/local-${params.image.id}-${safeFileName(thumbFile.name)}`
     : null;
 
+  const { data: auth, error: authError } = await supabase.auth.getUser();
+  if (authError || auth.user?.id !== params.userId) throw new Error("图片上传账号已变化，请重新登录。");
   const existingMedia = await reconcileMediaUploadCommit({ storagePath: fileName });
   if (existingMedia.status === "unknown") {
     throw new Error("无法确认图片云端状态，请稍后重试。");
@@ -518,7 +552,20 @@ export async function uploadLocalImageToCloud(params: {
   }
 
   const reservedBytes = uploadFile.size + (thumbFile?.size || 0);
+  const prior = await supabase.rpc("get_my_r03_record_photo_reservation", {
+    p_record_id: params.cloudRecordId, p_path: fileName,
+    p_thumb_path: thumbName, p_bytes: uploadFile.size, p_thumb_bytes: thumbFile?.size || 0,
+  });
+  if (prior.error || !Array.isArray(prior.data) || prior.data.length > 1)
+    throw new Error("无法确认图片上传预约，请稍后重试。");
+  const priorReservation = prior.data[0] as { reservation_id?: string; media_id?: string } | undefined;
+  if (priorReservation && (!priorReservation.reservation_id || !priorReservation.media_id))
+    throw new Error("图片上传预约不完整，原资料已保留。");
+  const targetMediaId = priorReservation?.media_id || crypto.randomUUID();
   const reserveResult = await reserveStorageUpload({
+    reservationId: priorReservation?.reservation_id,
+    preserveOnUncertainError: true,
+    requireIdempotentReservation: true,
     targetType: "media",
     targetId: targetMediaId,
     targetParentId: params.cloudRecordId,
@@ -550,44 +597,28 @@ export async function uploadLocalImageToCloud(params: {
   let uploadedThumbPath: string | null = null;
   let uploadedThumbBytes = 0;
   let mediaCommitted = false;
-  let cleanupAllowed = true;
+  // From the first staging read onward, an uncertain outcome must keep the
+  // exact reservation and local bytes. Cancellation is allowed only before
+  // staging starts on a newly reserved operation.
+  let cleanupAllowed = !priorReservation;
 
   try {
-    const { error: uploadError } = await uploadMediaStorageObject(
-      fileName,
-      uploadFile,
-      {
-        contentType: uploadFile.type || "image/jpeg",
-        upsert: true,
-      }
-    );
-
-    if (uploadError) {
-      console.error("migrate local media upload error:", uploadError);
-      if (await isStorageUploadMaintenance()) {
-        throw new Error(STORAGE_UPLOAD_MAINTENANCE_SYNC_MESSAGE);
-      }
-      throw new Error("图片上传失败，请稍后重试。");
+    const { data: verifiedAuth, error: verifiedAuthError } = await supabase.auth.getUser();
+    if (verifiedAuthError || verifiedAuth.user?.id !== params.userId) {
+      cleanupAllowed = false;
+      throw new Error("图片上传账号已变化，请重新登录。");
     }
+    if (await isStorageUploadMaintenance()) throw new Error(STORAGE_UPLOAD_MAINTENANCE_SYNC_MESSAGE);
+    cleanupAllowed = false;
+    await stageLocalTransferObject(fileName, uploadFile, params.userId);
     if (thumbFile && thumbName) {
-      const { error: thumbError } = await uploadMediaStorageObject(
-        thumbName,
-        thumbFile,
-        {
-          contentType: thumbFile.type || "image/jpeg",
-          upsert: true,
-        }
-      );
-
-      if (thumbError) {
-        console.error("migrate local thumbnail upload error:", thumbError);
-        await supabase.storage.from("media").remove([thumbName]);
-      } else {
-        uploadedThumbPath = thumbName;
-        uploadedThumbBytes = thumbFile.size;
-      }
+      await stageLocalTransferObject(thumbName, thumbFile, params.userId);
+      uploadedThumbPath = thumbName;
+      uploadedThumbBytes = thumbFile.size;
     }
-
+    await assertRecordPhotoAttachmentsVerified([fileName, uploadedThumbPath]);
+    const { data: finalAuth, error: finalAuthError } = await supabase.auth.getUser();
+    if (finalAuthError || finalAuth.user?.id !== params.userId) throw new Error("图片上传账号已变化，请重新登录。");
     const actualBytes = uploadFile.size + uploadedThumbBytes;
     const mediaPayload = {
       id: targetMediaId,
@@ -670,11 +701,7 @@ export async function uploadLocalImageToCloud(params: {
       last_sync_at: new Date().toISOString(),
     });
   } catch (error) {
-    if (!mediaCommitted && cleanupAllowed) {
-      await supabase.storage
-        .from("media")
-        .remove([fileName, uploadedThumbPath, thumbName].filter((path): path is string => Boolean(path)));
-    }
+    // No object deletion on staging, verification or attachment uncertainty.
     if (!mediaCommitted && cleanupAllowed) {
       await cancelStorageUploadReservation(reservation);
     }

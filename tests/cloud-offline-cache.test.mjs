@@ -113,7 +113,7 @@ test("cloud cache protects project fields and deletion; mapped Owner records use
 
   const replace = db.slice(db.indexOf("async function replaceCloudOfflineCacheUnlocked"), db.indexOf("export async function pruneCloudOfflineCacheForEndedSource"));
   const prune = sliceExport("pruneCloudOfflineCacheForEndedSource", "createLocalArchiveCycle");
-  const clear = sliceExport("clearCloudOfflineCachesForOwner", "beginCloudArchiveLocalImport");
+  const clear = db.slice(db.indexOf("export async function clearCloudOfflineCachesForOwner"), db.indexOf("async function replaceCloudOfflineCacheUnlocked"));
   assert.doesNotMatch(replace, /abortIfCloudOfflineCacheWrite/);
   assert.doesNotMatch(prune, /abortIfCloudOfflineCacheWrite/);
   assert.doesNotMatch(clear, /abortIfCloudOfflineCacheWrite/);

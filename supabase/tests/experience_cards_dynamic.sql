@@ -497,6 +497,16 @@ update public.records
 set visibility = 'public'
 where id = (select record_two from experience_card_test_context);
 
+-- Create a video card while paid, then exercise downgrade rules.
+alter table experience_card_test_context add column video_card_id uuid;
+select set_config('request.jwt.claim.sub',
+  (select cloud_user::text from experience_card_test_context), true);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+set local role authenticated;
+update experience_card_test_context
+set video_card_id = public.create_video_card('R03 video', 'https://youtu.be/abc123');
+reset role;
+
 update public.user_memberships
 set paid_until = now() - interval '1 day'
 where user_id = (select cloud_user from experience_card_test_context);
@@ -553,6 +563,30 @@ begin
   if found then
     raise exception 'expired owner directly updated an experience-card description';
   end if;
+
+  -- Local MP4 generation is independent of changing the cloud playback manifest.
+  begin
+    perform public.save_experience_card_playback_selection(c.card_id, array[]::uuid[]);
+    raise exception 'expired owner modified the persistent playback manifest';
+  exception when raise_exception then
+    if sqlerrm <> 'experience_card_cloud_access_required' then raise; end if;
+  end;
+
+  -- VID-06: mixed content and visibility updates cannot bypass downgrade rules.
+  begin
+    update public.video_cards set title = 'forbidden edit', visibility = 'public'
+    where id = c.video_card_id;
+    raise exception 'downgraded owner modified a video card';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'video_card_plus_required' then raise; end if;
+  end;
+  -- VID-07/08: the same owner retains visibility and deletion rights.
+  update public.video_cards set visibility = 'public' where id = c.video_card_id;
+  if not found then raise exception 'downgraded owner could not make video public'; end if;
+  update public.video_cards set visibility = 'private' where id = c.video_card_id;
+  if not found then raise exception 'downgraded owner could not make video private'; end if;
+  delete from public.video_cards where id = c.video_card_id;
+  if not found then raise exception 'downgraded owner could not delete video card'; end if;
 
   if not public.delete_experience_card(c.card_id) then
     raise exception 'expired owner could not delete an existing card';

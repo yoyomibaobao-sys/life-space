@@ -12,7 +12,6 @@ import AppConfirmDialog from "@/components/mobile/AppConfirmDialog";
 import {
   type ArchiveProjectDetailTabId,
 } from "@/components/archive-ui/archiveProjectDetailLayout";
-import InternalLink from "@/components/navigation/InternalLink";
 import type { ArchiveCycle, ArchiveDetailArchive, LightboxImage, RecordItem } from "@/lib/archive-detail-types";
 import type { ArchiveCategory } from "@/lib/archive-categories";
 import { getArchiveCategoryLabel } from "@/lib/archive-categories";
@@ -24,7 +23,7 @@ import { clearCloudPickerResume, isAndroidRecordGallery, peekCloudPickerResume, 
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { getBehaviorRestrictionErrorText } from "@/lib/behavior-restriction-errors";
 import { getDurationDays } from "@/lib/follow-utils";
-import { canCreateMembershipContent, normalizeCloudTrialOfferRpcResult, normalizeMembershipRpcResult } from "@/lib/membership";
+import { canCreateMembershipContent, hasActivePlus, normalizeMembershipRpcResult } from "@/lib/membership";
 import type { PlantingRegion } from "@/lib/planting-region";
 import { getArchiveCycleTerminology } from "@/lib/archive-cycle-terminology";
 import { getSystemNameCandidates } from "@/lib/system-name-candidates";
@@ -33,7 +32,6 @@ import { uploadCloudRecordImages } from "@/lib/cloud-record-media";
 import { isAndroidOnline } from "@/lib/android-connectivity";
 import { getAndroidAuthSnapshot, revalidateAndroidAuthSession, useAndroidAuthState } from "@/lib/android-auth-state";
 import { formatDateTime, getDayNumber } from "@/lib/archive-detail-utils";
-import { saveCloudArchiveToLocal } from "@/lib/cloud-to-local-save";
 
 type Detail = NonNullable<Awaited<ReturnType<typeof loadCloudArchiveDetail>>>;
 
@@ -63,9 +61,8 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
   const [addOpen, setAddOpen] = useState(initialFiles !== undefined);
   const [busy, setBusy] = useState(false);
   const [canWrite, setCanWrite] = useState(false);
-  const [canCopy, setCanCopy] = useState(false);
-  const [copyConfirmOpen, setCopyConfirmOpen] = useState(false);
-  const [savedCopyId, setSavedCopyId] = useState<string | null>(null);
+  const [canCreateExperience, setCanCreateExperience] = useState(false);
+  const [canEditExistingRecord, setCanEditExistingRecord] = useState(false);
   const [candidates, setCandidates] = useState<Awaited<ReturnType<typeof getSystemNameCandidates>>>([]);
   const [lightbox, setLightbox] = useState<{ images: LightboxImage[]; index: number; record: RecordItem } | null>(null);
   const [experienceCardCount, setExperienceCardCount] = useState(0);
@@ -77,6 +74,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
   const lastAddRecordRequest = useRef(addRecordRequest);
   const [membershipState, setMembershipState] = useState<"checking" | "allowed" | "unknown" | "denied">("checking");
   const editorAuthorized = useRef(false);
+  const recordEditProof = useRef<{ authority: ReturnType<typeof getAndroidAuthSnapshot> | null; epoch: number; allowed: boolean }>({ authority: null, epoch: -1, allowed: false });
   const writeProof = useRef<{ authority: ReturnType<typeof getAndroidAuthSnapshot> | null; epoch: number; allowed: boolean }>({ authority: null, epoch: -1, allowed: false });
 
 
@@ -127,6 +125,9 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
         setAuthInterruption((value) => value + 1);
       }
       setCanWrite(false);
+      setCanCreateExperience(false);
+      setCanEditExistingRecord(false);
+      recordEditProof.current = { authority: null, epoch: -1, allowed: false };
       setMembershipState("checking");
     });
     return () => subscription.unsubscribe();
@@ -152,6 +153,12 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       proof.authority === getAndroidAuthSnapshot();
   }, [hasLiveAccess]);
 
+  const hasRecordEditAccess = useCallback(() => {
+    const proof = recordEditProof.current;
+    return hasLiveAccess() && proof.allowed && proof.epoch === access.current.epoch &&
+      proof.authority === getAndroidAuthSnapshot();
+  }, [hasLiveAccess]);
+
   const reload = useCallback(async () => {
     if (!hasLiveAccess()) return;
     const authority = getAndroidAuthSnapshot();
@@ -160,14 +167,17 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     // A retained editor is memory only; every new check invalidates write permission.
     writeProof.current = { authority: null, epoch, allowed: false };
     setCanWrite(false);
+    setCanCreateExperience(false);
+    setCanEditExistingRecord(false);
+    recordEditProof.current = { authority: null, epoch, allowed: false };
     setMembershipState("checking");
     const accept = () => hasLiveAccess() && authority === getAndroidAuthSnapshot() &&
       access.current.epoch === epoch && latestRead.current === request;
     try {
-      const [next, membership, offerResult] = await Promise.all([
+      const [next, membership, recordEditResult] = await Promise.all([
         loadCloudArchiveDetail(archiveId, userId),
         Promise.resolve(supabase.rpc("get_my_membership")).catch(() => ({ data: null, error: true })),
-        supabase.rpc("get_my_cloud_trial_offer"),
+        Promise.resolve(supabase.rpc("can_edit_own_cloud_record")).catch(() => ({ data: null, error: true })),
       ]);
       if (!accept()) return;
       if (!next || next.archive.id !== archiveId ||
@@ -181,11 +191,14 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       }
       setDetail(next);
       const entitlement = membership.error ? null : normalizeMembershipRpcResult(membership.data);
-      const offer = offerResult.error ? null : normalizeCloudTrialOfferRpcResult(offerResult.data);
       const known = typeof entitlement?.can_create_content === "boolean";
       const allowed = known && canCreateMembershipContent(entitlement);
       setMembershipState(known ? (allowed ? "allowed" : "denied") : "unknown");
       setCanWrite(allowed);
+      setCanCreateExperience(hasActivePlus(entitlement));
+      const editable = !recordEditResult.error && recordEditResult.data === true;
+      setCanEditExistingRecord(editable);
+      recordEditProof.current = { authority, epoch, allowed: editable };
       writeProof.current = { authority, epoch, allowed };
       if (allowed) {
         pausedAuthority.current = null;
@@ -195,11 +208,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
         editorAuthorized.current = false;
         setAddOpen(false);
       }
-      setCanCopy(Boolean(entitlement && entitlement.can_create_content === false &&
-        (entitlement.plan === "trial"
-          ? offer?.lifecycle_status === "handling_period"
-          : (entitlement.plan === "basic" || entitlement.plan === "large" || entitlement.plan === "seller") &&
-            entitlement.status !== "active")));
       setStatus("ready");
       // Preserve the existing one-use restoration contract, after fresh Owner
       // and project authorization. A suspended or superseded read cannot reopen.
@@ -264,8 +272,8 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     setAddOpen(true);
   }, [addRecordRequest, suspended, auth, hasLiveAccess]);
 
-  async function change(work: () => Promise<unknown>, requiresCloudWrite = true) {
-    if (!hasLiveAccess() || busy || (requiresCloudWrite && !hasPublicationAccess())) return;
+  async function change(work: () => Promise<unknown>, requiresCloudWrite: boolean | "record-edit" = true) {
+    if (!hasLiveAccess() || busy || (requiresCloudWrite === true && !hasPublicationAccess()) || (requiresCloudWrite === "record-edit" && !hasRecordEditAccess())) return;
     setBusy(true);
     setError("");
     try { await work(); if (!hasLiveAccess()) return; await reload(); if (hasLiveAccess()) await onCacheChanged(); }
@@ -288,22 +296,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       const result = await supabase.from("archive_cycles").update(patch).eq("id", cycle.id).eq("archive_id", archiveId).select("id").single();
       if (result.error) throw result.error;
     });
-  }
-
-  async function saveToDevice() {
-    if (!hasLiveAccess() || busy || !canCopy) return;
-    setCopyConfirmOpen(false);
-    setBusy(true);
-    setError("");
-    try {
-      const result = await saveCloudArchiveToLocal({
-        cloudArchiveId: archiveId, ownerContext: { userId }, mode: "copy",
-      });
-      setSavedCopyId(result.localArchiveId);
-      await onCacheChanged();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    } finally { setBusy(false); }
   }
 
   const quarantined = suspended || authPaused || !hasLiveAccess() ||
@@ -443,12 +435,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     onKeyDownCapture={(event) => { if (!hasVerifiedOwner()) { event.preventDefault(); event.stopPropagation(); } }}
     onSubmitCapture={(event) => { if (!hasVerifiedOwner()) { event.preventDefault(); event.stopPropagation(); } }}>
     {error ? <p role="alert" style={{ color: "#a33622", padding: "8px 16px" }}>{error}</p> : null}
-    {savedCopyId ? <p role="status" style={{ padding: "8px 16px" }}>
-      {language === "zh" ? "已保存独立本机副本。" : "Independent local copy saved."}{" "}
-      <InternalLink href={`/local/archive/${savedCopyId}`}>
-        {language === "zh" ? "打开本机项目" : "Open local project"}
-      </InternalLink>
-    </p> : null}
     {peekCloudPickerResume(userId, archiveId)?.phase === "reconcile-only" ? (
       <p role="status" style={{ margin: "8px 16px", color: "#805d26" }}>
         {language === "zh"
@@ -458,7 +444,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     ) : null}
     <ArchiveProjectDetailView
       archive={archive} records={records} cycles={cycles} cycleEnabled={Boolean(archive.cycle_enabled)}
-      mode="owner" capabilities={{ canWriteArchive: canWrite, canAddRecord: canWrite, retainRecordComposer: addOpen && editorAuthorized.current && membershipState !== "denied", canManageCycle: canWrite && Boolean(archive.cycle_enabled), canSaveToLocal: canCopy, canDeleteArchive: true, canToggleVisibility: canWrite }}
+      mode="owner" capabilities={{ canWriteArchive: canWrite, canAddRecord: canWrite, retainRecordComposer: addOpen && editorAuthorized.current && membershipState !== "denied", canManageCycle: canWrite && Boolean(archive.cycle_enabled), canDeleteArchive: true, canToggleVisibility: true }}
       isMobileViewport language={language} copy={copy} username={detail.username || ""}
       archiveDisplayName={archive.system_name || archive.species_name_snapshot || ""}
       archiveCategoryLabel={getArchiveCategoryLabel(category, language)}
@@ -474,17 +460,12 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
           ? `${copy.experience_cards} (${experienceCardCount})`
           : `${copy.experience_cards}（${experienceCardCount}）`
       }
-      experienceContent={<ArchiveExperienceCards archiveId={archiveId} isOwner canCreate={canWrite} onCountChange={setExperienceCardCount} />}
+      experienceContent={<ArchiveExperienceCards archiveId={archiveId} isOwner canCreate={canCreateExperience && hasLiveAccess()} onCountChange={setExperienceCardCount} />}
       onToggleArchiveVisibility={() => void change(async () => {
         const result = await supabase.rpc(archive.is_public ? "make_my_archive_private" : "make_my_archive_public", { p_archive_id: archiveId });
         if (result.error || result.data !== true) throw result.error || new Error(recordCopy.visibility_update_failed);
-      })}
+      }, false)}
       onToggleArchiveStatus={requestArchiveStatusChange}
-      onSaveToLocal={() => { if (canCopy && !busy && isAndroidOnline()) setCopyConfirmOpen(true); }}
-      saveToLocalLabel={savedCopyId
-        ? (language === "zh" ? "已保存到本机 · 打开" : "Saved locally · Open")
-        : copy.save_to_device}
-      saveToLocalDisabled={busy}
       onDeleteArchive={() => setTrashConfirmOpen(true)}
       onSaveTitle={(value) => patchArchive({ title: value })}
       onSaveCategory={(value) => patchArchive({ category: value, sub_tag_id: null, group_tag_id: null })}
@@ -502,26 +483,17 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       storageLabel={copy.cloud_project} storageTone="cloud"
       headerFallbackHref="/archive" headerBackLabel={t.nav.my_space} onHeaderBack={onBack}
       mobileOwnerSettings={<>
-        {canCopy ? (
-          <button type="button" className="secondary-button"
-            disabled={busy || !isAndroidOnline()}
-            onClick={() => setCopyConfirmOpen(true)}>
-            {savedCopyId
-              ? (language === "zh" ? "已保存到本机 · 打开" : "Saved locally · Open")
-              : copy.save_to_device}
-          </button>
-        ) : null}
         <ArchiveOwnerSettingsFields category={category} subTagId={typeof archive.sub_tag_id === "string" ? archive.sub_tag_id : null}
           groupTagId={typeof archive.group_tag_id === "string" ? archive.group_tag_id : null}
           subTags={subTags} groupTags={groupTags} maxDepth={depths[category]}
-          ended={archive.status === "ended"} isPublic={archive.is_public} canWrite={canWrite} busy={busy}
+          ended={archive.status === "ended"} isPublic={archive.is_public} canWrite={canWrite} canToggleVisibility busy={busy}
           onChangeSubcategory={(id) => void patchArchive({ sub_tag_id: id || null, group_tag_id: null })}
           onChangeGroup={(id) => void patchArchive({ group_tag_id: id || null })}
           onToggleEnded={requestArchiveStatusChange}
           onTogglePublic={() => void change(async () => {
             const result = await supabase.rpc(archive.is_public ? "make_my_archive_private" : "make_my_archive_public", { p_archive_id: archiveId });
             if (result.error || result.data !== true) throw result.error || new Error(recordCopy.visibility_update_failed);
-          })} />
+          }, false)} />
         <ArchiveCycleSettings enabled={Boolean(archive.cycle_enabled)} busy={busy}
           onSave={({ enabled }) => patchArchive({ cycle_enabled: enabled, next_cycle_name: null })} />
       </>}
@@ -551,7 +523,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
         return ok;
       }}
       renderRecord={(item, index) => <ArchiveRecordCard key={item.id} archive={archive as ArchiveDetailArchive}
-        item={item} index={index} mode="owner" cloudWritable={canWrite} startTime={records.at(-1)?.record_time || archive.created_at}
+        item={item} index={index} mode="owner" cloudWritable={canWrite} cloudRecordEditable={canEditExistingRecord && hasRecordEditAccess()} cloudMarketForwardAllowed={canCreateExperience && hasLiveAccess()} startTime={records.at(-1)?.record_time || archive.created_at}
         isHighlighted={false} sameTagLinks={[]} currentUserId={userId} isMobileViewport
         canOpenMediaLightbox
         onOpenLightbox={(media: MediaItem[], imageIndex: number, record: RecordItem) => {
@@ -570,24 +542,26 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
         onVisibilityChange={(recordId, visibility) => change(async () => {
           const result = visibility === "private"
             ? await supabase.rpc("make_my_record_private", { p_record_id: recordId })
-            : await supabase.from("records").update({ visibility }).eq("id", recordId).eq("archive_id", archiveId);
-          if (result.error) throw result.error;
-        })}
+            : await supabase.from("records").update({ visibility }).eq("id", recordId).eq("archive_id", archiveId).eq("user_id", userId).select("id").single();
+          if (result.error || (visibility === "private" && result.data !== true)) {
+            throw result.error || new Error(recordCopy.visibility_update_failed);
+          }
+        }, false)}
         onSetHelpStatus={(recordId, status) => applyHelpStatus(recordId, status)}
         onRemoveTag={(recordId, tag) => void change(async () => {
           const result = await supabase.from("record_tags").update({ is_active: false })
             .eq("record_id", recordId).eq("tag", tag).eq("tag_type", "behavior");
           if (result.error) throw result.error;
-        })} onAddTag={async (recordId, tag) => { await change(async () => {
+        }, "record-edit")} onAddTag={async (recordId, tag) => { await change(async () => {
           const result = await supabase.from("record_tags").insert([{ record_id: recordId, tag, tag_type: "behavior", source: "user", is_active: true }]);
           if (result.error) throw result.error;
-        }); }}
+        }, "record-edit"); }}
         onRecordUpdated={() => void reload()} onNoteSaved={() => void reload()}
         onRecordDeleted={() => void reload()} cycleOptions={cycles.map((c) => ({ id: c.id, label: c.display_name || term.cycleLabel(c.cycle_no) }))}
         onCycleChange={(recordId, cycleId) => change(async () => {
           const result = await supabase.from("records").update({ cycle_id: cycleId }).eq("id", recordId).eq("archive_id", archiveId);
           if (result.error) throw result.error;
-        })}
+        }, "record-edit")}
       />}
       lightbox={lightbox ? { ...lightbox, metaText: formatDateTime(lightbox.record.record_time),
         dayText: `${recordCopy.day_prefix} ${getDayNumber(records.at(-1)?.record_time || archive.created_at || lightbox.record.record_time, lightbox.record.record_time)}${recordCopy.day_suffix ? ` ${recordCopy.day_suffix}` : ""}`,
@@ -620,17 +594,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       confirmLabel={t.confirm}
       onCancel={() => setPendingDecision(null)}
       onConfirm={confirmDecision}
-    />
-    <AppConfirmDialog
-      open={copyConfirmOpen}
-      title={language === "zh" ? "保存到本机" : "Save to device"}
-      message={language === "zh"
-        ? "云端原项目保持不变；本机将新增独立副本。若有待上传的记录或图片，请先处理。"
-        : "The cloud original stays unchanged. Resolve pending records or photos before creating a separate local copy."}
-      cancelLabel={language === "zh" ? "取消" : "Cancel"}
-      confirmLabel={language === "zh" ? "确认保存" : "Save"}
-      onCancel={() => setCopyConfirmOpen(false)}
-      onConfirm={() => void saveToDevice()}
     />
     <AppConfirmDialog
       open={trashConfirmOpen}

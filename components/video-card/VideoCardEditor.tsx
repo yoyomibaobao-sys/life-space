@@ -59,7 +59,7 @@ export function VideoCardEditorContent({ cardId, onSaved, onRequireLogin }: Vide
   const english = language === "en";
   const [userId, setUserId] = useState<string | null>(null);
   const [isPlus, setIsPlus] = useState(false);
-  const [membershipReady, setMembershipReady] = useState(Boolean(cardId));
+  const [membershipReady, setMembershipReady] = useState(false);
   const [title, setTitle] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
   const [description, setDescription] = useState("");
@@ -74,6 +74,9 @@ export function VideoCardEditorContent({ cardId, onSaved, onRequireLogin }: Vide
     let active = true;
     async function load() {
       setLoading(true);
+      setIsPlus(false);
+      setMembershipReady(false);
+      setUserId(null);
       setErrorText("");
       const { data: authData, error: authError } = await supabase.auth.getUser();
       if (authError || !authData.user) {
@@ -83,6 +86,16 @@ export function VideoCardEditorContent({ cardId, onSaved, onRequireLogin }: Vide
       const user = authData.user;
       if (!active) return;
       setUserId(user.id);
+      const { data: membershipData, error: membershipError } = await supabase.rpc("get_my_membership");
+      if (!active) return;
+      const membership = normalizeMembershipRpcResult(membershipData);
+      const allowed = !membershipError && membership?.user_id === user.id && hasActivePlus(membership);
+      setIsPlus(allowed);
+      setMembershipReady(true);
+      if (membershipError || !membership) {
+        setErrorText(english ? "Membership status is temporarily unavailable." : "暂时无法读取会员状态，请稍后重试。");
+      }
+      if (!allowed) { setLoading(false); return; }
 
       if (cardId) {
         const { data, error } = await supabase
@@ -106,14 +119,6 @@ export function VideoCardEditorContent({ cardId, onSaved, onRequireLogin }: Vide
         return;
       }
 
-      const { data: membershipData, error: membershipError } = await supabase.rpc("get_my_membership");
-      if (!active) return;
-      const membership = normalizeMembershipRpcResult(membershipData);
-      setIsPlus(!membershipError && hasActivePlus(membership));
-      setMembershipReady(true);
-      if (membershipError || !membership) {
-        setErrorText(english ? "Membership status is temporarily unavailable." : "暂时无法读取会员状态，请稍后重试。");
-      }
       setLoading(false);
     }
     void load();
@@ -122,7 +127,7 @@ export function VideoCardEditorContent({ cardId, onSaved, onRequireLogin }: Vide
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!userId) return;
+    if (!userId || !isPlus || !membershipReady || saving) return;
     const normalizedUrl = normalizeSupportedVideoUrl(videoUrl);
     if (!normalizedUrl) {
       setErrorText(english ? "Use a valid YouTube or Bilibili link." : "请填写有效的 YouTube 或哔哩哔哩视频链接。");
@@ -143,6 +148,13 @@ export function VideoCardEditorContent({ cardId, onSaved, onRequireLogin }: Vide
     setSaving(true);
     setErrorText("");
     try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      const { data: membershipData, error: membershipError } = await supabase.rpc("get_my_membership");
+      const membership = normalizeMembershipRpcResult(membershipData);
+      if (authError || authData.user?.id !== userId || membershipError || membership?.user_id !== userId || !hasActivePlus(membership)) {
+        setIsPlus(false);
+        throw new Error("video_card_plus_required");
+      }
       if (cardId) {
         await updateVideoCard({
           id: cardId,
@@ -182,7 +194,7 @@ export function VideoCardEditorContent({ cardId, onSaved, onRequireLogin }: Vide
     save: english ? "Save video card" : "保存视频卡",
     saving: english ? "Saving…" : "保存中…",
     cancel: english ? "Cancel" : "取消",
-    plusRequired: english ? "Only Plus members can create video cards." : "视频卡仅限 Plus 会员创建。",
+    plusRequired: english ? "Only Plus members can create or edit video cards." : "视频卡仅限 Plus 会员创建或编辑。",
     plusHint: english ? "You can still view public video cards with a Free account." : "Free 用户仍可浏览公开视频卡。",
     plusLink: english ? "View Plus membership" : "查看 Plus 会员",
     externalOnly: english
@@ -191,11 +203,11 @@ export function VideoCardEditorContent({ cardId, onSaved, onRequireLogin }: Vide
     back: english ? "Back to video cards" : "返回视频卡",
   };
 
-  if (loading || !membershipReady && !cardId) {
+  if (loading || !membershipReady) {
     return <main style={shellStyle}><p>{english ? "Loading…" : "加载中…"}</p></main>;
   }
 
-  if (!cardId && !isPlus) {
+  if (!isPlus) {
     return (
       <main style={shellStyle}>
         <p><Link href="/video-cards">{copy.back}</Link></p>

@@ -857,3 +857,49 @@ test("personal space navigation exposes Experience Cards alongside projects and 
   assert.match(personalSpace, /select\("id", \{ count: "exact", head: true \}\)/);
   assert.doesNotMatch(personalSpace, /集中查看和管理全部项目的经验卡/);
 });
+
+
+test("R03 owner editing is Plus-only while local MP4 and visibility remain owner rights", async () => {
+  const [detail, panel, migration] = await Promise.all([
+    source("app/experience-cards/[id]/page.tsx"),
+    source("components/experience-card/ExperienceCardVideoPanel.tsx"),
+    source("supabase/migrations/20261202090001_r03_5_permission_enforcement.sql"),
+  ]);
+  assert.match(detail, /const canEditCard = isOwner && hasActivePlus\(membership\)/);
+  assert.match(detail, /async function saveTitle\(\) \{\s*if \(!detail \|\| !canEditCard/);
+  assert.match(detail, /async function saveDescription\(\) \{\s*if \(!detail \|\| !canEditCard/);
+  assert.match(detail, /function generateVideo\(\) \{\s*if \(!isOwner \|\| !requireSavedEditor\(\)\) return;/);
+  assert.match(detail, /function requestVisibility\(nextPublished: boolean\) \{\s*if \(!detail \|\| !isOwner/);
+  assert.match(panel, /if \(readOnly\) \{\s*setCacheLoading\(false\);\s*return[\s\S]*?void getCachedExperienceCardVideo/);
+  assert.match(panel, /validCached && detail\.sourceIsComplete && validCached\.sourceSignature !== sourceSignature/);
+  assert.match(panel, /else if \(detail\.sourceIsComplete\) \{\s*clearGeneratedVideo\(\);\s*void deleteCachedExperienceCardVideo/);
+  assert.match(migration, /FUNCTION public\.save_experience_card_playback_selection[\s\S]*?if not public\.is_user_membership_active\(v_user_id\)/);
+});
+
+test("R03 local MP4 selection and failed regeneration preserve the previous successful export", async () => {
+  const panel = await source("components/experience-card/ExperienceCardVideoPanel.tsx");
+  const selectionHandlers = panel.slice(panel.indexOf("function toggleRecordImage("), panel.indexOf("async function handleGenerate("));
+  assert.match(selectionHandlers, /function selectAllImages\(/);
+  assert.match(selectionHandlers, /function clearAllImages\(/);
+  assert.match(selectionHandlers, /function selectCoverImage\(/);
+  assert.doesNotMatch(selectionHandlers, /invalidateGeneratedVideo|clearGeneratedVideo|deleteCachedExperienceCardVideo|replaceGeneratedVideo/);
+  const generation = panel.slice(panel.indexOf("async function handleGenerate("), panel.indexOf("function handleStop("));
+  assert.match(generation, /await generateExperienceCardMp4\([\s\S]*?replaceGeneratedVideo\(generated\.blob\)/);
+  assert.doesNotMatch(generation, /clearGeneratedVideo|deleteCachedExperienceCardVideo/);
+});
+
+test("R03 failed record or photo loads cannot overwrite a complete historical MP4", async () => {
+  const [api, render, panel] = await Promise.all([
+    source("lib/experience-cards.ts"),
+    source("lib/experience-card-video.ts"),
+    source("components/experience-card/ExperienceCardVideoPanel.tsx"),
+  ]);
+  assert.match(api, /let sourceLoadComplete = !relationResult\.error/);
+  assert.match(api, /if \(recordError\) sourceLoadComplete = false/);
+  assert.match(api, /if \(mediaError\) sourceLoadComplete = false/);
+  assert.match(api, /sourceIsComplete:\s*sourceLoadComplete &&/);
+  for (const file of [render, panel]) {
+    assert.match(file, /scenes\.some\(scene => scene\.imageUrl && !images\.has\(scene\.imageUrl\)\)/);
+    assert.match(file, /experience_card_video_image_source_incomplete/);
+  }
+});

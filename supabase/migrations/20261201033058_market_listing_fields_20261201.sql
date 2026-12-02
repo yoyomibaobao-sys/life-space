@@ -8,7 +8,8 @@ alter table public.market_posts
   add column if not exists transaction_place text,
   add column if not exists country_name text,
   add column if not exists region_name text,
-  add column if not exists city_name text;
+  add column if not exists city_name text,
+  add column if not exists published_at timestamptz;
 
 alter table public.market_posts
   add constraint market_posts_transaction_methods_check
@@ -58,8 +59,8 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  if (to_jsonb(new) - array['view_count', 'updated_at']) is distinct from
-     (to_jsonb(old) - array['view_count', 'updated_at']) then
+  if (to_jsonb(new) - array['view_count', 'updated_at', 'published_at']) is distinct from
+     (to_jsonb(old) - array['view_count', 'updated_at', 'published_at']) then
     new.updated_at := now();
   else
     new.updated_at := old.updated_at;
@@ -73,6 +74,41 @@ begin
   return new;
 end;
 $$;
+
+-- Older market rows were already published at creation. Preserve their original
+-- publication time without making the historical listing look newly edited.
+update public.market_posts
+set published_at = created_at
+where published_at is null;
+
+alter table public.market_posts
+  alter column published_at set default now();
+
+-- Publication time is server-owned: set on creation, refresh on re-publish,
+-- and preserve it on ending or ordinary edits. Clients cannot backdate it.
+create or replace function public.set_market_posts_published_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.published_at := clock_timestamp();
+  elsif new.status = 'active' and old.status = 'ended' then
+    new.published_at := clock_timestamp();
+  else
+    new.published_at := old.published_at;
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.set_market_posts_published_at() from public;
+drop trigger if exists trg_market_posts_published_at on public.market_posts;
+create trigger trg_market_posts_published_at
+before insert or update of status, published_at
+on public.market_posts
+for each row execute function public.set_market_posts_published_at();
 
 -- A formerly public listing may be visited through its stable share link after
 -- ending. All source-record, media provenance, owner and moderation checks are

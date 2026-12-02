@@ -1,8 +1,6 @@
 import { matchesAccountConfirmation } from "@/lib/account-number";
-import { createClient } from "@supabase/supabase-js";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { getSupabaseServer } from "@/lib/supabaseServer";
-import { hasValidMutationOrigin } from "@/lib/server/authenticated-request";
+import { getAuthenticatedRequestClient, hasValidMutationOrigin } from "@/lib/server/authenticated-request";
 
 export const runtime = "nodejs";
 
@@ -70,65 +68,8 @@ type OwnedStorageObjectRow = {
   object_name?: string | null;
 };
 
-function getSupabaseEnv() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
-  const anonKey =
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    process.env.SUPABASE_ANON_KEY;
-
-  if (!url || !anonKey) {
-    throw new Error("Missing Supabase env for account deletion route.");
-  }
-
-  return { url, anonKey };
-}
-
-function createSupabaseWithBearerToken(accessToken: string) {
-  const { url, anonKey } = getSupabaseEnv();
-
-  return createClient(url, anonKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-    global: {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    },
-  });
-}
-
-function getBearerToken(request: Request) {
-  const authorization = request.headers.get("authorization") || "";
-  const match = authorization.match(/^Bearer\s+(.+)$/i);
-  return match?.[1]?.trim() || null;
-}
-
 async function getRequestUserId(request: Request) {
-  const supabase = await getSupabaseServer();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (!error && user?.id) {
-    return user.id;
-  }
-
-  const accessToken = getBearerToken(request);
-  if (!accessToken) return null;
-
-  const tokenSupabase = createSupabaseWithBearerToken(accessToken);
-  const tokenUserResult = await tokenSupabase.auth.getUser(accessToken);
-
-  if (tokenUserResult.error || !tokenUserResult.data.user?.id) {
-    return null;
-  }
-
-  return tokenUserResult.data.user.id;
+  return (await getAuthenticatedRequestClient(request))?.userId || null;
 }
 
 function cleanStoragePath(value?: string | null) {
@@ -792,10 +733,24 @@ export async function POST(request: Request) {
   try {
     const supabase = getSupabaseAdmin();
 
+    if (isAdminInitiated) {
+      const { data: requesterAdmin, error: requesterAdminError } = await supabase
+        .from("app_admins").select("user_id").eq("user_id", requestedBy).maybeSingle();
+      if (requesterAdminError) {
+        console.error("verify admin account deletion requester error:", requesterAdminError);
+        return Response.json({ error: "无法核对管理员权限" }, { status: 500 });
+      }
+      if (isAdminInitiated && !requesterAdmin) {
+        return Response.json({ error: "没有管理员权限" }, { status: 403 });
+      }
+      if (userId === requestedBy) {
+        return Response.json({ error: "不能通过管理员页面注销自己" }, { status: 400 });
+      }
+    }
+
     const [
       { data: accountRow, error: accountError },
       { data: authUserData, error: authUserError },
-      { data: requesterAdmin, error: requesterAdminError },
     ] =
       await Promise.all([
         supabase
@@ -804,31 +759,11 @@ export async function POST(request: Request) {
           .eq("id", userId)
           .maybeSingle(),
         supabase.auth.admin.getUserById(userId),
-        isAdminInitiated
-          ? supabase
-              .from("app_admins")
-              .select("user_id")
-              .eq("user_id", requestedBy)
-              .maybeSingle()
-          : Promise.resolve({ data: null, error: null }),
       ]);
 
     if (accountError) {
       console.error("load account deletion identity error:", accountError);
       return Response.json({ error: "读取账号信息失败" }, { status: 500 });
-    }
-
-    if (isAdminInitiated && requesterAdminError) {
-      console.error("verify admin account deletion requester error:", requesterAdminError);
-      return Response.json({ error: "无法核对管理员权限" }, { status: 500 });
-    }
-
-    if (isAdminInitiated && !requesterAdmin) {
-      return Response.json({ error: "没有管理员权限" }, { status: 403 });
-    }
-
-    if (isAdminInitiated && userId === requestedBy) {
-      return Response.json({ error: "不能通过管理员页面注销自己" }, { status: 400 });
     }
 
     const authUserExists = Boolean(authUserData?.user);

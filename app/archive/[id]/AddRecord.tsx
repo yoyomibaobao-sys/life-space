@@ -24,7 +24,7 @@ import {
   createImageThumbnailFile,
   standardizeRecordPhotoFile,
 } from "@/lib/image-compression";
-import { uploadMediaStorageObject } from "@/lib/media-storage-upload";
+import { uploadMediaStorageObject, assertRecordPhotoAttachmentsVerified } from "@/lib/media-storage-upload";
 import { mirrorCommittedRecordMedia } from "@/lib/r2-business-media-mirror";
 import {
   bindRecoveryRecord, completeRecovery, eraseRecovery, markRecoveryUnknown,
@@ -841,6 +841,7 @@ export default function AddRecord({
       }
     }
 
+    await assertRecordPhotoAttachmentsVerified([fileName, uploadedThumbPath]);
     const actualBytes = uploadBytes + uploadedThumbBytes;
 
     const mediaPayload = {

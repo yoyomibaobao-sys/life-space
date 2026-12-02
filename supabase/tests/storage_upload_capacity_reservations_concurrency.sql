@@ -60,45 +60,20 @@ select user_idempotent, 'capacity-concurrency-idempotent', true
 from public.storage_upload_capacity_concurrency_test_context;
 
 insert into public.profiles (id, username, storage_used, storage_limit)
-select user_limit, 'capacity-concurrency-limit', 0, 1000
+select user_limit, 'capacity-concurrency-limit', 29999000, 30000000
 from public.storage_upload_capacity_concurrency_test_context
 union all
-select user_idempotent, 'capacity-concurrency-idempotent', 0, 1000
+select user_idempotent, 'capacity-concurrency-idempotent', 0, 30000000
 from public.storage_upload_capacity_concurrency_test_context;
 
 update public.profiles p
-set storage_used = 0, storage_limit = 1000
+set storage_used = case when p.id=c.user_limit then 29999000 else 0 end,
+    storage_limit = 30000000
 from public.storage_upload_capacity_concurrency_test_context c
 where p.id in (c.user_limit, c.user_idempotent);
 
-insert into public.user_memberships (
-  user_id,
-  plan,
-  status,
-  trial_started_at,
-  trial_ends_at,
-  storage_limit_bytes,
-  base_market_post_limit
-)
-select
-  user_limit,
-  'trial',
-  'trialing',
-  now(),
-  now() + interval '1 day',
-  1000,
-  3
-from public.storage_upload_capacity_concurrency_test_context
-union all
-select
-  user_idempotent,
-  'trial',
-  'trialing',
-  now(),
-  now() + interval '1 day',
-  1000,
-  3
-from public.storage_upload_capacity_concurrency_test_context;
+-- Ordinary Free accounts: the first has only 1000 bytes left of 30 MB.
+-- Two distinct 600-byte requests still race for the last available capacity.
 
 insert into public.archives (id, user_id, title, category, is_public)
 select gen_random_uuid(), user_limit, 'capacity-concurrency-limit', 'plant', false
@@ -222,7 +197,7 @@ declare
 begin
   if (select count(*) from capacity_limit_results where ok) <> 1
      or (select count(*) from capacity_limit_results where message = 'storage_limit_exceeded') <> 1
-     or (select storage_used from public.profiles where id = v_user_id) <> 600
+     or (select storage_used from public.profiles where id = v_user_id) <> 29999600
      or (select count(*) from public.storage_upload_reservations where owner_user_id = v_user_id) <> 1 then
     raise exception 'concurrent limit enforcement failed';
   end if;

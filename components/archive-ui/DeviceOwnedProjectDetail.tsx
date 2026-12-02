@@ -235,7 +235,6 @@ export default function DeviceOwnedProjectDetail({
         canWriteArchive: canEditArchive,
         canAddRecord,
         canManageCycle: canEditArchive && cycleEnabled,
-        canSaveToLocal: false,
         canDeleteArchive: canEditArchive && !isCloudCache,
         canToggleVisibility: false,
       }}

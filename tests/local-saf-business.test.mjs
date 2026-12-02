@@ -227,15 +227,18 @@ test("create, text/photo, edits, cycle, taxonomy, recycle and force hydrate use 
   }
 });
 
-test("new cloud copy follows the local SAF space after editing under another account", async () => {
+test("historical cloud copy remains recoverable without a copy creation interface", async () => {
   const original = await project(ownerA);
   const sourceId = "29a067c0-1228-45cb-8011-1c785de80062";
   const copy = { ...original, id: `local_archive_${crypto.randomUUID()}`,
     local_role: "local-project", source_cloud_archive_id: sourceId,
     source_cloud_saved_at: stamp, local_owner_user_id: ownerA,
     sync: { ...original.sync, cloud_archive_id: sourceId } };
-  const saved = await local.commitCloudArchiveSafCopy({ archive: copy, records: [], images: [] });
-  assert.equal(saved.archive.source_cloud_archive_id, sourceId);
+  assert.equal(local.commitCloudArchiveSafCopy, undefined);
+  const before = await committed();
+  await core.commitSafContent(storage, { ...before.source, entries: [...before.source.entries,
+    { id: copy.id, kind: "local-project", partition: "local", archive: copy, records: [], images: [] }] }, before.commit.revision);
+  freshMirror();
   await local.updateLocalArchiveFields(copy.id, { title: "本机独立副本" }, { userId: ownerB });
   const record = await local.createLocalRecord({ archive_id: copy.id, note: "本机补记" });
   const head = await committed();

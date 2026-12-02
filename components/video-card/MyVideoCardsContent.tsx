@@ -9,6 +9,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { showToast } from "@/components/Toast";
 import {
   assignVideoCardCategory,
+  setVideoCardVisibility,
   getVideoCardErrorText,
   getVideoPlatformLabel,
   loadMyVideoCards,
@@ -82,7 +83,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
       setCards(nextCardsResult.data);
       setCategories(nextCategoriesResult.data);
       const membership = normalizeMembershipRpcResult(membershipResult.data);
-      setIsPlus(!membershipResult.error && hasActivePlus(membership));
+      setIsPlus(!membershipResult.error && membership?.user_id === ownerId && hasActivePlus(membership));
       setMembershipReady(!membershipResult.error && Boolean(membership));
       setLoading(false);
     }
@@ -149,13 +150,31 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
   }
 
   async function assignCategory(cardId: string, categoryId: string | null) {
-    if (!userId) return;
+    if (!userId || !isPlus || !membershipReady) return;
     setBusyCardId(cardId);
     setErrorText("");
     try {
       await assignVideoCardCategory(cardId, userId, categoryId);
       await refresh(userId);
       showToast(english ? "Category saved." : "分类已保存。");
+    } catch (error) {
+      setErrorText(getVideoCardErrorText(error, english ? "en" : "zh"));
+    } finally {
+      setBusyCardId(null);
+      setOpenMenuId(null);
+    }
+  }
+
+  async function toggleVisibility(card: VideoCardRow) {
+    if (!userId || card.user_id !== userId || busyCardId) return;
+    setBusyCardId(card.id);
+    setErrorText("");
+    try {
+      const { data, error } = await supabase.auth.getUser();
+      if (error || data.user?.id !== userId) throw new Error("video_card_not_found_or_forbidden");
+      await setVideoCardVisibility(card.id, userId, card.visibility === "public" ? "private" : "public");
+      await refresh(userId);
+      showToast(english ? "Visibility updated." : "可见范围已更新。");
     } catch (error) {
       setErrorText(getVideoCardErrorText(error, english ? "en" : "zh"));
     } finally {
@@ -208,6 +227,8 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
     unclassified: english ? "Unclassified" : "未分类",
     assign: english ? "Category" : "分类",
     edit: english ? "Edit" : "编辑",
+    makePublic: english ? "Make public" : "设为公开",
+    makePrivate: english ? "Make private" : "设为私密",
     open: english ? "Open video" : "打开视频",
     private: english ? "Private" : "私密",
     public: english ? "Public" : "公开",
@@ -282,6 +303,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
                     onClick={() => setOpenMenuId((current) => current === card.id ? null : card.id)}><UiIcon name="more" size={18} /></button>
                   {openMenuId === card.id ? (
                     <div role="menu" style={menuStyle}>
+                      {membershipReady && isPlus ? <>
                       <p style={menuHeadingStyle}>{copy.assign}</p>
                       <button type="button" role="menuitemradio" aria-checked={!card.category_id}
                         style={menuItemStyle} onClick={() => void assignCategory(card.id, null)}>{copy.unclassified}</button>
@@ -292,6 +314,8 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
                       ))}
                       <div style={menuDividerStyle} />
                       <Link role="menuitem" href={`/video-cards/${card.id}/edit`} style={menuLinkStyle}>{copy.edit}</Link>
+                      </> : null}
+                      <button type="button" role="menuitem" style={menuItemStyle} onClick={() => void toggleVisibility(card)}>{card.visibility === "public" ? copy.makePrivate : copy.makePublic}</button>
                       <button type="button" role="menuitem" style={menuDeleteStyle}
                         onClick={() => { setOpenMenuId(null); setConfirmTarget({ kind: "card", id: card.id, label: card.title }); }}>{copy.remove}</button>
                     </div>

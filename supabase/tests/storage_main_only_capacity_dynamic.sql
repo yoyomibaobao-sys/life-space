@@ -45,24 +45,10 @@ select user_id, 'main-only-capacity-user', true
 from main_only_capacity_test_context;
 
 insert into public.profiles (id, username, storage_used, storage_limit)
-select user_id, 'main-only-capacity-user', 999, 10000
+select user_id, 'main-only-capacity-user', 999, 30000000
 from main_only_capacity_test_context;
 
-insert into public.user_memberships (
-  user_id, plan, status, trial_started_at, trial_ends_at, storage_limit_bytes
-)
-select
-  user_id,
-  'trial',
-  'trialing',
-  now(),
-  now() + interval '1 day',
-  10000
-from main_only_capacity_test_context
-on conflict (user_id) do update set
-  status = excluded.status,
-  trial_ends_at = excluded.trial_ends_at,
-  storage_limit_bytes = excluded.storage_limit_bytes;
+-- Ordinary Free has 30 MB without a Trial membership row.
 
 insert into public.archives (id, user_id, title, category, is_public)
 select archive_id, user_id, 'main-only archive', 'plant', false
@@ -136,6 +122,7 @@ begin
 
   if not v_result.ok
      or v_result.reserved_bytes <> 50
+     or v_result.storage_limit_bytes <> 30000000
      or v_result.storage_used <> 1039 then
     raise exception 'active reservation did not charge only its 40-byte main image';
   end if;
