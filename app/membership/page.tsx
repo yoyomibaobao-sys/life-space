@@ -308,6 +308,10 @@ export default function MembershipPage() {
           </section>
 
           <section style={noteCardStyle}>
+            <h2 style={noteTitleStyle}>{t.membership_page.data_protection_title}</h2>
+            <ol style={ruleListStyle}>{t.membership_page.data_protection_items.map((item) => <li key={item}>{item}</li>)}</ol>
+          </section>
+          <section style={noteCardStyle}>
             <h2 style={noteTitleStyle}>{t.membership_page.rules_title}</h2>
             <ul style={ruleListStyle}>
               {t.membership_page.rules.map((rule) => <li key={rule}>{rule}</li>)}

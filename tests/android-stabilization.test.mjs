@@ -80,7 +80,8 @@ test("signed-out cloud offers Free or Plus via bundled login; protected local co
   assert.doesNotMatch(shell, /openCloudLogin\(trialLoginTo|supabase\.rpc\("claim_my_cloud_trial"\)/);
   assert.match(shell, /Free 云空间（30 MB）；Plus 云空间为 1 GB/);
   assert.match(shell, /openCloudLogin\("list-cloud"\)/);
-  assert.match(shell, /openCloudLogin\("membership-payment"\)/);
+  assert.match(shell, /routed\.kind === "membership-payment"[\s\S]{0,250}openCloudLogin\(routed\.kind\)/);
+  assert.match(shell, /setScreen\(\{ kind: "membership-benefits" \}\)\}>\{language === "zh" \? "会员类别说明"/);
   assert.match(shell, /localSpaceEnabled && sourceFilter !== "cloud" && sourceFilter !== "pending"/);
   assert.match(auth, /preserveLocalOwner: true/);
   assert.match(shell, /auth\.status === "signed-out"/);
@@ -94,7 +95,7 @@ test("route registry handles all profile, user and membership destinations", () 
     assert.equal(getAndroidRouteCapability(route), "hybrid");
     assert.notEqual(parseAndroidShellPath(route)?.kind, "network-required");
   }
-  for (const route of ["/membership/benefits", "/profile/data-security", "/legal", "/legal/privacy", "/legal/terms", "/legal/refunds", "/legal/contact"]) {
+  for (const route of ["/membership/benefits", "/profile/data-security", "/legal", "/legal/privacy", "/legal/terms", "/legal/contact"]) {
     assert.equal(getAndroidRouteCapability(route), "local");
     assert.notEqual(parseAndroidShellPath(route)?.kind, "network-required");
   }
@@ -180,6 +181,59 @@ test("concurrent cache refreshes keep one owner/source and diagnosis preserves d
   raw.close();
   delete globalThis.indexedDB;
   delete globalThis.window;
+});
+
+test("pending timeline merges in chronological order, reconciles receipts, and isolates owners", async () => {
+  const { mergeAndroidPendingTimeline, canCancelPendingTimelineRecord } = await loadModule("lib/android-pending-timeline.ts");
+  const cloud = [{ id: "c1", record_time: "2026-11-02T00:00:00Z", note: "cloud" }, { id: "c2", record_time: "2026-11-04T00:00:00Z", note: "newest" }];
+  const draft = { id: "local-1", archive_id: "cache", record_time: "2026-11-03T00:00:00Z", note: "draft", images: [], sync: { status: "pending-cloud-sync", operation_kind: "create-record", attempt_count: 0 } };
+  const partial = { ...draft, id: "local-2", record_time: "2026-11-02T00:00:00Z", sync: { status: "synced", cloud_record_id: "c1" }, images: [{ id: "photo", sync: { status: "pending-cloud-sync" } }] };
+  const detail = { archive: { id: "cache", source_cloud_archive_id: "source", local_owner_user_id: "owner" }, records: [draft, partial, { ...draft, id: "foreign", archive_id: "another" }] };
+  const merged = mergeAndroidPendingTimeline(cloud, detail, "owner", "source");
+  assert.deepEqual(merged.records.map(row => row.id), ["c2", "local-1", "c1"]);
+  assert.equal(merged.pending.get("c1").id, "local-2");
+  assert.equal(merged.pending.size, 2);
+  assert.equal(mergeAndroidPendingTimeline(cloud, detail, "different", "source").pending.size, 0);
+  assert.equal(mergeAndroidPendingTimeline(cloud, detail, "owner", "different").pending.size, 0);
+  assert.equal(canCancelPendingTimelineRecord(draft), true);
+  assert.equal(canCancelPendingTimelineRecord(partial), false);
+  assert.equal(canCancelPendingTimelineRecord({ ...draft, sync: { ...draft.sync, attempt_count: 1 } }), false);
+});
+
+test("Free users can add or restore a record tag and tag removal remains functional", () => {
+  const detail = read("components/archive-ui/CloudArchiveDetailController.tsx");
+  assert.match(detail, /\.upsert\(\[\{ record_id: recordId, tag, tag_type: "behavior", source: "user", is_active: true \}\], \{ onConflict: "record_id,tag,tag_type" \}\)/);
+  assert.match(detail, /onRemoveTag=\{\(recordId, tag\) => void change\(async \(\) =>/);
+  assert.match(detail, /from\("record_tags"\)\.update\(\{ is_active: false \}\)/);
+});
+
+test("planting region remains required for every plant project edit and creation", () => {
+  const shell = read("mobile-offline-src/main.tsx");
+  assert.match(shell, /if \(category === "plant" && !normalizedRegion\)/);
+  assert.match(shell, /<PlantingRegionField[^>]*required \/>/);
+});
+
+test("ended cloud projects stay visible offline with records and owner isolation", async () => {
+  globalThis.indexedDB = new IDBFactory();
+  globalThis.window = { indexedDB };
+  try {
+    const owner = { userId: "ended-owner", email: "owner@example.test" };
+    const db = await loadModule("lib/local-offline-db.ts");
+    const input = { cloud_archive_id: "ended-project", owner_context: owner, title: "Tomato", category: "plant",
+      cycles: [], records: [{ id: "record-ended", note: "previous harvest", record_time: "2026-11-01T00:00:00Z" }], images: [] };
+    const active = await db.replaceCloudOfflineCache({ ...input, status: "active" });
+    const ended = await db.replaceCloudOfflineCache({ ...input, status: "ended" });
+    assert.equal(ended.id, active.id);
+    assert.equal(ended.status, "ended");
+    const visible = await db.listVisibleCloudOfflineArchiveSummaries(owner);
+    assert.equal(visible.length, 1);
+    assert.equal(visible[0].status, "ended");
+    assert.equal((await db.getLocalArchiveDetail(ended.id, owner)).records[0].note, "previous harvest");
+    assert.equal((await db.listVisibleCloudOfflineArchiveSummaries({ userId: "different-owner" })).length, 0);
+  } finally {
+    delete globalThis.indexedDB;
+    delete globalThis.window;
+  }
 });
 
 test("cache refresh, ended-source prune and explicit logout retain pending image's synced parent", async () => {

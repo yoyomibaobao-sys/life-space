@@ -237,7 +237,10 @@ test("payment page keeps Alipay proof review but removes proof upload from the P
   assert.match(page, /fetch\(resolveRuntimeCloudUrl\("\/api\/paypal\/checkout"\)/);
   assert.match(page, /fetch\(resolveRuntimeCloudUrl\("\/api\/paypal\/status"\)/);
   assert.match(page, /Capacitor\.isNativePlatform\(\)/);
-  assert.match(page, /Browser\.open\(\{ url: destination \}\)/);
+  assert.match(page, /Browser\.open\(\{ url: url\.href \}\)/);
+  assert.match(page, /requestAndroidRemoteApi<PayPalStatusResult>\("\/api\/paypal\/status"\)/);
+  assert.match(page, /requestAndroidRemoteApi<PayPalCheckoutResult>\("\/api\/paypal\/checkout"/);
+  assert.match(page, /if \(!isSuccess && !isApproval\) throw new Error\("invalid_paypal_destination"\)/);
   assert.match(page, /disabled=\{creating !== null \|\| !paypalPaymentReady\}/);
   assert.match(page, /disabled=\{paypalStarting \|\| !paypalPaymentReady\}/);
   assert.doesNotMatch(page, /NEXT_PUBLIC_PAYPAL_ENABLED/);

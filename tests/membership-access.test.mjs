@@ -397,9 +397,9 @@ test("registered local-free users can consult on active marketplace posts", asyn
   assert.doesNotMatch(marketComments, /canCreateMembershipContent/);
   assert.doesNotMatch(marketComments, /get_my_membership/);
   assert.match(marketComments, /t\.market\.comments_title/);
-  assert.match(marketComments, /t\.market\.comment_permission_hint/);
+  assert.doesNotMatch(marketComments, /t\.market\.comment_permission_hint/);
   assert.match(zhCopy, /comments_title: "咨询留言"/);
-  assert.match(zhCopy, /本地用户也可咨询/);
+  assert.doesNotMatch(zhCopy, /社区评论、采纳建议和关注仍属于云会员互动/);
   assert.match(enCopy, /comments_title: "Questions and messages"/);
 });
 

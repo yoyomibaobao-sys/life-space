@@ -70,6 +70,7 @@ test("a visitor clicks a public record image, navigates two images, and closes t
     "@/lib/i18n/useLanguage": { useLanguage: () => ({ language: "zh", t: copy }) },
     "@/lib/media-urls": { attachMediaDisplayUrls: async (_client, rows) => rows },
     "@/lib/recent-browse": { saveRecentArchiveBrowse() {} },
+    "@/lib/use-android-same-tag-links": { useAndroidSameTagLinks: () => () => [] },
     "@/lib/archive-categories": { getArchiveCategoryLabel: () => "种植" },
     "@/lib/archive-detail-utils": {
       buildMediaList: (rows) => (rows || []).map((row) => ({ url: row.display_url || row.url, alt: "公开图片" })),

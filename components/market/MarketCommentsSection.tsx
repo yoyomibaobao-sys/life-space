@@ -371,15 +371,13 @@ export default function MarketCommentsSection({
                   {submitting ? t.market.sending : t.market.send_comment}
                 </button>
               </div>
-              {!isOwner ? <div style={consultationHintStyle}>
-                {t.market.comment_permission_hint}
-              </div> : null}
+
             </>
         ) : currentUserId && postStatus !== "active" ? (
           <div style={closedNoticeStyle}>{t.market.comments_closed}</div>
-        ) : (
+        ) : !currentUserId ? (
           <div style={closedNoticeStyle}>{t.market.login_to_comment}</div>
-        )}
+        ) : null}
       </div> : null}
       <AppConfirmDialog
         open={Boolean(confirmedComment)}

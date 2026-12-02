@@ -325,7 +325,13 @@ test("every Next route handler is classified and Android-native paths use the tr
   assert.match(read("lib/cloud-trash.ts"), /requestAndroidRemoteApi/);
   assert.match(read("lib/server/authenticated-request.ts"), /getBearerToken\(request\)/);
   assert.ok(Object.entries(androidNextApiInventory).filter(([, kind]) => kind === "android-native")
-    .every(([route]) => route === "/api/media/verify-record-photo" || route.startsWith("/api/trash") || /^\/api\/(archives|records|media)\/\[id\]$/.test(route)));
+    .every(([route]) => route === "/api/media/verify-record-photo" || route.startsWith("/api/trash") || /^\/api\/(archives|records|media)\/\[id\]$/.test(route) || /^\/api\/paypal\/(status|checkout)$/.test(route)));
+  const paymentPage = read("app/membership/payment/page.tsx");
+  for (const route of ["/api/paypal/status", "/api/paypal/checkout"]) {
+    assert.equal(androidNextApiInventory[route], "android-native");
+    assert.ok(paymentPage.includes(`>("${route}"`));
+  }
+  assert.match(paymentPage, /requestAndroidRemoteApi<PayPalCheckoutResult>\("\/api\/paypal\/checkout", \{ method: "POST", json: \{ paymentId: order.id \}, token: session\?\.access_token \|\| null \}\)/);
 });
 
 test("Android route and shared presentation contract avoids Next navigation and duplicate local controller", () => {

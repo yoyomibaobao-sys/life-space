@@ -8,8 +8,8 @@ import { createImageThumbnailFile } from "@/lib/image-compression";
 import { supabase } from "@/lib/supabase";
 import {
   getCloudOfflineCacheByCloudSource,
+  getLocalArchiveDetail,
   diagnoseCloudOfflineCache,
-  pruneCloudOfflineCacheForEndedSource,
   replaceCloudOfflineCache,
   type CloudOfflineCacheCycleInput,
   type CloudOfflineCacheImageInput,
@@ -60,8 +60,9 @@ type CloudCacheMediaRow = MediaItem & {
 
 function cacheRevision(archive: CloudOfflineCacheArchiveSource, taxonomy: ProjectTaxonomyEntry[]) {
   return [
-    "taxonomy-identity-v2-media",
+    "taxonomy-identity-v3-all-projects",
     archive.created_at || "",
+    archive.updated_at ?? "",
     archive.title || "",
     archive.category || "",
     archive.system_name || "",
@@ -175,27 +176,38 @@ async function downloadThumbnail(
 async function refreshOneCloudOfflineCache(
   archive: CloudOfflineCacheArchiveSource,
   ownerContext: LocalArchiveOwnerContext,
-  taxonomy: ProjectTaxonomyEntry[]
+  taxonomy: ProjectTaxonomyEntry[],
+  options: { force?: boolean; requireCompleteMedia?: boolean } = {}
 ) {
   const revision = cacheRevision(archive, taxonomy);
-  if (archive.status === "ended") {
-    await pruneCloudOfflineCacheForEndedSource(
-      archive.id,
-      ownerContext,
-      archive.last_record_time || archive.created_at || null
-    );
-    return;
-  }
 
   const existing = await getCloudOfflineCacheByCloudSource(
     archive.id,
     ownerContext
   );
   if (
-    existing?.status === "active" &&
+    !options.force &&
+    existing?.status === (archive.status === "ended" ? "ended" : "active") &&
     existing.source_cloud_cache_revision === revision
   ) {
-    return;
+    const existingDetail = await getLocalArchiveDetail(existing.id, ownerContext, true);
+    const cachedAt = Date.parse(existing.updated_at || existing.source_cloud_saved_at || "");
+    const hasNewerSyncedLocalCopies = Boolean(existingDetail?.records.some((record) => {
+      const recordSyncAt = Date.parse(record.updated_at || record.sync?.last_sync_at || "");
+      if (
+        record.sync?.status === "synced" &&
+        record.sync.cloud_record_id &&
+        Number.isFinite(cachedAt) &&
+        recordSyncAt > cachedAt
+      ) return true;
+      return record.images.some((image) =>
+        image.sync?.status === "synced" &&
+        Boolean(image.sync.cloud_media_id) &&
+        Number.isFinite(cachedAt) &&
+        Date.parse(image.sync.last_sync_at || "") > cachedAt
+      );
+    }));
+    if (!hasNewerSyncedLocalCopies) return;
   }
 
   const [{ data: cycleRows, error: cycleError }, records] = await Promise.all([
@@ -243,6 +255,10 @@ async function refreshOneCloudOfflineCache(
       .map((tag) => String(tag.tag)),
   }));
 
+  if (options.requireCompleteMedia && images.length < media.length) {
+    throw new Error("云端图片缓存未完整下载，原始本地照片保持保留。");
+  }
+
   const storedRevision = images.length < media.length
     ? `${revision}|thumbs-incomplete:${images.length}/${media.length}`
     : revision;
@@ -265,8 +281,9 @@ async function refreshOneCloudOfflineCache(
     cycle_enabled: Boolean(archive.cycle_enabled),
     next_cycle_name: archive.next_cycle_name || null,
     created_at: archive.created_at || null,
-    updated_at: archive.last_record_time || archive.created_at || null,
+    updated_at: archive.updated_at || archive.last_record_time || archive.created_at || null,
     is_public: Boolean(archive.is_public),
+    status: archive.status === "ended" ? "ended" : "active",
     cache_revision: storedRevision,
     cycles: (cycleRows || []) as CloudOfflineCacheCycleInput[],
     records: cacheRecords,
@@ -274,7 +291,50 @@ async function refreshOneCloudOfflineCache(
   });
 }
 
-const ownerRefreshes = new Map<string, Promise<void>>();
+const ownerRefreshQueues = new Map<string, Promise<void>>();
+const ownerFullRefreshes = new Map<string, Promise<void>>();
+
+function enqueueOwnerRefresh(ownerId: string, task: () => Promise<void>) {
+  const prior = ownerRefreshQueues.get(ownerId) || Promise.resolve();
+  const current = prior.catch(() => undefined).then(task);
+  ownerRefreshQueues.set(ownerId, current);
+  void current.finally(() => {
+    if (ownerRefreshQueues.get(ownerId) === current) ownerRefreshQueues.delete(ownerId);
+  }).catch(() => undefined);
+  return current;
+}
+
+export function refreshCloudOfflineCacheForArchive(
+  cloudArchiveId: string,
+  ownerContext: LocalArchiveOwnerContext
+) {
+  const ownerId = ownerContext?.userId?.trim();
+  const archiveId = cloudArchiveId?.trim();
+  if (!ownerId || !archiveId) {
+    return Promise.reject(new Error("无法确认云端项目和缓存所有者。"));
+  }
+
+  return enqueueOwnerRefresh(ownerId, async () => {
+    const { data, error } = await supabase
+      .from("archives")
+      .select("*")
+      .eq("id", archiveId)
+      .eq("user_id", ownerId)
+      .is("trashed_at", null)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data || data.user_id !== ownerId) {
+      throw new Error("无法确认云端项目，原始本地记录和照片保持保留。");
+    }
+    const taxonomy = await loadCloudProjectTaxonomy(ownerId);
+    await refreshOneCloudOfflineCache(
+      data as CloudOfflineCacheArchiveSource,
+      ownerContext,
+      taxonomy,
+      { force: true, requireCompleteMedia: true }
+    );
+  });
+}
 
 export function refreshCloudOfflineCaches(
   archives: CloudOfflineCacheArchiveSource[],
@@ -282,12 +342,14 @@ export function refreshCloudOfflineCaches(
 ) {
   const ownerId = ownerContext?.userId;
   if (!ownerId) return Promise.resolve();
-  const active = ownerRefreshes.get(ownerId);
+  const active = ownerFullRefreshes.get(ownerId);
   if (active) return active;
-  const refresh = refreshCloudOfflineCachesUnlocked(archives, ownerContext);
-  ownerRefreshes.set(ownerId, refresh);
+  const refresh = enqueueOwnerRefresh(ownerId, () =>
+    refreshCloudOfflineCachesUnlocked(archives, ownerContext)
+  );
+  ownerFullRefreshes.set(ownerId, refresh);
   void refresh.finally(() => {
-    if (ownerRefreshes.get(ownerId) === refresh) ownerRefreshes.delete(ownerId);
+    if (ownerFullRefreshes.get(ownerId) === refresh) ownerFullRefreshes.delete(ownerId);
   }).catch(() => undefined);
   return refresh;
 }

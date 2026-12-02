@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import MobileProfileView from "@/components/profile/MobileProfileView";
 import AppConfirmDialog from "@/components/mobile/AppConfirmDialog";
-import AndroidCloudTrialEntry from "@/components/profile/AndroidCloudTrialEntry";
+import RecordPhotoQualityPreference from "@/components/profile/RecordPhotoQualityPreference";
 import {
   androidProfileIdentityAvatarFallbackStyle,
   androidProfileIdentityAvatarStyle,
@@ -25,7 +25,7 @@ import { loadAndroidProfileLive } from "@/lib/android-profile-controller";
 import type { OfflineProfileSnapshot } from "@/lib/android-offline-profile";
 import { parseAccountNumber } from "@/lib/account-number";
 import { formatStorage } from "@/lib/user-profile-shared";
-import { formatMembershipDate, getMembershipEndDate, getUserTypeLabel } from "@/lib/membership";
+import { formatMembershipDate, getMembershipEndDate, getUserTypeLabel, hasActivePlus } from "@/lib/membership";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { supabase } from "@/lib/supabase";
 import { Browser } from "@capacitor/browser";
@@ -274,16 +274,7 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
     membershipLine={membershipLine}
     androidIdentityLayout
     storageText={storageLimit ? `${formatStorage(storageUsed)} / ${formatStorage(storageLimit)}` : (language === "zh" ? "本机可用" : "Available on device")}
-    identityPrelude={signedIn && snapshot.userId ? <AndroidCloudTrialEntry
-      key={snapshot.userId}
-      userId={snapshot.userId}
-      online={online}
-      membership={membership}
-      onChanged={() => {
-        void loadAndroidProfileLive(snapshot.userId!).then(setLive).catch(() => setError(language === "zh" ? "权益刷新失败，请重试。" : "Could not refresh membership."));
-        onProfileSaved?.();
-      }}
-    /> : undefined}
+
     identityTop={<>
       <label
         style={{ ...profileIdentityAvatarColumnStyle, cursor: online && live ? "pointer" : "default" }}
@@ -379,7 +370,9 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
     )}
 
     error={error ? <p role="alert">{error}</p> : null}
-    preferencesExtra={onLocalSpaceVisibilityChange ? (
+    preferencesExtra={<>
+      {snapshot.userId && hasActivePlus(membership) ? <RecordPhotoQualityPreference ownerId={snapshot.userId} language={language} grouped /> : null}
+      {onLocalSpaceVisibilityChange ? (
       <div style={localSpacePreferenceRowStyle}>
         <span>{language === "zh" ? "启用本地空间" : "Enable local space"}</span>
         <button
@@ -393,7 +386,8 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
           <span style={localSpaceToggleThumbStyle(Boolean(localSpaceVisible))} />
         </button>
       </div>
-    ) : undefined}
+    ) : null}
+    </>}
     modules={modules} activeModule={module}
     onModuleChange={(next) => setModule((current) => current === next ? null : next)}
     onBack={onBack} onLogout={snapshot.userId ? onLogout : undefined}

@@ -31,7 +31,9 @@ test("retired Trial cleanup is absent from active admin UI; historical preview r
     "retired Trial cleanup must not be offered as a production action");
   assert.match(component, /历史云体验（Trial）清理预览已冻结/);
   assert.match(component, /此处不再调用旧版预览RPC/);
-  assert.match(component, /Free闲置资料清理仍需独立核实365天登录记录/);
+  assert.match(component, /目前没有已批准的Free闲置资料自动回收规则/);
+  assert.match(component, /不得按365天未登录直接回收/);
+  assert.match(component, /No automatic Free-tier idle-data cleanup rule has been approved/);
   assert.doesNotMatch(component, /\.rpc\(|admin_preview_trial_cloud_cleanup|execute_trial_cleanup|request_delete_archive|admin_run_trial_cleanup|\bDELETE\b/);
   for (const [name, source] of [
     ["admin page", page],

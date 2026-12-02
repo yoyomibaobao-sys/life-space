@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import CloudTrialEntry from "@/components/CloudTrialEntry";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { buildLoginHref } from "@/lib/auth-return";
@@ -2566,7 +2565,7 @@ export default function ArchivePage() {
         avatarUrl={spaceProfile?.avatar_url} username={spaceProfile?.username || t.nav.username_unset}
         title={t.archive_workspace.my_space} />}
 
-      {currentOwnerContext && !membershipLoading && !membershipFailed && !membership ? <CloudTrialEntry /> : null}
+
 
       <ArchiveWorkspaceTemplate<ArchiveSourceFilter>
         headerSlot={isMobileViewport ? (

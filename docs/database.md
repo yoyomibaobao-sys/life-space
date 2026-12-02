@@ -27,7 +27,7 @@
 
 ## 退款权限边界
 
-- 当前不提供用户自助退款申请，也不执行自动退款；用户界面不展示退款申请入口，`/membership/refund` 仅展示退款规则并引导至反馈与联系渠道。
+- 用户自助退款申请及自动退款功能永久关闭；用户界面不展示申请入口，独立公开退款政策页面删除。旧地址 `/membership/refund` 保留为兼容重定向，自动返回个人资料页，不再展示申请表单或退款规则页面。
 - `get_my_membership_refunds_json` 与 `request_membership_refund_json` 在 `20261129133655_disable_user_self_service_refunds.sql` 中撤销 `PUBLIC`、`anon` 和 `authenticated` 的执行权限，仅保留 `service_role`；不得删除历史付款、退款申请或审计记录。
 - `admin_*membership_refund*` 管理员队列、批准、拒绝和完成 RPC 保留 `authenticated` 执行权限；每个函数仍必须在服务端调用 `is_app_admin(auth.uid())`。
 - 法定或特殊情形通过公开联系渠道人工核验，并由管理员在原付款渠道处理；不得恢复自助申请或自动退款。

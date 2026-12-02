@@ -173,6 +173,8 @@ const stubs={
   ].join("\n"),
   "@/lib/supabase-schema-compat":"export const isMissingDatabaseColumn=()=>false;export const withoutCapturedAt=x=>x;",
   "@/lib/local-to-cloud-sync":"export const ensureCloudCycles=async()=>{};",
+  // Cache replacement has its own data-retention tests; keep this suite isolated.
+  "@/lib/cloud-offline-cache":"export const refreshCloudOfflineCacheForArchive=async()=>{};",
   "@/lib/android-project-taxonomy":"export const loadCloudProjectTaxonomy=async()=>[];",
   "@/lib/pending-cloud-taxonomy":"export const resolvePendingCloudTaxonomy=async()=>({sub_tag_id:null,group_tag_id:null});"
 };

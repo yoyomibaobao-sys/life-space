@@ -7,7 +7,7 @@ import { useLanguage } from "@/lib/i18n/useLanguage";
 import { getLegalContent, type LegalPageKey } from "@/lib/legal-content";
 import styles from "./LegalShell.module.css";
 
-const PAGE_KEYS: LegalPageKey[] = ["privacy", "terms", "refunds", "contact"];
+const PAGE_KEYS: LegalPageKey[] = ["privacy", "terms", "contact"];
 
 export function LegalIndex() {
   const { language, t } = useLanguage();

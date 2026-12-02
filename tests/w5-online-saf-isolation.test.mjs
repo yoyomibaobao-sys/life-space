@@ -54,7 +54,7 @@ test("cloud and pending creation do not touch the explicit SAF create branch", a
   assert.match(source, /sync_destination: owner\?\.userId && destination === "pending-cloud" \? "pending-cloud" : "local-only"/);
   assert.match(source, /syncAndroidPendingCloudArchive\(\{[\s\S]*?ownerContext: authenticatedOwnerContext/);
   assert.match(source, /listPendingCloudSyncSummaries\(/);
-  assert.match(source, /syncAndroidAllPendingCloudArchives\(\{ ownerContext: authenticatedOwnerContext \}\)/);
+  assert.match(source, /syncAndroidAllPendingCloudArchives\(\{\s*ownerContext: authenticatedOwnerContext,\s*onProgress:/);
   assert.match(source, /refreshCloudOfflineCaches\(/);
 });
 

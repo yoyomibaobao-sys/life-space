@@ -7,6 +7,7 @@ import CategorySortControl from "@/components/ui/CategorySortControl";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import HomeSectionTabs from "@/components/home/HomeSectionTabs";
+import PublicDiscoverTabs from "@/components/discover/PublicDiscoverTabs";
 import PublicExperienceGallery from "@/components/experience-card/PublicExperienceGallery";
 import MobileSearchField from "@/components/search/MobileSearchField";
 import UiIcon from "@/components/ui/UiIcon";
@@ -72,7 +73,7 @@ export default function PublicExperiencePage() {
       />
       <main className={styles.page} style={pageStyle}>
         <header className={`${styles.header} mobile-app-desktop-only`}>
-          <h1 className={styles.title}>{t.nav.experience}</h1>
+          <PublicDiscoverTabs active="experience" />
           <Link href="/experience/search" className={styles.searchLink} aria-label={t.experience.search_title}>
             <UiIcon name="search" size={15} /> {t.nav.search}
           </Link>

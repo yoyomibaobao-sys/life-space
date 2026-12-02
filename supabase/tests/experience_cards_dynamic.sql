@@ -505,11 +505,18 @@ select set_config('request.jwt.claim.role', 'authenticated', true);
 set local role authenticated;
 update experience_card_test_context
 set video_card_id = public.create_video_card('R03 video', 'https://youtu.be/abc123');
+insert into public.record_tags(record_id,tag,tag_type,source,is_active)
+select record_one,'historical-paid-tag','behavior','user',true
+from experience_card_test_context;
 reset role;
 
 update public.user_memberships
 set paid_until = now() - interval '1 day'
 where user_id = (select cloud_user from experience_card_test_context);
+
+update public.profiles
+set storage_used = 30000001
+where id = (select cloud_user from experience_card_test_context);
 
 select set_config(
   'request.jwt.claim.sub',
@@ -525,9 +532,45 @@ declare
 begin
   select * into c from experience_card_test_context;
 
+  if public.is_user_membership_active(c.cloud_user) then
+    raise exception 'expired Plus still has active paid entitlement';
+  end if;
+  if public.can_edit_own_cloud_record() then
+    raise exception 'over-quota downgraded Free can still edit cloud records';
+  end if;
+  if not public.can_manage_existing_experience_card() then
+    raise exception 'downgraded Free lost existing Experience Card lifecycle rights';
+  end if;
+  begin
+    insert into public.record_tags(record_id,tag,tag_type,source,is_active)
+      values(c.record_one,'overquota-tag-denied','behavior','user',true);
+    raise exception 'over-quota downgraded Free added a new record tag';
+  exception when insufficient_privilege then null;
+  end;
+  delete from public.record_tags
+  where record_id=c.record_one and tag='historical-paid-tag';
+  if not found then
+    raise exception 'over-quota downgraded Free lost delete access to own historical tag';
+  end if;
+  if public.can_edit_own_plus_content() then
+    raise exception 'expired owner retained Plus content editing rights';
+  end if;
   if not public.unpublish_experience_card(c.card_id) then
     raise exception 'expired owner could not unpublish an existing card';
   end if;
+  if not public.publish_experience_card(c.card_id) then
+    raise exception 'downgraded owner could not restore public visibility';
+  end if;
+  if not public.unpublish_experience_card(c.card_id) then
+    raise exception 'downgraded owner could not restore private visibility';
+  end if;
+  begin
+    perform public.save_experience_card(null, c.archive_id, 'Forbidden new card',
+      array[c.record_one,c.record_two,c.record_three],c.cover_media_id);
+    raise exception 'expired owner created a new experience card';
+  exception when raise_exception then
+    if sqlerrm <> 'experience_card_cloud_access_required' then raise; end if;
+  end;
 
   begin
     perform public.save_experience_card(

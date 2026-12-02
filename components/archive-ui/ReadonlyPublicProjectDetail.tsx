@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import InternalLink from "@/components/navigation/InternalLink";
+import { useAndroidSameTagLinks } from "@/lib/use-android-same-tag-links";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { showToast } from "@/components/Toast";
 import ArchiveProjectDetailView from "@/components/archive-ui/ArchiveProjectDetailView";
 import ArchiveRecordCard from "@/components/archive-detail/ArchiveRecordCard";
 import ProjectRecordReportPicker from "@/components/support/ProjectRecordReportPicker";
@@ -19,10 +23,11 @@ import { displayedArchiveRecordCount } from "@/lib/archive-record-count";
 import { formatDateTime, getDayNumber } from "@/lib/archive-detail-utils";
 
 // Public, local, cached and live owner details share the same presentation tree.
-export default function ReadonlyPublicProjectDetail({ item, language, onBack }: {
+export default function ReadonlyPublicProjectDetail({ item, language, onBack, currentUserId }: {
   item: ReadonlyPublicProjectSummary;
   language: "zh" | "en";
   onBack: () => void;
+  currentUserId?: string | null;
 }) {
   const { t } = useLanguage();
   const [archive, setArchive] = useState<ArchiveDetailArchive | null>(null);
@@ -31,6 +36,48 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack }: 
   const [groupLabel, setGroupLabel] = useState<string | null>(null);
   const [tab, setTab] = useState<ArchiveProjectDetailTabId>("records");
   const [loading, setLoading] = useState(true);
+  const [follow, setFollow] = useState<{ scope: string; followed: boolean; count: number } | null>(null);
+  const [followBusy, setFollowBusy] = useState(false);
+  const [confirmUnfollow, setConfirmUnfollow] = useState(false);
+  const followScope = `${item.archive_id}:${currentUserId || ""}`;
+  const followScopeRef = useRef(followScope);
+  followScopeRef.current = followScope;
+  useEffect(() => {
+    let active = true;
+    setConfirmUnfollow(false);
+    setFollow(null);
+    setFollowBusy(false);
+    if (!currentUserId) return;
+    void Promise.all([
+      supabase.from("archive_follows").select("archive_id").eq("archive_id", item.archive_id).eq("user_id", currentUserId).maybeSingle(),
+      supabase.from("archive_follows").select("archive_id", { count: "exact", head: true }).eq("archive_id", item.archive_id),
+    ]).then(([own, count]) => {
+      if (active && !own.error) setFollow({ scope: followScope, followed: Boolean(own.data), count: count.count || 0 });
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [item.archive_id, currentUserId, followScope]);
+  const currentFollow = follow?.scope === followScope ? follow : null;
+  async function changeFollow(remove: boolean) {
+    if (!currentUserId || !currentFollow || followBusy || archive?.user_id === currentUserId) return;
+    const scope = followScope;
+    setFollowBusy(true);
+    try {
+      const { data, error: authError } = await supabase.auth.getUser();
+      if (authError || data.user?.id !== currentUserId || followScopeRef.current !== scope) return;
+      const result = remove
+        ? await supabase.from("archive_follows").delete().eq("archive_id", item.archive_id).eq("user_id", currentUserId)
+        : await supabase.from("archive_follows").insert({ archive_id: item.archive_id, user_id: currentUserId });
+      if (followScopeRef.current !== scope) return;
+      if (result.error) { showToast(remove ? t.archive.unfollow_failed : t.archive.follow_failed); return; }
+      setFollow({ scope, followed: !remove, count: Math.max(0, currentFollow.count + (remove ? -1 : 1)) });
+      setConfirmUnfollow(false);
+      showToast(remove ? t.archive.unfollowed : t.archive.followed);
+    } catch {
+      if (followScopeRef.current === scope) showToast(remove ? t.archive.unfollow_failed : t.archive.follow_failed);
+    } finally {
+      if (followScopeRef.current === scope) setFollowBusy(false);
+    }
+  }
   const [error, setError] = useState(false);
   const [lightbox, setLightbox] = useState<{ images: LightboxImage[]; index: number; record: RecordItem } | null>(null);
   useEffect(() => {
@@ -43,7 +90,7 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack }: 
       try {
         const [archiveResult, recordResult] = await Promise.all([
           supabase.from("archives").select("*").eq("id", item.archive_id).eq("is_public", true).maybeSingle(),
-          supabase.from("records").select("id, note, record_time, status_tag, visibility")
+          supabase.from("records").select("id, note, record_time, status_tag, visibility, record_tags(tag,tag_type,source,is_active)")
             .eq("archive_id", item.archive_id).eq("visibility", "public")
             .order("record_time", { ascending: false }),
         ]);
@@ -65,6 +112,7 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack }: 
         setSubcategoryLabel(sub?.data?.name || null);
         setGroupLabel(group?.data?.name || null);
         setRecords(rows.map((record) => ({ ...record,
+          display_tags: [...new Set((record.record_tags || []).filter(tag => tag.tag_type === "behavior" && tag.is_active !== false && typeof tag.tag === "string").map(tag => tag.tag))],
           status_tag: record.status_tag === "help" || record.status_tag === "resolved" ? record.status_tag : null,
           media: media.filter((entry) => entry.record_id === record.id),
         })));
@@ -78,18 +126,27 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack }: 
     return () => { cancelled = true; };
   }, [item.archive_id]);
 
+  const sameTagLinksFor = useAndroidSameTagLinks(archive, records, !loading && !error);
   if (loading) return <ArchiveProjectDetailLoading>{language === "zh" ? "正在读取…" : "Loading…"}</ArchiveProjectDetailLoading>;
   if (error || !archive) return <ArchiveProjectDetailStatus status="error"
     title={language === "zh" ? "无法读取公开项目" : "Could not load project"}
     message={language === "zh" ? "请联网后重试。" : "Reconnect and retry."}
     backLabel={t.nav.back} onBack={onBack} />;
 
+  const displayUsername = item.profile_display_name?.trim() || (language === "zh" ? "用户" : "User");
+  const userSpaceLink = archive.user_id && currentUserId !== archive.user_id ? (
+    <InternalLink href={`/user/${archive.user_id}`} style={{ display: "inline-block", marginTop: 6, color: "#416b42", fontSize: 13, textDecoration: "none" }}>
+      {t.archive.enter_user_space_prefix}{displayUsername}{t.archive.enter_user_space_suffix}
+    </InternalLink>
+  ) : null;
+
   return <ArchiveProjectDetailView
     archive={archive} records={records} cycles={[]} cycleEnabled={false}
     mode="viewer" capabilities={{ canWriteArchive: false, canAddRecord: false, canManageCycle: false,
-      canFollow: false, canToggleVisibility: false }}
+      canFollow: Boolean(currentUserId && currentUserId !== archive.user_id && currentFollow), canToggleVisibility: false }}
     isMobileViewport language={language} copy={t.archive}
-    username={item.profile_display_name || ""}
+    username={displayUsername}
+    profileExtra={userSpaceLink}
     archiveDisplayName={archive.system_name || archive.species_name_snapshot || item.system_name || ""}
     archiveCategoryLabel={getArchiveCategoryLabel(archive.category as ArchiveCategory, language)}
     archiveSubcategoryLabel={subcategoryLabel} archiveGroupLabel={groupLabel}
@@ -100,6 +157,12 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack }: 
       visibleCount: records.length,
     })} durationDays={null}
     viewCount={Number(archive.view_count || 0)}
+    followerCount={currentFollow?.count || 0}
+    isProjectFollowed={Boolean(currentFollow?.followed)}
+    onToggleFollow={() => { if (!followBusy && currentFollow) { if (currentFollow.followed) setConfirmUnfollow(true); else void changeFollow(false); } }}
+    dialogs={<ConfirmDialog open={confirmUnfollow} title={t.archive.unfollow_title} message={t.archive.unfollow_message}
+      confirmText={t.archive.unfollow} cancelText={t.archive.keep_following} confirmDisabled={followBusy} cancelDisabled={followBusy}
+      onClose={() => setConfirmUnfollow(false)} onConfirm={() => changeFollow(true)} />}
     statusBadge={language === "zh" ? "公开" : "Public"}
     activeTab={tab} onTabChange={setTab} experienceTabLabel={t.archive.experience_cards}
     experienceContent={null}
@@ -108,7 +171,7 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack }: 
     emptyRecordsText={language === "zh" ? "暂无公开记录" : "No public records"}
     renderRecord={(record, index) => <ArchiveRecordCard key={record.id} archive={archive}
       item={record} index={index} mode="viewer" isMobileViewport isHighlighted={false}
-      sameTagLinks={[]} canOpenMediaLightbox
+      sameTagLinks={sameTagLinksFor(record)} linkTagsOnMobile canOpenMediaLightbox currentUserId={currentUserId}
       onOpenLightbox={(media, imageIndex, selectedRecord) => {
         const images = media.map((image) => ({ id: image.id, recordId: selectedRecord.id,
           url: image.display_url || image.url || "", alt: image.original_filename || "" })).filter((image) => image.url);

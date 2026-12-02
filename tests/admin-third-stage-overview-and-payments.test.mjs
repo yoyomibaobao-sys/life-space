@@ -50,9 +50,9 @@ test("ADM third stage: renewal presets extend from a later existing expiry inste
 });
 
 test("ADM third stage: Free entitlement mismatch is surfaced without treating the old trial preset as Free", () => {
-  assert.match(page, /Free永久30MB、5条/);
+  assert.match(page, /Free长期免费30MB、0条/);
   assert.match(page, /不要用云体验30MB／3条代替Free/);
-  assert.match(page, /key:"free",storageLimitBytes:30_000_000,baseMarketPostLimit:5/);
+  assert.match(page, /key:"free",storageLimitBytes:30_000_000,baseMarketPostLimit:0/);
   assert.doesNotMatch(page, /key:\s*"trial",/);
   assert.match(page, /key:"basic",storageLimitBytes:1_000_000_000,baseMarketPostLimit:30/);
 });

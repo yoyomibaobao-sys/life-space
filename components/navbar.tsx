@@ -376,18 +376,8 @@ export default function Navbar() {
           </NavItem>
 
           <NavItem
-            href="/discover?tab=following"
-            active={
-              pathname === "/discover" && desktopDiscoverTab === "following"
-            }
-            onClick={() => {
-              setDesktopDiscoverTab("following");
-              window.dispatchEvent(
-                new CustomEvent("discover-tab-change", {
-                  detail: "following",
-                }),
-              );
-            }}
+            href={user ? "/follow" : buildLoginHref("/follow")}
+            active={pathname.startsWith("/follow") || (pathname === "/discover" && desktopDiscoverTab === "following")}
           >
             {t.nav.following}
           </NavItem>
@@ -736,7 +726,6 @@ function getMobilePageTitle(pathname: string, copy: TranslationDictionary) {
     "/membership": copy.membership_page.title,
     "/membership/payment": copy.membership_page.payment_page_title,
     "/membership/benefits": copy.membership_page.benefits_rules_title,
-    "/membership/refund": copy.refund_request_page.title,
     "/feedback": copy.feedback_and_contact,
     "/report": copy.report_title,
     "/admin/support": copy.support_admin_title,

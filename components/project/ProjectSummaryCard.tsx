@@ -4,6 +4,9 @@ import Link from "next/link";
 import {
   cloneElement,
   isValidElement,
+  useEffect,
+  useRef,
+  useState,
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
@@ -68,6 +71,7 @@ type Props = {
   bottomActionSlot?: ReactNode;
   /** My Space owner cards use a compact one-line title and status beneath the menu. */
   compactOwnerHeader?: boolean;
+  stableCover?: boolean;
 };
 
 export default function ProjectSummaryCard(props: Props) {
@@ -131,7 +135,7 @@ export default function ProjectSummaryCard(props: Props) {
   const content = (
     <>
       <span className={styles.media}>
-        {props.cover?.kind === "url" ? (
+        {props.stableCover ? <StableProjectCover cover={props.cover} alt={props.imageAlt} fallbackIcon={props.fallbackIcon} /> : props.cover?.kind === "url" ? (
           <img
             src={props.cover.url}
             alt={props.imageAlt}
@@ -255,6 +259,49 @@ export default function ProjectSummaryCard(props: Props) {
       {content}
     </article>
   );
+}
+
+function StableProjectCover({ cover, alt, fallbackIcon }: { cover: ProjectCover; alt: string; fallbackIcon: UiIconName }) {
+  const [display, setDisplay] = useState<string | null>(null);
+  const current = useRef<{ url: string; owned: boolean } | null>(null);
+  const remote = cover?.kind === "url" ? cover.url : null;
+  const blob = cover?.kind === "blob" ? cover.blob : null;
+  useEffect(() => {
+    let cancelled = false;
+    let owned = false;
+    let next: string | null = remote;
+    if (blob) {
+      try { next = URL.createObjectURL(blob); owned = true; } catch { return; }
+    }
+    if (!next) {
+      if (current.current?.owned) URL.revokeObjectURL(current.current.url);
+      current.current = null;
+      setDisplay(null);
+      return;
+    }
+    if (next === current.current?.url) return;
+    const image = new Image();
+    const candidate = next;
+    image.onload = () => {
+      if (cancelled) return;
+      const old = current.current;
+      current.current = { url: candidate, owned };
+      setDisplay(candidate);
+      if (old?.owned) URL.revokeObjectURL(old.url);
+    };
+    image.src = candidate;
+    return () => {
+      cancelled = true;
+      image.onload = null;
+      if (owned && current.current?.url !== candidate) URL.revokeObjectURL(candidate);
+    };
+  }, [remote, blob]);
+  useEffect(() => () => {
+    if (current.current?.owned) URL.revokeObjectURL(current.current.url);
+    current.current = null;
+  }, []);
+  return display ? <img src={display} alt={alt} className={styles.image} />
+    : <UiIcon name={fallbackIcon} size={29} strokeWidth={1.6} />;
 }
 
 function getInlineTaxonomyAction(actionSlot: ReactNode) {

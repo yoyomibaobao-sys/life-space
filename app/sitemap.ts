@@ -14,7 +14,6 @@ const publicRoutes = [
   "/legal",
   "/legal/privacy",
   "/legal/terms",
-  "/legal/refunds",
   "/legal/contact",
 ];
 

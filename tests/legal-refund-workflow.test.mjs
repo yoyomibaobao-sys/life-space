@@ -83,7 +83,7 @@ test("users cannot submit self-service refunds; manual administrator processing 
   assert.match(refundMigration, /administrator_refund_workflow_access_changed/);
 });
 
-test("public privacy, terms, refund and operator-contact pages cover the actual service", async () => {
+test("public legal pages omit retired refund policy and retain statutory rights", async () => {
   const [content, shell, footer, analytics] = await Promise.all([
     source("lib/legal-content.ts"),
     source("components/legal/LegalShell.tsx"),
@@ -91,7 +91,7 @@ test("public privacy, terms, refund and operator-contact pages cover the actual 
     source("components/AnalyticsTracker.tsx"),
   ]);
 
-  for (const route of ["privacy", "terms", "refunds", "contact"]) {
+  for (const route of ["privacy", "terms", "contact"]) {
     await source(`app/legal/${route}/page.tsx`);
     assert.match(footer, new RegExp(`href="/legal/${route}"`));
     assert.match(analytics, new RegExp(`"/legal/${route}"`));
@@ -104,11 +104,26 @@ test("public privacy, terms, refund and operator-contact pages cover the actual 
   assert.match(content, /统计表不保存搜索词、页面内容、精确位置或邮箱/);
   assert.match(content, /付款凭证存放在私有空间/);
   assert.match(content, /未满14周岁/);
-  assert.match(content, /付款确认后的7个自然日内申请/);
-  assert.match(content, /第8个自然日起至第180个自然日内申请/);
-  assert.match(content, /当前不提供站内自助退款申请入口/);
-  assert.match(content, /The service does not provide an in-product self-service refund request/);
-  assert.match(content, /原则上退回原付款渠道/);
+  await assert.rejects(source("app/legal/refunds/page.tsx"), { code: "ENOENT" });
+  for (const text of [content, shell, footer, analytics]) {
+    assert.doesNotMatch(text, /\/legal\/refunds|nav\.refunds|付款确认后的7个自然日内申请|第8个自然日起至第180个自然日内申请|7-day full refund|180-day half refund/);
+  }
+  assert.doesNotMatch(content, /refunds:\s*\{/);
+  assert.match(content, /本服务不提供站内自助退款申请及自动退款功能。用户依法享有的法定权利不受影响。/);
+  assert.match(content, /This service does not offer in-product self-service refund requests or automatic refunds. Statutory rights are unaffected./);
+  const [routes, android, sitemap, zh, en, rules] = await Promise.all([
+    source("lib/android-shell-app-routes.ts"),
+    source("components/profile/AndroidProfileInfoPage.tsx"),
+    source("app/sitemap.ts"),
+    source("lib/i18n/zh.ts"),
+    source("lib/i18n/en.ts"),
+    source("AGENTS.md"),
+  ]);
+  for (const text of [routes, android, sitemap]) {
+    assert.doesNotMatch(text, /legal-refunds|\/legal\/refunds|terms\|refunds\|contact|"terms", "refunds", "contact"/);
+  }
+  for (const text of [zh, en]) assert.doesNotMatch(text, /refund_request_page:\s*\{/);
+  assert.match(rules, /用户自助退款申请及自动退款功能永久关闭/);
   assert.match(content, /当前不自动续费/);
   assert.match(content, /我们不出售个人信息/);
 });

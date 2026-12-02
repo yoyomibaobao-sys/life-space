@@ -29,7 +29,8 @@ test("P0 temporary space projects expose only pending record rows", () => {
   assert.match(view, /supabase\.auth\.getUser\(\)/);
   assert.match(view, /\(record\.sync\.attempt_count \|\| 0\) === 0/);
   assert.match(web, /<AndroidPendingRecordReview/);
-  assert.match(shell, /<AndroidPendingRecordReview/);
+  assert.match(read("components/archive-ui/CloudArchiveDetailController.tsx"), /<AndroidPendingTimelineRecord/);
+  assert.doesNotMatch(shell, /<AndroidPendingRecordReview/);
   assert.doesNotMatch(view, /deleteLocalRecord\(/);
 });
 
@@ -59,7 +60,9 @@ test("Pending projects open their original detail and cloud history retains a sc
   const detail = read("components/archive-ui/DeviceOwnedProjectDetail.tsx");
   assert.match(shell, /function renderPendingProjectCard[\s\S]*?if \(local\) openDetail\(local\.id\)/);
   assert.match(shell, /cloudPendingDetail\?\.archive\.source_cloud_archive_id === screen\.archiveId &&\s*cloudPendingDetail\.archive\.local_owner_user_id === readOwnerContext\?\.userId/);
-  assert.match(shell, /data-w5-cloud-detail-pending-records="true"/);
+  assert.doesNotMatch(shell, /data-w5-cloud-detail-pending-records="true"/);
+  assert.match(read("components/archive-ui/CloudArchiveDetailController.tsx"), /records=\{timeline\.records\}/);
+  assert.match(shell, /await cancelNeverUploadedCloudRecord\(recordId, \{ userId: owner \}\)/);
   assert.match(detail, /mode=\{editable && !pending \? "owner" : "viewer"\}/);
   assert.match(web, /data-w5-pending-only-detail="true"/);
   assert.match(web, /setW5FocusedPendingKey\(item\.key\)/);
@@ -222,4 +225,16 @@ test("Membership admin decisions preserve submitted row, verified admin and refu
   assert.match(admin, /p_refund_reference: refundReference,\s*p_confirmed_amount: Number\(expectedAmount\)/);
   assert.match(admin, /financeDecision\.key !== manualPaymentKey\(finalPaymentReference\)/);
   assert.match(admin, /financeLock\.current = true/);
+});
+
+test("public Android project detail keeps comments, follow and entry to the owner's space", () => {
+  const detail = read("components/archive-ui/ReadonlyPublicProjectDetail.tsx");
+  const comments = read("components/archive-detail/ArchiveCommentsSection.tsx");
+  const recordCard = read("components/archive-detail/ArchiveRecordCard.tsx");
+  assert.match(detail, /canFollow: Boolean\(currentUserId && currentUserId !== archive\.user_id && currentFollow\)/);
+  assert.match(detail, /onToggleFollow=/);
+  assert.match(detail, /profileExtra=\{userSpaceLink\}/);
+  assert.match(detail, /href=\{`\/user\/\$\{archive\.user_id\}`\}/);
+  assert.match(recordCard, /currentUserId=\{currentUserId\}/);
+  assert.match(comments, /const canWrite = Boolean\(currentUserId\)/);
 });

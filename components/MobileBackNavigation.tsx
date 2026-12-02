@@ -27,7 +27,7 @@ function getLogicalParent(pathname: string) {
   if (pathname.startsWith("/notifications")) return "/profile";
   if (/^\/membership\/(payment|benefits)/.test(pathname)) return "/profile";
   if (pathname.startsWith("/membership")) return "/profile";
-  if (/^\/legal\/(privacy|terms|refunds|contact)/.test(pathname)) return "/legal";
+  if (/^\/legal\/(privacy|terms|contact)/.test(pathname)) return "/legal";
   if (pathname.startsWith("/legal")) return "/profile";
   if (pathname.startsWith("/feedback")) return "/profile";
   if (pathname.startsWith("/admin")) return "/profile";

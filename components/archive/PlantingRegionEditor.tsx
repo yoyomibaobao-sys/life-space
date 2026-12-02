@@ -24,7 +24,7 @@ export default function PlantingRegionEditor({
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const display = formatPlantingRegion(value, language) || (en ? "Not filled in" : "未填写");
+  const display = formatPlantingRegion(value, language) || (layout === "attribute" ? (en ? "Required · tap to fill" : "必填 · 点击填写") : (en ? "Not filled in" : "未填写"));
 
   async function save() {
     const normalized = normalizePlantingRegion(draft);

@@ -177,7 +177,8 @@ test("registration, membership and admin use Free/Plus while retired Trial migra
   assert.match(membership, /t\.membership_page/);
   assert.match(zhCopy, /永久账号编号/);
   assert.match(shell, /Free 云空间（30 MB）；Plus 云空间为 1 GB/);
-  assert.match(shell, /联网后可开通 Plus 云会员/);
+  assert.match(shell, /: <button[\s\S]*?setScreen\(\{ kind: "membership-benefits" \}\)[\s\S]*?会员类别说明/);
+  assert.match(shell, /signedIn \? <button[\s\S]*?setScreen\(\{ kind: "membership-payment" \}\)[\s\S]*?升级Plus会员/);
   assert.doesNotMatch(shell, /<AndroidCloudTrialReminder|<AndroidCloudTrialEntry|supabase\.rpc\("claim_my_cloud_trial"\)/);
   assert.match(admin, /id="capacity"/);
   assert.match(admin, /id="payment-review"/);

@@ -641,7 +641,8 @@ const ExperienceCardVideoPanel = forwardRef<
       showToast(t.experience.preparing_images);
       return;
     }
-    if (!detail.sourceIsComplete ||
+    // Missing source records revoke public source access, not owner MP4 regeneration.
+    if (scenes.length === 0 ||
         scenes.some(scene => scene.imageUrl && !images.has(scene.imageUrl))) {
       setErrorText(getExperienceCardVideoErrorText(
         new Error("experience_card_video_image_source_incomplete"), language
