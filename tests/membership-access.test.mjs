@@ -524,6 +524,11 @@ test("R03(5) keeps ordinary public records open to visitors and admin-hidden rec
   assert.match(migration, /coalesce\(s\.is_hidden, false\) is false/);
   assert.match(migration, /r\.user_id = \(select auth\.uid\(\)\)/);
   assert.match(dynamicTest, /visitor lost ordinary public-record browsing/);
+  assert.match(dynamicTest, /visitor could not browse the ordinary public record in Discover/);
+  assert.match(dynamicTest, /visitor could not browse the public project in Discover/);
+  assert.match(dynamicTest, /admin_user uuid not null/);
+  assert.match(dynamicTest, /admin could not hide a public record/);
+  assert.match(dynamicTest, /another user saw an admin-hidden record in Discover/);
   assert.match(dynamicTest, /author could not see their admin-hidden record in Discover/);
   assert.match(dynamicTest, /author was notified about the admin hide action/);
   assert.match(acceptance, /PRJ-12[\s\S]*?允许；不得将新建／上传容量限制擅自套用于已有记录编辑/);
@@ -544,7 +549,7 @@ test("the approved matrix and transition rules are documented", async () => {
   assert.match(docs, /公开经验卡 \| ✓ \| ✓ \| ✓ \| ✓/);
   assert.match(docs, /公开视频卡 \| ✓ \| ✓ \| ✓ \| ✓/);
   assert.match(docs, /集市同时发布额度 \| 0 条 \| 0 条 \| 30 条 \| 0 条/);
-  assert.match(docs, /没有规定游客浏览列表只显示 3 条/);
+  assert.match(docs, /游客浏览集市展示数量为 3 条/);
   assert.match(docs, /只有报名时仍有效的云会员可以申请试用／试种/);
   assert.match(docs, /商社会员面向个人经营者、苗圃、农场、工作室、小型商家和协作团队/);
   assert.match(docs, /商社空间＋成员账号/);
@@ -611,7 +616,7 @@ test("membership fixtures keep guide usage linked to real auth identities", asyn
 
   assert.ok(authInsert > fixture.indexOf("insert into public.users"));
   assert.ok(authInsert < fixture.indexOf("insert into public.archives"));
-  assert.match(fixture, /c\.local_user, c\.cloud_user, c\.trial_user, c\.expired_user, c\.other_user/);
+  assert.match(fixture, /c\.local_user, c\.cloud_user, c\.trial_user, c\.expired_user, c\.other_user, c\.admin_user/);
   assert.match(fixture, /candidate\.created_by = c\.other_user/);
   assert.match(fixture, /usage\.archive_id = c\.archive_id/);
   assert.doesNotMatch(fixture, /disable trigger|session_replication_role/i);
