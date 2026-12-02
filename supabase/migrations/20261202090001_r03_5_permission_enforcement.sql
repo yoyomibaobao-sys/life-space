@@ -238,9 +238,31 @@ comment on function public.make_my_archive_public(uuid) is
 
 notify pgrst, 'reload schema';
 
--- R03(5) MKT-05 through MKT-17: ordinary Free has zero market publishing
--- quota; paid members have 30. Preserve existing legacy trial configuration
--- while the separate trial retirement/cleanup gate is audited.
+-- R03(5): historical Trial is an audit record, not a current entitlement.
+-- Keep the helper signature and ACL; only a valid paid term confers paid rights.
+create or replace function public.is_user_membership_active(p_user_id uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.user_memberships m
+    where m.user_id = p_user_id
+      and m.plan in ('basic','large','seller')
+      and m.paid_until > statement_timestamp()
+      and (m.status = 'active' or (m.status = 'past_due' and exists (
+        select 1 from public.membership_payments mp
+        where mp.user_id=m.user_id and mp.plan in ('basic','large','seller')
+          and mp.status='confirmed' and mp.service_started_at<=statement_timestamp()
+          and mp.service_ends_at>statement_timestamp()
+      )))
+  );
+$$;
+comment on function public.is_user_membership_active(uuid) is
+  'Effective paid entitlement only; historical Trial and administrator role do not grant paid rights.';
+comment on function public.has_active_cloud_access() is
+  'Legacy paid-access helper; ordinary Free cloud access is checked independently against current capacity.';
+
+-- R03(5) MKT-05 through MKT-17: Free has zero market publishing quota;
+-- paid members have 30. Historical trial quota is retained only in its row.
 create or replace function public.get_user_market_post_limit(p_user_id uuid)
 returns integer language sql stable security definer set search_path = ''
 as $$
@@ -248,19 +270,45 @@ as $$
     select case
       when m.plan in ('basic','large','seller')
         and public.is_user_membership_active(m.user_id) then 30
-      when m.plan = 'trial' and m.status = 'trialing'
-        and (m.trial_ends_at > statement_timestamp()
-          or (m.trial_ends_at is null and coalesce(u.is_internal_test,false)))
-        then greatest(coalesce(m.base_market_post_limit,0),0)
       else 0 end
     from public.user_memberships m
-    left join public.users u on u.id = m.user_id
     where m.user_id = p_user_id
   ),0)::integer;
 $$;
 
 comment on function public.get_user_market_post_limit(uuid) is
-  'R03(5): ordinary Free and downgraded Free 0; paid 30; existing unexpired legacy trial quota preserved.';
+  'R03(5): Free including legacy Trial and downgraded Free 0; valid paid membership 30.';
+
+-- Preserve the membership row lock that serializes concurrent activations.
+-- Effective entitlement, rather than a historic quota, governs all writes.
+create or replace function private.enforce_market_activation_limit()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_limit integer;
+  v_active_count integer;
+begin
+  if new.status <> 'active' then return new; end if;
+  if tg_op = 'UPDATE' and old.status = 'active'
+    and old.user_id = new.user_id then return new; end if;
+  perform 1 from public.user_memberships m
+    where m.user_id=new.user_id for update;
+  if not found then
+    raise exception using errcode='P0001', message='membership_inactive';
+  end if;
+  v_limit := public.get_user_market_post_limit(new.user_id);
+  if coalesce(v_limit,0)<=0 then
+    raise exception using errcode='P0001', message='membership_inactive';
+  end if;
+  select count(*)::integer into v_active_count from public.market_posts mp
+    where mp.user_id=new.user_id and mp.status='active'
+      and mp.id is distinct from new.id;
+  if v_active_count >= v_limit then
+    raise exception using errcode='P0001', message='market_post_limit_reached';
+  end if;
+  return new;
+end;
+$$;
 
 create or replace function public.can_user_create_market_post(p_user_id uuid)
 returns boolean language sql stable security definer set search_path = ''
@@ -688,8 +736,8 @@ $$;
 revoke all on function public.can_edit_own_cloud_record() from public, anon, authenticated;
 grant execute on function public.can_edit_own_cloud_record() to authenticated;
 
--- Ordinary registered users have long-term 30 MB. Preserve legacy active
--- trial capacity without rewriting historical membership rows.
+-- Ordinary registered users have long-term 30 MB, irrespective of any
+-- legacy Trial date or historical capacity. Do not rewrite membership rows.
 create or replace function public.get_user_storage_limit_bytes(p_user_id uuid)
 returns bigint language sql stable security definer set search_path = ''
 as $$
@@ -700,13 +748,7 @@ as $$
       select 1 from public.user_memberships m where m.user_id = p_user_id
         and m.plan in ('basic','large','seller')
     ) then 1000000000
-    else coalesce((
-      select m.storage_limit_bytes from public.user_memberships m
-      left join public.users u on u.id = m.user_id
-      where m.user_id = p_user_id and m.plan = 'trial' and m.status = 'trialing'
-        and (m.trial_ends_at > statement_timestamp()
-          or (m.trial_ends_at is null and coalesce(u.is_internal_test,false)))
-    ),30000000) end::bigint;
+    else 30000000 end::bigint;
 $$;
 
 alter policy archives_insert_own on public.archives with check (
@@ -858,7 +900,7 @@ for each row execute function private.end_market_posts_after_membership_change()
 -- A natural time expiry does not itself update a row. The existing authenticated
 -- maintenance endpoint invokes this service-only, bounded, idempotent sweep.
 -- Historical active listings of users with zero publishing entitlement are
--- ended (never removed); an active legacy trial retains its configured quota.
+-- ended (never removed), including any historical Trial publications.
 create or replace function public.process_market_membership_downgrades(p_limit integer default 25)
 returns integer language plpgsql security definer set search_path = ''
 as $$
@@ -1315,18 +1357,18 @@ returns table (
 )
 language sql stable security definer set search_path = ''
 as $$
-  select u.id, coalesce(nullif(m.plan,''),'free')::text,
+  select u.id, case when m.plan in ('basic','large','seller')
+      then m.plan else 'free' end::text,
     case
-      when m.user_id is null or m.plan='free' then 'active'
-      when m.plan='trial' and m.status='trialing'
-        and (m.trial_ends_at > statement_timestamp()
-          or (m.trial_ends_at is null and coalesce(u.is_internal_test,false))) then 'trialing'
+      when m.user_id is null or m.plan not in ('basic','large','seller')
+        then 'active'
       when m.plan in ('basic','large','seller') and public.is_user_membership_active(u.id)
         then case when m.status='past_due' then 'past_due' else 'active' end
       when m.status='canceled' then 'canceled'
       else 'expired'
     end::text,
-    m.trial_started_at, m.trial_ends_at, m.paid_until,
+    null::timestamptz, null::timestamptz,
+    case when m.plan in ('basic','large','seller') then m.paid_until else null end,
     public.get_user_storage_limit_bytes(u.id),
     public.get_user_market_post_limit(u.id),
     public.get_user_active_market_post_count(u.id),
@@ -1528,7 +1570,10 @@ returns table (
 language sql stable security definer set search_path = ''
 as $$
   select r.id, o.id, o.version, rp.path_kind, rp.reserved_bytes,
-    not private.has_active_plus(p_owner_user_id),
+    not (public.is_user_membership_active(p_owner_user_id) and exists (
+      select 1 from public.user_memberships m where m.user_id=p_owner_user_id
+        and m.plan in ('basic','large')
+    )),
     exists (
       select 1 from private.r03_record_photo_verification v
       where v.reservation_id = r.id and v.object_path = rp.object_path
@@ -1567,7 +1612,7 @@ begin
     or coalesce(p_actual_bytes,0) <= 0 or p_actual_bytes > t.reserved_bytes
     or p_actual_bytes is distinct from public.private_owned_media_object_size(p_owner_user_id,p_object_path)
     or coalesce(p_width,0) <= 0 or coalesce(p_height,0) <= 0
-    or greatest(p_width,p_height) > case when t.path_kind='thumb' then 600 else 1800 end
+    or greatest(p_width,p_height) > (case when t.path_kind='thumb' then 600 else 1800 end)
     then return false; end if;
   insert into private.r03_record_photo_verification
     (reservation_id,object_path,object_id,object_version,actual_bytes,width,height)

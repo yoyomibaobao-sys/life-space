@@ -20,21 +20,22 @@ union all
 select user_two, 'capacity-test-two', true from upload_capacity_test_context;
 
 insert into public.profiles (id, username, storage_used, storage_limit)
-select user_one, 'capacity-test-one', 500, 10000 from upload_capacity_test_context
+select user_one, 'capacity-test-one', 500, 1000000000 from upload_capacity_test_context
 union all
-select user_two, 'capacity-test-two', 700, 10000 from upload_capacity_test_context;
+select user_two, 'capacity-test-two', 700, 1000000000 from upload_capacity_test_context;
 
 insert into public.user_memberships (
-  user_id, plan, status, trial_started_at, trial_ends_at, storage_limit_bytes
+  user_id, plan, status, paid_until, storage_limit_bytes
 )
-select user_one, 'trial', 'trialing', now(), now() + interval '1 day', 10000
+select user_one, 'basic', 'active', now() + interval '1 day', 1000000000
 from upload_capacity_test_context
 union all
-select user_two, 'trial', 'trialing', now(), now() + interval '1 day', 10000
+select user_two, 'basic', 'active', now() + interval '1 day', 1000000000
 from upload_capacity_test_context
 on conflict (user_id) do update set
+  plan = excluded.plan,
   status = excluded.status,
-  trial_ends_at = excluded.trial_ends_at,
+  paid_until = excluded.paid_until,
   storage_limit_bytes = excluded.storage_limit_bytes;
 
 insert into public.archives (id, user_id, title, category, is_public)
@@ -79,7 +80,8 @@ begin
   select * into v_result from public.reserve_storage_upload(
     v_reservation, 'media', v_target, c.record_one, v_path, 100, null, 0
   );
-  if not v_result.ok or v_result.storage_used <> 600 then
+  if not v_result.ok or v_result.storage_used <> 600
+     or v_result.storage_limit_bytes <> 1000000000 then
     raise exception 'target-bound reserve failed';
   end if;
 
@@ -360,6 +362,40 @@ begin
 end;
 $$;
 
+reset role;
+-- The effective Plus boundary is 1 GB, independent of thumbnail bytes.
+update public.profiles p set storage_used=999999900
+from upload_capacity_test_context c where p.id=c.user_one;
+select set_config('request.jwt.claim.sub',(select user_one::text from upload_capacity_test_context),true);
+set local role authenticated;
+do $$
+declare
+  c upload_capacity_test_context%rowtype;
+  v_reservation uuid := gen_random_uuid();
+  v_target uuid := gen_random_uuid();
+  v_result record;
+begin
+  select * into c from upload_capacity_test_context;
+  select * into v_result from public.reserve_storage_upload(
+    v_reservation,'media',v_target,c.record_one,
+    format('%s/%s/plus-capacity-edge.jpg',c.user_one,c.record_one),100,
+    format('%s/%s/thumbs/plus-capacity-edge.jpg',c.user_one,c.record_one),20);
+  if not v_result.ok or v_result.storage_used<>1000000000
+    or v_result.storage_limit_bytes<>1000000000 then
+    raise exception 'Plus exact capacity boundary failed';
+  end if;
+  select * into v_result from public.reserve_storage_upload(
+    gen_random_uuid(),'media',gen_random_uuid(),c.record_one,
+    format('%s/%s/plus-over-capacity.jpg',c.user_one,c.record_one),1,null,0);
+  if v_result.ok or v_result.message<>'storage_limit_exceeded' then
+    raise exception 'Plus over-capacity upload was not rejected';
+  end if;
+  select * into v_result from public.cancel_storage_upload_reservation(v_reservation);
+  if not v_result.ok or v_result.storage_used<>999999900 then
+    raise exception 'Plus boundary reservation refund was incorrect';
+  end if;
+end;
+$$;
 reset role;
 select set_config('request.jwt.claim.sub', '', true);
 select set_config('request.jwt.claim.role', 'anon', true);

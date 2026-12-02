@@ -29,19 +29,25 @@ insert into public.user_memberships (
   plan,
   status,
   trial_started_at,
-  trial_ends_at,
+  paid_until,
   storage_limit_bytes,
   base_market_post_limit
 )
 select
   user_id,
-  'trial',
-  'trialing',
+  'basic',
+  'active',
   now(),
   now() + interval '1 day',
-  300000000,
-  1
+  1000000000,
+  30
 from public.market_post_limit_concurrency_test_context;
+
+-- Fill 29 of the 30 paid slots, then race two independent transactions
+-- for the final slot. Preserve the actual concurrency boundary.
+insert into public.market_posts(user_id,title,post_type,item_category,status)
+select c.user_id, format('market-prefill-%s',n),'offer','seed','active'
+from public.market_post_limit_concurrency_test_context c cross join generate_series(1,29) n;
 
 create or replace function public.market_post_limit_concurrency_attempt(
   p_user_id uuid,
@@ -137,7 +143,7 @@ begin
        from public.market_posts
        where user_id = v_user_id
          and status = 'active'
-     ) <> 1 then
+     ) <> 30 then
     raise exception
       'concurrent market limit failed: results=%, active=%',
       (

@@ -20,6 +20,11 @@ insert into public.profiles (id, username)
 select viewer, 'r03-community-free' from r03_community_fixture
 union all select owner_id, 'r03-community-owner' from r03_community_fixture;
 
+-- Keep real auth foreign keys and signup triggers enabled.
+insert into auth.users(id,aud,role,email,created_at,updated_at)
+select x.id,'authenticated','authenticated',x.id::text || '@r03-fixture.example.test',now(),now()
+from r03_community_fixture c cross join lateral unnest(array[c.viewer,c.owner_id]) x(id);
+
 insert into public.archives (id,user_id,title,category,is_public)
 select public_archive,owner_id,'Public project','plant',true from r03_community_fixture
 union all select private_archive,owner_id,'Private project','plant',false from r03_community_fixture;

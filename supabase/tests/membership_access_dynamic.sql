@@ -223,13 +223,13 @@ begin
       and m.storage_limit_bytes = 300000000
       and m.base_market_post_limit = 3
   ) then
-    raise exception 'legacy trial limits were not preserved';
+    raise exception 'historical trial row was overwritten';
   end if;
 
   if (select storage_limit from public.profiles where id = c.cloud_user)
        <> 1000000000
      or (select storage_limit from public.profiles where id = c.trial_user)
-       <> 300000000 then
+       <> 30000000 then
     raise exception 'profile capacity did not synchronize from memberships';
   end if;
 
@@ -238,8 +238,10 @@ begin
     raise exception 'R03(5) Free/Plus market quota mismatch';
   end if;
 
-  if public.get_user_market_post_limit(c.trial_user) <> 3 then
-    raise exception 'reserved market add-on changed the launch quota';
+  if public.get_user_market_post_limit(c.trial_user) <> 0
+    or public.is_user_membership_active(c.trial_user)
+    or public.get_user_storage_limit_bytes(c.trial_user) <> 30000000 then
+    raise exception 'historical Trial or reserved add-on changed current Free rights';
   end if;
 end;
 $$;
@@ -995,7 +997,7 @@ $$;
 
 reset role;
 
--- Existing trials keep cloud rights and their original three-post quota.
+-- Historical Trial users have the same current rights as ordinary Free.
 select set_config(
   'request.jwt.claim.sub',
   (select trial_user::text from membership_access_test_context),
@@ -1011,27 +1013,15 @@ declare
 begin
   select * into c from membership_access_test_context;
 
-  if not public.has_active_cloud_access()
-     or (select count(*) from public.plant_parameters where species_id = c.plant_id) <> 1 then
-    raise exception 'active legacy trial lost cloud-member rights';
+  if public.has_active_cloud_access()
+     or not public.can_add_own_cloud_content()
+     or (select count(*) from public.plant_parameters where species_id = c.plant_id) <> 1
+     or not exists(select 1 from public.get_my_membership() m
+       where m.plan='free' and m.status='active' and m.storage_limit_bytes=30000000
+         and m.market_post_limit=0 and m.trial_ends_at is null
+         and m.can_create_content and not m.can_create_market_post) then
+    raise exception 'legacy Trial did not receive effective Free rights';
   end if;
-
-  for v_index in 1..3 loop
-    insert into public.market_posts (
-      user_id,
-      title,
-      post_type,
-      item_category,
-      status
-    )
-    values (
-      c.trial_user,
-      format('trial-active-%s', v_index),
-      'offer',
-      'seed',
-      'active'
-    );
-  end loop;
 
   begin
     insert into public.market_posts (
@@ -1043,17 +1033,17 @@ begin
     )
     values (
       c.trial_user,
-      'trial-fourth-rejected',
+      'trial-publication-rejected',
       'offer',
       'seed',
       'active'
     );
-    raise exception 'trial exceeded its original three-post quota';
+    raise exception 'historical Trial incorrectly published a new market post';
   exception
     when insufficient_privilege then
       null;
     when raise_exception then
-      if sqlerrm <> 'market_post_limit_reached' then
+      if sqlerrm <> 'membership_inactive' then
         raise;
       end if;
   end;
@@ -1062,27 +1052,21 @@ begin
     update public.market_posts
     set status = 'active'
     where id = c.trial_ended_market_id;
-    raise exception 'ended trial post bypassed the active quota on reactivation';
+    if found then raise exception 'historical Trial reactivated an ended market post'; end if;
   exception
     when insufficient_privilege then
       null;
     when raise_exception then
-      if sqlerrm <> 'market_post_limit_reached' then
+      if sqlerrm <> 'membership_inactive' then
         raise;
       end if;
   end;
 
-  update public.market_posts
-  set status = 'ended'
-  where user_id = c.trial_user
-    and title = 'trial-active-1';
-
-  update public.market_posts
-  set status = 'active'
-  where id = c.trial_ended_market_id;
-
-  if public.get_user_active_market_post_count(c.trial_user) <> 3 then
-    raise exception 'ended-to-active quota transition produced the wrong count';
+  if public.get_user_active_market_post_count(c.trial_user) <> 0
+     or not exists(select 1 from public.market_posts
+       where id=c.trial_ended_market_id and status='ended'
+         and title='trial-ended-reactivation-fixture') then
+    raise exception 'historical ended market post was modified or removed';
   end if;
 end;
 $$;
