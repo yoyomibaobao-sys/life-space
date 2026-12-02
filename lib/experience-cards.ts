@@ -492,11 +492,12 @@ export async function loadExperienceCard(
 
   const guest = await isGuestExperienceViewer();
   let records: ExperienceCardSourceRecord[] = [];
+  let sourceLoadComplete = !relationResult.error;
   if (guest) {
     if (publicResult.error || !firstBoolean(publicResult.data)) return null;
     records = (await loadGuestExperienceSources([card.id])).get(card.id) || [];
   } else if (recordIds.length > 0) {
-    const { data: recordData } = await supabase
+    const { data: recordData, error: recordError } = await supabase
       .from("records")
       .select(CARD_RECORD_SELECT)
       .in("id", recordIds)
@@ -505,6 +506,7 @@ export async function loadExperienceCard(
       .order("created_at", { ascending: true })
       .order("id", { ascending: true });
 
+    if (recordError) sourceLoadComplete = false;
     const rows = (recordData || []) as unknown as Omit<
       ExperienceCardSourceRecord,
       "media"
@@ -513,13 +515,14 @@ export async function loadExperienceCard(
     const mediaByRecord = new Map<string, ExperienceCardMedia[]>();
 
     if (visibleRecordIds.length > 0) {
-      const { data: mediaData } = await supabase
+      const { data: mediaData, error: mediaError } = await supabase
         .from("media")
         .select(CARD_MEDIA_SELECT)
         .in("record_id", visibleRecordIds)
         .order("sort_order", { ascending: true })
         .order("created_at", { ascending: true });
 
+      if (mediaError) sourceLoadComplete = false;
       const mediaRows = await attachMediaDisplayUrls(
         supabase,
         (mediaData || []) as unknown as ExperienceCardMedia[]
@@ -553,6 +556,7 @@ export async function loadExperienceCard(
     isPubliclyAvailable:
       !publicResult.error && firstBoolean(publicResult.data),
     sourceIsComplete:
+      sourceLoadComplete &&
       recordIds.length === Number(card.source_record_count) &&
       records.length === Number(card.source_record_count),
   };

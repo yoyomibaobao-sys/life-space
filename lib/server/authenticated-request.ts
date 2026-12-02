@@ -41,6 +41,14 @@ function createSupabaseWithBearerToken(accessToken: string) {
   });
 }
 
+// Public reads must never fall back to an unverified session cookie.
+export function createAnonymousRequestClient() {
+  const { url, anonKey } = getSupabaseEnv();
+  return createClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}
+
 export function hasValidMutationOrigin(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin) return true;
@@ -59,6 +67,7 @@ export async function getAuthenticatedRequestClient(
   // An explicit Bearer token must determine the owner even if a stale cookie
   // belongs to a different account; invalid Bearer never falls back to cookie.
   const accessToken = getBearerToken(request);
+  if (request.headers.has("authorization") && !accessToken) return null;
   if (accessToken) {
     const tokenClient = createSupabaseWithBearerToken(accessToken);
     const tokenUser = await tokenClient.auth.getUser(accessToken);

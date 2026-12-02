@@ -18,12 +18,16 @@ const input = {
   record: { id: recordId, user_id: id, archive_id: archiveId, visibility: "public", trashed_at: null },
   archive: { id: archiveId, user_id: id, is_public: true, trashed_at: null },
   viewerId: null,
-  trialOwnerCanRead: true,
+  recordCanRead: true,
 };
 
 test("guarded image route enforces both owner and viewer permissions", () => {
   assert.equal(mayServeRecordImage(input), true, "public record permits guest");
-  assert.equal(mayServeRecordImage({ ...input, trialOwnerCanRead: false }), false);
+  assert.equal(mayServeRecordImage({ ...input, recordCanRead: false }), false);
+  assert.equal(mayServeRecordImage({ ...input, viewerId: other, recordCanRead: false }), false, "moderated record denies unrelated viewer");
+  assert.equal(mayServeRecordImage({ ...input, media: { ...input.media, trash_entry_id: other } }), false);
+  assert.equal(mayServeRecordImage({ ...input, record: { ...input.record, trash_entry_id: other } }), false);
+  assert.equal(mayServeRecordImage({ ...input, archive: { ...input.archive, trash_entry_id: other } }), false);
   assert.equal(mayServeRecordImage({ ...input, record: { ...input.record, visibility: "private" } }), false);
   assert.equal(mayServeRecordImage({ ...input, archive: { ...input.archive, is_public: false } }), false);
   assert.equal(mayServeRecordImage({ ...input, viewerId: id, archive: { ...input.archive, is_public: false } }), true, "owner can view private");
@@ -49,15 +53,21 @@ test("new record image proxy is opt-in, never caches, and checks entitlement per
   assert.match(route, /TRIAL_MEDIA_PROXY_ENABLED !== "true"/);
   assert.match(route, /private, no-store, max-age=0/);
   assert.match(route, /"CDN-Cache-Control": "no-store"/);
-  assert.match(route, /"can_read_trial_cloud_owner"/);
+  assert.match(route, /client\.rpc\(\s*"can_access_record"/);
+  assert.doesNotMatch(route, /can_read_trial_cloud_owner/);
   assert.match(route, /mayServeRecordImage/);
   assert.match(route, /isOwnerMediaPath/);
   assert.match(route, /\.from\("media"\)\.download\(path\)/);
   const download = route.indexOf('.from("media").download(path)');
-  const recheck = route.indexOf('data: stillAllowed');
+  const recheck = route.indexOf('const current = await resolveCurrentPath(fresh?.supabase');
   const response = route.indexOf('return new Response(blob');
   assert.ok(download >= 0 && recheck > download && response > recheck,
     "access is rechecked after the download, before bytes leave the server");
-  assert.match(route, /recheckError \|\| stillAllowed !== true/);
+  assert.match(route, /current\.path !== source\.path/);
+  assert.match(route, /current\.ownerId !== source\.ownerId/);
+  assert.match(route, /current\.recordId !== source\.recordId/);
+  assert.match(route, /request\.headers\.has\("authorization"\) && !requester/);
+  assert.match(route, /requester\?\.supabase \|\| createAnonymousRequestClient\(\)/);
+  assert.match(route, /fresh\?\.supabase \|\| createAnonymousRequestClient\(\)/);
   assert.doesNotMatch(route, /createSignedUrl\s*\(/);
 });

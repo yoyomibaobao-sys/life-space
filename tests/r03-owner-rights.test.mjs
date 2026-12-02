@@ -79,3 +79,18 @@ test("local transfer reuses active owner-bound reservation and never overwrites 
   assert.match(sql,/tp.object_path=p_thumb_path and tp.reserved_bytes=p_thumb_bytes/);
   assert.match(sql,/not exists \(select 1 from storage.objects o where o.bucket_id='media' and o.name=p_object_name\)/);
 });
+
+test("R03 community permissions preserve registered interactions and guard target identity",()=>{
+  const sql=read("supabase/migrations/20261202090001_r03_5_permission_enforcement.sql");
+  const section=sql.slice(sql.indexOf("-- R03 community access is independent"));
+  assert.match(section,/alter policy "archive follows allow insert own"[\s\S]*?auth\.uid\(\)\) = user_id[\s\S]*?a\.is_public is true[\s\S]*?a\.trashed_at is null and a\.trash_entry_id is null/);
+  assert.match(section,/alter policy "archive follows allow read"[\s\S]*?auth\.uid\(\)\) = user_id[\s\S]*?a\.is_public is true/);
+  assert.match(section,/alter policy comments_update_own[\s\S]*?using \(\(select auth\.uid\(\)\) = user_id and public\.can_access_record\(record_id\)\)[\s\S]*?with check \(\(select auth\.uid\(\)\) = user_id and public\.can_access_record\(record_id\)\)/);
+  assert.match(section,/comment_identity_immutable/);
+  for(const table of ["comments","experience_card_comments","market_comments"]) {
+    assert.ok(section.includes("create trigger r03_comment_identity before update on public."+table));
+  }
+  assert.match(section,/where r\.id = v_target_id::uuid\s+and public\.is_record_effectively_public\(r\.id\)/);
+  assert.match(section,/grant execute on function public\.submit_support_submission\(text,text,text,text,text,text,text\)\s+to authenticated,service_role/);
+  assert.doesNotMatch(section,/has_active_cloud_access|is_user_membership_active|has_active_plus/);
+});

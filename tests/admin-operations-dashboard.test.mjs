@@ -131,6 +131,9 @@ test("account closure is distinct from membership suspension and requires an aud
     deleteRoute.indexOf("if (isAdminInitiated && !requesterAdmin)") <
       deleteRoute.indexOf("hasResidualAccountData(supabase, userId)")
   );
+  assert.ok(deleteRoute.indexOf("if (isAdminInitiated && !requesterAdmin)") <
+    deleteRoute.indexOf("supabase.auth.admin.getUserById(userId)"));
+  assert.match(deleteRoute, /await getAuthenticatedRequestClient\(request\)/);
   assert.match(membershipRoute, /hasValidMutationOrigin\(request\)/);
 
   assert.match(page, /permanent_account_delete/);

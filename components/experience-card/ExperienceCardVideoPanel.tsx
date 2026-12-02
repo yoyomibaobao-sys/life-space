@@ -570,16 +570,10 @@ const ExperienceCardVideoPanel = forwardRef<
     replaceGeneratedVideo(null);
   }
 
-  function invalidateGeneratedVideo() {
-    clearGeneratedVideo();
-    void deleteCachedExperienceCardVideo(detail.card.id).catch(
-      () => undefined
-    );
-  }
-
+  // Keep the last successfully generated MP4 until a replacement succeeds.
+  // Editing the local selection must not destroy a usable export.
   function toggleRecordImage(recordId: string, imageUrl: string) {
     if (generating || cacheLoading) return;
-    invalidateGeneratedVideo();
     setErrorText("");
     setSelectedImageByRecordId((current) => {
       const currentUrls = current[recordId] || [];
@@ -604,7 +598,6 @@ const ExperienceCardVideoPanel = forwardRef<
 
   function selectAllImages() {
     if (generating || cacheLoading) return;
-    invalidateGeneratedVideo();
     setErrorText("");
     const next = buildDefaultImageSelection(detail);
     const nextCover = getDefaultCoverImageUrl(detail, next, coverMediaId);
@@ -616,7 +609,6 @@ const ExperienceCardVideoPanel = forwardRef<
 
   function clearAllImages() {
     if (generating || cacheLoading) return;
-    invalidateGeneratedVideo();
     setErrorText("");
     const next = Object.fromEntries(
       detail.records.map((record) => [record.id, []])
@@ -636,7 +628,6 @@ const ExperienceCardVideoPanel = forwardRef<
     ) {
       return;
     }
-    invalidateGeneratedVideo();
     setErrorText("");
     setCoverImageUrl(imageUrl);
     onCoverMediaIdChange?.(getCoverMediaId(detail, imageUrl));
@@ -648,6 +639,13 @@ const ExperienceCardVideoPanel = forwardRef<
     if (readOnly || generating) return;
     if (imageLoading || cacheLoading) {
       showToast(t.experience.preparing_images);
+      return;
+    }
+    if (!detail.sourceIsComplete ||
+        scenes.some(scene => scene.imageUrl && !images.has(scene.imageUrl))) {
+      setErrorText(getExperienceCardVideoErrorText(
+        new Error("experience_card_video_image_source_incomplete"), language
+      ));
       return;
     }
     setErrorText("");

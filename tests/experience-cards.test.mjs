@@ -875,3 +875,31 @@ test("R03 owner editing is Plus-only while local MP4 and visibility remain owner
   assert.match(panel, /else if \(detail\.sourceIsComplete\) \{\s*clearGeneratedVideo\(\);\s*void deleteCachedExperienceCardVideo/);
   assert.match(migration, /FUNCTION public\.save_experience_card_playback_selection[\s\S]*?if not public\.is_user_membership_active\(v_user_id\)/);
 });
+
+test("R03 local MP4 selection and failed regeneration preserve the previous successful export", async () => {
+  const panel = await source("components/experience-card/ExperienceCardVideoPanel.tsx");
+  const selectionHandlers = panel.slice(panel.indexOf("function toggleRecordImage("), panel.indexOf("async function handleGenerate("));
+  assert.match(selectionHandlers, /function selectAllImages\(/);
+  assert.match(selectionHandlers, /function clearAllImages\(/);
+  assert.match(selectionHandlers, /function selectCoverImage\(/);
+  assert.doesNotMatch(selectionHandlers, /invalidateGeneratedVideo|clearGeneratedVideo|deleteCachedExperienceCardVideo|replaceGeneratedVideo/);
+  const generation = panel.slice(panel.indexOf("async function handleGenerate("), panel.indexOf("function handleStop("));
+  assert.match(generation, /await generateExperienceCardMp4\([\s\S]*?replaceGeneratedVideo\(generated\.blob\)/);
+  assert.doesNotMatch(generation, /clearGeneratedVideo|deleteCachedExperienceCardVideo/);
+});
+
+test("R03 failed record or photo loads cannot overwrite a complete historical MP4", async () => {
+  const [api, render, panel] = await Promise.all([
+    source("lib/experience-cards.ts"),
+    source("lib/experience-card-video.ts"),
+    source("components/experience-card/ExperienceCardVideoPanel.tsx"),
+  ]);
+  assert.match(api, /let sourceLoadComplete = !relationResult\.error/);
+  assert.match(api, /if \(recordError\) sourceLoadComplete = false/);
+  assert.match(api, /if \(mediaError\) sourceLoadComplete = false/);
+  assert.match(api, /sourceIsComplete:\s*sourceLoadComplete &&/);
+  for (const file of [render, panel]) {
+    assert.match(file, /scenes\.some\(scene => scene\.imageUrl && !images\.has\(scene\.imageUrl\)\)/);
+    assert.match(file, /experience_card_video_image_source_incomplete/);
+  }
+});

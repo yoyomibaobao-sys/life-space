@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAuthenticatedRequestClient } from "@/lib/server/authenticated-request";
+import { createAnonymousRequestClient, getAuthenticatedRequestClient } from "@/lib/server/authenticated-request";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { getMediaObjectPath, getMediaThumbObjectPath } from "@/lib/media-urls";
 import { isOwnerMediaPath, mayServeRecordImage } from "@/lib/server/record-media-gate";
@@ -27,7 +27,7 @@ function reject(status: number) {
 
 /**
  * Opt-in guarded download for record photos. Unlike an hour-long signed URL,
- * every GET checks the record, archive and trial claim again before serving.
+ * every GET checks the record, archive and caller-scoped access before serving.
  * Not yet wired into the existing client signers; keep disabled until QA.
  */
 export async function GET(request: Request) {
@@ -42,50 +42,60 @@ export async function GET(request: Request) {
 
   try {
     const requester = await getAuthenticatedRequestClient(request);
+    if (request.headers.has("authorization") && !requester) return reject(401);
+    const viewerId = requester?.userId || null;
     const admin = getSupabaseAdmin();
+    async function resolveCurrentPath(client: ReturnType<typeof createAnonymousRequestClient>) {
     const { data: media, error: mediaError } = await admin.from("media")
-      .select("id,user_id,record_id,type,trashed_at,storage_path,thumb_path,url,thumb_url")
+      .select("id,user_id,record_id,type,trashed_at,trash_entry_id,storage_path,thumb_path,url,thumb_url")
       .eq("id", mediaId).eq("type", "image").maybeSingle();
-    if (mediaError || !media?.record_id) return reject(404);
+    if (mediaError || !media?.record_id) return null;
 
     const { data: record, error: recordError } = await admin.from("records")
-      .select("id,user_id,archive_id,visibility,trashed_at")
+      .select("id,user_id,archive_id,visibility,trashed_at,trash_entry_id")
       .eq("id", media.record_id).maybeSingle();
-    if (recordError || !record) return reject(404);
+    if (recordError || !record) return null;
 
     const { data: archive, error: archiveError } = await admin.from("archives")
-      .select("id,user_id,is_public,trashed_at")
+      .select("id,user_id,is_public,trashed_at,trash_entry_id")
       .eq("id", record.archive_id).maybeSingle();
-    if (archiveError || !archive) return reject(404);
+    if (archiveError || !archive) return null;
 
-    // Fail closed if the un-applied trial access migration is unavailable.
-    const { data: allowed, error: accessError } = await admin.rpc(
-      "can_read_trial_cloud_owner", { p_user_id: media.user_id }
+    const { data: allowed, error: accessError } = await client.rpc(
+      "can_access_record", { p_record_id: record.id }
     );
-    if (accessError || allowed !== true) return reject(403);
+    if (accessError || allowed !== true) return null;
 
     if (!mayServeRecordImage({
       media, record, archive,
-      viewerId: requester?.userId || null,
-      trialOwnerCanRead: allowed,
-    })) return reject(404);
+      viewerId,
+      recordCanRead: allowed,
+    })) return null;
 
     const path = variant === "thumb"
       ? getMediaThumbObjectPath(media) || getMediaObjectPath(media)
       : getMediaObjectPath(media);
-    if (!path || !isOwnerMediaPath(path, media.user_id)) return reject(404);
+    if (!path || !isOwnerMediaPath(path, media.user_id)) return null;
+    return { path, ownerId: media.user_id, recordId: record.id };
+    }
+
+    const source = await resolveCurrentPath(requester?.supabase || createAnonymousRequestClient());
+    if (!source) return reject(404);
+    const { path } = source;
 
     const { data: blob, error: downloadError } = await admin.storage
       .from("media").download(path);
     if (downloadError || !blob) return reject(404);
     if (!blob.type.startsWith("image/")) return reject(415);
 
-    // A long download can straddle the handling deadline or a membership
-    // change. Never serve bytes on the strength of an earlier access check.
-    const { data: stillAllowed, error: recheckError } = await admin.rpc(
-      "can_read_trial_cloud_owner", { p_user_id: media.user_id }
-    );
-    if (recheckError || stillAllowed !== true) return reject(403);
+    // A long download can straddle a visibility, moderation, or session change.
+    const fresh = await getAuthenticatedRequestClient(request);
+    if ((fresh?.userId || null) !== viewerId) return reject(403);
+    const current = await resolveCurrentPath(fresh?.supabase || createAnonymousRequestClient());
+    if (!current || current.path !== source.path ||
+        current.ownerId !== source.ownerId || current.recordId !== source.recordId) {
+      return reject(403);
+    }
 
     return new Response(blob, {
       status: 200,
