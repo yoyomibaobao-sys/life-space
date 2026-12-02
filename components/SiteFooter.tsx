@@ -27,9 +27,6 @@ export default function SiteFooter() {
           <Link href="/legal/terms" className={styles.link}>
             {legal.nav.terms.title}
           </Link>
-          <Link href="/legal/refunds" className={styles.link}>
-            {legal.nav.refunds.title}
-          </Link>
           <Link href="/legal/contact" className={styles.link}>
             {legal.nav.contact.title}
           </Link>

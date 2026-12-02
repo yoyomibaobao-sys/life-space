@@ -2,9 +2,8 @@
 import { rememberDefaultPlantingRegion } from "@/lib/planting-region";
 import { rememberDefaultRecordLocation } from "@/lib/record-location";
 
-import { photoQualities, defaultPhotoQuality, saveDefaultPhotoQuality, photoQualityLabel, type PhotoQuality } from "@/lib/record-photo-quality";
+import RecordPhotoQualityPreference from "@/components/profile/RecordPhotoQualityPreference";
 import Link from "next/link";
-import CloudTrialEntry from "@/components/CloudTrialEntry";
 import { formatAccountNumber } from "@/lib/account-number";
 import { getClientTimeZone } from "@/lib/date-time";
 import {
@@ -1200,7 +1199,7 @@ export default function ProfilePage() {
               </label>
               <div style={{ minWidth: 0, flex: 1 }}>
                 <label style={fieldLabelStyle}>{t.profile.username}</label>
-                {!initLoading && !membershipError && !membership ? <CloudTrialEntry /> : null}
+
                 {editingMobileField === "username" ? (
                   <input aria-label={t.profile.username} autoFocus value={username} disabled={saving} maxLength={60}
                     onChange={(event) => setUsername(event.target.value)}
@@ -1292,7 +1291,7 @@ export default function ProfilePage() {
             </label>
             <div style={{ minWidth: 0, flex: 1 }}>
               <label style={fieldLabelStyle}>{t.profile.username}</label>
-              {!initLoading && !membershipError && !membership ? <CloudTrialEntry /> : null}
+
 
           {isEditingProfile ? (
                 <input
@@ -1415,22 +1414,14 @@ export default function ProfilePage() {
 
         <section aria-label={language === "en" ? "Preferences" : "常用设置"} style={isMobileViewport ? mobileProfileGroupStyle : { display: "contents" }}>
         {isNativeApp === true ? <AndroidAppVersionEntry /> : null}
-        {user && hasActivePlus(membership) && (
-          <label>{language === "zh" ? "本机默认记录画质 " : "Default record photo quality on this device "}
-            <select key={user.id} defaultValue={defaultPhotoQuality(user.id)} onChange={event => {
-              try { saveDefaultPhotoQuality(user.id, event.target.value as PhotoQuality); }
-              catch { showToast(language === "zh" ? "未能保存画质设置" : "Could not save quality preference"); }
-            }}>
-              {photoQualities.map(q => <option key={q} value={q}>{photoQualityLabel(q, language)}</option>)}
-            </select>
-          </label>
-        )}
+
         <section id="language-settings" style={{ ...languageInlineStyle, ...(isMobileViewport ? mobileGroupedRowStyle : {}) }}>
           <span style={{ color: "#334c32", fontSize: 15, fontWeight: 800 }}>
             {t.profile.language_setting}
           </span>
           <ProfileLanguageSwitch />
         </section>
+        {user && hasActivePlus(membership) ? <RecordPhotoQualityPreference ownerId={user.id} language={language} grouped={isMobileViewport} /> : null}
 
         <Link href="/profile/project-categories" style={{ ...projectCategorySettingsLinkStyle, ...(isMobileViewport ? mobileGroupedRowStyle : {}) }}>
           <span style={{ minWidth: 0 }}>

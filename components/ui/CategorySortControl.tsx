@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import UiIcon from "@/components/ui/UiIcon";
 
 export type CategorySortOption<T extends string> = {
@@ -13,13 +14,48 @@ export default function CategorySortControl<T extends string>({
   options,
   onChange,
   language,
+  portalMenu = false,
 }: {
   value: T;
   options: readonly CategorySortOption<T>[];
   onChange: (value: T) => void;
   language: string;
+  portalMenu?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<CSSProperties>({});
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open || !portalMenu) return;
+    const close = () => setOpen(false);
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (target && !triggerRef.current?.contains(target) && !menuRef.current?.contains(target)) close();
+    };
+    const scroll = (event: Event) => {
+      if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
+      close();
+    };
+    document.addEventListener("pointerdown", outside);
+    window.addEventListener("resize", close);
+    window.addEventListener("scroll", scroll, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", scroll, true);
+    };
+  }, [open, portalMenu]);
+  function toggleMenu() {
+    if (!open && portalMenu && triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
+      const roomBelow = window.innerHeight - rect.bottom - 70;
+      const roomAbove = rect.top - 8;
+      const above = roomBelow < options.length * 40 + 14 && roomAbove > roomBelow;
+      setPosition({ position: "fixed", top: above ? "auto" : rect.bottom + 6, bottom: above ? window.innerHeight - rect.top + 6 : "auto", right: Math.max(8, window.innerWidth - rect.right), zIndex: 2400, maxHeight: Math.max(48, above ? roomAbove : roomBelow), overflowY: "auto" });
+    }
+    setOpen(!open);
+  }
   const label = language === "en" ? "Sort" : "排序";
   const selected = options.find((option) => option.value === value);
 
@@ -28,17 +64,18 @@ export default function CategorySortControl<T extends string>({
       style={rootStyle}
       onBlur={(event) => {
         const nextTarget = event.relatedTarget as Node | null;
-        if (!nextTarget || !event.currentTarget.contains(nextTarget)) setOpen(false);
+        if (!nextTarget || (!event.currentTarget.contains(nextTarget) && !menuRef.current?.contains(nextTarget))) setOpen(false);
       }}
     >
       <button
         type="button"
+        ref={triggerRef}
         aria-label={label}
         title={selected?.label || label}
         aria-haspopup="menu"
         aria-expanded={open}
         style={triggerStyle}
-        onClick={() => setOpen((current) => !current)}
+        onClick={toggleMenu}
         onKeyDown={(event) => {
           if (event.key === "Escape") setOpen(false);
         }}
@@ -48,8 +85,8 @@ export default function CategorySortControl<T extends string>({
           <UiIcon name="chevron-down" size={10} style={sortChevronStyle} />
         </span>
       </button>
-      {open ? (
-        <div role="menu" aria-label={label} style={menuStyle}>
+      {open ? (() => {
+        const menu = <div ref={menuRef} role="menu" aria-label={label} style={{ ...menuStyle, ...(portalMenu ? position : {}) }} onKeyDown={event => { if (event.key === "Escape") { setOpen(false); triggerRef.current?.focus(); } }}>
           {options.map((option) => (
             <button
               key={option.value}
@@ -66,8 +103,9 @@ export default function CategorySortControl<T extends string>({
               <span aria-hidden="true" style={checkStyle}>{value === option.value ? <UiIcon name="check" size={14} /> : null}</span>
             </button>
           ))}
-        </div>
-      ) : null}
+        </div>;
+        return portalMenu ? createPortal(menu, document.body) : menu;
+      })() : null}
     </div>
   );
 }

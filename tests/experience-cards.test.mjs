@@ -594,7 +594,8 @@ test("experience cards generate and cache a local looping H.264 MP4 with burned 
   assert.match(renderer, /context\.fillText\(scene\.date, contentX, cursorY\)/);
   assert.match(renderer, /fitInlineCaptionText/);
   assert.match(renderer, /scene\.authorName, scene\.title/);
-  assert.match(renderer, /rgba\(15,30,17,0\.46\)/);
+  assert.match(renderer, /rgba\(15,30,17,0\.16\)/);
+  assert.doesNotMatch(renderer, /rgba\(15,30,17,0\.46\)/);
   assert.match(renderer, /setFont\(context, 23 \* scale, 800\)/);
   assert.match(renderer, /setFont\(context, 27 \* scale, 800\)/);
   assert.match(renderer, /const dateFontSize = 27 \* scale/);
@@ -608,7 +609,7 @@ test("experience cards generate and cache a local looping H.264 MP4 with burned 
   assert.match(cache, /storagePath/);
   assert.doesNotMatch(cache, /displayUrl/);
   assert.match(cache, /MAX_CACHE_BYTES/);
-  assert.match(cache, /experience-card-video-20260801-v4/);
+  assert.match(cache, /experience-card-video-20261201-v5/);
   assert.match(packageJson, /"mediabunny"/);
 });
 
@@ -661,6 +662,10 @@ test("public Experience opens compact previews into live full-screen playback wi
   assert.match(feedPage, /fetchDiscoverExperienceCardSearchResults/);
   assert.match(feedPage, /PublicExperienceGallery/);
   assert.match(feedStyles, /scroll-snap-type: y mandatory/);
+  assert.match(feedStyles, /@media \(min-width: 760px\) and \(pointer: fine\)[\s\S]*?100dvh \* 9 \/ 16/);
+  assert.match(player, /!fullscreen \? <span style=\{sceneShadeStyle\}/);
+  assert.match(player, /fullscreenHeadingStyle/);
+  assert.match(player, /const fullscreenRecordCaptionStyle[\s\S]*?background: "transparent"/);
   assert.match(feedStyles, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
   assert.match(feedStyles, /@media \(max-width: 759px\)[\s\S]*?repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(experienceSearch, /fetchDiscoverExperienceCardSearchResults/);
@@ -701,7 +706,9 @@ test("experience card MP4 is shown first, selects individual images, and preserv
   assert.doesNotMatch(renderer, /width - 94 \* scale/);
   assert.match(renderer, /const hasCaption = Boolean\(scene\.text\.trim\(\)\)/);
   assert.match(renderer, /const panelHeight =/);
-  assert.match(renderer, /"rgba\(18,31,20,0\.64\)"/);
+  assert.doesNotMatch(renderer, /bottomOverlay|topOverlay|"rgba\(18,31,20,0\.64\)"/);
+  assert.match(renderer, /Math\.min\(width \/ sourceWidth, height \/ sourceHeight\)/);
+  assert.match(renderer, /context\.drawImage\(image, x, y, drawWidth, drawHeight\)/);
   assert.doesNotMatch(renderer, /这条记录没有文字。/);
   assert.doesNotMatch(renderer, /scene\.date} · \$\{scene\.subtitle/);
   assert.doesNotMatch(detail, /按记录时间排列/);
@@ -868,8 +875,8 @@ test("R03 owner editing is Plus-only while local MP4 and visibility remain owner
   assert.match(detail, /const canEditCard = isOwner && hasActivePlus\(membership\)/);
   assert.match(detail, /async function saveTitle\(\) \{\s*if \(!detail \|\| !canEditCard/);
   assert.match(detail, /async function saveDescription\(\) \{\s*if \(!detail \|\| !canEditCard/);
-  assert.match(detail, /function generateVideo\(\) \{\s*if \(!isOwner \|\| !requireSavedEditor\(\)\) return;/);
-  assert.match(detail, /function requestVisibility\(nextPublished: boolean\) \{\s*if \(!detail \|\| !isOwner/);
+  assert.match(detail, /function generateVideo\(\) \{\s*if \(!isOwner \|\| !canManageExistingCard \|\| !requireSavedEditor\(\)\) return;/);
+  assert.match(detail, /function requestVisibility\(nextPublished: boolean\) \{\s*if \(!detail \|\| !isOwner \|\| !canManageExistingCard/);
   assert.match(panel, /if \(readOnly\) \{\s*setCacheLoading\(false\);\s*return[\s\S]*?void getCachedExperienceCardVideo/);
   assert.match(panel, /validCached && detail\.sourceIsComplete && validCached\.sourceSignature !== sourceSignature/);
   assert.match(panel, /else if \(detail\.sourceIsComplete\) \{\s*clearGeneratedVideo\(\);\s*void deleteCachedExperienceCardVideo/);

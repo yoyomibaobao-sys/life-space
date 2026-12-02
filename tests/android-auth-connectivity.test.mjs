@@ -669,6 +669,93 @@ test("health triggers are debounced and probes remain single flight", async () =
   assert.equal(controller.getSnapshot().status, "online");
 });
 
+test("rechecking an already reachable service does not transiently go offline", async () => {
+  const connectivity = await loadModule("lib/android-connectivity.ts", {
+    react: "export const useSyncExternalStore = () => {};",
+    "@capacitor/core": "export const Capacitor = { isNativePlatform: () => false }; export const CapacitorHttp = { request: async () => ({}) };",
+    "@capacitor/network": "export const Network = {};",
+    "@capacitor/app": "export const App = {};",
+  });
+  let resolveProbe;
+  const controller = connectivity.createAndroidConnectivityController({
+    initialTransport: "connected",
+    probe: () => new Promise(resolve => { resolveProbe = resolve; }),
+  });
+  const initial = controller.probeNow();
+  await Promise.resolve();
+  resolveProbe(true);
+  await initial;
+  assert.equal(controller.getSnapshot().status, "online");
+  const observed = [];
+  const unsubscribe = controller.subscribe(() => observed.push(controller.getSnapshot().status));
+  const resumed = controller.probeNow();
+  await Promise.resolve();
+  assert.equal(controller.getSnapshot().status, "online");
+  resolveProbe(true);
+  await resumed;
+  assert.deepEqual(observed, []);
+  controller.setTransport("disconnected");
+  assert.equal(controller.getSnapshot().status, "offline");
+  unsubscribe();
+  controller.dispose();
+});
+
+test("backgrounding the Android app does not turn a reachable connection offline", async () => {
+  const previous = {
+    window: Object.getOwnPropertyDescriptor(globalThis, "window"),
+    document: Object.getOwnPropertyDescriptor(globalThis, "document"),
+    navigator: Object.getOwnPropertyDescriptor(globalThis, "navigator"),
+    url: process.env.NEXT_PUBLIC_SUPABASE_URL,
+  };
+  const documentEvents = new Map();
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://eidltoikfpnrzxruvawf.supabase.co";
+  Object.defineProperty(globalThis, "window", { configurable: true, value: {
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  } });
+  Object.defineProperty(globalThis, "document", { configurable: true, value: {
+    visibilityState: "visible",
+    addEventListener: (name, handler) => documentEvents.set(name, handler),
+    removeEventListener: (name) => documentEvents.delete(name),
+  } });
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { onLine: true } });
+  globalThis.__testNetworkStatus = { connected: true };
+  globalThis.__testNetworkStatusListener = null;
+  try {
+    const connectivity = await loadModule("lib/android-connectivity.ts", {
+      react: "export const useSyncExternalStore = () => {};",
+      "@capacitor/core": "export const Capacitor = { isNativePlatform: () => true }; export const CapacitorHttp = { request: async options => ({ status: 200, data: { ok: true }, headers: {}, url: options.url }) };",
+      "@capacitor/network": "export const Network = { getStatus: async () => globalThis.__testNetworkStatus, addListener: async (_name, handler) => { globalThis.__testNetworkStatusListener = handler; return { remove: async () => {} }; } };",
+      "@capacitor/app": "export const App = { addListener: async () => ({ remove: async () => {} }) };",
+    });
+    const unsubscribe = connectivity.subscribeAndroidConnectivity(() => {});
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(connectivity.getAndroidConnectivitySnapshot().status, "online");
+
+    document.visibilityState = "hidden";
+    globalThis.__testNetworkStatusListener({ connected: false });
+    assert.equal(connectivity.getAndroidConnectivitySnapshot().status, "online");
+    globalThis.__testNetworkStatus = { connected: false };
+    await connectivity.recheckAndroidConnectivity();
+    assert.equal(connectivity.getAndroidConnectivitySnapshot().status, "online");
+
+    document.visibilityState = "visible";
+    documentEvents.get("visibilitychange")?.();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(connectivity.getAndroidConnectivitySnapshot().status, "offline");
+    unsubscribe();
+  } finally {
+    delete globalThis.__testNetworkStatus;
+    delete globalThis.__testNetworkStatusListener;
+    if (previous.url === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = previous.url;
+    for (const [key, descriptor] of Object.entries({ window: previous.window, document: previous.document, navigator: previous.navigator })) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
+
 test("native health probe uses the production endpoint and validates its contract", async () => {
   const connectivity = await loadModule("lib/android-connectivity.ts", {
     react: "export const useSyncExternalStore = () => {};",
@@ -710,7 +797,8 @@ test("CloudLogin eligibility and screen stability follow auth and connectivity s
   const shell = read("mobile-offline-src/main.tsx");
   assert.match(shell, /sourceFilter === "cloud" && !offlineOwnerRead && auth\.status !== "checking"/);
   assert.match(shell, /Free 云空间（30 MB）/);
-  assert.match(shell, /openCloudLogin\("membership-payment"\)/);
+  assert.match(shell, /routed\.kind === "membership-payment"[\s\S]{0,250}openCloudLogin\(routed\.kind\)/);
+  assert.match(shell, /setScreen\(\{ kind: "membership-benefits" \}\)\}>\{language === "zh" \? "会员类别说明"/);
   assert.match(shell, /auth\.status === "checking"[\s\S]*copy\.cloudLoading/);
   assert.doesNotMatch(shell, /online && !cloudUserId[\s\S]{0,120}<CloudLogin/);
   assert.match(shell, /const online = serviceConnectivity\.status === "online"/);

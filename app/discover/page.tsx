@@ -388,7 +388,8 @@ export default function DiscoverPage() {
 
     function syncDiscoverTab() {
       const tab = new URLSearchParams(window.location.search).get("tab");
-      setMobileTab(tab === "following" ? "following" : "feed");
+      if (tab === "following") { window.location.replace("/follow"); return; }
+      setMobileTab("feed");
       setDiscoverTabReady(true);
     }
 

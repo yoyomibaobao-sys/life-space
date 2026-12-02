@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/navigation/InternalLink";
 import { buildReportHref } from "@/lib/support-links";
 import type { RecordItem } from "@/lib/archive-detail-types";
 

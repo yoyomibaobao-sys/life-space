@@ -94,3 +94,54 @@ test("R03 community permissions preserve registered interactions and guard targe
   assert.match(section,/grant execute on function public\.submit_support_submission\(text,text,text,text,text,text,text\)\s+to authenticated,service_role/);
   assert.doesNotMatch(section,/has_active_cloud_access|is_user_membership_active|has_active_plus/);
 });
+
+test("R03 existing-card lifecycle rights distinguish paid history from original Free",()=>{
+  const migration=read("supabase/migrations/20261202120000_allow_downgraded_experience_card_lifecycle.sql");
+  const detail=read("app/experience-cards/[id]/page.tsx");
+  const list=read("app/experience-cards/page.tsx");
+  const projectList=read("components/archive-detail/ArchiveExperienceCards.tsx");
+  assert.match(migration,/create or replace function public\.can_manage_existing_experience_card\(\)/);
+  assert.match(migration,/public\.is_user_membership_active/);
+  assert.match(migration,/public\.membership_payments mp[\s\S]*?mp\.status = 'confirmed'/);
+  for(const fn of ["publish_experience_card","unpublish_experience_card","delete_experience_card"]) {
+    const start=migration.indexOf("create or replace function public."+fn);
+    const end=migration.indexOf("$$;",start);
+    assert.ok(start>=0 && end>start,fn+" function exists");
+    assert.match(migration.slice(start,end),/can_manage_existing_experience_card/);
+  }
+  for(const file of [detail,list,projectList]) assert.match(file,/can_manage_existing_experience_card/);
+});
+
+test("R02 existing Experience Card MP4 can regenerate after a source record is deleted when remaining images are available",()=>{
+  const panel=read("components/experience-card/ExperienceCardVideoPanel.tsx");
+  const renderer=read("lib/experience-card-video.ts");
+  const docs=read("docs/experience-cards.md");
+  const panelGeneration=panel.slice(panel.indexOf("async function handleGenerate("),panel.indexOf("function handleStop("));
+  const rendererGeneration=renderer.slice(renderer.indexOf("export async function generateExperienceCardMp4("));
+  assert.doesNotMatch(panelGeneration,/!detail\.sourceIsComplete/);
+  assert.doesNotMatch(rendererGeneration,/!options\.detail\.sourceIsComplete/);
+  for(const code of [panelGeneration,rendererGeneration]) {
+    assert.match(code,/scenes\.length === 0/);
+    assert.match(code,/scenes\.some\(scene => scene\.imageUrl && !images\.has\(scene\.imageUrl\)\)/);
+  }
+  assert.match(docs,/原始来源记录删除后，仍允许使用已有经验卡生成／重新生成 MP4/);
+});
+test("Free record-tag RLS permits only owner-authored behavior tags and preserves downgrade delete-only access",()=>{
+  const migration=read("supabase/migrations/20261202113000_reconcile_record_tag_integrity.sql");
+  const community=read("supabase/tests/r03_community_access_dynamic.sql");
+  const cards=read("supabase/tests/experience_cards_dynamic.sql");
+  for(const policy of ["record_tags_insert_own_record","record_tags_update_own_record"]) {
+    const start=migration.indexOf("alter policy "+policy);
+    assert.ok(start>=0,policy+" is reconciled");
+  }
+  assert.match(migration,/public\.can_edit_own_cloud_record\(\)/);
+  assert.match(migration,/tag_type = 'behavior' and source = 'user'/);
+  assert.match(migration,/r\.trashed_at is null and r\.trash_entry_id is null/);
+  assert.match(migration,/a\.trashed_at is null and a\.trash_entry_id is null/);
+  assert.match(community,/free-public-tag/);
+  assert.match(community,/free-private-tag/);
+  assert.match(community,/cross-owner-tag/);
+  assert.match(community,/forged-system-tag/);
+  assert.match(cards,/overquota-tag-denied/);
+  assert.match(cards,/historical-paid-tag/);
+});

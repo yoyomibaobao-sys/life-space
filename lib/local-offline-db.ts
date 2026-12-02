@@ -2455,9 +2455,6 @@ export async function listVisibleCloudOfflineArchiveSummaries(
         isLocalArchiveVisibleToOwner(archive, ownerContext)
     )
     .map((archive) => buildSummary(archive, records, images))
-    .filter(
-      (archive) => archive.status === "active" || archive.pending_record_count > 0
-    )
     .sort(
       (a, b) =>
         new Date(b.updated_at || b.created_at).getTime() -
@@ -4810,6 +4807,7 @@ async function replaceCloudOfflineCacheUnlocked(input: {
   updated_at?: string | null;
   is_public?: boolean;
   cycles: CloudOfflineCacheCycleInput[];
+  status?: "active" | "ended";
   cache_revision?: string | null;
   records: CloudOfflineCacheRecordInput[];
   images: CloudOfflineCacheImageInput[];
@@ -4921,6 +4919,55 @@ async function replaceCloudOfflineCacheUnlocked(input: {
       }),
     });
   }
+  // A synced upload receipt is not itself permission to discard the original.
+  // Only a matching cloud snapshot (including a downloaded replacement image)
+  // may replace a non-cache local row. Ordinary cached rows remain disposable.
+  // Check before either SAF or IndexedDB starts replacing the snapshot.
+  const remoteRecordIdsForCleanup = new Set(input.records.map((record) => record.id));
+  const remoteImagesForCleanup = new Map(cachedImages.map((image) => [image.sync.cloud_media_id, image]));
+  const localRecordsForCleanup = new Map(allRecords.filter((record) =>
+    record.archive_id === archiveId).map((record) => [record.id, record]));
+  const retainedRecordIdsForCleanup = new Set(allImages.filter((image) =>
+    image.archive_id === archiveId &&
+    isPendingCloudSyncStatus(normalizeLocalSyncMeta(image.sync).status)).map((image) => image.record_id));
+  for (const record of localRecordsForCleanup.values()) {
+    if (isPendingCloudSyncStatus(normalizeLocalSyncMeta(record.sync).status)) retainedRecordIdsForCleanup.add(record.id);
+  }
+  const originalRecordMappings = new Set<string>();
+  const originalMediaMappings = new Set<string>();
+  const unsafeCleanup = () => new Error("云端记录或照片未逐一核对，原始本地记录和照片保持保留。");
+  if (remoteRecordIdsForCleanup.size !== input.records.length ||
+      remoteImagesForCleanup.size !== cachedImages.length) throw unsafeCleanup();
+  for (const record of localRecordsForCleanup.values()) {
+    const sync = normalizeLocalSyncMeta(record.sync);
+    if (retainedRecordIdsForCleanup.has(record.id) ||
+        (sync.cloud_record_id && record.id === "cloud_cache_record_" + sync.cloud_record_id)) continue;
+    if (sync.status !== "synced" || sync.cloud_archive_id !== cloudArchiveId ||
+        !sync.cloud_record_id || !remoteRecordIdsForCleanup.has(sync.cloud_record_id) ||
+        originalRecordMappings.has(sync.cloud_record_id)) {
+      throw unsafeCleanup();
+    }
+    originalRecordMappings.add(sync.cloud_record_id);
+  }
+  for (const image of allImages.filter((row) => row.archive_id === archiveId)) {
+    const sync = normalizeLocalSyncMeta(image.sync);
+    if (isPendingCloudSyncStatus(sync.status) || retainedRecordIdsForCleanup.has(image.record_id) ||
+        (sync.cloud_media_id && image.id === "cloud_cache_media_" + sync.cloud_media_id)) continue;
+    const parent = localRecordsForCleanup.get(image.record_id);
+    const parentSync = parent && normalizeLocalSyncMeta(parent.sync);
+    const replacement = remoteImagesForCleanup.get(sync.cloud_media_id);
+    if (sync.status !== "synced" || sync.cloud_archive_id !== cloudArchiveId ||
+        !sync.cloud_media_id || !sync.cloud_record_id || !parentSync ||
+        parentSync.cloud_archive_id !== cloudArchiveId ||
+        parentSync.cloud_record_id !== sync.cloud_record_id ||
+        !remoteRecordIdsForCleanup.has(sync.cloud_record_id) ||
+        !replacement || replacement.sync.cloud_record_id !== sync.cloud_record_id ||
+        replacement.blob.size <= 0 || originalMediaMappings.has(sync.cloud_media_id)) {
+      throw unsafeCleanup();
+    }
+    originalMediaMappings.add(sync.cloud_media_id);
+  }
+
   const archive: LocalArchive = {
     id: archiveId,
     local_role: "cloud-offline-cache",
@@ -4960,8 +5007,8 @@ async function replaceCloudOfflineCacheUnlocked(input: {
     next_cycle_name: normalizeOptionalText(input.next_cycle_name)?.slice(0, 80) || null,
     cycles,
     trashed_cycles: [],
-    status: "active",
-    ended_at: null,
+    status: input.status || "active",
+    ended_at: input.status === "ended" ? previous?.ended_at || null : null,
     created_at: normalizeOptionalText(input.created_at) || previous?.created_at || timestamp,
     updated_at: timestamp,
     local_only: true,

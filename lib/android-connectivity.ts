@@ -149,7 +149,9 @@ export function createAndroidConnectivityController({
 
     const probeGeneration = generation;
     inFlightGeneration = probeGeneration;
-    publish("connected", "checking");
+    // A background/resume probe is not a transport change. Keep the last
+    // confirmed reachable state until a current-generation probe actually fails.
+    if (snapshot.serviceStatus !== "reachable") publish("connected", "checking");
     inFlight = Promise.resolve()
       .then(probe)
       .catch(() => false)
@@ -290,6 +292,9 @@ export function getAndroidConnectivitySnapshot() {
 }
 
 export async function recheckAndroidConnectivity() {
+  // Android may emit transient network state while its WebView is backgrounded.
+  // Reconcile only after the app is visible again.
+  if (typeof document !== "undefined" && document.visibilityState === "hidden") return isAndroidOnline();
   try {
     const transportConnected = Capacitor.isNativePlatform()
       ? (await Network.getStatus()).connected
@@ -307,7 +312,7 @@ function start() {
   if (started || typeof window === "undefined") return;
   started = true;
   const generation = ++startGeneration;
-  const recheck = () => { void recheckAndroidConnectivity(); };
+  const recheck = () => { if (document.visibilityState !== "hidden") void recheckAndroidConnectivity(); };
   const onVisibility = () => { if (document.visibilityState === "visible") recheck(); };
   window.addEventListener("online", recheck);
   window.addEventListener("offline", recheck);
@@ -317,6 +322,7 @@ function start() {
 
   if (Capacitor.isNativePlatform()) {
     void Network.addListener("networkStatusChange", (status: { connected: boolean }) => {
+      if (document.visibilityState === "hidden") return;
       controller.setTransport(status.connected ? "connected" : "disconnected");
       if (status.connected) controller.scheduleProbe(0);
     }).then((handle: { remove: () => Promise<void> }) => {

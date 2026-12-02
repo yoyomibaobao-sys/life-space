@@ -34,6 +34,58 @@ union all select record_two,public_archive,owner_id,'Visible record 2',now(),'pu
 union all select private_record,private_archive,owner_id,'Private record',now(),'private' from r03_community_fixture
 union all select hidden_record,public_archive,owner_id,'Moderated record',now(),'public' from r03_community_fixture;
 
+-- Original Free owners may create and edit their own behavior tags on both
+-- public and private records. System tags and another owner's records stay protected.
+select set_config('request.jwt.claim.sub',(select owner_id::text from r03_community_fixture),true);
+select set_config('request.jwt.claim.role','authenticated',true);
+set local role authenticated;
+do $$
+declare c r03_community_fixture%rowtype;
+begin
+  select * into c from r03_community_fixture;
+  insert into public.record_tags(record_id,tag,tag_type,source,is_active)
+    values(c.record_one,'free-public-tag','behavior','user',true),
+          (c.private_record,'free-private-tag','behavior','user',true);
+  if (select count(*) from public.record_tags
+      where record_id in (c.record_one,c.private_record)
+        and tag in ('free-public-tag','free-private-tag')
+        and source='user' and is_active) <> 2 then
+    raise exception 'Original Free owner could not tag own public and private records';
+  end if;
+  update public.record_tags set is_active=false
+    where record_id=c.private_record and tag='free-private-tag';
+  if (select is_active from public.record_tags
+      where record_id=c.private_record and tag='free-private-tag') is distinct from false then
+    raise exception 'Original Free owner could not edit own private-record tag';
+  end if;
+  begin
+    insert into public.record_tags(record_id,tag,tag_type,source,is_active)
+      values(c.record_one,'forged-system-tag','behavior','system',true);
+    raise exception 'Original Free owner forged a system tag';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$$;
+reset role;
+
+-- A registered non-owner cannot add tags to someone else's public record.
+select set_config('request.jwt.claim.sub',(select viewer::text from r03_community_fixture),true);
+select set_config('request.jwt.claim.role','authenticated',true);
+set local role authenticated;
+do $$
+declare c r03_community_fixture%rowtype;
+begin
+  select * into c from r03_community_fixture;
+  begin
+    insert into public.record_tags(record_id,tag,tag_type,source,is_active)
+      values(c.record_one,'cross-owner-tag','behavior','user',true);
+    raise exception 'Non-owner tagged a record belonging to another user';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$$;
+reset role;
+
 insert into public.record_moderation_states
   (record_id,archive_id,owner_user_id,is_hidden,hidden_by,hidden_at,reason_code,last_request_id)
 select hidden_record,public_archive,owner_id,true,owner_id,now(),'other_severe',gen_random_uuid()
@@ -113,6 +165,59 @@ begin
   end;
 end;
 $$;
+reset role;
+
+-- PR127 + R03: real owner tag writes work on private records; identity and
+-- system-generated tags are protected. Original Free can edit even over quota.
+update public.profiles set storage_used=30000001 where id=(select owner_id from r03_community_fixture);
+insert into public.record_tags(record_id,tag,tag_type,source,is_active)
+select private_record,'r03-auto','behavior','system',true from r03_community_fixture;
+select set_config('request.jwt.claim.sub',(select owner_id::text from r03_community_fixture),true);
+select set_config('request.jwt.claim.role','authenticated',true);
+set local role authenticated;
+do $tag_checks$
+declare c r03_community_fixture%rowtype;
+begin
+  select * into c from r03_community_fixture;
+  if public.can_manage_existing_experience_card() then
+    raise exception 'Original Free received downgraded Experience Card lifecycle rights';
+  end if;
+  insert into public.record_tags(record_id,tag,tag_type,source,is_active)
+    values(c.private_record,'r03-user','behavior','user',true);
+  update public.record_tags set is_active=false where record_id=c.private_record and tag='r03-user';
+  insert into public.record_tags(record_id,tag,tag_type,source,is_active)
+    values(c.private_record,'r03-user','behavior','user',true)
+    on conflict(record_id,tag,tag_type) do update set is_active=true,source=excluded.source;
+  if not exists(select 1 from public.record_tags where record_id=c.private_record and tag='r03-user' and is_active) then
+    raise exception 'Original Free lost tag reactivation rights';
+  end if;
+  update public.record_tags set is_active=false where record_id=c.private_record and tag='r03-auto';
+  if not exists(select 1 from public.record_tags where record_id=c.private_record and tag='r03-auto' and is_active) then
+    raise exception 'Free owner changed system-created tag';
+  end if;
+  begin
+    insert into public.record_tags(record_id,tag,tag_type,source,is_active)
+      values(c.private_record,'r03-fake','behavior','system',true);
+    raise exception 'Free owner forged a system tag';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$tag_checks$;
+reset role;
+select set_config('request.jwt.claim.sub',(select viewer::text from r03_community_fixture),true);
+set local role authenticated;
+do $other_tag_checks$
+declare c r03_community_fixture%rowtype;
+begin
+  select * into c from r03_community_fixture;
+  begin
+    insert into public.record_tags(record_id,tag,tag_type,source,is_active)
+      values(c.record_one,'r03-other','behavior','user',true);
+    raise exception 'Unrelated registered user edited another owner tag';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$other_tag_checks$;
 reset role;
 
 -- Administrator identity does not grant private-data reads or record edits.

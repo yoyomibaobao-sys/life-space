@@ -1,0 +1,29 @@
+"use client";
+
+import { useState } from "react";
+import { languageInlineStyle, mobileGroupedRowStyle } from "@/components/profile/MobileProfilePresentation";
+import { photoQualities, defaultPhotoQuality, saveDefaultPhotoQuality, photoQualityLabel, type PhotoQuality } from "@/lib/record-photo-quality";
+
+export default function RecordPhotoQualityPreference({ ownerId, language, grouped = false }: { ownerId: string; language: string; grouped?: boolean }) {
+  return <QualityRow key={ownerId} ownerId={ownerId} language={language} grouped={grouped} />;
+}
+
+function QualityRow({ ownerId, language, grouped }: { ownerId: string; language: string; grouped: boolean }) {
+  const [quality, setQuality] = useState(() => defaultPhotoQuality(ownerId));
+  const [failed, setFailed] = useState(false);
+  const label = language === "zh" ? "记录照片上传时默认画质" : "Default upload quality for record photos";
+  return <div style={{ ...languageInlineStyle, ...(grouped ? mobileGroupedRowStyle : {}), flexWrap: "wrap" }}>
+    <label style={{ fontSize: 15, fontWeight: 700, color: "#334c32", display: "flex", flex: "1 1 auto", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+      <span>{label}</span>
+      <select value={quality} onChange={event => {
+        const value = event.target.value as PhotoQuality;
+        if (!photoQualities.includes(value)) return;
+        try { saveDefaultPhotoQuality(ownerId, value); setQuality(value); setFailed(false); }
+        catch { setFailed(true); }
+      }} style={{ maxWidth: "100%", padding: "6px 10px", border: "1px solid #dfe8da", borderRadius: 8, color: "#334c32", background: "#f7f9f5", font: "inherit", fontWeight: 500 }}>
+        {photoQualities.map(q => <option key={q} value={q}>{photoQualityLabel(q, language)}</option>)}
+      </select>
+    </label>
+    {failed ? <span role="alert" style={{ fontSize: 13 }}>{language === "zh" ? "未能保存画质设置，请重试。" : "Could not save the quality preference. Try again."}</span> : null}
+  </div>;
+}

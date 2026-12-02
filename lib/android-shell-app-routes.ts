@@ -69,7 +69,7 @@ export function getAndroidRouteCapability(pathname: string): AndroidRouteCapabil
   if (path === "/login" || path === "/register" || path === "/admin/memberships" ||
       path === "/admin/guides" || path === "/admin/support" || path === "/report") return "online-controller";
   if (path === "/plant" || path === "/" || path === "/about" || path === "/membership/benefits" || path === "/profile/data-security" || path === "/legal" ||
-      /^\/legal\/(?:privacy|terms|refunds|contact)$/.test(path)) return "local";
+      /^\/legal\/(?:privacy|terms|contact)$/.test(path)) return "local";
   if (path === "/discover" || path === "/discover/search" || path === "/experience" ||
       path === "/video-cards" || path === "/video-cards/new" || /^\/video-cards\/[^/]+\/edit$/.test(path) ||
       path === "/experience-cards" || /^\/experience-cards\/[^/]+$/.test(path) || path === "/follow" || path === "/market" ||
@@ -203,7 +203,7 @@ export function parseAndroidShellPath(
   if (path === "/membership/benefits") return { kind: "membership-benefits" };
   if (path === "/profile/data-security") return { kind: "data-security" };
   if (path === "/legal") return { kind: "legal" };
-  const legalPage = path.match(/^\/legal\/(privacy|terms|refunds|contact)$/);
+  const legalPage = path.match(/^\/legal\/(privacy|terms|contact)$/);
   if (legalPage) return { kind: "legal-page", id: legalPage[1] };
   if (path === "/feedback") return { kind: "feedback" };
   if (path === "/report") return { kind: "report", id: params.get("target") || "" };

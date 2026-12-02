@@ -410,7 +410,8 @@ test("public experience exposes a localized desktop search link and keeps mobile
     })("app/experience/page.tsx").default;
     const html = renderToStaticMarkup(React.createElement(Page));
     assert.match(html, /<header class="header mobile-app-desktop-only">/);
-    assert.ok(html.includes(`<h1 class="title">${t.nav.experience}</h1>`));
+    assert.ok(html.includes(`href="/experience" aria-current="page"`));
+    assert.ok(html.includes(language === "zh" ? "公开经验" : "Public experience"));
     assert.ok(html.includes(`href="/experience/search" class="searchLink" aria-label="${t.experience.search_title}"`));
     assert.equal((html.match(/href="\/experience\/search"/g) || []).length, 1);
     assert.doesNotMatch(html, /href="\/login/);
@@ -923,7 +924,6 @@ test("settings headers use each page name in both languages instead of generic M
       "/profile/recent": copy.profile.recent.title,
       "/membership/payment": copy.membership_page.payment_page_title,
       "/membership/benefits": copy.membership_page.benefits_rules_title,
-      "/membership/refund": copy.refund_request_page.title,
       "/feedback": copy.feedback_and_contact,
     };
     for (const [path, title] of Object.entries(expected)) {

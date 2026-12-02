@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import PersonalSpaceMobileIdentity, { PersonalSpaceDesktopIdentity, personalSpaceCreateProjectStyle } from "@/components/archive-ui/PersonalSpaceMobileIdentity";
 import PersonalSpaceSectionNav from "@/components/archive-ui/PersonalSpaceSectionNav";
+import PersonalSpaceSearchInput from "@/components/archive-ui/PersonalSpaceSearchInput";
 import MobileNotificationLink from "@/components/mobile/MobileNotificationLink";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { supabase } from "@/lib/supabase";
@@ -23,10 +24,12 @@ type Snapshot = {
 
 export default function PersonalSpaceWebWorkspace({active, children}: {
   active: "experience" | "videos";
-  children: (controls: ReactNode) => ReactNode;
+  children: (controls: ReactNode, query: string) => ReactNode;
 }) {
   const { language, t } = useLanguage();
   const [mobile, setMobile] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 759px)");
@@ -79,9 +82,10 @@ export default function PersonalSpaceWebWorkspace({active, children}: {
   /></div> : null;
   const controls = <>{identity}<PersonalSpaceSectionNav active={active} language={language}
     projectCount={snapshot?.projectCount} experienceCount={snapshot?.experienceCount} videoCount={snapshot?.videoCount}
-    /></>;
+    onSearch={() => { setSearchOpen(!searchOpen); if (searchOpen) setQuery(""); }} searchExpanded={searchOpen}
+    />{searchOpen && <PersonalSpaceSearchInput section={active} language={language} value={query} onChange={setQuery} />}</>;
   return <main style={{padding: mobile ? "8px 8px 24px" : "22px 18px 42px", maxWidth:1080, margin:"0 auto"}}>
     {!mobile && <PersonalSpaceDesktopIdentity avatarUrl={snapshot?.profile?.avatar_url} username={username} title={t.archive_workspace.my_space} />}
-    {children(controls)}
+    {children(controls, query)}
   </main>;
 }

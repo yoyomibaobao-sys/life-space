@@ -18,6 +18,7 @@ type Props = {
   actionRailSlot?: ReactNode;
   mobileMode?: boolean;
   compactOwnerHeader?: boolean;
+  stableCover?: boolean;
   mobileClassificationSlot?: ReactNode;
   mobileShowCategoryBadge?: boolean;
   onEditTitle?: (project: ArchiveProjectView) => void;
@@ -34,6 +35,7 @@ export default function ArchiveProjectCard({
   actionRailSlot,
   mobileMode = true,
   compactOwnerHeader = false,
+  stableCover = false,
   mobileClassificationSlot,
   mobileShowCategoryBadge = true,
   onEditTitle,
@@ -117,6 +119,7 @@ export default function ArchiveProjectCard({
         showCategoryBadge={mobileShowCategoryBadge}
         title={project.title}
         compactOwnerHeader={compactOwnerHeader}
+        stableCover={stableCover}
         systemName={project.systemName}
         helpLabel={project.helpLabel}
         ended={Boolean(project.ended)}

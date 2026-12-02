@@ -74,6 +74,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
   const [detail, setDetail] = useState<ExperienceCardDetail | null>(null);
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [membership, setMembership] = useState<MyMembership | null>(null);
+  const [canManageExistingCard, setCanManageExistingCard] = useState(false);
   const loadEpoch = useRef(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -98,11 +99,13 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
     const epoch = ++loadEpoch.current;
     if (showLoading) setLoading(true);
     setMembership(null);
+    setCanManageExistingCard(false);
     try {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
-      const [nextDetail, membershipResult] = await Promise.all([
+      const [nextDetail, membershipResult, lifecycleResult] = await Promise.all([
         loadExperienceCard(id),
         user && !authError ? supabase.rpc("get_my_membership") : Promise.resolve(null),
+        user && !authError ? supabase.rpc("can_manage_existing_experience_card") : Promise.resolve(null),
       ]);
       if (epoch !== loadEpoch.current) return;
       setViewerId(authError ? null : user?.id || null);
@@ -110,6 +113,10 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
       const nextMembership = membershipResult && !membershipResult.error
         ? normalizeMembershipRpcResult(membershipResult.data) : null;
       setMembership(nextMembership?.user_id === user?.id ? nextMembership : null);
+      const lifecycleAllowed = lifecycleResult && !lifecycleResult.error
+        ? (Array.isArray(lifecycleResult.data) ? lifecycleResult.data[0] : lifecycleResult.data) === true
+        : false;
+      setCanManageExistingCard(Boolean(user && nextDetail?.card.user_id === user.id && lifecycleAllowed));
     } finally {
       if (epoch === loadEpoch.current) setLoading(false);
     }
@@ -122,11 +129,13 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
         ++loadEpoch.current;
         setViewerId(null);
         setMembership(null);
+        setCanManageExistingCard(false);
         setDetail(null);
         setRenaming(false);
         setDescriptionEditing(false);
         setEditorOpen(false);
         setEditorDirty(false);
+        setPendingAction(null);
         setLoading(true);
         // Auth callbacks must not await other Supabase calls under the auth lock.
         window.setTimeout(() => { void reload(); }, 0);
@@ -344,24 +353,24 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
   }
 
   function requestVisibility(nextPublished: boolean) {
-    if (!detail || !isOwner || !requireSavedEditor()) return;
+    if (!detail || !isOwner || !canManageExistingCard || !requireSavedEditor()) return;
     const isPublished = detail.card.status === "published";
     if (nextPublished === isPublished) return;
     setPendingAction(nextPublished ? "publish" : "unpublish");
   }
 
   function generateVideo() {
-    if (!isOwner || !requireSavedEditor()) return;
+    if (!isOwner || !canManageExistingCard || !requireSavedEditor()) return;
     videoPanelRef.current?.generate();
   }
 
   function shareVideo() {
-    if (!isOwner || !requireSavedEditor()) return;
+    if (!isOwner || !canManageExistingCard || !requireSavedEditor()) return;
     videoPanelRef.current?.share();
   }
 
   function saveVideo() {
-    if (!isOwner || !requireSavedEditor()) return;
+    if (!isOwner || !canManageExistingCard || !requireSavedEditor()) return;
     videoPanelRef.current?.save();
   }
 
@@ -543,7 +552,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
             />
             <div style={overviewStatusItemStyle}>
               <span style={overviewLabelStyle}>{t.experience.status}</span>
-              {isOwner ? (
+              {canManageExistingCard ? (
                 <div
                   style={visibilityToggleStyle}
                   role="group"
@@ -567,7 +576,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
                   </button>
                 </div>
               ) : (
-                <strong style={overviewValueStyle}>{t.experience.public}</strong>
+                <strong style={overviewValueStyle}>{isPublished ? t.experience.public : t.experience.private}</strong>
               )}
             </div>
             {isOwner || detail.card.description ? (
@@ -644,7 +653,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
             </div>
           ) : null}
 
-          {isOwner ? (
+          {canManageExistingCard ? (
             <div style={ownerActionStackStyle} aria-label={t.experience.card_actions_aria}>
               <div style={actionButtonRowStyle} aria-label={t.experience.mp4_actions_aria}>
                 <button
@@ -818,7 +827,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
         </section>
       ) : null}
 
-      {isOwner ? (
+      {canManageExistingCard ? (
         <section style={deleteSectionStyle} aria-label={t.experience.delete_aria}>
           <button
             type="button"

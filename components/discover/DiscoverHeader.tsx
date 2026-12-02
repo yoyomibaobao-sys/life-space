@@ -1,4 +1,5 @@
 import Link from "next/link";
+import PublicDiscoverTabs from "@/components/discover/PublicDiscoverTabs";
 import UiIcon from "@/components/ui/UiIcon";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
@@ -16,9 +17,7 @@ export function DiscoverHeader() {
           flexWrap: "wrap",
         }}
       >
-        <div style={{ fontSize: 22, fontWeight: 700, color: "#1f2d1f" }}>
-          {t.discover.title}
-        </div>
+        <PublicDiscoverTabs active="projects" />
         <Link
           href="/discover/search"
           style={{

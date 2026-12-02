@@ -1,6 +1,6 @@
 import type { Language } from "@/lib/i18n";
 
-export type LegalPageKey = "privacy" | "terms" | "refunds" | "contact";
+export type LegalPageKey = "privacy" | "terms" | "contact";
 
 export type LegalSection = {
   title: string;
@@ -33,8 +33,8 @@ type LegalContent = {
 const zh: LegalContent = {
   index: {
     eyebrow: "公开规则",
-    title: "隐私、服务与退款说明",
-    intro: "这里集中说明有时·耕作如何处理数据、提供服务、受理退款以及与运营者联系。",
+    title: "隐私与服务说明",
+    intro: "这里集中说明有时·耕作如何处理数据、提供服务以及与运营者联系。",
     version: "版本日期：2026/09/13；自页面正式上线时生效。",
   },
   nav: {
@@ -46,13 +46,9 @@ const zh: LegalContent = {
       title: "服务条款",
       description: "了解本地功能、云会员、公开内容、账号责任和服务边界。",
     },
-    refunds: {
-      title: "退款规则",
-      description: "查看7日全额、180日内半额、未开始续费和例外情形。",
-    },
     contact: {
       title: "运营者联系信息",
-      description: "通过公开邮箱联系运营者，处理服务、付款、退款和隐私问题。",
+      description: "通过公开邮箱联系运营者，处理服务、付款和隐私问题。",
     },
   },
   backToLegal: "返回规则中心",
@@ -99,7 +95,7 @@ const zh: LegalContent = {
           title: "5. 使用目的",
           bullets: [
             "创建和保护账号，提供本地、云端、同步、互动和集市功能。",
-            "处理会员订单、核验付款、开通权益、受理退款并保存必要审计记录。",
+            "处理会员订单、核验付款、开通权益并保存必要交易与审计记录。",
             "维护安全、预防滥用、排查故障、统计功能使用和改进服务。",
             "回应反馈、隐私权利请求和依法必须处理的事项。",
           ],
@@ -178,9 +174,9 @@ const zh: LegalContent = {
           ],
         },
         {
-          title: "5. 退款",
+          title: "5. 法定权利",
           paragraphs: [
-            "退款适用公开的《退款规则》。当前不提供站内自助退款申请，也不执行自动退款；涉及重复扣款、付款后未开通、严重服务故障或法定情形时，用户可通过公开联系渠道提交订单号和必要材料，由管理员人工核验并在原付款渠道处理。实际退款完成并登记外部退款参考号后，系统才结束或回退相应会员权益。",
+            "本服务不提供站内自助退款申请及自动退款功能。用户依法享有的法定权利不受影响。",
           ],
         },
         {
@@ -205,62 +201,10 @@ const zh: LegalContent = {
         },
       ],
     },
-    refunds: {
-      eyebrow: "云会员",
-      title: "退款规则",
-      intro: "本规则适用于通过有时·耕作购买并已确认的云会员订单。退款申请时间以运营者通过公开联系渠道收到完整材料的时间为准。",
-      version: "版本日期：2026/09/13；自页面正式上线时生效。",
-      sections: [
-        {
-          title: "1. 标准退款金额",
-          bullets: [
-            "付款确认后的7个自然日内申请：退还该笔订单实付金额的100%。",
-            "付款确认后的第8个自然日起至第180个自然日内申请：退还该笔订单实付金额的50%。",
-            "付款确认超过180个自然日：不再受理个人原因的自愿退款。",
-            "续费订单对应的服务期尚未开始，且在付款确认后180个自然日内申请：退还该笔续费订单实付金额的100%。",
-          ],
-        },
-        {
-          title: "2. 例外情形",
-          paragraphs: [
-            "重复扣款、付款后未开通或未交付、平台造成的严重持续服务故障，以及法律规定必须退款的情形，不受上述个人原因比例限制。退款金额会根据核实结果和适用法律处理。用户应提供订单号、交易参考号及必要证据。",
-          ],
-        },
-        {
-          title: "3. 如何申请",
-          bullets: [
-            "当前不提供站内自助退款申请入口。涉及重复扣款、付款后未开通、严重持续服务故障或法定情形，请通过运营者公开联系邮箱或反馈入口提交订单号、交易参考号及必要证据。",
-            "运营方会核验订单、会员期限、交易状态和适用法律，按本规则及强制性法律处理；不提供自动批准或自动退款。",
-            "审核通过只代表退款金额已批准，不代表资金已经退回。管理员随后在支付宝或PayPal原付款交易中执行退款。",
-            "外部渠道显示退款成功后，管理员登记退款参考号并确认完成；此时订单改为已退款，相应会员期限才结束或回退。",
-          ],
-        },
-        {
-          title: "4. 原路退回与到账",
-          paragraphs: [
-            "退款原则上退回原付款渠道和原付款账户，不以现金、转账到其他账户或新的个人付款代替。到账时间由支付宝、PayPal、发卡行或银行处理进度决定。若原渠道客观上无法退款，请通过运营邮箱联系并完成身份与订单核验后依法处理。",
-          ],
-        },
-        {
-          title: "5. 订单关系与限制",
-          bullets: [
-            "同一付款订单只能建立一笔退款申请；存在未完成退款时，不能同时确认新的会员付款，以避免会员期限计算错误。",
-            "若该付款之后已有新的已确认会员订单，管理员须先核对服务期限和交易状态，不得直接执行退款。",
-            "退款申请未完成前请不要注销账号；应先完成退款或联系运营者处理。",
-          ],
-        },
-        {
-          title: "6. 联系与法定权利",
-          paragraphs: [
-            "对审核结果有异议或涉及法定情形，请发送订单号和注册邮箱至 yoyomibaobao@gmail.com，或通过反馈与联系入口提交。本规则不限制消费者依法享有的退款、撤销、索赔或投诉权利。",
-          ],
-        },
-      ],
-    },
     contact: {
       eyebrow: "公开联系信息",
       title: "运营者联系信息",
-      intro: "服务、账号、付款、退款、隐私与安全问题均可通过同一公开邮箱联系。",
+      intro: "服务、账号、付款、隐私与安全问题均可通过同一公开邮箱联系。",
       version: "版本日期：2026/09/13；自页面正式上线时生效。",
       sections: [
         {
@@ -275,7 +219,7 @@ const zh: LegalContent = {
           title: "联系时请提供",
           bullets: [
             "账号或隐私问题：注册邮箱、会员编号及具体请求；不要发送登录密码或验证码。",
-            "付款或退款问题：订单号、付款渠道、交易参考号和问题说明；仅在站内私有入口按要求上传付款凭证。",
+            "付款问题：订单号、付款渠道、交易参考号和问题说明；仅在站内私有入口按要求上传付款凭证。",
             "安全问题：发生时间、页面、设备类型和可复现步骤；请勿在公开内容中发布他人的个人信息。",
           ],
         },
@@ -293,8 +237,8 @@ const zh: LegalContent = {
 const en: LegalContent = {
   index: {
     eyebrow: "PUBLIC POLICIES",
-    title: "Privacy, Terms and Refunds",
-    intro: "This hub explains how LifeSpace for Cultivation handles data, provides the service, reviews refunds and can be contacted.",
+    title: "Privacy and Terms",
+    intro: "This hub explains how LifeSpace for Cultivation handles data, provides the service and can be contacted.",
     version: "Version date: 2026/09/13. Effective when published on the service.",
   },
   nav: {
@@ -306,13 +250,9 @@ const en: LegalContent = {
       title: "Terms of Service",
       description: "Rules for local features, cloud membership, public content, accounts and service boundaries.",
     },
-    refunds: {
-      title: "Refund Policy",
-      description: "The 7-day full refund, 180-day half refund, unused renewals and exceptions.",
-    },
     contact: {
       title: "Operator Contact",
-      description: "Contact the operator about service, payment, refund or privacy matters.",
+      description: "Contact the operator about service, payment or privacy matters.",
     },
   },
   backToLegal: "Back to policy hub",
@@ -355,7 +295,7 @@ const en: LegalContent = {
           title: "5. Why information is used",
           bullets: [
             "To create and protect accounts and provide local, cloud, sync, interaction and market features.",
-            "To handle orders, verify payments, activate benefits, review refunds and keep necessary audit records.",
+            "To handle orders, verify payments, activate benefits and keep necessary transaction and audit records.",
             "To maintain security, prevent abuse, diagnose faults, understand feature use and improve the service.",
             "To answer feedback, data-rights requests and legally required requests.",
           ],
@@ -430,8 +370,8 @@ const en: LegalContent = {
           ],
         },
         {
-          title: "5. Refunds",
-          paragraphs: ["The published Refund Policy applies. The service does not offer an in-product self-service refund request or automatic refunds. For duplicate charges, non-activation, serious service failures or statutory cases, contact the operator through the published contact channel with the order number and necessary evidence. The administrator reviews the case and, where approved or legally required, refunds the original transaction. Benefits end or roll back only after the external refund succeeds and its reference is recorded."],
+          title: "5. Statutory rights",
+          paragraphs: ["This service does not offer in-product self-service refund requests or automatic refunds. Statutory rights are unaffected."],
         },
         {
           title: "6. Local data, backups and changes",
@@ -453,56 +393,10 @@ const en: LegalContent = {
         },
       ],
     },
-    refunds: {
-      eyebrow: "CLOUD MEMBERSHIP",
-      title: "Refund Policy",
-      intro: "This policy applies to confirmed cloud-membership orders purchased through LifeSpace for Cultivation. Eligibility is determined by the time the operator receives the complete request through the published contact channel.",
-      version: "Version date: 2026/09/13. Effective when published on the service.",
-      sections: [
-        {
-          title: "1. Standard refund amount",
-          bullets: [
-            "Request within 7 calendar days after payment confirmation: 100% of the amount paid for that order.",
-            "Request from calendar day 8 through calendar day 180 after confirmation: 50% of the amount paid for that order.",
-            "More than 180 calendar days after confirmation: voluntary refunds for personal reasons are no longer available.",
-            "A renewal whose service term has not started, requested within 180 days after payment confirmation: 100% of that renewal order.",
-          ],
-        },
-        {
-          title: "2. Exceptions",
-          paragraphs: ["Duplicate charges, payment without activation or delivery, serious sustained platform-caused service failure, and refunds required by law are not limited by the personal-reason percentages above. The amount follows the verified facts and applicable law. Provide the order number, transaction reference and necessary evidence."],
-        },
-        {
-          title: "3. How to request",
-          bullets: [
-            "The service does not provide an in-product self-service refund request. For duplicate charges, non-activation, serious sustained service failures or statutory cases, contact the operator at the published email or Feedback & Contact page with the order number, transaction reference and necessary evidence.",
-            "The operator checks the order, membership term, transaction state and applicable law. There is no automatic approval or automatic refund.",
-            "Approval means the amount is authorized, not that funds have arrived. The administrator then performs the refund against the original Alipay or PayPal transaction.",
-            "After the channel reports success, the administrator records the refund reference and completes the request. Only then is the payment marked refunded and the corresponding membership term ended or rolled back.",
-          ],
-        },
-        {
-          title: "4. Original payment route and settlement time",
-          paragraphs: ["Refunds are normally returned to the original payment channel and original payer account, not cash, another account or a new personal transfer. Settlement time depends on Alipay, PayPal, the card issuer or the bank. If the original route is objectively unavailable, contact the operator and complete account and order verification so the matter can be handled lawfully."],
-        },
-        {
-          title: "5. Order relationships and limits",
-          bullets: [
-            "Each payment can have one refund request. A new paid term cannot be confirmed while a refund remains open, preventing incorrect entitlement calculations.",
-            "If a newer confirmed membership order exists, the administrator must review the service terms and transaction state before any refund is processed.",
-            "Do not delete the account while a refund is open. Complete it first or contact the operator.",
-          ],
-        },
-        {
-          title: "6. Contact and statutory rights",
-          paragraphs: ["For a review question or statutory case, email the order number and registration email to yoyomibaobao@gmail.com or use Feedback & Contact. This policy does not limit statutory rights to refund, withdraw, claim or complain."],
-        },
-      ],
-    },
     contact: {
       eyebrow: "PUBLIC CONTACT",
       title: "Operator Contact",
-      intro: "Use the same public email for service, account, payment, refund, privacy and security matters.",
+      intro: "Use the same public email for service, account, payment, privacy and security matters.",
       version: "Version date: 2026/09/13. Effective when published on the service.",
       sections: [
         {
@@ -517,7 +411,7 @@ const en: LegalContent = {
           title: "What to include",
           bullets: [
             "Account or privacy: registration email, member number and the specific request. Never send a password or verification code.",
-            "Payment or refund: order number, payment channel, transaction reference and a description. Upload payment proof only through the private in-product route when requested.",
+            "Payment: order number, payment channel, transaction reference and a description. Upload payment proof only through the private in-product route when requested.",
             "Security: time, page, device type and reproduction steps. Do not publish another person's information in public content.",
           ],
         },

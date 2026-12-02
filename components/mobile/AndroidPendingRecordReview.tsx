@@ -5,6 +5,7 @@ import { normalizeLocalImageBlob } from "@/lib/local-image-blob";
 import { supabase } from "@/lib/supabase";
 import AppConfirmDialog from "@/components/mobile/AppConfirmDialog";
 import ArchiveRecordCard from "@/components/archive-detail/ArchiveRecordCard";
+import PendingUploadRail, { type UploadFeedback } from "@/components/mobile/PendingUploadRail";
 import ArchiveLightbox from "@/components/archive-detail/ArchiveLightbox";
 import { localArchiveToDetailArchive, localRecordToRecordItem } from "@/lib/local-archive-detail-adapters";
 import type { LightboxImage } from "@/lib/archive-detail-types";
@@ -38,7 +39,7 @@ function safelyCancelable(record: LocalRecordWithImages) {
 }
 
 export default function AndroidPendingRecordReview({
-  archiveId, owner, language, onChanged, defaultExpanded = false, focused = false, onEditRecord, onUploadRecord,
+  archiveId, owner, language, onChanged, defaultExpanded = false, focused = false, onEditRecord, onUploadRecord, uploadFeedback,
 }: {
   archiveId: string;
   owner: LocalArchiveOwnerContext;
@@ -48,6 +49,7 @@ export default function AndroidPendingRecordReview({
   focused?: boolean;
   onEditRecord?: (recordId: string) => void;
   onUploadRecord?: (recordId: string) => Promise<void>;
+  uploadFeedback?: UploadFeedback;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded || focused);
   const [detail, setDetail] = useState<LocalArchiveDetail | null>(null);
@@ -173,8 +175,8 @@ export default function AndroidPendingRecordReview({
               }}
               onDeleteMedia={async () => {}} onVisibilityChange={async () => {}} onSetHelpStatus={async () => {}}
               onRemoveTag={() => {}} onAddTag={async () => {}}
+              pendingUploadSlot={<PendingUploadRail language={language} label={language === "zh" ? "上传" : "Upload"} pendingLabel={language === "zh" ? "记录待上传" : "Record pending upload"} busy={Boolean(busyId)} onUpload={onUploadRecord ? () => void upload(record) : undefined} feedback={uploadFeedback?.recordId === record.id ? uploadFeedback : undefined} />}
               pendingActions={[
-                {label: language === "zh" ? "上传" : "Upload", disabled: !onUploadRecord || Boolean(busyId), onClick: () => void upload(record)},
                 {label: language === "zh" ? "编辑" : "Edit", disabled: !onEditRecord || record.sync.status !== "pending-cloud-sync" || Boolean(record.sync.attempt_count) || Boolean(busyId), onClick: () => onEditRecord?.(record.id)},
                 {label: language === "zh" ? "删除" : "Delete", danger: true, disabled: !safelyCancelable(record) || Boolean(busyId), onClick: () => {
                   if (owner.userId && !busyId && safelyCancelable(record)) setConfirmTarget({ recordId: record.id, archiveId, ownerId: owner.userId });

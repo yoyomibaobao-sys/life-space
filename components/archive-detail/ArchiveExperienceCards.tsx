@@ -39,6 +39,7 @@ export default function ArchiveExperienceCards({
   const [deleteTarget, setDeleteTarget] =
     useState<ArchiveExperienceCardItem | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [canManageExistingCard, setCanManageExistingCard] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -57,6 +58,15 @@ export default function ArchiveExperienceCards({
     }
 
     const rows = (data || []) as ExperienceCardRow[];
+    if (isOwner) {
+      const lifecycle = await supabase.rpc("can_manage_existing_experience_card");
+      const allowed = lifecycle && !lifecycle.error
+        ? (Array.isArray(lifecycle.data) ? lifecycle.data[0] : lifecycle.data) === true
+        : false;
+      setCanManageExistingCard(allowed);
+    } else {
+      setCanManageExistingCard(false);
+    }
     onCountChange?.(rows.length);
     const hydratedRows = await hydrateExperienceCardListItems(rows);
     if (!isOwner) {
@@ -96,7 +106,7 @@ export default function ArchiveExperienceCards({
   }, [load]);
 
   async function handleDelete() {
-    if (!deleteTarget || deleting) return;
+    if (!deleteTarget || deleting || !canManageExistingCard) return;
 
     setDeleting(true);
     try {
@@ -176,7 +186,7 @@ export default function ArchiveExperienceCards({
                   >
                     {isOwner ? t.experience.open_manage : t.experience.open}
                   </Link>
-                  {isOwner ? (
+                  {isOwner && canManageExistingCard ? (
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(item)}

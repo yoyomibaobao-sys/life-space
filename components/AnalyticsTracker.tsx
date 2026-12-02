@@ -26,7 +26,6 @@ const STATIC_ANALYTICS_PATHS = new Set([
   "/legal",
   "/legal/contact",
   "/legal/privacy",
-  "/legal/refunds",
   "/legal/terms",
   "/local",
   "/local/archive",

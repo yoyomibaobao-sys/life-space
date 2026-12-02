@@ -324,6 +324,7 @@ type GuideCandidateIdentity = {
   category?: ArchiveCategory;
   source?: string;
   aliases?: string[];
+  exactAliases?: string[];
 };
 
 export function resolveExactSystemNameCandidate<T extends GuideCandidateIdentity>(
@@ -353,12 +354,13 @@ export function inferProjectGuide<T extends GuideCandidateIdentity>(
   if (exact) return exact;
   const key = getCandidateKey(title);
   if (!key) return null;
-  const matches = known.filter((candidate) => {
-    const name = getCandidateKey(candidate.label);
-    return /[\u3400-\u9fff]/.test(name)
-      ? name.length >= 2 && key.includes(name)
-      : name.length >= 3 && (" " + key.replace(/[^\p{L}\p{N}]+/gu, " ") + " ").includes(" " + name + " ");
-  });
+  const matches = known.filter((candidate) =>
+    [candidate.label, ...(candidate.exactAliases || [])].some(value => {
+      const name = getCandidateKey(value);
+      return /[\u3400-\u9fff]/.test(name)
+        ? name.length >= 2 && key.includes(name)
+        : name.length >= 3 && (" " + key.replace(/[^\p{L}\p{N}]+/gu, " ") + " ").includes(" " + name + " ");
+    }));
   const distinct = new Map(matches.map((candidate) => [getCandidateKey(candidate.label), candidate]));
   return distinct.size === 1 ? Array.from(distinct.values())[0] : null;
 }
