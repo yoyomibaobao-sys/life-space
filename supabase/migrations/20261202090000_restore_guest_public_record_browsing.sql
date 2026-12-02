@@ -43,7 +43,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1
     from public.records r
@@ -64,7 +64,7 @@ as $
       and a.trash_entry_id is null
       and s.is_hidden is true
   );
-$;
+$$;
 
 revoke all on function public.is_record_hidden_for_current_owner(uuid)
   from public, anon, authenticated, service_role;
