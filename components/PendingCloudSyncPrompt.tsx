@@ -27,7 +27,7 @@ export default function PendingCloudSyncPrompt() {
   const [error, setError] = useState("");
 
   const scan = useCallback(async () => {
-    // Native APP uses only the explicit 临时空间 upload controls.
+    // Native APP uses only the explicit 我的项目 upload controls.
     // Do not prepare queues or open the global automatic upload dialog.
     if (
       Capacitor.isNativePlatform() ||
