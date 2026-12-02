@@ -35,6 +35,45 @@ grant execute on function public.is_record_effectively_public(uuid)
 comment on function public.is_record_effectively_public(uuid) is
   'Returns true for public, non-trashed, non-moderated records regardless of visitor authentication; private and admin-hidden records remain false.';
 
+create or replace function public.is_record_hidden_for_current_owner(
+  p_record_id uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1
+    from public.records r
+    join public.archives a
+      on a.id = r.archive_id
+     and a.user_id = r.user_id
+    join public.record_moderation_states s
+      on s.record_id = r.id
+    where r.id = p_record_id
+      and (select auth.uid()) is not null
+      and r.user_id = (select auth.uid())
+      and a.user_id = (select auth.uid())
+      and r.visibility = 'public'
+      and a.is_public is true
+      and r.trashed_at is null
+      and r.trash_entry_id is null
+      and a.trashed_at is null
+      and a.trash_entry_id is null
+      and s.is_hidden is true
+  );
+$;
+
+revoke all on function public.is_record_hidden_for_current_owner(uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function public.is_record_hidden_for_current_owner(uuid)
+  to anon, authenticated, service_role;
+
+comment on function public.is_record_hidden_for_current_owner(uuid) is
+  'Returns true only when the authenticated caller owns the specified public record and an administrator has hidden it. It exposes no other users moderation state.';
+
 create or replace view public.discovery_feed_view
 with (security_invoker = true, security_barrier = true)
 as
@@ -75,12 +114,7 @@ where public.is_record_effectively_public(r.id)
      and r.trash_entry_id is null
      and a.trashed_at is null
      and a.trash_entry_id is null
-     and exists (
-       select 1
-       from public.record_moderation_states s
-       where s.record_id = r.id
-         and s.is_hidden is true
-     )
+     and public.is_record_hidden_for_current_owner(r.id)
    )
 order by r.record_time desc;
 
@@ -129,12 +163,7 @@ from (
        and r.trash_entry_id is null
        and a.trashed_at is null
        and a.trash_entry_id is null
-       and exists (
-         select 1
-         from public.record_moderation_states s
-         where s.record_id = r.id
-           and s.is_hidden is true
-       )
+       and public.is_record_hidden_for_current_owner(r.id)
      )
 ) ranked
 where rn_archive = 1
@@ -169,12 +198,7 @@ with public_records as (
            and a2.trashed_at is null
            and a2.trash_entry_id is null
        )
-       and exists (
-         select 1
-         from public.record_moderation_states s
-         where s.record_id = r.id
-           and s.is_hidden is true
-       )
+       and public.is_record_hidden_for_current_owner(r.id)
      )
 ),
 latest_public_records as (
