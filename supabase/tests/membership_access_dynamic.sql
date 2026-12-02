@@ -1386,6 +1386,92 @@ begin
   end if;
 end;
 $$;
+-- PRJ-12/14: an original Free or paid Plus owner may edit existing
+-- record text even when their quota is exceeded. New content remains denied.
+insert into public.archives(id,user_id,title,category,is_public,system_name)
+select '93a30305-0000-4000-8000-000000000011'::uuid,local_user,'Free existing project','other',false,'R03 Free'
+from membership_access_test_context
+union all
+select '93a30305-0000-4000-8000-000000000012'::uuid,cloud_user,'Plus existing project','other',false,'R03 Plus'
+from membership_access_test_context;
+insert into public.records(id,archive_id,user_id,note,visibility)
+select '93a30305-0000-4000-8000-000000000013'::uuid,
+  '93a30305-0000-4000-8000-000000000011'::uuid,local_user,'old Free note','private'
+from membership_access_test_context
+union all
+select '93a30305-0000-4000-8000-000000000014'::uuid,
+  '93a30305-0000-4000-8000-000000000012'::uuid,cloud_user,'old Plus note','private'
+from membership_access_test_context;
+update public.profiles p set storage_used=case when p.id=c.local_user then 30000001 else 1000000001 end
+from membership_access_test_context c where p.id in (c.local_user,c.cloud_user);
+set local role authenticated;
+do $$
+declare c membership_access_test_context%rowtype;
+begin
+  select * into c from membership_access_test_context;
+  perform set_config('request.jwt.claim.sub',c.local_user::text,true);
+  if not public.can_edit_own_cloud_record() or public.can_add_own_cloud_content() then
+    raise exception 'over-capacity original Free entitlement is incorrect';
+  end if;
+  update public.records set note='edited Free note' where id='93a30305-0000-4000-8000-000000000013';
+  if not found then raise exception 'over-capacity Free existing record edit denied'; end if;
+  perform set_config('request.jwt.claim.sub',c.cloud_user::text,true);
+  if not public.can_edit_own_cloud_record() or public.can_add_own_cloud_content() then
+    raise exception 'over-capacity Plus entitlement is incorrect';
+  end if;
+  update public.records set note='edited Plus note' where id='93a30305-0000-4000-8000-000000000014';
+  if not found then raise exception 'over-capacity Plus existing record edit denied'; end if;
+  update public.records set note='cross-account edit' where id='93a30305-0000-4000-8000-000000000013';
+  if found then raise exception 'cross-account record edit permitted'; end if;
+end;
+$$;
+reset role;
+
+-- VID-01 through VID-10: create while Plus, downgrade, retain visibility
+-- and deletion, and deny content edits and cross-account private reads.
+select set_config('request.jwt.claim.sub',(select cloud_user::text from membership_access_test_context),true);
+set local role authenticated;
+select set_config('r03.video_card_id',public.create_video_card('R03 video','https://youtu.be/dQw4w9WgXcQ')::text,true);
+reset role;
+update public.user_memberships m set status='expired',paid_until=now()-interval '1 day'
+from membership_access_test_context c where m.user_id=c.cloud_user;
+set local role authenticated;
+do $$
+declare v_id uuid := current_setting('r03.video_card_id')::uuid;
+begin
+  update public.video_cards set visibility='public' where id=v_id;
+  if not found then raise exception 'downgraded owner cannot publish existing video card'; end if;
+  begin
+    update public.video_cards set title='forbidden video edit' where id=v_id;
+    if found then raise exception 'downgraded owner edited video content'; end if;
+  exception when insufficient_privilege then
+    if sqlerrm <> 'video_card_plus_required' then raise; end if;
+  end;
+  update public.video_cards set visibility='private' where id=v_id;
+  if not found then raise exception 'downgraded owner cannot make video card private'; end if;
+end;
+$$;
+reset role;
+select set_config('request.jwt.claim.sub',(select admin_user::text from membership_access_test_context),true);
+set local role authenticated;
+do $$
+begin
+  if exists(select 1 from public.video_cards where id=current_setting('r03.video_card_id')::uuid) then
+    raise exception 'admin read another owner private video card';
+  end if;
+end;
+$$;
+reset role;
+select set_config('request.jwt.claim.sub',(select cloud_user::text from membership_access_test_context),true);
+set local role authenticated;
+do $$
+begin
+  delete from public.video_cards where id=current_setting('r03.video_card_id')::uuid;
+  if not found then raise exception 'downgraded owner cannot delete own video card'; end if;
+end;
+$$;
+reset role;
+
 select set_config('request.jwt.claim.sub', '', true);
 select set_config('request.jwt.claim.role', '', true);
 

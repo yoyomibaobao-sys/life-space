@@ -32,3 +32,50 @@ test("retired trial expiry cannot initiate deletion or stale trial notices",()=>
   assert.doesNotMatch(fn,/request_delete_|delete from|update private\.cloud_trial_claims/i);
   assert.match(fn,/grant execute on function public.process_cloud_trial_lifecycle\(integer\) to service_role/);
 });
+
+test("PRJ-12/14: existing record edits are independent of uploads and help on both clients",()=>{
+  const web=read("app/archive/[id]/page.tsx"),android=read("components/archive-ui/CloudArchiveDetailController.tsx");
+  const card=read("components/archive-detail/ArchiveRecordCard.tsx");
+  for(const client of [web,android]) assert.match(client,/rpc\("can_edit_own_cloud_record"\)/);
+  assert.match(web,/cloudRecordEditable=\{canEditExistingRecord\}/);
+  assert.match(android,/cloudRecordEditable=\{canEditExistingRecord && hasRecordEditAccess\(\)\}/);
+  assert.match(android,/recordEditProof\.current = \{ authority, epoch, allowed: editable \}/);
+  assert.match(android,/requiresCloudWrite === "record-edit" && !hasRecordEditAccess\(\)/);
+  assert.match(card,/mode === "owner" && \(isLocalMode \|\| cloudRecordEditable\)/);
+  assert.match(card,/const canUploadOrHelp = mode === "owner" && !isLocalMode && cloudWritable/);
+  assert.match(card,/if \(!canUploadOrHelp \|\| !nextFiles\.length/);
+  assert.match(card,/canChangeHelp=\{canUploadOrHelp\}/);
+  assert.match(card,/\{canForwardToMarket \? \(/);
+});
+
+test("VID-03/08: video card editing is Plus-only and visibility is a separate owner operation",()=>{
+  const editor=read("components/video-card/VideoCardEditor.tsx");
+  const list=read("components/video-card/MyVideoCardsContent.tsx");
+  const api=read("lib/video-cards.ts");
+  assert.match(editor,/membership\?\.user_id === user\.id && hasActivePlus\(membership\)/);
+  assert.match(editor,/if \(!userId \|\| !isPlus \|\| !membershipReady \|\| saving\)/);
+  assert.match(editor,/membership\?\.user_id !== userId \|\| !hasActivePlus\(membership\)/);
+  assert.match(editor,/if \(!isPlus\) \{/);
+  assert.match(list,/\{membershipReady && isPlus \? <>[\s\S]*?copy\.edit[\s\S]*?<\/\> : null\}/);
+  assert.match(list,/await setVideoCardVisibility\(card\.id, userId, card\.visibility === "public" \? "private" : "public"\)/);
+  assert.match(api,/function setVideoCardVisibility[\s\S]*?\.update\(\{ visibility \}\)[\s\S]*?\.eq\("id", cardId\)\.eq\("user_id", userId\)/);
+});
+
+test("local transfer reuses active owner-bound reservation and never overwrites or deletes staged bytes",()=>{
+  const sync=read("lib/local-to-cloud-sync.ts");
+  const sql=read("supabase/migrations/20261202090001_r03_5_permission_enforcement.sql");
+  const helper=sync.slice(sync.indexOf("async function stageLocalTransferObject("),sync.indexOf("export async function uploadLocalImageToCloud("));
+  assert.match(helper,/await supabase.auth.getUser\(\)/);
+  assert.match(helper,/\[400, 404\]\.includes\(code\).*not.found/);
+  assert.match(helper,/aa\.every\(\(byte,index\) => byte === bb\[index\]\)/);
+  assert.match(helper,/if \(await state\(\) === "present"\) return;/);
+  assert.match(helper,/upsert:false/);
+  assert.doesNotMatch(helper,/\.remove\(/);
+  assert.match(sync,/rpc\("get_my_r03_record_photo_reservation"/);
+  assert.match(sync,/reservationId: priorReservation\?\.reservation_id/);
+  assert.match(sync,/cleanupAllowed = false;\s*await stageLocalTransferObject/);
+  assert.match(sql,/r.owner_user_id=\(select auth.uid\(\)\) and r.target_type='media'/);
+  assert.match(sql,/rp.object_path=p_path and rp.reserved_bytes=p_bytes/);
+  assert.match(sql,/tp.object_path=p_thumb_path and tp.reserved_bytes=p_thumb_bytes/);
+  assert.match(sql,/not exists \(select 1 from storage.objects o where o.bucket_id='media' and o.name=p_object_name\)/);
+});

@@ -1528,10 +1528,7 @@ returns table (
 language sql stable security definer set search_path = ''
 as $$
   select r.id, o.id, o.version, rp.path_kind, rp.reserved_bytes,
-    not (public.is_user_membership_active(p_owner_user_id) and exists (
-      select 1 from public.user_memberships m where m.user_id = p_owner_user_id
-        and m.plan in ('basic','large')
-    )),
+    not private.has_active_plus(p_owner_user_id),
     exists (
       select 1 from private.r03_record_photo_verification v
       where v.reservation_id = r.id and v.object_path = rp.object_path
@@ -1568,6 +1565,7 @@ begin
     or t.object_id is distinct from p_object_id
     or t.object_version is distinct from p_object_version
     or coalesce(p_actual_bytes,0) <= 0 or p_actual_bytes > t.reserved_bytes
+    or p_actual_bytes is distinct from public.private_owned_media_object_size(p_owner_user_id,p_object_path)
     or coalesce(p_width,0) <= 0 or coalesce(p_height,0) <= 0
     or greatest(p_width,p_height) > case when t.path_kind='thumb' then 600 else 1800 end
     then return false; end if;
@@ -1606,6 +1604,7 @@ as $$
   where r.id=p_reservation_id and r.owner_user_id=(select auth.uid())
     and r.target_type='media' and r.target_id=p_media_id and r.target_parent_id=p_record_id
     and r.status='reserved' and v.actual_bytes<=rp.reserved_bytes
+    and v.actual_bytes=case when coalesce(o.metadata->>'size','') ~ '^[0-9]+$' then (o.metadata->>'size')::bigint else null end
     and greatest(v.width,v.height)<=1800
     and (p_thumb_path is null or exists (
       select 1 from private.r03_record_photo_verification tv
@@ -1616,6 +1615,7 @@ as $$
         and so.id=tv.object_id and so.version=tv.object_version and so.owner_id=r.owner_user_id::text
       where tv.reservation_id=r.id and tv.object_path=p_thumb_path
         and tv.actual_bytes<=tp.reserved_bytes and greatest(tv.width,tv.height)<=600
+        and tv.actual_bytes=case when coalesce(so.metadata->>'size','') ~ '^[0-9]+$' then (so.metadata->>'size')::bigint else null end
     ));
 $$;
 revoke all on function public.get_own_r03_verified_photo_dimensions(uuid,uuid,uuid,text,text)
@@ -1632,7 +1632,15 @@ begin
     (new.user_id,new.record_id,new.storage_path,new.thumb_path,new.url,new.thumb_url,new.upload_reservation_id)
     is not distinct from
     (old.user_id,old.record_id,old.storage_path,old.thumb_path,old.url,old.thumb_url,old.upload_reservation_id)
-    then return new; end if;
+    then
+      -- Unchanged historical photo references remain usable after downgrade.
+      -- Owners may not relabel their physical dimensions or byte accounting.
+      if (new.width,new.height,new.type,new.mime_type,new.size_bytes,new.size_mb)
+        is distinct from (old.width,old.height,old.type,old.mime_type,old.size_bytes,old.size_mb) then
+        raise exception using errcode='42501',message='record_photo_metadata_immutable';
+      end if;
+      return new;
+    end if;
   if public.can_edit_own_plus_content() then return new; end if;
   if new.user_id is distinct from (select auth.uid())
     or new.storage_path is null or new.url is not null or new.thumb_url is not null then
@@ -1645,12 +1653,49 @@ begin
   end if;
   new.width:=d.width;
   new.height:=d.height;
+  new.type:='image';
+  new.mime_type:='image/jpeg';
   return new;
 end;
 $$;
 revoke all on function private.enforce_r03_verified_record_photo() from public, anon, authenticated;
 create trigger r03_verified_record_photo before insert or update on public.media
 for each row execute function private.enforce_r03_verified_record_photo();
+
+-- Recover an existing staging reservation without inventing a new media ID.
+-- The exact record, paths and byte counts must match; never expose another
+-- owner's reservation or relax the original reservation capacity checks.
+create or replace function public.get_my_r03_record_photo_reservation(
+  p_record_id uuid,p_path text,p_thumb_path text,p_bytes bigint,p_thumb_bytes bigint
+)
+returns table(reservation_id uuid,media_id uuid)
+language sql stable security definer set search_path = ''
+as $$
+  select r.id,r.target_id
+  from public.storage_upload_reservations r
+  join public.storage_upload_reservation_paths rp on rp.reservation_id=r.id
+    and rp.owner_user_id=r.owner_user_id and rp.path_kind='main' and rp.active
+  where r.owner_user_id=(select auth.uid()) and r.target_type='media'
+    and r.target_parent_id=p_record_id and r.status='reserved'
+    and rp.object_path=p_path and rp.reserved_bytes=p_bytes
+    and public.private_validate_storage_upload_target(r.owner_user_id,r.target_type,r.target_id,r.target_parent_id)
+    and (
+      (p_thumb_path is null and p_thumb_bytes=0 and not exists (
+        select 1 from public.storage_upload_reservation_paths tp
+        where tp.reservation_id=r.id and tp.path_kind='thumb'
+      ))
+      or (p_thumb_path is not null and exists (
+        select 1 from public.storage_upload_reservation_paths tp
+        where tp.reservation_id=r.id and tp.owner_user_id=r.owner_user_id
+          and tp.path_kind='thumb' and tp.active
+          and tp.object_path=p_thumb_path and tp.reserved_bytes=p_thumb_bytes
+      ))
+    );
+$$;
+revoke all on function public.get_my_r03_record_photo_reservation(uuid,text,text,bigint,bigint)
+  from public, anon, authenticated;
+grant execute on function public.get_my_r03_record_photo_reservation(uuid,text,text,bigint,bigint)
+  to authenticated;
 
 -- Keep the existing byte-reservation fence. A verified or already-referenced
 -- record object cannot be overwritten before the reservation is settled.
@@ -1665,7 +1710,8 @@ as $$
       and coalesce(p_metadata->>'contentLength',p_metadata->>'size','') ~ '^[0-9]+$'
       and coalesce(p_metadata->>'contentLength',p_metadata->>'size')::bigint <= rp.reserved_bytes
       and (r.target_type<>'media' or (
-        not exists (select 1 from public.get_referenced_storage_paths('media',array[p_object_name]))
+        not exists (select 1 from storage.objects o where o.bucket_id='media' and o.name=p_object_name)
+        and not exists (select 1 from public.get_referenced_storage_paths('media',array[p_object_name]))
         and not exists (
           select 1 from private.r03_record_photo_verification v
           join storage.objects o on o.bucket_id='media' and o.name=v.object_path

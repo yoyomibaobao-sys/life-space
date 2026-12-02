@@ -151,6 +151,14 @@ export async function updateVideoCard(input: {
   if (!data?.id) throw new Error("video_card_not_found_or_forbidden");
 }
 
+// Owner visibility is independent of content editing and survives downgrade.
+export async function setVideoCardVisibility(cardId: string, userId: string, visibility: VideoCardVisibility) {
+  const { data, error } = await supabase.from("video_cards").update({ visibility })
+    .eq("id", cardId).eq("user_id", userId).select("id").maybeSingle();
+  if (error) throw error;
+  if (!data?.id) throw new Error("video_card_not_found_or_forbidden");
+}
+
 export async function assignVideoCardCategory(
   cardId: string,
   userId: string,
@@ -168,9 +176,9 @@ export async function assignVideoCardCategory(
 }
 
 export function getVideoCardErrorText(error: unknown, language: "zh" | "en" = "zh") {
-  const message = error instanceof Error ? error.message : String(error || "");
+  const message = error && typeof error === "object" && "message" in error ? String(error.message) : String(error || "");
   if (message.includes("video_card_plus_required")) {
-    return language === "en" ? "Only Plus members can create video cards." : "仅 Plus 会员可以创建视频卡。";
+    return language === "en" ? "Only Plus members can create or edit video cards." : "仅 Plus 会员可以创建或编辑视频卡。";
   }
   if (message.includes("video_card_url_unsupported")) {
     return language === "en" ? "Use a YouTube or Bilibili link." : "请填写 YouTube 或哔哩哔哩视频链接。";

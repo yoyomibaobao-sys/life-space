@@ -64,6 +64,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
   const [busy, setBusy] = useState(false);
   const [canWrite, setCanWrite] = useState(false);
   const [canCreateExperience, setCanCreateExperience] = useState(false);
+  const [canEditExistingRecord, setCanEditExistingRecord] = useState(false);
   const [canCopy, setCanCopy] = useState(false);
   const [copyConfirmOpen, setCopyConfirmOpen] = useState(false);
   const [savedCopyId, setSavedCopyId] = useState<string | null>(null);
@@ -78,6 +79,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
   const lastAddRecordRequest = useRef(addRecordRequest);
   const [membershipState, setMembershipState] = useState<"checking" | "allowed" | "unknown" | "denied">("checking");
   const editorAuthorized = useRef(false);
+  const recordEditProof = useRef<{ authority: ReturnType<typeof getAndroidAuthSnapshot> | null; epoch: number; allowed: boolean }>({ authority: null, epoch: -1, allowed: false });
   const writeProof = useRef<{ authority: ReturnType<typeof getAndroidAuthSnapshot> | null; epoch: number; allowed: boolean }>({ authority: null, epoch: -1, allowed: false });
 
 
@@ -129,6 +131,8 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       }
       setCanWrite(false);
       setCanCreateExperience(false);
+      setCanEditExistingRecord(false);
+      recordEditProof.current = { authority: null, epoch: -1, allowed: false };
       setMembershipState("checking");
     });
     return () => subscription.unsubscribe();
@@ -154,6 +158,12 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       proof.authority === getAndroidAuthSnapshot();
   }, [hasLiveAccess]);
 
+  const hasRecordEditAccess = useCallback(() => {
+    const proof = recordEditProof.current;
+    return hasLiveAccess() && proof.allowed && proof.epoch === access.current.epoch &&
+      proof.authority === getAndroidAuthSnapshot();
+  }, [hasLiveAccess]);
+
   const reload = useCallback(async () => {
     if (!hasLiveAccess()) return;
     const authority = getAndroidAuthSnapshot();
@@ -163,14 +173,17 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     writeProof.current = { authority: null, epoch, allowed: false };
     setCanWrite(false);
     setCanCreateExperience(false);
+    setCanEditExistingRecord(false);
+    recordEditProof.current = { authority: null, epoch, allowed: false };
     setMembershipState("checking");
     const accept = () => hasLiveAccess() && authority === getAndroidAuthSnapshot() &&
       access.current.epoch === epoch && latestRead.current === request;
     try {
-      const [next, membership, offerResult] = await Promise.all([
+      const [next, membership, offerResult, recordEditResult] = await Promise.all([
         loadCloudArchiveDetail(archiveId, userId),
         Promise.resolve(supabase.rpc("get_my_membership")).catch(() => ({ data: null, error: true })),
         supabase.rpc("get_my_cloud_trial_offer"),
+        Promise.resolve(supabase.rpc("can_edit_own_cloud_record")).catch(() => ({ data: null, error: true })),
       ]);
       if (!accept()) return;
       if (!next || next.archive.id !== archiveId ||
@@ -190,6 +203,9 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       setMembershipState(known ? (allowed ? "allowed" : "denied") : "unknown");
       setCanWrite(allowed);
       setCanCreateExperience(hasActivePlus(entitlement));
+      const editable = !recordEditResult.error && recordEditResult.data === true;
+      setCanEditExistingRecord(editable);
+      recordEditProof.current = { authority, epoch, allowed: editable };
       writeProof.current = { authority, epoch, allowed };
       if (allowed) {
         pausedAuthority.current = null;
@@ -268,8 +284,8 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     setAddOpen(true);
   }, [addRecordRequest, suspended, auth, hasLiveAccess]);
 
-  async function change(work: () => Promise<unknown>, requiresCloudWrite = true) {
-    if (!hasLiveAccess() || busy || (requiresCloudWrite && !hasPublicationAccess())) return;
+  async function change(work: () => Promise<unknown>, requiresCloudWrite: boolean | "record-edit" = true) {
+    if (!hasLiveAccess() || busy || (requiresCloudWrite === true && !hasPublicationAccess()) || (requiresCloudWrite === "record-edit" && !hasRecordEditAccess())) return;
     setBusy(true);
     setError("");
     try { await work(); if (!hasLiveAccess()) return; await reload(); if (hasLiveAccess()) await onCacheChanged(); }
@@ -555,7 +571,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
         return ok;
       }}
       renderRecord={(item, index) => <ArchiveRecordCard key={item.id} archive={archive as ArchiveDetailArchive}
-        item={item} index={index} mode="owner" cloudWritable={canWrite} startTime={records.at(-1)?.record_time || archive.created_at}
+        item={item} index={index} mode="owner" cloudWritable={canWrite} cloudRecordEditable={canEditExistingRecord && hasRecordEditAccess()} cloudMarketForwardAllowed={canCreateExperience && hasLiveAccess()} startTime={records.at(-1)?.record_time || archive.created_at}
         isHighlighted={false} sameTagLinks={[]} currentUserId={userId} isMobileViewport
         canOpenMediaLightbox
         onOpenLightbox={(media: MediaItem[], imageIndex: number, record: RecordItem) => {
@@ -584,16 +600,16 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
           const result = await supabase.from("record_tags").update({ is_active: false })
             .eq("record_id", recordId).eq("tag", tag).eq("tag_type", "behavior");
           if (result.error) throw result.error;
-        })} onAddTag={async (recordId, tag) => { await change(async () => {
+        }, "record-edit")} onAddTag={async (recordId, tag) => { await change(async () => {
           const result = await supabase.from("record_tags").insert([{ record_id: recordId, tag, tag_type: "behavior", source: "user", is_active: true }]);
           if (result.error) throw result.error;
-        }); }}
+        }, "record-edit"); }}
         onRecordUpdated={() => void reload()} onNoteSaved={() => void reload()}
         onRecordDeleted={() => void reload()} cycleOptions={cycles.map((c) => ({ id: c.id, label: c.display_name || term.cycleLabel(c.cycle_no) }))}
         onCycleChange={(recordId, cycleId) => change(async () => {
           const result = await supabase.from("records").update({ cycle_id: cycleId }).eq("id", recordId).eq("archive_id", archiveId);
           if (result.error) throw result.error;
-        })}
+        }, "record-edit")}
       />}
       lightbox={lightbox ? { ...lightbox, metaText: formatDateTime(lightbox.record.record_time),
         dayText: `${recordCopy.day_prefix} ${getDayNumber(records.at(-1)?.record_time || archive.created_at || lightbox.record.record_time, lightbox.record.record_time)}${recordCopy.day_suffix ? ` ${recordCopy.day_suffix}` : ""}`,

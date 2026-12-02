@@ -41,6 +41,8 @@ type ArchiveRecordCardProps = {
   /** Hide the device-only badge when a record belongs to a cloud cache or pending cloud project. */
   showLocalStatus?: boolean;
   cloudWritable?: boolean;
+  cloudRecordEditable?: boolean;
+  cloudMarketForwardAllowed?: boolean;
   startTime?: string | null;
   isHighlighted: boolean;
   sameTagLinks: Array<{ tag: string; count: number; href: string }>;
@@ -86,6 +88,8 @@ export default function ArchiveRecordCard({
   localStatusLabel,
   showLocalStatus = true,
   cloudWritable = true,
+  cloudRecordEditable = cloudWritable,
+  cloudMarketForwardAllowed = false,
   startTime,
   isHighlighted,
   sameTagLinks,
@@ -112,7 +116,9 @@ export default function ArchiveRecordCard({
   const copy = t.record;
   const isLocalMode = variant === "local";
   const canEditRecord =
-    mode === "owner" && (isLocalMode || cloudWritable);
+    mode === "owner" && (isLocalMode || cloudRecordEditable);
+  const canUploadOrHelp = mode === "owner" && !isLocalMode && cloudWritable;
+  const canForwardToMarket = mode === "owner" && !isLocalMode && cloudMarketForwardAllowed;
   const cycleTerminology = getArchiveCycleTerminology(archive.category, language);
   const mediaList = buildMediaList(item.media, archive.title || t.archive.categories.fallback_label);
   const isPlantArchive = archive.category === "plant";
@@ -176,7 +182,7 @@ export default function ArchiveRecordCard({
 
   async function handleAddMediaFiles(fileList: FileList | null) {
     const nextFiles = Array.from(fileList || []);
-    if (!canEditRecord || !nextFiles.length || !onAddMedia || addingMedia) return;
+    if (!canUploadOrHelp || !nextFiles.length || !onAddMedia || addingMedia) return;
 
     setAddingMedia(true);
     try {
@@ -207,7 +213,7 @@ export default function ArchiveRecordCard({
   async function handleReplaceMediaFiles(fileList: FileList | null) {
     const nextFiles = Array.from(fileList || []).slice(0, 1);
     if (
-      !canEditRecord ||
+      !canUploadOrHelp ||
       !nextFiles.length ||
       !replaceMediaId ||
       !onReplaceMedia ||
@@ -292,7 +298,7 @@ export default function ArchiveRecordCard({
         ) : null}
         {isMobileViewport ? (
           <>
-            {canEditRecord && !isLocalMode ? (
+            {canUploadOrHelp ? (
               <MobileRecordFileInputs
                 chooseInputRef={chooseInputRef}
                 cameraInputRef={cameraInputRef}
@@ -371,6 +377,8 @@ export default function ArchiveRecordCard({
                       archive={archive}
                       item={item}
                       readOnly={!canEditRecord}
+                      canUploadOrHelp={canUploadOrHelp}
+                      canForwardToMarket={canForwardToMarket}
                       onCamera={() => {
                         setMenuOpen(false);
                         cameraInputRef.current?.click();
@@ -419,6 +427,7 @@ export default function ArchiveRecordCard({
                   isPlantArchive={isPlantArchive}
                   statusBadge={statusBadge}
                   canEdit={canEditRecord}
+                  canChangeHelp={canUploadOrHelp}
                   tagEditorOpen={tagEditorOpen}
                   onToggleTagEditor={() => setTagEditorOpen((value) => !value)}
                   onRemoveTag={onRemoveTag}
@@ -524,7 +533,8 @@ export default function ArchiveRecordCard({
               <DesktopAndMobileRecordActions
                 archive={archive}
                 item={item}
-                readOnly={!canEditRecord}
+                readOnly={!canUploadOrHelp}
+                canForwardToMarket={canForwardToMarket}
                 isMobileViewport={isMobileViewport}
                 addingMedia={addingMedia}
                 chooseInputRef={chooseInputRef}
@@ -625,6 +635,7 @@ function DesktopAndMobileRecordActions({
   archive,
   item,
   readOnly,
+  canForwardToMarket,
   isMobileViewport,
   addingMedia,
   chooseInputRef,
@@ -637,6 +648,7 @@ function DesktopAndMobileRecordActions({
   archive: ArchiveDetailArchive;
   item: RecordItem;
   readOnly: boolean;
+  canForwardToMarket: boolean;
   isMobileViewport: boolean;
   addingMedia: boolean;
   chooseInputRef: RefObject<HTMLInputElement | null>;
@@ -755,16 +767,19 @@ function DesktopAndMobileRecordActions({
           >
             {copy.take_photo}
           </button>
-          <InternalLink
-            href={`/market/new?archiveId=${archive.id}&recordId=${item.id}`}
-            style={{
-              ...smallActionButtonStyle("#fffaf0", "#7a6636", "#f1e3c7"),
-              textDecoration: "none",
-            }}
-          >
-            {copy.publish_to_market}
-          </InternalLink>
         </>
+      ) : null}
+
+      {canForwardToMarket ? (
+        <InternalLink
+          href={`/market/new?archiveId=${archive.id}&recordId=${item.id}`}
+          style={{
+            ...smallActionButtonStyle("#fffaf0", "#7a6636", "#f1e3c7"),
+            textDecoration: "none",
+          }}
+        >
+          {copy.publish_to_market}
+        </InternalLink>
       ) : null}
 
       <DeleteRecordButton
@@ -1106,6 +1121,8 @@ function MobileRecordMoreMenu({
   archive,
   item,
   readOnly,
+  canUploadOrHelp,
+  canForwardToMarket,
   onCamera,
   onAlbum,
   onSetHelpStatus,
@@ -1116,6 +1133,8 @@ function MobileRecordMoreMenu({
   archive: ArchiveDetailArchive;
   item: RecordItem;
   readOnly: boolean;
+  canUploadOrHelp: boolean;
+  canForwardToMarket: boolean;
   onCamera: () => void;
   onAlbum: () => void;
   onSetHelpStatus: (nextStatus: "help" | "resolved" | null) => Promise<void>;
@@ -1134,7 +1153,12 @@ function MobileRecordMoreMenu({
 
   return (
     <div style={mobileRecordMenuStyle}>
-      {!readOnly ? (
+      {canForwardToMarket ? (
+        <InternalLink href={`/market/new?archiveId=${archive.id}&recordId=${item.id}`} style={mobileRecordMenuLinkStyle}>
+          {copy.forward_to_market}
+        </InternalLink>
+      ) : null}
+      {canUploadOrHelp ? (
         <>
           <button type="button" onClick={onCamera} style={mobileRecordMenuItemStyle}>
             {copy.take_photo}
@@ -1142,12 +1166,6 @@ function MobileRecordMoreMenu({
           <button type="button" onClick={onAlbum} style={mobileRecordMenuItemStyle}>
             {copy.add_from_album}
           </button>
-          <InternalLink
-            href={`/market/new?archiveId=${archive.id}&recordId=${item.id}`}
-            style={mobileRecordMenuLinkStyle}
-          >
-            {copy.forward_to_market}
-          </InternalLink>
           {item.status_tag === "help" ? (
             <div style={mobileRecordHelpActionRowStyle}>
               <button type="button" onClick={() => onSetHelpStatus("resolved")} style={mobileRecordHelpActionStyle}>{copy.resolved}</button>
@@ -1218,6 +1236,7 @@ function MobileRecordMetaRow({
   isPlantArchive,
   statusBadge,
   canEdit,
+  canChangeHelp,
   tagEditorOpen,
   onToggleTagEditor,
   onRemoveTag,
@@ -1229,6 +1248,7 @@ function MobileRecordMetaRow({
   isPlantArchive: boolean;
   statusBadge: { label: string; kind: "help" | "resolved" } | null;
   canEdit: boolean;
+  canChangeHelp: boolean;
   tagEditorOpen: boolean;
   onToggleTagEditor: () => void;
   onRemoveTag: (recordId: string, tag: string) => void;
@@ -1272,7 +1292,7 @@ function MobileRecordMetaRow({
           </button>
         ) : null}
 
-        {canEdit ? (
+        {canChangeHelp ? (
           <select
             aria-label={copy.help_status}
             value={item.status_tag || ""}

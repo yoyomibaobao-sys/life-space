@@ -229,6 +229,7 @@ function Content({ id }: { id: string }) {
     useState<CloudToLocalSaveProgress | null>(null);
   const [ownerMembership, setOwnerMembership] = useState<MyMembership | null>(null);
   const [ownerMembershipLoaded, setOwnerMembershipLoaded] = useState(false);
+  const [ownerCanEditRecord, setOwnerCanEditRecord] = useState(false);
 
   const searchParams = useSearchParams();
   const modeParam = searchParams.get("mode");
@@ -248,6 +249,7 @@ function Content({ id }: { id: string }) {
       setLightboxImages([]);
       setLightboxRecord(null);
       setOwnerMembershipLoaded(false);
+      setOwnerCanEditRecord(false);
       setOwnerMembership(null);
       setArchiveLoadState("loading");
       try {
@@ -276,16 +278,19 @@ function Content({ id }: { id: string }) {
       const isOwnerView = currentUserId === archiveData.user_id;
       setArchive(archiveData as ArchiveDetailArchive);
       if (isOwnerView && currentUserId) {
-        const [savedLocalCopy, membershipResult] = await Promise.all([
+        const [savedLocalCopy, membershipResult, recordEditResult] = await Promise.all([
           readArchiveWithDeadline(findSavedLocalCopy(archiveData.id, {
             userId: currentUserId,
             email: session?.user?.email || null,
           }), 10000).catch(() => null),
           readArchiveWithDeadline(supabase.rpc("get_my_membership"), 10000)
             .catch((error) => ({ data: null, error })),
+          readArchiveWithDeadline(supabase.rpc("can_edit_own_cloud_record"), 10000)
+            .catch((error) => ({ data: null, error })),
         ]);
         if (cancelled) return;
         setLocalCopyId(savedLocalCopy?.id || null);
+        setOwnerCanEditRecord(!recordEditResult.error && recordEditResult.data === true);
         if (membershipResult.error) {
           console.error("load archive owner membership error:", membershipResult.error);
           setOwnerMembership(null);
@@ -703,6 +708,7 @@ saveRecentArchiveBrowse({
   const cycleTerminology = getArchiveCycleTerminology(activeArchive.category, language);
   const isOwner = me === activeArchive.user_id;
   const canWriteCloud = isOwner && canCreateMembershipContent(ownerMembership);
+  const canEditExistingRecord = isOwner && ownerCanEditRecord;
   const canSaveCloudLocally = isOwner && ownerMembership?.can_create_content === false &&
     ownerMembership.plan !== "admin";
   const mode: ArchiveMode = isOwner ? ((modeParam as ArchiveMode | null) || "owner") : "viewer";
@@ -2049,7 +2055,7 @@ saveRecentArchiveBrowse({
   }
 
   async function handleRecordCycleChange(recordId: string, cycleId: string | null) {
-    if (!isOwner || !requireCloudWriteAccess()) return;
+    if (!canEditExistingRecord) return;
     const { error } = await supabase
       .from("records")
       .update({ cycle_id: cycleId })
@@ -2075,7 +2081,7 @@ saveRecentArchiveBrowse({
   }
 
   async function handleAddTag(recordId: string, newTag: string) {
-    if (!requireCloudWriteAccess()) return;
+    if (!canEditExistingRecord) return;
     const target = records.find((item) => item.id === recordId);
     const existingTags = Array.isArray(target?.display_tags) ? target?.display_tags : [];
 
@@ -2333,6 +2339,8 @@ saveRecentArchiveBrowse({
             index={index}
             mode={mode}
             cloudWritable={canWriteCloud}
+            cloudRecordEditable={canEditExistingRecord}
+            cloudMarketForwardAllowed={isOwner && hasActivePlus(ownerMembership)}
             startTime={startTime}
             isHighlighted={highlightedRecordId === item.id}
             sameTagLinks={sameTagLinks}
