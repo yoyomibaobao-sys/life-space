@@ -1,0 +1,19 @@
+{
+  "admin_approve_membership_refund_json": "fea87b7110c618387cd82ec87e968d34",
+  "admin_complete_membership_refund_json": "f4bf535bb0dcc41fe133504986175213",
+  "admin_confirm_membership_payment_json": "269936e19a537da4ce3fab023714fa4a",
+  "admin_confirm_submitted_membership_payment_json": "1ac3e6f33ba817779f8383b38c2033f3",
+  "admin_reject_membership_refund_json": "704fdc64399bcedda84ec22efed23a44",
+  "admin_request_membership_payment_update_json": "1240c42a834beb0ee3fac5247421a1da",
+  "admin_update_membership_payment_status_json": "f14017c3e3bedcf040074f0beff0c624",
+  "admin_update_user_membership": "b4c21142f225a02441873b84d802ae32",
+  "admin_update_user_membership_json": "9a1bbe007698437e762ea78ee9602598",
+  "admin_update_user_membership_safe": "9ee3b258de9eea3260693a2a52641a86",
+  "bind_paypal_membership_order_json": "47668a8048c1b8a658bb3be397416633",
+  "cancel_membership_payment_order_json": "0c62c15da6d6423819bb14fe1c65037c",
+  "confirm_paypal_membership_payment_json": "897d88c35b1ec3ba107c296712c8beed",
+  "create_membership_payment_order_json": "c1019e8139b6ae2381e8b20e1e0ea175",
+  "get_my_open_membership_payment_order_json": "04c9bc6858e77ee2dfaf7195d1c5ef3d",
+  "request_membership_refund_json": "d75b6c13a75b6225de47b07bafd76713",
+  "submit_membership_payment_order_json": "72c460cbe6a75c1c99c73ceb519dec71"
+}
