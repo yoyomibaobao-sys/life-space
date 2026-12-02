@@ -526,7 +526,7 @@ test("R03(5) keeps ordinary public records open to visitors and admin-hidden rec
   assert.match(dynamicTest, /visitor lost ordinary public-record browsing/);
   assert.match(dynamicTest, /author could not see their admin-hidden record in Discover/);
   assert.match(dynamicTest, /author was notified about the admin hide action/);
-  assert.match(acceptance, /PRJ-12[\\s\\S]*?允许；不得将新建／上传容量限制擅自套用于已有记录编辑/);
+  assert.match(acceptance, /PRJ-12[\s\S]*?允许；不得将新建／上传容量限制擅自套用于已有记录编辑/);
 });
 
 test("the approved matrix and transition rules are documented", async () => {
