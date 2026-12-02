@@ -9,6 +9,7 @@ create temporary table membership_access_test_context (
   trial_user uuid not null,
   expired_user uuid not null,
   other_user uuid not null,
+  admin_user uuid not null,
   plant_id uuid not null,
   archive_id uuid not null,
   record_id uuid not null,
@@ -24,6 +25,7 @@ grant select on membership_access_test_context to anon, authenticated;
 
 insert into membership_access_test_context
 select
+  gen_random_uuid(),
   gen_random_uuid(),
   gen_random_uuid(),
   gen_random_uuid(),
@@ -53,6 +55,9 @@ select expired_user, 'membership-expired', true
 from membership_access_test_context
 union all
 select other_user, 'membership-other', true
+from membership_access_test_context
+union all
+select admin_user, 'membership-admin', true
 from membership_access_test_context;
 
 do $$
@@ -70,6 +75,8 @@ begin
       select expired_user from membership_access_test_context
       union all
       select other_user from membership_access_test_context
+      union all
+      select admin_user from membership_access_test_context
     )
   ) then
     raise exception 'new public.users rows still received automatic trial memberships';
@@ -91,6 +98,9 @@ select expired_user, 'membership-expired'
 from membership_access_test_context
 union all
 select other_user, 'membership-other'
+from membership_access_test_context
+union all
+select admin_user, 'membership-admin'
 from membership_access_test_context;
 
 -- Guide candidate authors/usages reference auth.users. Seed matching identities
@@ -106,7 +116,7 @@ select
   now()
 from membership_access_test_context c
 cross join lateral unnest(array[
-  c.local_user, c.cloud_user, c.trial_user, c.expired_user, c.other_user
+  c.local_user, c.cloud_user, c.trial_user, c.expired_user, c.other_user, c.admin_user
 ]) as fixture(user_id);
 
 do $$
@@ -523,6 +533,18 @@ begin
     raise exception 'visitor lost ordinary public-record browsing';
   end if;
 
+  if not exists (
+    select 1 from public.discovery_feed_view v where v.record_id = c.record_id
+  ) then
+    raise exception 'visitor could not browse the ordinary public record in Discover';
+  end if;
+
+  if not exists (
+    select 1 from public.discovery_project_feed_view v where v.archive_id = c.archive_id
+  ) then
+    raise exception 'visitor could not browse the public project in Discover';
+  end if;
+
   begin
     perform ps.description
     from public.plant_species ps
@@ -581,7 +603,7 @@ reset role;
 
 -- Admin-hidden public records disappear for everyone except the author in Discover.
 insert into public.app_admins (user_id)
-select other_user
+select admin_user
 from membership_access_test_context c
 where not exists (
   select 1 from public.app_admins a where a.user_id = c.other_user
@@ -594,17 +616,17 @@ create temporary table membership_moderation_notice_baseline (
 insert into membership_moderation_notice_baseline(notification_count)
 select count(*)
 from public.notifications n
-where n.user_id = (select local_user from membership_access_test_context);
+where n.user_id = (select other_user from membership_access_test_context);
 
 select set_config(
   'request.jwt.claim.sub',
-  (select other_user::text from membership_access_test_context),
+  (select admin_user::text from membership_access_test_context),
   true
 );
 select set_config('request.jwt.claim.role', 'authenticated', true);
 set local role authenticated;
 
-do $
+do $$
 declare
   c membership_access_test_context%rowtype;
   v_result jsonb;
@@ -617,7 +639,7 @@ begin
     raise exception 'admin could not hide a public record: %', v_result;
   end if;
 end;
-$;
+$$;
 
 reset role;
 
@@ -625,7 +647,7 @@ select set_config('request.jwt.claim.sub', '', true);
 select set_config('request.jwt.claim.role', 'anon', true);
 set local role anon;
 
-do $
+do $$
 declare
   c membership_access_test_context%rowtype;
 begin
@@ -636,19 +658,19 @@ begin
     raise exception 'visitor saw an admin-hidden record in Discover';
   end if;
 end;
-$;
+$$;
 
 reset role;
 
 select set_config(
   'request.jwt.claim.sub',
-  (select other_user::text from membership_access_test_context),
+  (select admin_user::text from membership_access_test_context),
   true
 );
 select set_config('request.jwt.claim.role', 'authenticated', true);
 set local role authenticated;
 
-do $
+do $$
 declare
   c membership_access_test_context%rowtype;
 begin
@@ -659,7 +681,7 @@ begin
     raise exception 'another user saw an admin-hidden record in Discover';
   end if;
 end;
-$;
+$$;
 
 reset role;
 
@@ -671,7 +693,7 @@ select set_config(
 select set_config('request.jwt.claim.role', 'authenticated', true);
 set local role authenticated;
 
-do $
+do $$
 declare
   c membership_access_test_context%rowtype;
 begin
@@ -687,21 +709,21 @@ begin
     raise exception 'author could not see their admin-hidden project in Discover';
   end if;
 end;
-$;
+$$;
 
 reset role;
 
-do $
+do $$
 declare
   c membership_access_test_context%rowtype;
 begin
   select * into c from membership_access_test_context;
   if (select notification_count from membership_moderation_notice_baseline)
-     <> (select count(*) from public.notifications n where n.user_id = c.local_user) then
+     <> (select count(*) from public.notifications n where n.user_id = c.other_user) then
     raise exception 'author was notified about the admin hide action';
   end if;
 end;
-$;
+$$;
 
 select set_config(
   'request.jwt.claim.sub',
@@ -711,7 +733,7 @@ select set_config(
 select set_config('request.jwt.claim.role', 'authenticated', true);
 set local role authenticated;
 
-do $
+do $$
 declare
   c membership_access_test_context%rowtype;
   v_result jsonb;
@@ -724,7 +746,7 @@ begin
     raise exception 'admin could not restore the public record after visibility test: %', v_result;
   end if;
 end;
-$;
+$$;
 
 reset role;
 
