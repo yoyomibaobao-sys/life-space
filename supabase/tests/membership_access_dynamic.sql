@@ -579,6 +579,155 @@ $$;
 
 reset role;
 
+-- Admin-hidden public records disappear for everyone except the author in Discover.
+insert into public.app_admins (user_id)
+select other_user
+from membership_access_test_context c
+where not exists (
+  select 1 from public.app_admins a where a.user_id = c.other_user
+);
+
+create temporary table membership_moderation_notice_baseline (
+  notification_count bigint not null
+) on commit drop;
+
+insert into membership_moderation_notice_baseline(notification_count)
+select count(*)
+from public.notifications n
+where n.user_id = (select local_user from membership_access_test_context);
+
+select set_config(
+  'request.jwt.claim.sub',
+  (select other_user::text from membership_access_test_context),
+  true
+);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+set local role authenticated;
+
+do $
+declare
+  c membership_access_test_context%rowtype;
+  v_result jsonb;
+begin
+  select * into c from membership_access_test_context;
+  v_result := public.admin_moderate_record(
+    c.record_id, 'hide', 'other_severe', null, gen_random_uuid(), 0::bigint, null
+  );
+  if coalesce((v_result->>'ok')::boolean, false) is not true then
+    raise exception 'admin could not hide a public record: %', v_result;
+  end if;
+end;
+$;
+
+reset role;
+
+select set_config('request.jwt.claim.sub', '', true);
+select set_config('request.jwt.claim.role', 'anon', true);
+set local role anon;
+
+do $
+declare
+  c membership_access_test_context%rowtype;
+begin
+  select * into c from membership_access_test_context;
+  if exists (
+    select 1 from public.discovery_feed_view v where v.record_id = c.record_id
+  ) then
+    raise exception 'visitor saw an admin-hidden record in Discover';
+  end if;
+end;
+$;
+
+reset role;
+
+select set_config(
+  'request.jwt.claim.sub',
+  (select other_user::text from membership_access_test_context),
+  true
+);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+set local role authenticated;
+
+do $
+declare
+  c membership_access_test_context%rowtype;
+begin
+  select * into c from membership_access_test_context;
+  if exists (
+    select 1 from public.discovery_feed_view v where v.record_id = c.record_id
+  ) then
+    raise exception 'another user saw an admin-hidden record in Discover';
+  end if;
+end;
+$;
+
+reset role;
+
+select set_config(
+  'request.jwt.claim.sub',
+  (select local_user::text from membership_access_test_context),
+  true
+);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+set local role authenticated;
+
+do $
+declare
+  c membership_access_test_context%rowtype;
+begin
+  select * into c from membership_access_test_context;
+  if not exists (
+    select 1 from public.discovery_feed_view v where v.record_id = c.record_id
+  ) then
+    raise exception 'author could not see their admin-hidden record in Discover';
+  end if;
+  if not exists (
+    select 1 from public.discovery_project_feed_view v where v.archive_id = c.archive_id
+  ) then
+    raise exception 'author could not see their admin-hidden project in Discover';
+  end if;
+end;
+$;
+
+reset role;
+
+do $
+declare
+  c membership_access_test_context%rowtype;
+begin
+  select * into c from membership_access_test_context;
+  if (select notification_count from membership_moderation_notice_baseline)
+     <> (select count(*) from public.notifications n where n.user_id = c.local_user) then
+    raise exception 'author was notified about the admin hide action';
+  end if;
+end;
+$;
+
+select set_config(
+  'request.jwt.claim.sub',
+  (select other_user::text from membership_access_test_context),
+  true
+);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+set local role authenticated;
+
+do $
+declare
+  c membership_access_test_context%rowtype;
+  v_result jsonb;
+begin
+  select * into c from membership_access_test_context;
+  v_result := public.admin_moderate_record(
+    c.record_id, 'restore', null, null, gen_random_uuid(), 1::bigint, null
+  );
+  if coalesce((v_result->>'ok')::boolean, false) is not true then
+    raise exception 'admin could not restore the public record after visibility test: %', v_result;
+  end if;
+end;
+$;
+
+reset role;
+
 -- Registered local-free: overview, narrow core parameters, and marketplace
 -- consultation work; full guidance, social writes, and publishing still fail.
 select set_config(
