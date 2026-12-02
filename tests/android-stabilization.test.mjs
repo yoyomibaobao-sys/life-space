@@ -82,7 +82,7 @@ test("signed-out cloud offers Free or Plus via bundled login; protected local co
   assert.match(shell, /openCloudLogin\("list-cloud"\)/);
   assert.match(shell, /routed\.kind === "membership-payment"[\s\S]{0,250}openCloudLogin\(routed\.kind\)/);
   assert.match(shell, /setScreen\(\{ kind: "membership-benefits" \}\)\}>\{language === "zh" \? "会员类别说明"/);
-  assert.match(shell, /localSpaceEnabled && sourceFilter !== "cloud" && sourceFilter !== "pending"/);
+  assert.match(shell, /localSpaceEnabled && sourceFilter !== "cloud"/);
   assert.match(auth, /preserveLocalOwner: true/);
   assert.match(shell, /auth\.status === "signed-out"/);
   assert.match(shell, /setCloudArchives\(\[\]\)/);

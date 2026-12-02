@@ -230,6 +230,19 @@ jobs:
           ANDROID_MINIMUM_VERSION: "7.0"
         run: node scripts/write-android-release-manifest.mjs
 
+      - name: Verify signed APK runtime and storage origin
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        run: |
+          python3 - <<'PY'
+          import json, zipfile
+          with zipfile.ZipFile("android/app/build/outputs/apk/release/app-release.apk") as apk:
+              server = json.loads(apk.read("assets/capacitor.config.json"))["server"]
+              assert "url" not in server and "errorPath" not in server
+              assert server["hostname"] == "life-space.uk" and server["androidScheme"] == "https"
+              assert "assets/public/offline.html" not in apk.namelist()
+              assert b'data-android-runtime="bundled"' in apk.read("assets/public/index.html")
+          PY
+
       - name: Upload signed release APK
         if: env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_VERSION_CODE != '' && env.ANDROID_VERSION_NAME != ''
         uses: actions/upload-artifact@v4

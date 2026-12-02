@@ -24,7 +24,7 @@ test("after quick camera, only one New Project action preserves cloud capture UR
 test("bundled Android camera project picker never offers a new independent local project", () => {
   const shell = source("mobile-offline-src/main.tsx");
   const start = shell.indexOf('screen.kind === "choose-project" ?');
-  const end = shell.indexOf('ref={quickGallery}', start);
+  const end = shell.indexOf('choose-project-cancel', start);
   assert.ok(start > 0 && end > start);
   const picker = shell.slice(start, end);
   assert.match(picker, /copy\.newProject/);

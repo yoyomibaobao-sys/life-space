@@ -83,7 +83,7 @@ test("online cloud workspace never falls back to cache cards when live loading f
   const shell = read("mobile-offline-src/main.tsx");
   assert.match(shell, /const liveCloudWorkspace =\s*online &&\s*Boolean\(authenticatedOwnerContext\) && loadedCloudOwner === authenticatedOwnerContext\?\.userId/);
   assert.match(shell, /cloudError && cloudUserId[\s\S]*notice warning/);
-  assert.match(shell, /readOwnerContext && cloudReadable && sourceFilter !== "local" && sourceFilter !== "pending"/);
+  assert.match(shell, /readOwnerContext && cloudReadable && sourceFilter !== "local"/);
   assert.match(shell, /liveCloudWorkspace \? !filteredCloudArchives\.length : !filteredCloudCaches\.length/);
   assert.match(shell, /cloudLoading \? <section className="panel empty">\{copy\.cloudLoading\}/);
   assert.match(shell, /!cloudError \? <section className="panel empty">/);

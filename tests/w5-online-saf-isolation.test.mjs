@@ -77,5 +77,5 @@ test("R08 SAF native and original local storage support are sealed, not deleted"
   assert.match(create, /export async function createLocalRecord\(/);
   assert.match(create, /export async function listPendingCloudSyncSummaries\(/);
   assert.match(source, /pickAndroidRecordPhotos/);
-  assert.match(source, /acceptQuickAddImageFiles/);
+  assert.match(source, /startQuickRecord/);
 });
