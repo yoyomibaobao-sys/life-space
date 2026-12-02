@@ -25,6 +25,15 @@ insert into auth.users(id,aud,role,email,created_at,updated_at)
 select x.id,'authenticated','authenticated',x.id::text || '@r03-fixture.example.test',now(),now()
 from r03_community_fixture c cross join lateral unnest(array[c.viewer,c.owner_id]) x(id);
 
+insert into public.archives (id,user_id,title,category,is_public)
+select public_archive,owner_id,'Public project','plant',true from r03_community_fixture
+union all select private_archive,owner_id,'Private project','plant',false from r03_community_fixture;
+insert into public.records (id,archive_id,user_id,note,record_time,visibility)
+select record_one,public_archive,owner_id,'Visible record 1',now(),'public' from r03_community_fixture
+union all select record_two,public_archive,owner_id,'Visible record 2',now(),'public' from r03_community_fixture
+union all select private_record,private_archive,owner_id,'Private record',now(),'private' from r03_community_fixture
+union all select hidden_record,public_archive,owner_id,'Moderated record',now(),'public' from r03_community_fixture;
+
 -- Original Free owners may create and edit their own behavior tags on both
 -- public and private records. System tags and another owner's records stay protected.
 select set_config('request.jwt.claim.sub',(select owner_id::text from r03_community_fixture),true);
@@ -76,15 +85,6 @@ begin
 end;
 $$;
 reset role;
-
-insert into public.archives (id,user_id,title,category,is_public)
-select public_archive,owner_id,'Public project','plant',true from r03_community_fixture
-union all select private_archive,owner_id,'Private project','plant',false from r03_community_fixture;
-insert into public.records (id,archive_id,user_id,note,record_time,visibility)
-select record_one,public_archive,owner_id,'Visible record 1',now(),'public' from r03_community_fixture
-union all select record_two,public_archive,owner_id,'Visible record 2',now(),'public' from r03_community_fixture
-union all select private_record,private_archive,owner_id,'Private record',now(),'private' from r03_community_fixture
-union all select hidden_record,public_archive,owner_id,'Moderated record',now(),'public' from r03_community_fixture;
 
 insert into public.record_moderation_states
   (record_id,archive_id,owner_user_id,is_hidden,hidden_by,hidden_at,reason_code,last_request_id)
