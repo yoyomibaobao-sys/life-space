@@ -41,10 +41,15 @@ test("P0 native APP never automatically opens the global pending-upload dialog",
   assert.match(source, /scanningRef\.current/);
 });
 
-test("record creation starts with an empty draft", () => {
+test("P1 preserves the October 18 camera-first, album-left, next-right photo-skip contract", () => {
   const shell = read("mobile-offline-src/main.tsx");
-  assert.ok(shell.includes("onClick={startQuickRecord}"));
-  assert.doesNotMatch(shell, /AndroidQuickCamera|openQuickAddAlbum|临时空间/);
+  const camera = read("components/mobile/AndroidQuickCamera.tsx");
+  assert.match(shell, /onClick=\{\(\) => setScreen\(\{ kind: "quick-add" \}\)\}/);
+  assert.match(shell, /screen\.kind === "quick-add"[\s\S]*<AndroidQuickCamera/);
+  assert.match(shell, /onSkip=\{skipQuickAddPhotos\}/);
+  assert.match(camera, /onAlbum/);
+  assert.match(camera, /onSkip/);
+  assert.match(camera, /下一步/);
   assert.match(shell, /setQuickAddDraft\(\{ files: \[\], capturedAt: \[\], source: "camera", note: "" \}\)/);
   assert.doesNotMatch(shell, /data-android-record-media-optional/);
 });

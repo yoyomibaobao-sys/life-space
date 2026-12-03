@@ -106,6 +106,7 @@ import { localArchiveToProjectView } from "@/components/archive-ui/localArchiveP
 import MobileBottomNavigationView, {
   type MobileBottomNavigationItem,
 } from "@/components/mobile/MobileBottomNavigationView";
+import AndroidQuickCamera from "@/components/mobile/AndroidQuickCamera";
 import { canCancelPendingTimelineRecord } from "@/lib/android-pending-timeline";
 import PendingUploadRail, { type UploadFeedback } from "@/components/mobile/PendingUploadRail";
 import AppConfirmDialog from "@/components/mobile/AppConfirmDialog";
@@ -164,7 +165,7 @@ import { syncLocalArchiveToCloud, type LocalToCloudVisibility } from "@/lib/loca
 import { canAddLocalArchiveRecord } from "@/lib/local-archive-detail-adapters";
 import { readCloudTaxonomySnapshot } from "@/lib/cloud-taxonomy-snapshot";
 import { createLiveCloudArchive } from "@/lib/android-live-cloud-create";
-import { canReadAndroidCloudWorkspace, chooseProjectSources, projectCreationDestinations, type CreationDestination, type QuickAddDraft } from "@/lib/android-creation-capabilities";
+import { canReadAndroidCloudWorkspace, chooseProjectSources, projectCreationDestinations, type CreationDestination, type QuickAddDraft, type QuickAddSource } from "@/lib/android-creation-capabilities";
 import { formatStorage } from "@/lib/user-profile-shared";
 import {
   hasActivePlus,
@@ -355,6 +356,7 @@ type Screen =
   | { kind: "check-email"; email: string }
   | { kind: "new-project"; guide?: SystemNameCandidate; destination?: CreationDestination; returnGuide?: { kind: "plant-detail"; id: string } | { kind: "guide-detail"; guideKey: string; guideId?: string } }
   | { kind: "project-destination" }
+  | { kind: "quick-add" }
   | { kind: "cloud-login"; returnTo: "choose-project" | "project-destination" | "list-cloud" | "profile" | "following" | "market-mine" | "market-new" | "interests" | "trash" | "local-transfer" | "membership-payment"; archiveId?: string; returnPath?: string }
   | { kind: "local-transfer"; archiveId: string }
   | { kind: "activity" }
@@ -716,7 +718,33 @@ function App() {
   const [trashMoveConfirm, setTrashMoveConfirm] = useState<null | { message: string; action: () => void }>(null);
   const [pendingCancelTarget, setPendingCancelTarget] = useState<null | { key: string; archiveId: string; ownerId: string; creating: boolean; screen: Screen }>(null);
   const [taxonomySyncWarning, setTaxonomySyncWarning] = useState<string | null>(null);
-  function startQuickRecord() {
+  const quickGallery = useRef<HTMLInputElement>(null);
+  async function acceptQuickAddImageFiles(images: File[], source: QuickAddSource) {
+    const validImages = images.filter((file) => file.type.startsWith("image/"));
+    if (validImages.length > MAX_PHOTOS) showToast(copy.photoLimit);
+    const files = validImages.slice(0, MAX_PHOTOS);
+    if (!files.length) return;
+    const capturedAt = await Promise.all(files.map(async (file) => {
+      const metadataTime = await readImageCapturedAt(file).catch(() => null);
+      return metadataTime || (source === "camera" ? new Date(file.lastModified || Date.now()).toISOString() : null);
+    }));
+    setQuickAddDraft({ files, capturedAt, source, note: "" });
+    setScreen({ kind: "choose-project" });
+  }
+  async function acceptQuickAddFiles(list: FileList | null, source: QuickAddSource) {
+    await acceptQuickAddImageFiles(Array.from(list || []), source);
+  }
+  async function openQuickAddAlbum() {
+    if (!isAndroidRecordGallery()) { quickGallery.current?.click(); return; }
+    try {
+      const { files, truncated } = await pickAndroidRecordPhotos();
+      if (truncated) showToast(copy.photoLimit);
+      await acceptQuickAddImageFiles(files, "gallery");
+    } catch {
+      showToast(language === "zh" ? "无法读取图库照片。" : "Unable to read gallery photos.");
+    }
+  }
+  function skipQuickAddPhotos() {
     setQuickAddDraft({ files: [], capturedAt: [], source: "camera", note: "" });
     setScreen({ kind: "choose-project" });
   }
@@ -2923,6 +2951,15 @@ function App() {
         </div>
       ) : null}
 
+      {screen.kind === "quick-add" ? (
+        <AndroidQuickCamera
+          language={language}
+          onCapture={(file) => acceptQuickAddImageFiles([file], "camera")}
+          onAlbum={() => void openQuickAddAlbum()}
+          onSkip={skipQuickAddPhotos}
+          onCancel={() => { setQuickAddDraft(null); goList(); }}
+        />
+      ) : null}
 
       {screen.kind === "new-project" ? (
         auth.status !== "signed-in" && !canCreatePendingCloud ? (
@@ -3628,6 +3665,7 @@ function App() {
           </section>
         </div>;
       })() : null}
+      <input ref={quickGallery} type="file" accept="image/*" multiple hidden onChange={(event) => { void acceptQuickAddFiles(event.target.files, "gallery"); event.target.value = ""; }} />
       {screen.kind === "settings" ? <div data-android-shell-page="settings"><MobilePageHeaderView title={copy.settings} titleText={copy.settings} showBack ariaLabel={copy.back} onBack={returnToProfile} /><section className="panel"><div className="property-row"><span>{copy.language}</span><SegmentedChoice label={copy.language} value={language} options={[{ value: "zh", label: "中文" }, { value: "en", label: "English" }]} onChange={toggleLanguage} /></div><p className="project-meta">{copy.offlineBody}</p><div className="action-row"><button type="button" className="secondary-button" onClick={reconnect}>{copy.reconnect}</button>{auth.status === "signed-in" ? <button type="button" className="danger-button" onClick={() => void explicitAndroidLogout()}>{copy.logout}</button> : null}</div></section></div> : null}
       {!["welcome", "register", "check-email"].includes(screen.kind) ? <MobileBottomNavigationView
         ariaLabel={language === "zh" ? "主导航" : "Main navigation"}
@@ -3675,7 +3713,7 @@ function App() {
                 className="quick-add"
                 aria-label={copy.addRecord}
                 title={copy.addRecord}
-                onClick={startQuickRecord}
+                onClick={() => setScreen({ kind: "quick-add" })}
               >
                 <UiIcon name="plus" size={25} strokeWidth={2.2} />
               </button>

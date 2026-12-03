@@ -43,11 +43,21 @@ test("local-to-cloud transfer reuses sanitized photos and sanitizes a copy of le
   assert.match(sync, /height: standard\?\.height \?\? params\.image\.height \?\? null/);
 });
 
-test("photo selection stays in the record editor", async () => {
+test("quick camera album reuses Android record gallery but keeps web, camera and skip paths", async () => {
   const shell = await source("mobile-offline-src/main.tsx");
-  assert.ok(shell.includes("onClick={startQuickRecord}"));
-  assert.doesNotMatch(shell, /AndroidQuickCamera|openQuickAddAlbum|临时空间/);
-  assert.doesNotMatch(await source("components/quick-record/QuickCaptureNavAction.tsx"), /setChoosing|跳过照片/);
+  const camera = await source("components/mobile/AndroidQuickCamera.tsx");
+  const start = shell.indexOf("  async function openQuickAddAlbum() {");
+  const end = shell.indexOf("  function skipQuickAddPhotos()", start);
+  assert.ok(start >= 0 && end > start);
+  const handler = shell.slice(start, end);
+  assert.match(handler, /if \(!isAndroidRecordGallery\(\)\) \{ quickGallery\.current\?\.click\(\); return; \}/);
+  assert.match(handler, /await pickAndroidRecordPhotos\(\)/);
+  assert.match(handler, /await acceptQuickAddImageFiles\(files, "gallery"\)/);
+  assert.match(handler, /if \(truncated\) showToast\(copy\.photoLimit\)/);
+  assert.match(shell, /onAlbum=\{\(\) => void openQuickAddAlbum\(\)\}/);
+  assert.match(shell, /onCapture=\{\(file\) => acceptQuickAddImageFiles\(\[file\], "camera"\)\}/);
+  assert.match(shell, /onSkip=\{skipQuickAddPhotos\}/);
+  assert.match(camera, /onClick=\{onAlbum\}/);
 });
 
 test("cloud record composer uses the native gallery without changing web picker or restriction handling", async () => {
