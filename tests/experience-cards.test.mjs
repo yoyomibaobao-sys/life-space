@@ -665,7 +665,8 @@ test("public Experience opens compact previews into live full-screen playback wi
   assert.match(feedStyles, /@media \(min-width: 760px\) and \(pointer: fine\)[\s\S]*?100dvh \* 9 \/ 16/);
   assert.match(player, /!fullscreen \? <span style=\{sceneShadeStyle\}/);
   assert.match(player, /fullscreenHeadingStyle/);
-  assert.match(player, /const fullscreenRecordCaptionStyle[\s\S]*?background: "transparent"/);
+  assert.match(player, /const fullscreenRecordCaptionStyle[\s\S]*?color: "#243225"/);
+  assert.match(player, /type="range"[\s\S]*valueAsNumber/);
   assert.match(feedStyles, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
   assert.match(feedStyles, /@media \(max-width: 759px\)[\s\S]*?repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(experienceSearch, /fetchDiscoverExperienceCardSearchResults/);

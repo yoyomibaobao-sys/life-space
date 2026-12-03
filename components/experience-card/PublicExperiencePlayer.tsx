@@ -39,8 +39,8 @@ export default function PublicExperiencePlayer({
   fullscreen?: boolean;
 }) {
   const { language, t } = useLanguage();
-  const [sceneIndex, setSceneIndex] = useState(0);
-  const [elapsed, setElapsed] = useState(0);
+  const [playhead, setPlayhead] = useState(0);
+  const [seeking, setSeeking] = useState(false);
   const [paused, setPaused] = useState(false);
   const scenes = useMemo(
     () =>
@@ -54,26 +54,21 @@ export default function PublicExperiencePlayer({
     [detail, language]
   );
   const duration = useMemo(() => getExperienceCardVideoDuration(scenes), [scenes]);
-  const currentScene = scenes[sceneIndex] || scenes[0];
-  const elapsedBeforeScene = scenes
-    .slice(0, sceneIndex)
-    .reduce((total, scene) => total + scene.duration, 0);
-  const progress = duration > 0
-    ? Math.min(1, (elapsedBeforeScene + elapsed) / duration)
-    : 0;
+  let remaining = playhead;
+  const currentScene = scenes.find((scene, index) => {
+    if (remaining < scene.duration || index === scenes.length - 1) return true;
+    remaining -= scene.duration;
+    return false;
+  });
+  const progress = duration > 0 ? Math.min(1, playhead / duration) : 0;
 
   useEffect(() => {
-    if (!active || paused || !currentScene) return;
-    const intervalId = window.setInterval(() => {
-      setElapsed((current) => {
-        const next = current + 0.1;
-        if (next < currentScene.duration) return next;
-        setSceneIndex((index) => (index + 1) % scenes.length);
-        return 0;
-      });
+    if (!active || paused || seeking || duration <= 0) return;
+    const timer = window.setInterval(() => {
+      setPlayhead((time) => (time + 0.1) % duration);
     }, 100);
-    return () => window.clearInterval(intervalId);
-  }, [active, currentScene, paused, scenes.length]);
+    return () => window.clearInterval(timer);
+  }, [active, paused, seeking, duration]);
 
   if (!currentScene) return null;
 
@@ -101,13 +96,13 @@ export default function PublicExperiencePlayer({
         ) : null}
 
         {currentScene.kind === "intro" ? (
-          <span style={fullscreen ? { ...introStyle, textShadow: "0 1px 4px rgba(0,0,0,.7)" } : introStyle}>
+          <span style={fullscreen ? { ...introStyle, background: "rgba(247,249,244,.91)", color: "#243225", borderRadius: 8, padding: 10, textShadow: "none" } : introStyle}>
             <span style={introBrandStyle}>{currentScene.subtitle}</span>
             <strong style={introTitleStyle}>{currentScene.title}</strong>
             <span style={introAuthorStyle}>{currentScene.text}</span>
           </span>
         ) : currentScene.kind === "outro" ? (
-          <span style={fullscreen ? { ...introStyle, textShadow: "0 1px 4px rgba(0,0,0,.7)" } : introStyle}>
+          <span style={fullscreen ? { ...introStyle, background: "rgba(247,249,244,.91)", color: "#243225", borderRadius: 8, padding: 10, textShadow: "none" } : introStyle}>
             <strong style={introTitleStyle}>{currentScene.title}</strong>
             <span style={introAuthorStyle}>{currentScene.text}</span>
           </span>
@@ -134,9 +129,16 @@ export default function PublicExperiencePlayer({
         ) : null}
       </button>
 
-      <span style={fullscreen ? fullscreenProgressTrackStyle : progressTrackStyle}>
+      {fullscreen ? (
+        <input type="range" aria-label={language === "zh" ? "播放进度" : "Playback position"}
+          min={0} max={duration} step={0.01} value={Math.min(playhead, duration)}
+          onChange={(event) => setPlayhead(event.currentTarget.valueAsNumber)}
+          onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setSeeking(true); }}
+          onLostPointerCapture={() => setSeeking(false)}
+          style={fullscreenProgressTrackStyle} />
+      ) : <span style={progressTrackStyle}>
         <span style={{ ...progressFillStyle, width: `${progress * 100}%` }} />
-      </span>
+      </span>}
 
       {!fullscreen ? <div style={metaStyle}>
         <div style={{ minWidth: 0 }}>
@@ -229,13 +231,13 @@ const recordCaptionStyle: CSSProperties = {
 const fullscreenHeadingStyle: CSSProperties = {
   position: "absolute", top: "calc(16px + var(--app-safe-area-top, 0px))", left: 54, right: 16,
   display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12, fontWeight: 400,
-  color: "rgba(255,255,255,.94)", textShadow: "0 1px 3px rgba(0,0,0,.85)", pointerEvents: "none",
+  color: "#243225", background: "rgba(247,249,244,.91)", borderRadius: 6, padding: "3px 7px", pointerEvents: "none",
 };
 const fullscreenRecordCaptionStyle: CSSProperties = {
   ...recordCaptionStyle,
   bottom: "calc(30px + var(--app-safe-area-bottom, 0px))",
-  gap: 4, padding: "4px 0", background: "transparent", backdropFilter: "none",
-  color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.65)",
+  gap: 4, padding: "6px 9px", background: "rgba(247,249,244,.91)", backdropFilter: "none",
+  color: "#243225", textShadow: "none",
 };
 const recordDateStyle: CSSProperties = { fontSize: 12, opacity: 0.82 };
 const recordTextStyle: CSSProperties = { fontSize: 15, lineHeight: 1.55 };
@@ -268,11 +270,11 @@ const progressTrackStyle: CSSProperties = {
   background: "#dfe7dc",
 };
 const fullscreenProgressTrackStyle: CSSProperties = {
-  ...progressTrackStyle,
+  width: "calc(100% - 24px)", height: 32, touchAction: "none", accentColor: "#476a42",
   position: "absolute",
   left: 12,
   right: 12,
-  bottom: "calc(18px + var(--app-safe-area-bottom, 0px))",
+  bottom: "calc(4px + var(--app-safe-area-bottom, 0px))",
   zIndex: 4,
   margin: 0,
   background: "rgba(255,255,255,.28)",

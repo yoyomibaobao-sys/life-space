@@ -77,10 +77,10 @@ const platformStyle = {
   fontSize: 11,
   fontWeight: 750,
 } as const;
-const sourceStyle = { color: "#778273", fontSize: 11 } as const;
+const sourceStyle = { color: "#485546", fontSize: 11 } as const;
 const titleStyle = { margin: 0, fontSize: 17, lineHeight: 1.45, fontWeight: 750 } as const;
 const descriptionStyle = { margin: 0, color: "#5e6a5c", fontSize: 13, lineHeight: 1.65, whiteSpace: "pre-wrap" } as const;
-const creditStyle = { margin: 0, color: "#7b8677", fontSize: 12, lineHeight: 1.5 } as const;
+const creditStyle = { margin: 0, color: "#485546", fontSize: 12, lineHeight: 1.5 } as const;
 const footerStyle = {
   display: "flex",
   alignItems: "center",
@@ -116,6 +116,6 @@ const emptyStyle = {
   border: "1px solid #e6ece3",
   borderRadius: 16,
   background: "#fff",
-  color: "#7b8777",
+  color: "#485546",
   textAlign: "center" as const,
 } as const;
