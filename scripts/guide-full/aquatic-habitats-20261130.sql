@@ -16,9 +16,9 @@ BEGIN
   -- 水榕: Anubias barteri var. nana reference; Dennerle cultivation 22–28°C; Tropica freshwater aquarium layout.
   -- https://dennerleplants.com/en/plants/plantdetails/?id=27804
   ('aab5f86d-99bd-44ec-a6b1-5d9798919afb'::uuid, '水榕', 'aquatic_plants', '{"temperature_regimes":["tropical"],"water_types":["freshwater"]}'::jsonb),
-  -- 宫廷草: Rotala rotundifolia reference; published tropical aquarium cultivation, not a claim of cold-water suitability.
-  -- https://www.nature.com/articles/s41598-019-51508-y
-  ('81b9b6dc-6c37-421c-a174-a7b49681133f'::uuid, '宫廷草', 'aquatic_plants', '{"temperature_regimes":["tropical"],"water_types":["freshwater"]}'::jsonb),
+  -- 宫廷草: recommended cultivation 18–28 °C includes stable room-temperature water.
+  -- https://dennerleplants.com/en/plants/plantdetails/?id=30724
+  ('81b9b6dc-6c37-421c-a174-a7b49681133f'::uuid, '宫廷草', 'aquatic_plants', '{"temperature_regimes":["cool_ambient","tropical"],"water_types":["freshwater"]}'::jsonb),
   -- 椒草: Cryptocoryne wendtii reference (not all Cryptocoryne); warm freshwater cultivation.
   -- https://tropica.com/en/guide/make-your-aquarium-a-success/
   ('d4f57495-819b-4e55-8dc2-25b9e76864a8'::uuid, '椒草', 'aquatic_plants', '{"temperature_regimes":["tropical"],"water_types":["freshwater"]}'::jsonb),
@@ -28,18 +28,18 @@ BEGIN
   -- 金鱼藻: Ceratophyllum demersum; source expressly supports unheated and tropical aquariums.
   -- https://www.aquariumcoop.com/blogs/aquarium/hornwort-care
   ('dfc2ca47-fab4-48a8-90ea-69668de953aa'::uuid, '金鱼藻', 'aquatic_plants', '{"temperature_regimes":["cool_ambient","tropical"],"water_types":["freshwater"]}'::jsonb),
-  -- 矮珍珠: Micranthemum callitrichoides 'Cuba' reference; freshwater aquarium cultivated plant, no cold-water classification.
-  -- https://tropica.com/en/plants/plantdetails/Hemianthuscallitrichoides%27Cuba%27%28048BTC%29/4478
-  ('00facbed-5844-45fd-bd2c-b433fa388a8d'::uuid, '矮珍珠', 'aquatic_plants', '{"temperature_regimes":["tropical"],"water_types":["freshwater"]}'::jsonb),
+  -- 矮珍珠: recommended cultivation 18–26 °C includes stable room-temperature water.
+  -- https://dennerleplants.com/en/plants/plantdetails/?id=23011
+  ('00facbed-5844-45fd-bd2c-b433fa388a8d'::uuid, '矮珍珠', 'aquatic_plants', '{"temperature_regimes":["cool_ambient","tropical"],"water_types":["freshwater"]}'::jsonb),
   -- 红蝴蝶: Rotala macrandra reference; cultivation in a heated freshwater aquarium; no assumption of cold-water tolerance.
   -- https://tropica.com/en/plants/plantdetails/4445/4445
   ('aa42aa30-a955-45c3-830b-993a58a5b091'::uuid, '红蝴蝶', 'aquatic_plants', '{"temperature_regimes":["tropical"],"water_types":["freshwater"]}'::jsonb),
   -- 莫斯: Taxiphyllum barbieri reference in the guide; label not intended to cover all mosses. Existing source uses 22–28°C; no broad cold-water classification yet.
   -- https://dennerleplants.com/en/plants/plantdetails/Taxiphyllum-barbieri-%2830192%29/23040
   ('f286230a-1d43-4a07-bfe8-29a1fbff08c7'::uuid, '莫斯', 'aquatic_plants', '{"temperature_regimes":["tropical"],"water_types":["freshwater"]}'::jsonb),
-  -- 牛毛毡: Eleocharis pusilla freshwater aquarium reference; thermal class pending direct husbandry evidence.
-  -- https://dennerleplants.co.uk/products/eleocharis-pusilla
-  ('85b52b12-58f3-4146-bf2d-a47771f85387'::uuid, '牛毛毡', 'aquatic_plants', '{"temperature_regimes":[],"water_types":["freshwater"]}'::jsonb),
+  -- 牛毛毡: recommended cultivation 12–26 °C includes stable room-temperature water.
+  -- https://dennerleplants.com/en/plants/plantdetails/?id=23007
+  ('85b52b12-58f3-4146-bf2d-a47771f85387'::uuid, '牛毛毡', 'aquatic_plants', '{"temperature_regimes":["cool_ambient","tropical"],"water_types":["freshwater"]}'::jsonb),
   -- 狐尾藻: Freshwater aquarium example Myriophyllum mattogrossense; guide expressly requires species confirmation; thermal class left unknown.
   -- https://dennerleplants.co.uk/products/myriophyllum-mattogrossense
   ('0b353757-3795-47d2-b68a-6d846dc57b93'::uuid, '狐尾藻', 'aquatic_plants', '{"temperature_regimes":[],"water_types":["freshwater"]}'::jsonb),
