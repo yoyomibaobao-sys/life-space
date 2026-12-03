@@ -463,7 +463,7 @@ export default function UserSpacePage() {
       />
       </> : section === "experience" ? (
         authorCards?.owner === userId && authorCards.viewer === viewerId ? <PublicExperienceGallery items={authorCards.cards} showCategoryBadge /> : <p>{language === "zh" ? "加载中…" : "Loading…"}</p>
-      ) : publicVideos?.owner === userId ? <PublicVideoCardGallery language={language} items={publicVideos.cards} /> : <p>{language === "zh" ? "加载中…" : "Loading…"}</p>}
+      ) : publicVideos?.owner === userId ? <PublicVideoCardGallery viewerId={viewerId} language={language} items={publicVideos.cards} /> : <p>{language === "zh" ? "加载中…" : "Loading…"}</p>}
     </main>
   );
 }

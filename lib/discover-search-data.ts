@@ -155,7 +155,24 @@ async function findUserIdsByRegionKeyword(keyword: string) {
     .map((row) => String(row.id));
 }
 
-export async function fetchDiscoverSearchResults(filters: SearchFilters) {
+export async function fetchDiscoverSearchResults(filters: SearchFilters, related?: { sourceRecord: string }) {
+  if (related) {
+    let matches = supabase.from("records").select("id,record_tags!inner(tag,tag_type,is_active),archives!inner(category,species_id,species_name_snapshot,system_name,is_public)")
+      .eq("record_tags.tag", filters.tag).eq("record_tags.tag_type", "behavior").eq("record_tags.is_active", true)
+      .eq("visibility", "public").eq("archives.is_public", true).is("trashed_at", null).is("archives.trashed_at", null);
+    if (related.sourceRecord) matches = matches.neq("id", related.sourceRecord);
+    if (filters.speciesId) matches = matches.eq("archives.species_id", filters.speciesId);
+    else if (filters.name && (filters.category === "all" || filters.category === "plant")) matches = matches.eq("archives.category", "plant").eq("archives.species_name_snapshot", filters.name);
+    else if (filters.name) matches = matches.eq("archives.category", filters.category).eq("archives.system_name", filters.name);
+    else return [];
+    const { data, error } = await matches;
+    if (error) throw error;
+    const ids = (data || []).map(row => row.id);
+    if (!ids.length) return [];
+    const feed = await supabase.from("discovery_feed_view").select("*").in("record_id", ids).order("record_time", { ascending: false });
+    if (feed.error) throw feed.error;
+    return enrichDiscoverFeedItems((feed.data || []) as FeedItem[]);
+  }
   const textTerm = sanitizeOrSearchText(filters.textQuery || "");
   const nameTerm = sanitizeOrSearchText(textTerm ? "" : filters.name);
   const tagTerm = sanitizeOrSearchText(filters.tag);

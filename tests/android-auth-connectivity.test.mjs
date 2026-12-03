@@ -708,8 +708,11 @@ test("backgrounding the Android app does not turn a reachable connection offline
     url: process.env.NEXT_PUBLIC_SUPABASE_URL,
   };
   const documentEvents = new Map();
+  let retryDisconnected;
   process.env.NEXT_PUBLIC_SUPABASE_URL = "https://eidltoikfpnrzxruvawf.supabase.co";
   Object.defineProperty(globalThis, "window", { configurable: true, value: {
+    setInterval: handler => { retryDisconnected = handler; return 1; },
+    clearInterval: () => { retryDisconnected = undefined; },
     addEventListener: () => {},
     removeEventListener: () => {},
   } });
@@ -743,7 +746,12 @@ test("backgrounding the Android app does not turn a reachable connection offline
     documentEvents.get("visibilitychange")?.();
     await new Promise(resolve => setTimeout(resolve, 0));
     assert.equal(connectivity.getAndroidConnectivitySnapshot().status, "offline");
+    globalThis.__testNetworkStatus = { connected: true };
+    retryDisconnected(); // Android never delivered the reconnect notification.
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(connectivity.getAndroidConnectivitySnapshot().status, "online");
     unsubscribe();
+    assert.equal(retryDisconnected, undefined);
   } finally {
     delete globalThis.__testNetworkStatus;
     delete globalThis.__testNetworkStatusListener;

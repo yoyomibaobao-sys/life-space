@@ -254,6 +254,7 @@ export default function ArchiveRecordCard({
     archive && startTime ? (
       <>
         {index === 0 ? `${copy.latest_progress} · ` : ""}
+        {cycleOptions.length > 0 && `${cycleOptions.find(cycle => cycle.id === item.cycle_id)?.label || cycleTerminology.unassignedOption} · `}
         {copy.day_prefix} {getDayNumber(startTime, item.record_time)}
         {copy.day_suffix ? ` ${copy.day_suffix}` : ""} ·{" "}
         {formatDateTime(item.record_time)}
@@ -275,14 +276,7 @@ export default function ArchiveRecordCard({
       metaText={recordMetaText}
       tone={recordTone}
       statusSlot={
-        androidAppMode && isMobileViewport && !isLocalMode ? (
-          <MobileRecordVisibilityControl
-            item={item}
-            archive={archive}
-            canEdit={mode === "owner"}
-            onChange={(nextVisibility) => onVisibilityChange(item.id, nextVisibility)}
-          />
-        ) : !isMobileViewport && statusBadge ? (
+        !isMobileViewport && statusBadge ? (
           <ArchiveStatusBadge kind={statusBadge.kind}>
             {statusBadge.label}
           </ArchiveStatusBadge>
@@ -366,7 +360,7 @@ export default function ArchiveRecordCard({
                     aria-label={copy.more_actions}
                     style={mobileRecordMoreButtonStyle}
                   >
-                    <UiIcon name="more" size={20} />
+                    <UiIcon name="more" size={22} strokeWidth={2.6} />
                   </button>
 
                   {menuOpen && pendingActions ? <div style={mobileRecordMenuStyle}>
@@ -398,6 +392,7 @@ export default function ArchiveRecordCard({
                         await onSetHelpStatus(item.id, nextStatus);
                         setMenuOpen(false);
                       }}
+                      onSetVisibility={async (value) => { await onVisibilityChange(item.id, value); setMenuOpen(false); }}
                       cycleOptions={cycleOptions}
                       cycleId={item.cycle_id}
                       cycleAdjustLabel={cycleTerminology.adjustLabel}
@@ -511,11 +506,13 @@ export default function ArchiveRecordCard({
                   initialCommentCount={item.comment_count}
                   showStatusHint={false}
                   compactMobile
-                  trailingAction={androidAppMode && statusBadge ? (
+                  trailingAction={androidAppMode ? (<>
+                    <span style={mobileRecordVisibilityTextStyle}>{!archive.is_public ? copy.project_private_short : item.visibility === "private" ? copy.private_only : copy.public_discover}</span>
+                    {statusBadge && (
                     <span style={mobileRecordInlineStatusStyle(statusBadge.kind)}>
                       {statusBadge.label}
-                    </span>
-                  ) : undefined}
+                    </span>)}
+                  </>) : undefined}
                   onCommentCountChange={(count) =>
                     onCommentCountChange?.(item.id, count)
                   }
@@ -1188,46 +1185,6 @@ function DesktopRecordMediaGrid({
   );
 }
 
-function MobileRecordVisibilityControl({
-  item,
-  archive,
-  canEdit,
-  onChange,
-}: {
-  item: RecordItem;
-  archive: ArchiveDetailArchive;
-  canEdit: boolean;
-  onChange: (nextVisibility: string) => void | Promise<void>;
-}) {
-  const { language, t } = useLanguage();
-  const copy = t.record;
-  const visibility =
-    item.visibility === "private" || !archive.is_public ? "private" : "public";
-
-  if (!archive.is_public) {
-    return <span style={mobileRecordVisibilityTextStyle}>{copy.project_private_short}</span>;
-  }
-  if (!canEdit) {
-    return (
-      <span style={mobileRecordVisibilityTextStyle}>
-        {visibility === "private" ? copy.private_only : copy.public_discover}
-      </span>
-    );
-  }
-
-  return (
-    <select
-      aria-label={language === "zh" ? "记录可见性" : "Record visibility"}
-      value={visibility}
-      onChange={(event) => void onChange(event.target.value)}
-      style={mobileRecordVisibilitySelectStyle}
-    >
-      <option value="public">{copy.public_discover}</option>
-      <option value="private">{copy.private_only}</option>
-    </select>
-  );
-}
-
 function MobileRecordMoreMenu({
   archive,
   item,
@@ -1235,6 +1192,7 @@ function MobileRecordMoreMenu({
   canUploadOrHelp,
   canForwardToMarket,
   onSetHelpStatus,
+  onSetVisibility,
   onEdit,
   onRecordDeleted,
   cycleOptions,
@@ -1250,6 +1208,7 @@ function MobileRecordMoreMenu({
   canUploadOrHelp: boolean;
   canForwardToMarket: boolean;
   onSetHelpStatus: (nextStatus: "help" | "resolved" | null) => Promise<void>;
+  onSetVisibility: (value: string) => Promise<void>;
   onEdit: () => void;
   onRecordDeleted?: (recordId: string) => void;
   cycleOptions: Array<{ id: string; label: string }>;
@@ -1267,6 +1226,7 @@ function MobileRecordMoreMenu({
     <div style={mobileRecordMenuStyle}>
       {!readOnly ? (
         <>
+          {archive.is_public && <button type="button" style={mobileRecordMenuItemStyle} onClick={() => void onSetVisibility(item.visibility === "private" ? "public" : "private")}>{item.visibility === "private" ? copy.public_discover : copy.private_only}</button>}
           <button type="button" onClick={onEdit} style={mobileRecordMenuItemStyle}>
             {copy.edit}
           </button>
@@ -1281,7 +1241,7 @@ function MobileRecordMoreMenu({
             {item.status_tag === "help" ? copy.resolved : copy.help_in_progress}
           </button>
       ) : null}
-      {!readOnly ? (
+      {!readOnly && archive.cycle_enabled && cycleOptions.length > 0 ? (
           <label style={mobileRecordMenuCycleStyle}>
             <span>{cycleAdjustLabel}</span>
             <select
@@ -1843,12 +1803,12 @@ const mobileRecordTextWrapStyle = {
 } as const;
 
 const mobileRecordMoreButtonStyle = {
-  width: 32,
-  height: 32,
+  width: 42,
+  height: 42,
   borderRadius: 999,
-  border: "none",
-  background: "transparent",
-  color: "#6f7a6b",
+  border: "1px solid #bdcbb8",
+  background: "#f2f6ef",
+  color: "#314c2d",
   fontSize: 22,
   lineHeight: 1,
   cursor: "pointer",

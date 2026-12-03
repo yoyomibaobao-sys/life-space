@@ -38,6 +38,8 @@ test("video URL validation accepts YouTube and Bilibili links only", () => {
   ]) {
     assert.ok(normalizeSupportedVideoUrl(url), url);
   }
+  assert.equal(normalizeSupportedVideoUrl("【央视力荐-专为儿童拍的100部高分纪录片-哔哩哔哩】 https://bili2233.cn/hgnESyJ"), "https://bili2233.cn/hgnESyJ");
+  assert.equal(normalizeSupportedVideoUrl("https://bili2233.cn.example.com/hgnESyJ"), null);
   assert.equal(getVideoPlatformLabel("https://youtu.be/video-id"), "YouTube");
   assert.equal(getVideoPlatformLabel("https://www.bilibili.com/video/BV123456"), "哔哩哔哩");
 });

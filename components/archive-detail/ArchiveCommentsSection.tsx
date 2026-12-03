@@ -44,7 +44,7 @@ export default function ArchiveCommentsSection({
   compactMobile?: boolean;
   trailingAction?: ReactNode;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [commentText, setCommentText] = useState("");
@@ -58,36 +58,43 @@ export default function ArchiveCommentsSection({
     ? comments.find((comment) => comment.id === deleteTarget.id && comment.record_id === recordId &&
         (comment.user_id === currentUserId || recordOwnerId === currentUserId))
     : undefined;
-  useEffect(() => { setDeleteTarget(null); }, [recordId, currentUserId]);
+  useEffect(() => { setDeleteTarget(null); }, [recordId, currentUserId, commentsExpanded]);
   const canWrite = Boolean(currentUserId);
   const canAdoptSuggestions = Boolean(
-    currentUserId &&
+    currentUserId && currentUserId === recordOwnerId &&
     (recordStatusTag === "help" || recordStatusTag === "resolved"),
   );
 
-  const commentCount = comments.length || initialCommentCount || 0;
+  const [loadedScope, setLoadedScope] = useState("");
+  const scope = JSON.stringify([recordId, currentUserId]);
+  const request = useRef(0);
+  const commentCount = loadedScope === scope ? comments.length : initialCommentCount || 0;
   const lastReportedCountRef = useRef<number | null>(null);
 
   useEffect(() => {
-    void loadData();
+    if (commentsExpanded) void loadData();
+    return () => { request.current++; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recordId, currentUserId]);
 
   useEffect(() => {
-    if (!onCommentCountChange) return;
+    if (!onCommentCountChange || loadedScope !== scope) return;
     if (lastReportedCountRef.current === comments.length) return;
     lastReportedCountRef.current = comments.length;
     onCommentCountChange(comments.length);
-  }, [comments.length, onCommentCountChange]);
+  }, [comments.length, onCommentCountChange, loadedScope, scope]);
 
   async function loadData() {
+    const ticket = ++request.current;
     setLoading(true);
+    try {
     const commentsResult = await supabase
       .from("comments")
       .select("id, record_id, user_id, content, accepted, created_at")
       .eq("record_id", recordId)
       .order("created_at", { ascending: true });
 
+    if (commentsResult.error) throw commentsResult.error;
     const commentRows = (commentsResult.data || []) as RecordComment[];
     const commentIds = commentRows.map((item) => item.id);
     const profileIds = Array.from(
@@ -146,8 +153,11 @@ export default function ArchiveCommentsSection({
       };
     });
 
+    if (ticket !== request.current) return;
+    setLoadedScope(scope);
     setComments(nextComments);
-    setLoading(false);
+    } catch { if (ticket === request.current) showToast(language === "zh" ? "评论读取失败，请重试。" : "Could not load comments."); }
+    finally { if (ticket === request.current) setLoading(false); }
   }
 
   async function handleSubmitComment() {

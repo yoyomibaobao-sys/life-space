@@ -51,7 +51,6 @@ export default function MarketCommentsSection({
   const [replyTarget, setReplyTarget] = useState<MarketCommentItem | null>(null);
   const [repliesSupported, setRepliesSupported] = useState(false);
 
-  const isOwner = Boolean(currentUserId && currentUserId === postOwnerId);
   const canWrite = Boolean(currentUserId && postStatus === "active");
 
   useEffect(() => {
@@ -147,7 +146,6 @@ export default function MarketCommentsSection({
   }
 
   async function handleSubmitComment() {
-    if (isOwner && (!replyTarget || replyTarget.user_id === currentUserId)) return;
     const content = commentText.trim();
 
     if (!currentUserId) {
@@ -331,7 +329,7 @@ export default function MarketCommentsSection({
         )}
       </div>
 
-      {!isOwner || replyTarget ? <div id="market-comment-composer" style={formWrapStyle}>
+      <div id="market-comment-composer" style={formWrapStyle}>
         {canWrite ? (
           <>
               {replyTarget ? (
@@ -378,7 +376,7 @@ export default function MarketCommentsSection({
         ) : !currentUserId ? (
           <div style={closedNoticeStyle}>{t.market.login_to_comment}</div>
         ) : null}
-      </div> : null}
+      </div>
       <AppConfirmDialog
         open={Boolean(confirmedComment)}
         title={t.market.delete}

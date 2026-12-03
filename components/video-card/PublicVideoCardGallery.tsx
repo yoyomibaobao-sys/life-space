@@ -1,5 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { showToast } from "@/components/Toast";
 import {
   getVideoPlatformLabel,
   type VideoCardListItem,
@@ -7,12 +10,37 @@ import {
 
 export default function PublicVideoCardGallery({
   items,
-  language = "zh",
+  language = "zh", viewerId, followedList = false, onRemoved,
 }: {
   items: VideoCardListItem[];
   language?: "zh" | "en";
+  viewerId?: string | null;
+  followedList?: boolean;
+  onRemoved?: (id: string) => void;
 }) {
   const english = language === "en";
+  const [marks, setMarks] = useState<{ user: string; ids: Set<string> } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!viewerId || !items.length || followedList) return;
+    let live = true;
+    void supabase.from("video_card_follows").select("card_id").eq("user_id", viewerId).in("card_id", items.map(card => card.id)).then(({data, error}) => {
+      if (live && !error) setMarks({ user: viewerId, ids: new Set((data || []).map(row => row.card_id)) });
+    });
+    return () => { live = false; };
+  }, [viewerId, items, followedList]);
+  async function toggle(id: string, followed: boolean) {
+    if (!viewerId || busy) return;
+    setBusy(true);
+    try {
+      const table = supabase.from("video_card_follows");
+      const result = followed ? await table.delete().eq("user_id", viewerId).eq("card_id", id) : await table.insert({user_id: viewerId, card_id: id});
+      if (result.error) throw result.error;
+      setMarks(previous => { const ids = new Set(previous?.user === viewerId ? previous.ids : []); if (followed) ids.delete(id); else ids.add(id); return { user: viewerId, ids }; });
+      if (followed) onRemoved?.(id);
+    } catch { showToast(english ? "Could not update follow status." : "关注状态更新失败，请重试。"); }
+    finally { setBusy(false); }
+  }
   if (items.length === 0) {
     return (
       <section style={emptyStyle}>
@@ -47,6 +75,7 @@ export default function PublicVideoCardGallery({
               )}
               {item.authorName}
             </span>
+            {viewerId && viewerId !== item.user_id && (followedList || marks?.user === viewerId) && <button type="button" aria-pressed={followedList || marks?.ids.has(item.id)} disabled={busy} onClick={() => void toggle(item.id, followedList || Boolean(marks?.ids.has(item.id)))}>{followedList || marks?.ids.has(item.id) ? (english ? "Following" : "已关注") : (english ? "Follow" : "关注")}</button>}
             <a href={item.video_url} target="_blank" rel="noopener noreferrer" style={openLinkStyle}>
               {english ? "Open video" : "打开视频"}
               <span aria-hidden="true">↗</span>

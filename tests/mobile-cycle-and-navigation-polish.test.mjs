@@ -47,7 +47,7 @@ test("crop cycles stay opt-in and support concurrent rename, trash, and restore"
   assert.match(localOwned, /onRenameCycle=\{canEditArchive && cycleEnabled/);
   assert.match(localDetail, /restoreLocalArchiveCycle/);
   assert.match(timeline, /copy\.rename_cycle/);
-  assert.match(timeline, /<details style=\{cycleMoreStyle\}>/);
+  assert.match(timeline, /cycleDateStyle[\s\S]*?<details style=\{\{ \.\.\.cycleMoreStyle, marginLeft: "auto"/);
   assert.match(timeline, /cycle\.display_name \|\| terminology\.cycleLabel/);
   assert.match(localDb, /display_name: normalizeOptionalText\(displayName\)\?\.slice\(0, 80\) \|\| null/);
   assert.match(localDb, /trashed_cycles\?: LocalArchiveCycleTrash\[\]/);

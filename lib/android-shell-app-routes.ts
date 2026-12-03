@@ -1,6 +1,7 @@
 export type AndroidShellRouteKind =
   | "list"
   | "profile"
+  | "adoption-sources"
   | "project-categories"
   | "activity"
   | "discover-search"
@@ -55,7 +56,7 @@ export type AndroidRouteCapability = "local" | "hybrid" | "online-controller" | 
 
 const WEB_ROUTES = [
   /^\/membership(?:\/|$)/, /^\/admin(?:\/|$)/,
-  /^\/profile\/(?:helpful|flowers|account|backup|export|orders|followers)(?:\/|$)/,
+  /^\/profile\/(?:account|backup|export|orders|followers)(?:\/|$)/,
   /^\/user(?:\/|$)/, /^\/legal(?:\/|$)/, /^\/feedback(?:\/|$)/,
   /^\/(?:reset-password|auth|download|app-update|notifications|report)(?:\/|$)/,
 ];
@@ -66,6 +67,7 @@ export function getAndroidRouteCapability(pathname: string): AndroidRouteCapabil
       path === "/archive" || path === "/local/archive" || path === "/archive/interests" || path === "/profile/project-categories" ||
       path === "/feedback" || path === "/app-update" || path === "/membership/payment" || path === "/membership/refund" ||
       /^\/local\/archive\//.test(path) || /^\/plant\//.test(path)) return "hybrid";
+  if (path === "/profile/helpful" || path === "/profile/flowers") return "online-controller";
   if (path === "/login" || path === "/register" || path === "/admin/memberships" ||
       path === "/admin/guides" || path === "/admin/support" || path === "/report") return "online-controller";
   if (path === "/plant" || path === "/" || path === "/about" || path === "/membership/benefits" || path === "/profile/data-security" || path === "/legal" ||
@@ -195,6 +197,7 @@ export function parseAndroidShellPath(
 
   if (path === "/archive" || path === "/local/archive") return { kind: "list" };
   if (path === "/profile") return { kind: "profile" };
+  if (path === "/profile/helpful" || path === "/profile/flowers") return { kind: "adoption-sources" };
   if (path === "/profile/project-categories") return { kind: "project-categories" };
   if (path === "/profile/recent") return { kind: "recent" };
   if (path === "/profile/trash") return { kind: "trash" };

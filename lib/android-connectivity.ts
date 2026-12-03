@@ -291,14 +291,18 @@ export function getAndroidConnectivitySnapshot() {
   return controller.getSnapshot();
 }
 
+let transportRead = 0;
+
 export async function recheckAndroidConnectivity() {
   // Android may emit transient network state while its WebView is backgrounded.
   // Reconcile only after the app is visible again.
   if (typeof document !== "undefined" && document.visibilityState === "hidden") return isAndroidOnline();
   try {
+    const read = ++transportRead;
     const transportConnected = Capacitor.isNativePlatform()
       ? (await Network.getStatus()).connected
       : navigator.onLine;
+    if (read !== transportRead || document.visibilityState === "hidden") return isAndroidOnline();
     controller.setTransport(transportConnected ? "connected" : "disconnected");
     if (!transportConnected) return false;
     return await controller.probeNow();
@@ -318,11 +322,17 @@ function start() {
   window.addEventListener("offline", recheck);
   window.addEventListener("focus", recheck);
   document.addEventListener("visibilitychange", onVisibility);
+  // A suspended WebView can miss the reconnect event. Re-read the native transport
+  // while visible until it recovers, even if no subsequent event is delivered.
+  const recoveryTimer = Capacitor.isNativePlatform() ? window.setInterval(() => {
+    if (document.visibilityState === "visible" && controller.getSnapshot().transportStatus === "disconnected") recheck();
+  }, 5000) : undefined;
   void recheckAndroidConnectivity();
 
   if (Capacitor.isNativePlatform()) {
     void Network.addListener("networkStatusChange", (status: { connected: boolean }) => {
       if (document.visibilityState === "hidden") return;
+      ++transportRead;
       controller.setTransport(status.connected ? "connected" : "disconnected");
       if (status.connected) controller.scheduleProbe(0);
     }).then((handle: { remove: () => Promise<void> }) => {
@@ -335,6 +345,8 @@ function start() {
     });
   }
   stopBrowserListeners = () => {
+    ++transportRead;
+    window.clearInterval(recoveryTimer);
     window.removeEventListener("online", recheck);
     window.removeEventListener("offline", recheck);
     window.removeEventListener("focus", recheck);

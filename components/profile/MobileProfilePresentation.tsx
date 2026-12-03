@@ -212,21 +212,21 @@ export const profileIdentityAvatarFallbackStyle: CSSProperties = {
 
 export const androidProfileIdentityAvatarStyle: CSSProperties = {
   ...profileIdentityAvatarStyle,
-  width: 60,
-  height: 60,
-  flex: "0 0 60px",
+  width: 46,
+  height: 46,
+  flex: "0 0 46px",
 };
 
 export const androidProfileIdentityAvatarFallbackStyle: CSSProperties = {
   ...profileIdentityAvatarFallbackStyle,
-  width: 60,
-  height: 60,
-  flex: "0 0 60px",
+  width: 46,
+  height: 46,
+  flex: "0 0 46px",
 };
 
 export const profileIdentityAvatarColumnStyle: CSSProperties = {
-  width: 64,
-  flex: "0 0 64px",
+  width: 50,
+  flex: "0 0 50px",
   display: "grid",
   justifyItems: "center",
   alignContent: "start",
@@ -361,8 +361,8 @@ export const profileIdentityStatLabelStyle: CSSProperties = {
 export const profileIdentityStatValueStyle: CSSProperties = {
   maxWidth: "100%",
   color: "#2e422d",
-  fontSize: 16,
-  fontWeight: 800,
+  fontSize: 15,
+  fontWeight: 650,
   lineHeight: 1.15,
   whiteSpace: "nowrap",
 };
@@ -377,17 +377,17 @@ export const profileIdentityLocationRowStyle: CSSProperties = {
   width: "100%",
   maxWidth: "100%",
   overscrollBehaviorInline: "contain",
-  height: 42,
-  minHeight: 42,
+  height: 36,
+  minHeight: 36,
   display: "flex",
   alignItems: "center",
   gap: 5,
   marginTop: 10,
   paddingTop: 8,
   borderTop: "1px solid #e4ece0",
-  color: "#425640",
+  color: "#365640",
   fontSize: 15,
-  fontWeight: 700,
+  fontWeight: 600,
   lineHeight: 1.35,
   minWidth: 0,
   flexWrap: "nowrap",

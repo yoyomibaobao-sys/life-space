@@ -105,6 +105,7 @@ export default function MembershipPaymentPage() {
   const [creating, setCreating] = useState<PaymentOption | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [canceling, setCanceling] = useState(false);
+  const [qrExpanded, setQrExpanded] = useState(false);
   const [paypalStarting, setPaypalStarting] = useState(false);
   const [paypalPaymentReady, setPaypalPaymentReady] = useState(false);
   const [userId, setUserId] = useState("");
@@ -618,21 +619,16 @@ export default function MembershipPaymentPage() {
                             <img
                               src={orderDestinationUrl}
                               alt={t.membership_page.alipay_qr_alt}
-                              style={alipayQrImageStyle}
+                              style={qrExpanded ? { ...alipayQrImageStyle, width: "100%", maxWidth: "100%", height: "auto" } : alipayQrImageStyle}
                             />
                             <div style={alipayPayeeStyle}>
                               <span>{t.membership_page.alipay_payee}</span>
                               <strong>{orderDestinationLabel}</strong>
                             </div>
                             <div style={alipayQrHintStyle}>{t.membership_page.alipay_qr_hint}</div>
-                            <a
-                              href={orderDestinationUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              style={primaryButtonStyle}
-                            >
-                              {t.membership_page.domestic_payment_action}
-                            </a>
+                            <button type="button" aria-expanded={qrExpanded} style={primaryButtonStyle} onClick={() => setQrExpanded(value => !value)}>
+                              {qrExpanded ? (language === "zh" ? "收起收款码" : "Reduce QR code") : t.membership_page.domestic_payment_action}
+                            </button>
                           </div>
                         ) : (
                           <div style={paymentUnavailableStyle}>

@@ -141,10 +141,6 @@ export function VideoCardEditorContent({ cardId, onSaved, onRequireLogin }: Vide
       setErrorText(english ? "The description is limited to 500 characters." : "简介最多 500 个字。");
       return;
     }
-    if (sourceType === "quoted" && !sourceCredit.trim()) {
-      setErrorText(english ? "Add the quoted source." : "引用视频请填写引用来源。");
-      return;
-    }
     setSaving(true);
     setErrorText("");
     try {
@@ -187,7 +183,7 @@ export function VideoCardEditorContent({ cardId, onSaved, onRequireLogin }: Vide
     source: english ? "Source" : "内容来源",
     original: english ? "Original" : "原创",
     quoted: english ? "Quoted" : "引用",
-    credit: english ? "Source / attribution" : "引用来源",
+    credit: english ? "Source / attribution (optional)" : "引用来源（选填）",
     visibility: english ? "Visibility" : "可见范围",
     private: english ? "Private · only me" : "私密 · 仅自己可见",
     public: english ? "Public · everyone" : "公开 · 所有人可见",
@@ -236,7 +232,7 @@ export function VideoCardEditorContent({ cardId, onSaved, onRequireLogin }: Vide
 
         <label style={fieldStyle}>
           {copy.url}
-          <input style={inputStyle} type="url" inputMode="url" value={videoUrl}
+          <input style={inputStyle} type="text" inputMode="url" value={videoUrl}
             onChange={(event) => setVideoUrl(event.target.value)} maxLength={2048} required
             placeholder="https://www.youtube.com/…  /  https://www.bilibili.com/…" />
         </label>
@@ -266,7 +262,7 @@ export function VideoCardEditorContent({ cardId, onSaved, onRequireLogin }: Vide
             {copy.credit}
             <input style={inputStyle} value={sourceCredit}
               onChange={(event) => setSourceCredit(event.target.value)}
-              maxLength={200} required placeholder={english ? "Creator / source / original link" : "作者、出处或原始来源"} />
+              maxLength={200} placeholder={english ? "Creator / source / original link" : "作者、出处或原始来源"} />
           </label>
         ) : null}
 

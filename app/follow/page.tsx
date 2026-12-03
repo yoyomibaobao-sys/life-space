@@ -1,4 +1,6 @@
 "use client";
+import PublicVideoCardGallery from "@/components/video-card/PublicVideoCardGallery";
+import { loadFollowedVideoCards, type VideoCardListItem } from "@/lib/video-cards";
 
 import {
   useEffect,
@@ -157,7 +159,9 @@ export default function FollowPage() {
   const { language, t } = useLanguage();
   const followT = t.follow;
   const recordsLabel = shellNavigate ? followT.records : language === "zh" ? "关注的记录" : "Followed records";
-  const experienceLabel = shellNavigate ? followT.experience_cards : language === "zh" ? "关注的经验卡" : "Followed Experience Cards";
+  const experienceLabel = language === "zh" ? "资源" : "Resources";
+  const [resourceKind, setResourceKind] = useState<"experience" | "videos">("experience");
+  const [videos, setVideos] = useState<{ user: string; items: VideoCardListItem[]; error?: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [tab, setTab] = useState<TabKey>(() => getInitialTabFromUrl());
@@ -172,6 +176,7 @@ export default function FollowPage() {
   const [selectedExperienceCategoryId, setSelectedExperienceCategoryId] = useState("all");
   const [projectLoadError, setProjectLoadError] = useState(false);
   const [userProjectsError, setUserProjectsError] = useState(false);
+  const [experiencePending, setExperiencePending] = useState(false);
   const [experienceLoadError, setExperienceLoadError] = useState(false);
   const [loadVersion, setLoadVersion] = useState(0);
   const [selectedUserId, setSelectedUserId] = useState<string>("all");
@@ -190,6 +195,18 @@ export default function FollowPage() {
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const online = useAndroidConnectivity();
   const activeTab = tab;
+  useEffect(() => {
+    if (!currentUserId || !online || tab !== "experience" || resourceKind !== "videos") return;
+    let active = true;
+    loadFollowedVideoCards(currentUserId).then(items => {
+      if (active) setVideos({user: currentUserId, items});
+    }).catch(() => { if (active) setVideos({user: currentUserId, items: [], error: true}); });
+    return () => { active = false; };
+  }, [currentUserId, online, resourceKind, tab]);
+  const followedVideos = !videos || videos.user !== currentUserId ? <p role="status">{language === "zh" ? "正在读取视频…" : "Loading videos…"}</p>
+    : videos.error ? <p role="alert">{language === "zh" ? "读取关注的视频失败。" : "Could not load followed videos."}</p>
+    : <PublicVideoCardGallery viewerId={currentUserId} language={language} followedList items={videos.items.filter(item => item.title.toLowerCase().includes(keyword.trim().toLowerCase()))}
+        onRemoved={id => setVideos(prev => prev && ({ ...prev, items: prev.items.filter(item => item.id !== id) }))} />;
   const [userMenuTargetId, setUserMenuTargetId] = useState<string | null>(null);
   const [pinnedUserIds, setPinnedUserIds] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
@@ -577,6 +594,13 @@ export default function FollowPage() {
         })
         .sort((a, b) => getTimeValue(b.followedAt) - getTimeValue(a.followedAt));
 
+      if (cancelled) return;
+      setProjectCards(nextProjectCards);
+      setUserCards(nextUserCards);
+      setFollowedCategories(followedCategoriesState.categories);
+      setFollowedCategoryAssignments(followedCategoriesState.assignments);
+      setLoading(false);
+      setExperiencePending(true);
       const savedRows = (savedCardsResult.data || []) as ExperienceCardRow[];
       const savedPublicStates = await Promise.all(
         savedRows.map(async (row) => {
@@ -597,8 +621,7 @@ export default function FollowPage() {
       const savedCardById = new Map(hydratedSavedCards.map((item) => [item.id, item]));
 
       if (cancelled) return;
-      setProjectCards(nextProjectCards);
-      setUserCards(nextUserCards);
+      setExperiencePending(false);
       setSavedExperienceCards(
         bookmarkedIds
           .map((cardId) => savedCardById.get(cardId))
@@ -609,7 +632,7 @@ export default function FollowPage() {
       setLoading(false);
     }
 
-    void load();
+    void load().catch(() => { if (!cancelled) { setLoading(false); setExperiencePending(false); setExperienceLoadError(true); } });
     return () => { cancelled = true; };
   }, [followT, language, loadVersion, online, shellNavigate]);
 
@@ -857,7 +880,7 @@ export default function FollowPage() {
 
           <div style={summaryWrapStyle}>
             <SummaryCard label={recordsLabel} value={projectCards.length} />
-            <SummaryCard label={experienceLabel} value={savedExperienceCards.length} />
+            <SummaryCard label={followT.experience_cards} value={savedExperienceCards.length} />
             <SummaryCard label={followT.users} value={userCards.length} />
           </div>
         </section>
@@ -896,7 +919,7 @@ export default function FollowPage() {
               activeTab === "projects"
                 ? followT.search_projects
                 : activeTab === "experience"
-                  ? followT.search_experience_cards
+                  ? resourceKind === "videos" ? (language === "zh" ? "搜索视频" : "Search videos") : followT.search_experience_cards
                   : followT.search_users
             }
             style={searchInputStyle}
@@ -923,7 +946,10 @@ export default function FollowPage() {
             onSelectCategory={setSelectedRecordCategoryId}
             onCategoriesChange={(next) => replaceFollowedCategories("records", next)} />
         ) : null}
-        {!loading && online && activeTab === "experience" ? (
+        {activeTab === "experience" && <div aria-label={experienceLabel} style={{ display: "flex", gap: 8, margin: "8px 0" }}>
+          {(["experience", "videos"] as const).map(kind => <button type="button" key={kind} aria-pressed={resourceKind === kind} style={tabButtonStyle(resourceKind === kind)} onClick={() => setResourceKind(kind)}>{kind === "experience" ? (language === "zh" ? "经验" : "Experience") : (language === "zh" ? "视频" : "Videos")}</button>)}
+        </div>}
+        {!loading && online && activeTab === "experience" && resourceKind === "experience" ? (
           <FollowedCategoryControls userId={currentUserId} scope="experience_cards"
             categories={followedCategories.filter((item) => item.scope === "experience_cards")}
             selectedCategoryId={selectedExperienceCategoryId} language={language}
@@ -979,7 +1005,7 @@ export default function FollowPage() {
               />
             )
           ) : activeTab === "experience" ? (
-            experienceLoadError ? (
+            resourceKind === "videos" ? followedVideos : experiencePending ? <p role="status">{language === "zh" ? "正在读取经验…" : "Loading experience…"}</p> : experienceLoadError ? (
               <div style={emptyWrapStyle}>
                 <div>{followT.experience_cards_load_failed}</div>
                 <button
@@ -1252,7 +1278,7 @@ export default function FollowPage() {
             />
           )
         ) : activeTab === "experience" ? (
-          experienceLoadError ? (
+          resourceKind === "videos" ? followedVideos : experiencePending ? <p role="status">{language === "zh" ? "正在读取经验…" : "Loading experience…"}</p> : experienceLoadError ? (
             <div style={emptyWrapStyle}>
               <div>{followT.experience_cards_load_failed}</div>
               <button type="button" onClick={() => setLoadVersion((value) => value + 1)}

@@ -52,7 +52,8 @@ test("mobile Following has records, saved Experience Cards, and people in the co
 
   assert.match(followPage, /type TabKey = "projects" \| "experience" \| "users"/);
   assert.match(followPage, /const recordsLabel = shellNavigate \? followT\.records : language === "zh" \? "关注的记录"/);
-  assert.match(followPage, /const experienceLabel = shellNavigate \? followT\.experience_cards : language === "zh" \? "关注的经验卡"/);
+  assert.match(followPage, /const experienceLabel = language === "zh" \? "资源" : "Resources"/);
+  assert.match(followPage, /\["experience", "videos"\] as const/);
   assert.match(followPage, /key: "projects",[\s\S]*?label: recordsLabel/);
   assert.match(followPage, /key: "experience",[\s\S]*?label: experienceLabel/);
   assert.match(followPage, /key: "users",[\s\S]*?label: followT\.users_mobile/);

@@ -225,19 +225,19 @@ const recordCaptionStyle: CSSProperties = {
   gap: 7,
   padding: "13px 14px",
   borderRadius: 14,
-  background: "rgba(15, 25, 15, 0.58)",
+  background: "rgba(15, 25, 15, 0.1)",
   backdropFilter: "blur(7px)",
 };
 const fullscreenHeadingStyle: CSSProperties = {
   position: "absolute", top: "calc(16px + var(--app-safe-area-top, 0px))", left: 54, right: 16,
   display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12, fontWeight: 400,
-  color: "#243225", background: "rgba(247,249,244,.91)", borderRadius: 6, padding: "3px 7px", pointerEvents: "none",
+  textShadow: "0 1px 3px #172618", color: "#fff", background: "transparent", borderRadius: 6, padding: "3px 7px", pointerEvents: "none",
 };
 const fullscreenRecordCaptionStyle: CSSProperties = {
   ...recordCaptionStyle,
   bottom: "calc(30px + var(--app-safe-area-bottom, 0px))",
-  gap: 4, padding: "6px 9px", background: "rgba(247,249,244,.91)", backdropFilter: "none",
-  color: "#243225", textShadow: "none",
+  gap: 4, padding: "6px 9px", background: "rgba(15,25,15,.1)", backdropFilter: "none",
+  color: "#fff", textShadow: "0 1px 3px #172618",
 };
 const recordDateStyle: CSSProperties = { fontSize: 12, opacity: 0.82 };
 const recordTextStyle: CSSProperties = { fontSize: 15, lineHeight: 1.55 };

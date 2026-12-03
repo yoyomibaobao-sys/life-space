@@ -193,6 +193,7 @@ import PublicExperienceGallery from "@/components/experience-card/PublicExperien
 import MobileSearchField from "@/components/search/MobileSearchField";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import filterStyles from "@/components/ui/CategoryFilterRow.module.css";
+import ProfileFlowersContent from "@/components/profile/ProfileFlowersContent";
 import FollowPage from "@/app/follow/page";
 import MarketPage from "@/app/market/page";
 import { MyMarketPostsContent } from "@/app/market/mine/page";
@@ -379,6 +380,7 @@ type Screen =
   | { kind: "plant-detail"; id: string }
   | { kind: "guide-detail"; guideKey: string; guideId?: string }
   | { kind: "profile"; module?: "backup" }
+  | { kind: "adoption-sources"; sent: boolean }
   | { kind: "project-categories" }
   | { kind: "recent" }
   | { kind: "trash" }
@@ -836,7 +838,7 @@ function App() {
 
   function returnToProfile() {
     const profileChild = [
-      "project-categories", "recent", "trash", "membership-payment",
+      "adoption-sources", "project-categories", "recent", "trash", "membership-payment",
       "membership-benefits", "data-security", "legal", "feedback", "app-update",
       "settings", "about", "admin-memberships", "admin-guides", "admin-support",
     ].includes(screen.kind);
@@ -1696,6 +1698,10 @@ function App() {
     if (routed.kind === "profile") {
       returnToProfile();
       return true;
+    }
+    if (routed.kind === "adoption-sources") {
+      setScreen({ kind: "adoption-sources", sent: new URLSearchParams(search).get("tab") === "sent" });
+      return;
     }
     if (routed.kind === "project-categories") {
       setScreen({ kind: "project-categories" });
@@ -3460,6 +3466,10 @@ function App() {
         </div>
       ) : null}
 
+      {screen.kind === "adoption-sources" && <section data-android-shell-page="adoption-sources">
+        <button type="button" onClick={returnToProfile} aria-label={copy.back}><UiIcon name="arrow-left" size={20} /></button>
+        {online && cloudUserId ? <ProfileFlowersContent key={cloudUserId} defaultTab={screen.sent ? "sent" : "received"} onSignedOut={returnToProfile} /> : <p>{language === "zh" ? "请联网并登录后查看采纳来源。" : "Connect and sign in to view adoptions."}</p>}
+      </section>}
       {screen.kind === "project-categories" ? (
         <div data-android-shell-page="project-categories">
           <MobileShellErrorBoundary
@@ -4364,7 +4374,7 @@ function ProjectForm({
     if (guideEdited || archive) return;
     const inferred = inferProjectGuide(directory, title, category);
     setSelectedGuide(inferred || undefined);
-    setSystemName(inferred?.label || "");
+    setSystemName(inferred?.label || title.trim());
   }, [title, category, directory, guideEdited, archive]);
   const [source, setSource] = useState(archive?.source || "");
   const [plantingRegion, setPlantingRegion] = useState<PlantingRegion | null>(archive ? archive.planting_region || null : loadDefaultPlantingRegion(owner?.userId));
