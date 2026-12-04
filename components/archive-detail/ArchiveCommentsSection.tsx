@@ -75,7 +75,7 @@ export default function ArchiveCommentsSection({
     if (commentsExpanded) void loadData();
     return () => { request.current++; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recordId, currentUserId]);
+  }, [recordId, currentUserId, commentsExpanded]);
 
   useEffect(() => {
     if (!onCommentCountChange || loadedScope !== scope) return;
