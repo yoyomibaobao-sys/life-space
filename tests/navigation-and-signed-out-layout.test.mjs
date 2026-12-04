@@ -118,7 +118,7 @@ test("mobile shell keeps an ordered fixed navigation and returns within the app"
   assert.match(footerStyles, /@media \(max-width: 759px\)[\s\S]*?\.footer \{[\s\S]*?display: none/);
 });
 
-test("the center plus accumulates photos and carries all of them into one new record", async () => {
+test("center plus opens the editor without requiring photos and retains capture compatibility", async () => {
   const [navbar, action, quickCapture, chooser, cloudRecord, localRecord, cloudQuickRecord] = await Promise.all([
     source("components/navbar.tsx"),
     source("components/quick-record/QuickCaptureNavAction.tsx"),
@@ -130,14 +130,11 @@ test("the center plus accumulates photos and carries all of them into one new re
   ]);
 
   assert.match(navbar, /<QuickCaptureNavAction/);
-  assert.match(action, /type="file"/);
-  assert.match(action, /accept="image\/\*"/);
-  assert.match(action, /useIsNativeApp/);
-  assert.match(action, /capture=\{isNativeApp === true \? "environment" : undefined\}/);
+  assert.ok(action.includes("continueCapture([])"));
   assert.doesNotMatch(action, /capture="environment"/);
   assert.doesNotMatch(action, /standardizeRecordPhotoFile/);
   assert.match(action, /saveQuickCapture/);
-  assert.match(action, /processing_photo/);
+  assert.match(action, /正在打开/);
   assert.match(quickCapture, /indexedDB\.open/);
   assert.match(quickCapture, /appendQuickCaptureFiles/);
   assert.match(quickCapture, /\.\.\.existing,[\s\S]*?\.\.\.accepted\.map/);
@@ -220,8 +217,8 @@ test("mobile archive creation and project controls stay compact without clipping
   ]);
 
   assert.match(workspace, /showCreateToolbar = true/);
-  assert.match(archivePage, /showCreateToolbar=\{!isMobileViewport && activeSource !== "pending"\}/);
-  assert.match(archivePage, /onCreateArchive=\{\(category\) => \{ if \(activeSource !== "pending"\)/);
+  assert.match(archivePage, /showCreateToolbar=\{!isMobileViewport\}/);
+  assert.ok(archivePage.includes("handleCreateFromWorkspace(category)"));
   assert.match(archiveCard, /<ProjectSummaryCard/);
   assert.match(archiveCard, /actionSlot=/);
   assert.match(projectCard, /className=\{styles\.titleRow\}/);

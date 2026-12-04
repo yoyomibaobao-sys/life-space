@@ -267,7 +267,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
           <h1 style={titleStyle}>{copy.title}</h1>
         </div>}
         {membershipReady && (isPlus ? (
-          <Link href="/video-cards/new" className="primary-button">{copy.create}</Link>
+          <Link href="/video-cards/new" style={{ ...openLinkStyle, padding: "8px 12px", border: "1px solid #b8cbb7", borderRadius: 18, background: "#f4f8f1", marginLeft: "auto" }}>{copy.create}</Link>
         ) : (
           <Link href="/membership" className="secondary-button">{copy.upgrade}</Link>
         ))}
@@ -298,10 +298,10 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
                   {copy.open} <UiIcon name="arrow-right" size={14} />
                 </a>
                 <div style={{ position: "relative" }}>
-                  <button type="button" className="secondary-button" aria-label={english ? "More actions" : "更多操作"}
+                  <button type="button" style={{ minWidth: 44, minHeight: 44, borderRadius: 12, border: "1px solid #b9c9b6", background: "#f4f8f1", color: "#304c30" }} aria-label={english ? "More actions" : "更多操作"}
                     aria-haspopup="menu" aria-expanded={openMenuId === card.id}
                     disabled={busyCardId === card.id}
-                    onClick={() => setOpenMenuId((current) => current === card.id ? null : card.id)}><UiIcon name="more" size={18} /></button>
+                    onClick={() => setOpenMenuId((current) => current === card.id ? null : card.id)}><UiIcon name="more" size={21} strokeWidth={2.4} /></button>
                   {openMenuId === card.id ? (
                     <div role="menu" style={menuStyle}>
                       {membershipReady && isPlus ? <>
@@ -348,7 +348,7 @@ const pageStyle = { width: "min(100% - 28px, 900px)", margin: "0 auto", padding:
 const headerStyle = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 12 } as const;
 const titleStyle = { margin: 0, fontSize: 24, color: "var(--foreground)" } as const;
 const noticeStyle = { margin: "0 0 14px", padding: "10px 12px", borderRadius: 12, background: "var(--surface-muted)", color: "var(--muted)", fontSize: 12, lineHeight: 1.6 } as const;
-const mutedStyle = { color: "var(--muted)", fontSize: 12 } as const;
+const mutedStyle = { color: "#52644f", fontSize: 12 } as const;
 const categoryRowStyle = { display: "flex", alignItems: "center", flexWrap: "nowrap", whiteSpace: "nowrap", overflowX: "auto", gap: 8, paddingBottom: 5, marginBottom: 14, scrollbarWidth: "none", WebkitOverflowScrolling: "touch" } as const;
 const chipStyle = { flex: "0 0 auto", border: "1px solid var(--border)", borderRadius: 999, background: "var(--surface)", color: "var(--muted)", padding: "7px 12px", fontSize: 13 } as const;
 const activeChipStyle = { ...chipStyle, borderColor: "var(--accent)", background: "var(--accent-soft)", color: "var(--accent-strong)", fontWeight: 700 } as const;
@@ -359,13 +359,13 @@ const managerHintStyle = { margin: 0, color: "var(--muted)", fontSize: 12 } as c
 const categoryManagerRowStyle = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingTop: 8, borderTop: "1px solid var(--border)", fontSize: 13 } as const;
 const managerActionsStyle = { display: "inline-flex", alignItems: "center", gap: 10 } as const;
 const cardsStyle = { display: "grid", gap: 12 } as const;
-const cardStyle = { display: "grid", gap: 10, padding: 16, border: "1px solid var(--border)", borderRadius: 16, background: "var(--surface)" } as const;
+const cardStyle = { display: "grid", gap: 8, padding: 14, border: "1px solid #d8e1d6", borderRadius: 16, background: "#fff", color: "#253725" } as const;
 const cardMetaStyle = { display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 } as const;
 const platformStyle = { padding: "4px 8px", borderRadius: 999, background: "var(--surface-muted)", color: "var(--accent-strong)", fontSize: 11, fontWeight: 750 } as const;
-const categoryBadgeStyle = { padding: "4px 8px", borderRadius: 999, background: "var(--surface-muted)", color: "var(--muted)", fontSize: 11 } as const;
+const categoryBadgeStyle = { padding: "4px 8px", borderRadius: 999, background: "var(--surface-muted)", color: "#485546", fontSize: 11 } as const;
 const cardTitleStyle = { margin: 0, fontSize: 17, lineHeight: 1.45, color: "var(--foreground)" } as const;
-const cardDescriptionStyle = { margin: 0, color: "var(--muted)", fontSize: 13, lineHeight: 1.65, whiteSpace: "pre-wrap" as const } as const;
-const creditStyle = { margin: 0, color: "var(--muted)", fontSize: 12 } as const;
+const cardDescriptionStyle = { margin: 0, color: "#485546", fontSize: 13, lineHeight: 1.65, whiteSpace: "pre-wrap" as const } as const;
+const creditStyle = { margin: 0, color: "#485546", fontSize: 12 } as const;
 const cardFooterStyle = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 } as const;
 const openLinkStyle = { color: "var(--accent-strong)", fontSize: 13, fontWeight: 700, textDecoration: "none" } as const;
 const menuStyle = { position: "absolute" as const, zIndex: 20, right: 0, bottom: "calc(100% + 6px)", width: 190, display: "grid", gap: 2, padding: 8, border: "1px solid var(--border)", borderRadius: 12, background: "var(--surface)", boxShadow: "0 8px 24px rgba(0,0,0,.12)" } as const;

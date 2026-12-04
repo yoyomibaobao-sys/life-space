@@ -57,10 +57,10 @@ test("Android photo and album entry points remain available inside the edit pane
   assert.match(card, /onAlbum=\{androidAppMode && !isLocalMode/);
 });
 
-test("Android detail uses top visibility, tags and same-tag links below content, and help status at the end of comments", () => {
-  assert.match(card, /androidAppMode && isMobileViewport && !isLocalMode/);
+test("Android detail uses read-only visibility beside comments, tags and same-tag links below content, and help status at the end of comments", () => {
+  assert.match(card, /trailingAction=\{androidAppMode[\s\S]*?mobileRecordVisibilityTextStyle/);
   assert.match(card, /tagLinks=\{linkTagsOnMobile \? sameTagLinks : undefined\}/);
-  assert.match(card, /trailingAction=\{androidAppMode && statusBadge/);
+  assert.match(card, /mobileRecordVisibilityTextStyle[\s\S]*?statusBadge &&/);
   assert.match(comments, /trailingAction\?: ReactNode/);
   assert.match(comments, /marginLeft: compactMobile \? "auto" : undefined/);
 });

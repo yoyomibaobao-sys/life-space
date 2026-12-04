@@ -47,7 +47,7 @@ test("crop cycles stay opt-in and support concurrent rename, trash, and restore"
   assert.match(localOwned, /onRenameCycle=\{canEditArchive && cycleEnabled/);
   assert.match(localDetail, /restoreLocalArchiveCycle/);
   assert.match(timeline, /copy\.rename_cycle/);
-  assert.match(timeline, /<details style=\{cycleMoreStyle\}>/);
+  assert.match(timeline, /cycleDateStyle[\s\S]*?<details style=\{\{ \.\.\.cycleMoreStyle, marginLeft: "auto"/);
   assert.match(timeline, /cycle\.display_name \|\| terminology\.cycleLabel/);
   assert.match(localDb, /display_name: normalizeOptionalText\(displayName\)\?\.slice\(0, 80\) \|\| null/);
   assert.match(localDb, /trashed_cycles\?: LocalArchiveCycleTrash\[\]/);
@@ -74,8 +74,8 @@ test("mobile My Space is single-line and taxonomy actions move to long press", a
   assert.match(archivePage, /personalSpaceStorageTrackStyle/);
   assert.match(archivePage, /personalSpaceStorageTotalStyle/);
   assert.doesNotMatch(archivePage, /storageUsageLabel/);
-  assert.match(archivePage, /notificationSlot=\{[\s\S]*?<MobileNotificationLink \/>[\s\S]*?activeSource !== "pending" && <Link href=\{mobileCreateHref\}[\s\S]*?\+\{t\.nav\.project\}/);
-  assert.match(archivePage, /showCreateToolbar=\{!isMobileViewport && activeSource !== "pending"\}/);
+  assert.match(archivePage, /notificationSlot=\{[\s\S]*?<MobileNotificationLink \/>[\s\S]*?<Link href=\{mobileCreateHref\}[\s\S]*?\+\{t\.nav\.project\}/);
+  assert.match(archivePage, /showCreateToolbar=\{!isMobileViewport\}/);
   assert.match(sourceSwitcher, /flexWrap: singleLine \? "nowrap" : "wrap"/);
   assert.match(sourceSwitcher, /"repeat\(3, minmax\(0, 1fr\)\) auto"/);
   assert.match(sourceSwitcher, /if \(value === "cloud"\) return 2/);

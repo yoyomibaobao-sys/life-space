@@ -31,7 +31,7 @@ test("same-guide same-tag links require at least one other matching public recor
 test("record tag entry uses the existing guide-name/species plus tag search and remains hidden without matches", () => {
   assert.match(archiveDetail, /currentRecordIsIncluded = activeArchive\.is_public && item\.visibility === "public"/);
   assert.match(archiveDetail, /getOtherSameTagMatchCount\(getSameTagCount\(tag\), currentRecordIsIncluded\)/);
-  assert.match(archiveDetail, /count > 0 \? getSameTagSearchHref\(tag\) : ""/);
+  assert.match(archiveDetail, /count > 0 \? getSameTagSearchHref\(tag, item\.id\) : ""/);
   assert.match(archiveDetail, /type=records&tag=\$\{encodedTag\}&species=/);
   assert.match(archiveDetail, /type=records&tag=\$\{encodedTag\}&name=/);
   assert.match(recordCard, /!isLocalMode && sameTagLinks\.length > 0/);

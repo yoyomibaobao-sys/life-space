@@ -193,6 +193,7 @@ import PublicExperienceGallery from "@/components/experience-card/PublicExperien
 import MobileSearchField from "@/components/search/MobileSearchField";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import filterStyles from "@/components/ui/CategoryFilterRow.module.css";
+import ProfileFlowersContent from "@/components/profile/ProfileFlowersContent";
 import FollowPage from "@/app/follow/page";
 import MarketPage from "@/app/market/page";
 import { MyMarketPostsContent } from "@/app/market/mine/page";
@@ -243,7 +244,7 @@ import {
 const MAX_PHOTOS = 10;
 
 type Language = "zh" | "en";
-type ShellSourceFilter = "all" | "cloud" | "pending" | "local";
+type ShellSourceFilter = "all" | "cloud" | "local";
 
 // W5 keeps the online Android workspace focused on cloud projects and the
 // existing pending-upload queue. Hiding the legacy source tabs does not delete
@@ -379,6 +380,7 @@ type Screen =
   | { kind: "plant-detail"; id: string }
   | { kind: "guide-detail"; guideKey: string; guideId?: string }
   | { kind: "profile"; module?: "backup" }
+  | { kind: "adoption-sources"; sent: boolean }
   | { kind: "project-categories" }
   | { kind: "recent" }
   | { kind: "trash" }
@@ -836,7 +838,7 @@ function App() {
 
   function returnToProfile() {
     const profileChild = [
-      "project-categories", "recent", "trash", "membership-payment",
+      "adoption-sources", "project-categories", "recent", "trash", "membership-payment",
       "membership-benefits", "data-security", "legal", "feedback", "app-update",
       "settings", "about", "admin-memberships", "admin-guides", "admin-support",
     ].includes(screen.kind);
@@ -952,6 +954,12 @@ function App() {
   const online = serviceConnectivity.status === "online";
   const auth = useAndroidAuthState();
   const cloudUserId = auth.status === "signed-in" ? auth.sessionUserId : null;
+  const listScope = online && cloudUserId && auth.verification === "verified" &&
+    ["following", "list", "activity", "my-experience", "video-cards"].includes(screen.kind)
+    ? JSON.stringify([cloudUserId, language]) : "";
+  const keepFollowing = useRecentlyVisibleList(screen.kind === "following", listScope);
+  const keepExperience = useRecentlyVisibleList(screen.kind === "my-experience", listScope);
+
   const [cloudTrialAccess, setCloudTrialAccess] = useState<{
     userId: string;
     lifecycle: string;
@@ -1308,7 +1316,12 @@ function App() {
     return result.detail;
   }, [ownerContext]);
 
-  const loadActivity = useCallback(async () => {
+  const activityRequest = useRef(0);
+  const lastActivity = useRef({ scope: "", time: 0 });
+  const activityScope = JSON.stringify([auth.status, cloudUserId, language, activityFilterMode, activityHelpOnly]);
+  const loadActivity = useCallback(async (force = false) => {
+    if (!force && isAndroidOnline() && lastActivity.current.scope === activityScope && Date.now() - lastActivity.current.time < 30000) return;
+    const request = ++activityRequest.current;
     if (!isAndroidOnline()) {
       setActivityItems([]);
       setActivityError(false);
@@ -1324,14 +1337,17 @@ function App() {
         limit: 24,
       });
       if (result.error) throw result.error;
-      if (isAndroidOnline()) setActivityItems(result.items);
+      if (isAndroidOnline() && request === activityRequest.current) {
+        lastActivity.current = { scope: activityScope, time: Date.now() };
+        setActivityItems(result.items);
+      }
     } catch (error) {
       console.warn("local shell discovery feed", error);
-      setActivityError(true);
+      if (request === activityRequest.current) setActivityError(true);
     } finally {
-      setActivityLoading(false);
+      if (request === activityRequest.current) setActivityLoading(false);
     }
-  }, [activityFilterMode, activityHelpOnly]);
+  }, [activityFilterMode, activityHelpOnly, activityScope]);
 
   const loadExperience = useCallback(async () => {
     if (!isAndroidOnline()) {
@@ -1362,6 +1378,8 @@ function App() {
     setCloudLoading(false);
     setCloudArchives([]); setLoadedCloudOwner(null);
     setCloudTaxonomy([]);
+    activityRequest.current++;
+    lastActivity.current = { scope: "", time: 0 };
     setActivityItems([]);
     setPublicDetailItem(null);
     setExperienceItems([]);
@@ -1696,6 +1714,10 @@ function App() {
     if (routed.kind === "profile") {
       returnToProfile();
       return true;
+    }
+    if (routed.kind === "adoption-sources") {
+      setScreen({ kind: "adoption-sources", sent: new URLSearchParams(search).get("tab") === "sent" });
+      return;
     }
     if (routed.kind === "project-categories") {
       setScreen({ kind: "project-categories" });
@@ -2168,7 +2190,7 @@ function App() {
       ? cachedTaxonomy
       : [];
   const selectedTaxonomy = sourceFilter === "local" ? localTaxonomy
-    : sourceFilter === "cloud" || sourceFilter === "pending" ? currentCloudTaxonomy : [...currentCloudTaxonomy, ...localTaxonomy];
+    : sourceFilter === "cloud" ? currentCloudTaxonomy : [...currentCloudTaxonomy, ...localTaxonomy];
   const visibleSubcategories = selectedTaxonomy.filter((item) => item.kind === "subcategory" && item.category === categoryFilter);
   const visibleGroups = selectedTaxonomy.filter((item) => item.kind === "group" && item.parentId === subcategoryFilter);
   const subcategoryLabel = selectedTaxonomy.find((item) => item.id === subcategoryFilter)?.label;
@@ -2191,7 +2213,7 @@ function App() {
   function canDiscardProject(item: PendingCloudProject<LocalArchiveSummary, CloudArchiveSummary>) {
     const summary = item.summaries[0];
     const archive = item.local || item.cache;
-    return item.summaries.length === 1 && archive?.id === summary.local_archive_id &&
+    return !item.recordCount && !item.imageCount && item.summaries.length === 1 && archive?.id === summary.local_archive_id &&
       archive.local_owner_user_id === authenticatedOwnerContext?.userId && (archive.sync.attempt_count === 0 || (item.creating && archive.sync.status === "failed" && !item.recordCount && !item.imageCount)) &&
       (item.creating || (summary.archive_update_pending && !item.recordCount && !item.imageCount));
   }
@@ -2817,8 +2839,6 @@ function App() {
               ? { label: copy.all, count: workspace.counts.all }
               : value === "cloud"
                 ? { label: language === "zh" ? "我的项目" : "My projects", count: cloudSourceCount }
-                : value === "pending"
-                  ? { label: language === "zh" ? "临时空间" : "Temporary", count: workspace.pending.length }
                   : { label: copy.local, count: workspace.counts.local }),
           }))}
           activeSource={sourceFilter}
@@ -2899,7 +2919,7 @@ function App() {
             {online && authenticatedOwnerContext && cloudUserId ? <PendingUploadRail language={language} label={language === "zh" ? "一键上传" : "Upload all"} pendingLabel="" busy={Boolean(syncingArchiveId)} onUpload={() => void uploadAllPending()} feedback={syncingArchiveId === "all" ? scopedUploadFeedback : undefined} /> : null}
           </div>}
           {sourceFilter === "cloud" && !offlineOwnerRead && auth.status !== "checking" && (auth.status !== "signed-in" || !canCreateMembershipContent(membership)) ? renderCloudAccessOptions() : null}
-          {readOwnerContext && cloudReadable && sourceFilter !== "local" && sourceFilter !== "pending" ? (
+          {readOwnerContext && cloudReadable && sourceFilter !== "local" ? (
             <>
               {cloudError && cloudUserId ? <section className="notice warning"><p>{cloudError}</p></section> : null}
               <div className="project-list" key={readOwnerContext.userId}
@@ -2916,7 +2936,7 @@ function App() {
             </>
           ) : null}
 
-          {localSpaceEnabled && sourceFilter !== "cloud" && sourceFilter !== "pending" ? (
+          {localSpaceEnabled && sourceFilter !== "cloud" ? (
             filteredLocalArchives.length ? (
               <div className="project-list">
                 {(sourceFilter === "all" ? activeFilteredLocalArchives : orderedFilteredLocalArchives).map(renderLocalProjectCard)}
@@ -3239,7 +3259,7 @@ function App() {
             <MobileNetworkUnavailableState onReconnect={reconnect} />
           ) : (
             <DiscoverProjectGrid
-              items={activityItems}
+              items={lastActivity.current.scope === activityScope ? activityItems : []}
               helpOnly={activityHelpOnly}
               showCategoryBadge={activityFilterMode === "all"}
               initialLoading={activityLoading}
@@ -3248,7 +3268,7 @@ function App() {
               loadMoreError={false}
               hasMore={false}
               loaderRef={activityLoaderRef}
-              onRetryInitial={() => void loadActivity()}
+              onRetryInitial={() => void loadActivity(true)}
               onRetryMore={() => undefined}
               onOpenProject={(item) => openDiscoveryProject(item, "activity")}
             />
@@ -3350,8 +3370,8 @@ function App() {
         )}
       </> : null}
 
-      {screen.kind === "following" ? (
-        <div data-android-shell-page="following">
+      {screen.kind === "following" || keepFollowing ? (
+        <div key={"following-" + listScope} hidden={screen.kind !== "following"} data-android-shell-page="following">
           {auth.status === "checking" ? (
             <section className="panel empty">{copy.cloudLoading}</section>
           ) : (
@@ -3393,10 +3413,10 @@ function App() {
       {screen.kind === "market-detail" ? <AndroidMarketDetailController id={screen.id}
         online={online} onBack={backFromMarketDetail} /> : null}
 
-      {screen.kind === "video-cards" ? <MyVideoCardsContent embeddedSpace spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={requireVideoLogin} /> : null}
+      {(screen.kind === "video-cards" || (online && auth.status === "signed-in" && cloudUserId && screen.kind === "my-experience")) ? <div key={"video-cards-" + cloudUserId + "-" + auth.status + "-" + online} style={{ display: screen.kind === "video-cards" ? "contents" : "none" }}><MyVideoCardsContent embeddedSpace spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={requireVideoLogin} /></div> : null}
       {screen.kind === "video-editor" ? <VideoCardEditorContent key={screen.id || "new"} cardId={screen.id}
         onRequireLogin={requireVideoLogin} onSaved={() => { if (cloudUserId && online) void loadShellIdentity(cloudUserId); setScreen({ kind: "video-cards" }); }} /> : null}
-      {screen.kind === "my-experience" ? <MyExperienceCardsContent mineOnly embeddedSpace androidPortraitCards spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={() => openCloudLogin("profile", undefined, "/experience-cards")} /> : null}
+      {(screen.kind === "my-experience" || keepExperience || (online && auth.status === "signed-in" && cloudUserId && screen.kind === "video-cards")) ? <div key={"my-experience-" + cloudUserId + "-" + auth.status + "-" + online} style={{ display: screen.kind === "my-experience" ? "contents" : "none" }}><MyExperienceCardsContent mineOnly embeddedSpace androidPortraitCards spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={() => openCloudLogin("profile", undefined, "/experience-cards")} /></div> : null}
       {screen.kind === "experience-new" ? (() => {
         const params = new URLSearchParams((screen.search || "").replace(/^\?/, ""));
         return <div data-android-shell-page="experience-new">
@@ -3462,6 +3482,10 @@ function App() {
         </div>
       ) : null}
 
+      {screen.kind === "adoption-sources" && <section data-android-shell-page="adoption-sources">
+        <button type="button" onClick={returnToProfile} aria-label={copy.back}><UiIcon name="arrow-left" size={20} /></button>
+        {online && cloudUserId ? <ProfileFlowersContent key={cloudUserId} defaultTab={screen.sent ? "sent" : "received"} onSignedOut={returnToProfile} /> : <p>{language === "zh" ? "请联网并登录后查看采纳来源。" : "Connect and sign in to view adoptions."}</p>}
+      </section>}
       {screen.kind === "project-categories" ? (
         <div data-android-shell-page="project-categories">
           <MobileShellErrorBoundary
@@ -3739,12 +3763,12 @@ function App() {
       />
       <AppConfirmDialog
         open={Boolean(confirmedPendingProject)}
-        title={language === "zh" ? "取消待上传" : "Cancel pending upload"}
+        title={language === "zh" ? "确认操作" : "Confirm"}
         message={confirmedPendingProject?.creating
           ? (language === "zh" ? "移除此项目的本机待上传内容？云端已有项目会保留。" : "Remove this local draft and its pending contents? Existing cloud projects are retained.")
           : (language === "zh" ? "放弃此次待上传修改，恢复云端项目内容？" : "Discard pending changes and restore cloud project details?")}
         cancelLabel={language === "zh" ? "返回" : "Back"}
-        confirmLabel={language === "zh" ? "确认取消" : "Confirm cancellation"}
+        confirmLabel={language === "zh" ? "确认" : "Confirm"}
         destructive
         onCancel={() => setPendingCancelTarget(null)}
         onConfirm={() => { if (confirmedPendingProject) void cancelPendingCreatedProject(confirmedPendingProject); }}
@@ -4366,7 +4390,7 @@ function ProjectForm({
     if (guideEdited || archive) return;
     const inferred = inferProjectGuide(directory, title, category);
     setSelectedGuide(inferred || undefined);
-    setSystemName(inferred?.label || "");
+    setSystemName(inferred?.label || title.trim());
   }, [title, category, directory, guideEdited, archive]);
   const [source, setSource] = useState(archive?.source || "");
   const [plantingRegion, setPlantingRegion] = useState<PlantingRegion | null>(archive ? archive.planting_region || null : loadDefaultPlantingRegion(owner?.userId));
@@ -4738,3 +4762,13 @@ function RecordForm({ copy, archive, language, record, allowOfflineAppend = fals
 }
 
 createRoot(document.getElementById("root")!).render(<App />);
+
+function useRecentlyVisibleList(visible: boolean, scope: string) {
+  const [savedScope, setSavedScope] = useState("");
+  useEffect(() => {
+    if (!scope || visible) { setSavedScope(scope); return; }
+    const timeout = window.setTimeout(() => setSavedScope(""), 30000);
+    return () => window.clearTimeout(timeout);
+  }, [visible, scope]);
+  return Boolean(scope && savedScope === scope);
+}

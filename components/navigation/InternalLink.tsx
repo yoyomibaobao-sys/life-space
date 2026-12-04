@@ -3,6 +3,9 @@
 import Link from "next/link";
 import {
   createContext,
+  useCallback,
+  useLayoutEffect,
+  useRef,
   useContext,
   type ComponentProps,
   type MouseEvent,
@@ -20,8 +23,11 @@ export function InternalNavigationProvider({
   onNavigate: InternalNavigateHandler;
   children: ReactNode;
 }) {
+  const current = useRef(onNavigate);
+  useLayoutEffect(() => { current.current = onNavigate; }, [onNavigate]);
+  const navigate = useCallback<InternalNavigateHandler>(href => current.current(href), []);
   return (
-    <InternalNavigationContext.Provider value={onNavigate}>
+    <InternalNavigationContext.Provider value={navigate}>
       {children}
     </InternalNavigationContext.Provider>
   );

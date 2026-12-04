@@ -112,7 +112,7 @@ export default function MobileProfileView({
   return (
     <div data-mobile-profile-view="true">
       {androidIdentityLayout ? (
-        <header style={profileBackOnlyHeaderStyle} aria-label={t.nav.back}>
+        <header style={profileBackOnlyHeaderStyle} aria-label={language === "zh" ? "用户信息" : "Profile"}>
           {onBack ? (
             <button type="button" onClick={onBack} aria-label={t.nav.back} title={t.nav.back} style={profileBackOnlyButtonStyle}>
               <UiIcon name="arrow-left" size={20} strokeWidth={1.8} />
@@ -122,6 +122,7 @@ export default function MobileProfileView({
               <UiIcon name="arrow-left" size={20} strokeWidth={1.8} />
             </InternalLink>
           )}
+          <h1 style={{ flex: 1, margin: "0 40px 0 0", lineHeight: "40px", textAlign: "center", fontSize: 17, color: "#293d2a" }}>{language === "zh" ? "用户信息" : "Profile"}</h1>
         </header>
       ) : onBack ? (
         <MobilePageHeaderView

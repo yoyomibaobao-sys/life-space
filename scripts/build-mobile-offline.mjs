@@ -197,6 +197,8 @@ const bridgeHtml = bridgeTemplate.replace(
 );
 
 await fs.mkdir(outputRoot, { recursive: true });
+await fs.mkdir(path.join(outputRoot, "payments"), { recursive: true });
+await fs.copyFile(path.join(root, "public/payments/alipay-cloud-membership-64.jpg"), path.join(outputRoot, "payments/alipay-cloud-membership-64.jpg"));
 await fs.mkdir(path.join(outputRoot, "brand"), { recursive: true });
 await fs.copyFile(path.join(root, "public/brand/youshi-space-icon-192.png"), path.join(outputRoot, "brand/youshi-space-icon-192.png"));
 if (singleRuntimeAcceptance) {

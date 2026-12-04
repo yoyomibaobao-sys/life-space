@@ -77,11 +77,10 @@ test("W5 completed upload removes temporary entry but retains the synced cloud p
 });
 
 test("Unified project list retains owner-scoped uploads and safe cancellation without an independent creation route", () => {
-  assert.match(web, /data-w5-temporary-space="true"/);
-  assert.match(web, /activeSource !== "pending" && <Link href=\{mobileCreateHref\}/);
+  assert.doesNotMatch(web, /data-w5-temporary-space/);
+  assert.match(web, /<Link href=\{mobileCreateHref\}/);
   assert.match(web, /syncPendingCloudArchive\(\{/);
-  assert.match(web, /cancelNeverUploadedCloudArchive\(/);
-  assert.match(web, /discardUnattemptedPendingArchiveEdit\(/);
+  assert.doesNotMatch(web, /cancelNeverUploadedCloudArchive|discardUnattemptedPendingArchiveEdit/);
   assert.match(shell, /readOwnerContext && workspace\.pending\.length > 0/);
   assert.match(shell, /function cloudListWithDrafts[\s\S]*?pending\.creating && project[\s\S]*?renderPendingProjectCard\(pending\)/);
   assert.match(shell, /onCreateArchive=\{openNewProjectEntry\}/);
@@ -93,5 +92,5 @@ test("W5 account ownership is checked before showing pending items or destructiv
   assert.match(web, /archive\.local_owner_user_id === currentOwnerContext\.userId/);
   assert.match(web, /data\.user\?\.id !== currentOwnerContext\.userId/);
   assert.match(shell, /privateContext\?\.userId \|\| null/);
-  assert.match(web, /t\.archive_workspace\.pending_cancel_blocked/);
+  assert.ok(shell.includes("!item.recordCount && !item.imageCount && item.summaries.length === 1"));
 });

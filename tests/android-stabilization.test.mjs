@@ -40,7 +40,7 @@ test("one native connectivity subscription handles hot toggle, missed event on r
   };
   const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: { onLine: true } });
-  globalThis.window = new EventTarget();
+  globalThis.window = Object.assign(new EventTarget(), { setInterval, clearInterval });
   globalThis.document = new EventTarget();
   document.visibilityState = "visible";
   const connectivity = await loadModule("lib/android-connectivity.ts", {
@@ -82,7 +82,7 @@ test("signed-out cloud offers Free or Plus via bundled login; protected local co
   assert.match(shell, /openCloudLogin\("list-cloud"\)/);
   assert.match(shell, /routed\.kind === "membership-payment"[\s\S]{0,250}openCloudLogin\(routed\.kind\)/);
   assert.match(shell, /setScreen\(\{ kind: "membership-benefits" \}\)\}>\{language === "zh" \? "会员类别说明"/);
-  assert.match(shell, /localSpaceEnabled && sourceFilter !== "cloud" && sourceFilter !== "pending"/);
+  assert.match(shell, /localSpaceEnabled && sourceFilter !== "cloud"/);
   assert.match(auth, /preserveLocalOwner: true/);
   assert.match(shell, /auth\.status === "signed-out"/);
   assert.match(shell, /setCloudArchives\(\[\]\)/);
@@ -99,7 +99,11 @@ test("route registry handles all profile, user and membership destinations", () 
     assert.equal(getAndroidRouteCapability(route), "local");
     assert.notEqual(parseAndroidShellPath(route)?.kind, "network-required");
   }
-  for (const route of ["/profile/helpful", "/profile/followers", "/membership",
+  for (const route of ["/profile/helpful", "/profile/flowers"]) {
+    assert.equal(getAndroidRouteCapability(route), "online-controller");
+    assert.equal(parseAndroidShellPath(route)?.kind, "adoption-sources");
+  }
+  for (const route of ["/profile/followers", "/membership",
     "/user/person/profile"]) {
     assert.equal(getAndroidRouteCapability(route), "online-web");
     assert.equal(parseAndroidShellPath(route)?.kind, "network-required");

@@ -177,65 +177,24 @@ export default function ArchiveCycleTimeline({
                     </span>
                     <span aria-hidden="true" style={cycleChevronStyle}><UiIcon name={isExpanded ? "chevron-up" : "chevron-down"} size={15} /></span>
                   </button>
-                  {canManage ? (
-                    <div style={cycleActionGroupStyle}>
-                      {onRenameCycle ? (
-                        <button
-                          type="button"
-                          onClick={() => openRenameDialog(cycle)}
-                          disabled={busy}
-                          style={adjustDateButtonStyle}
-                        >
-                          {copy.rename_cycle}
-                        </button>
-                      ) : null}
-                      {onUpdateCycleDates ? (
-                        <button
-                          type="button"
-                          onClick={() => openAdjustDialog(cycle)}
-                          disabled={busy}
-                          style={adjustDateButtonStyle}
-                        >
-                          {copy.adjust_date}
-                        </button>
-                      ) : null}
-                      {cycle.status === "active" && onEndCycle ? (
-                        <button
-                          type="button"
-                          onClick={() => openEndDialog(cycle)}
-                          disabled={busy}
-                          style={adjustDateButtonStyle}
-                        >
-                          {terminology.endAction}
-                        </button>
-                      ) : null}
-                      {onDeleteCycle ? (
-                        <details style={cycleMoreStyle}>
-                          <summary style={cycleMoreSummaryStyle} aria-label={t.nav.more_actions}>
-                            <UiIcon name="more" size={18} />
-                          </summary>
-                          <button
-                            type="button"
-                            onClick={(event) => {
-                              event.currentTarget.closest("details")?.removeAttribute("open");
-                              setCycleToDelete(cycle);
-                            }}
-                            disabled={busy}
-                            style={deleteCycleButtonStyle}
-                          >
-                            {terminology.deleteAction}
-                          </button>
-                        </details>
-                      ) : null}
-                    </div>
-                  ) : null}
                 </div>
-                <div style={cycleDateStyle}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={cycleDateStyle}>
                   {cycle.status === "ended" && endedText
                     ? `${startedText || copy.start_time_unknown}—${endedText}`
                     : language === "en"
                       ? `${startedText || copy.today} ${copy.started_suffix}`
                       : `${startedText || copy.today}${copy.started_suffix}`}
+                </span>
+                {canManage && <details style={{ ...cycleMoreStyle, marginLeft: "auto" }}>
+                  <summary style={cycleMoreSummaryStyle} aria-label={t.nav.more_actions}><UiIcon name="more" size={20} /></summary>
+                  <div style={{ position: "absolute", right: 0, zIndex: 3, display: "grid", gap: 6, background: "white", padding: 8, width: "max-content", borderRadius: 8 }}>
+                    {onRenameCycle && <button type="button" style={adjustDateButtonStyle} disabled={busy} onClick={e => { e.currentTarget.closest("details")?.removeAttribute("open"); openRenameDialog(cycle); }}>{copy.rename_cycle}</button>}
+                    {onUpdateCycleDates && <button type="button" style={adjustDateButtonStyle} disabled={busy} onClick={e => { e.currentTarget.closest("details")?.removeAttribute("open"); openAdjustDialog(cycle); }}>{copy.adjust_date}</button>}
+                    {cycle.status === "active" && onEndCycle && <button type="button" style={adjustDateButtonStyle} disabled={busy} onClick={e => { e.currentTarget.closest("details")?.removeAttribute("open"); openEndDialog(cycle); }}>{terminology.endAction}</button>}
+                    {onDeleteCycle && <button type="button" style={adjustDateButtonStyle} disabled={busy} onClick={e => { e.currentTarget.closest("details")?.removeAttribute("open"); setCycleToDelete(cycle); }}>{terminology.deleteAction}</button>}
+                  </div>
+                </details>}
                 </div>
 
                 {isExpanded ? (

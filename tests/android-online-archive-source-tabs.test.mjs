@@ -17,18 +17,18 @@ test("installed Android uses a unified project list while preserving the pending
   assert.doesNotMatch(androidShell, /onLocalSpaceVisibilityChange=\{updateLocalSpaceVisibility\}/);
 });
 
-test("online website exposes only cloud while signed-in Android may also expose temporary space", () => {
+test("all clients keep pending projects in the project list", () => {
   const sourceOptions = page.match(/sourceOptions=\{\[([\s\S]*?)\]\}/)?.[1] || "";
   assert.match(sourceOptions, /value: "cloud"/);
-  assert.match(sourceOptions, /isCapacitorAndroid\(\) && currentOwnerContext\?\.userId[\s\S]*?value: "pending"/);
+  assert.doesNotMatch(sourceOptions, /pending/);
   assert.doesNotMatch(sourceOptions, /value:\s*"(?:all|local)"/);
 });
 
 test("online website defaults to cloud and ignores legacy all/local source URL parameters", () => {
   assert.match(page, /const \[activeSource, setActiveSource\] = useState<ArchiveSourceFilter>\("cloud"\)/);
-  assert.match(page, /setActiveSource\(\s*isCapacitorAndroid\(\) && sourceParam === "pending" \? "pending" : "cloud"\s*\)/s);
+  assert.ok(page.includes('setActiveSource("cloud")'));
   assert.match(page, /const showLocalArchives = false;/);
-  assert.match(page, /isCapacitorAndroid\(\) && nextSource === "pending" \? "pending" : "cloud"/);
+  assert.doesNotMatch(page, /sourceParam === "pending"|nextSource === "pending"/);
 });
 
 test("online website project creation is cloud-only and legacy local-create URLs redirect safely", () => {
@@ -52,21 +52,19 @@ test("hiding online local entries does not remove local storage readers or origi
 
 test("cloud offline cache and temporary pending queue remain wired", () => {
   assert.match(page, /listVisibleCloudOfflineArchiveSummaries/);
-  assert.match(page, /data-w5-temporary-space="true"/);
+  assert.doesNotMatch(page, /data-w5-temporary-space|w5CancelPending/);
   assert.match(page, /data-w5-cloud-pending="true"/);
   assert.match(page, /syncPendingCloudArchive\(/);
-  assert.match(page, /cancelNeverUploadedCloudArchive\(/);
+  assert.doesNotMatch(page, /cancelNeverUploadedCloudArchive/);
 });
 
-test("remote Android temporary-space copy, status, and actions use bilingual translations", () => {
+test("pending project copy, status, and actions use bilingual translations", () => {
   const en = fs.readFileSync(new URL("../lib/i18n/en.ts", import.meta.url), "utf8");
   const zh = fs.readFileSync(new URL("../lib/i18n/zh.ts", import.meta.url), "utf8");
   const keys = [
-    "temporary_space", "pending_retry", "pending_create_cloud_project", "pending_upload",
-    "pending_upload_action", "pending_retry_action", "pending_cancel_action", "pending_view", "pending_back",
-    "pending_login_required", "pending_loading", "pending_empty", "pending_account_changed",
-    "pending_cancel_account_changed", "pending_cancel_blocked", "pending_cancel_create_confirm",
-    "pending_cancel_edit_confirm", "pending_cancel_failed", "pending_cancel_safety_hint",
+    "pending_retry", "pending_create_cloud_project", "pending_upload",
+    "pending_upload_action", "pending_retry_action", "pending_view", "pending_back",
+    "pending_account_changed",
   ];
   for (const key of keys) {
     assert.ok(page.includes("t.archive_workspace." + key), key + " is used by the remote Android page");

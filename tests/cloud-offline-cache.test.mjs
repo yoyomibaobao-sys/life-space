@@ -566,7 +566,7 @@ test("offline shell separates true local projects from cloud offline copies", ()
   const view = read("components/archive-ui/localArchiveProjectView.ts");
 
   assert.match(offline, /listVisibleCloudOfflineArchiveSummaries/);
-  assert.match(offline, /type ShellSourceFilter = "all" \| "cloud" \| "pending" \| "local"/);
+  assert.match(offline, /type ShellSourceFilter = "all" \| "cloud" \| "local"/);
   assert.match(offline, /activeFilteredCloudCaches[\s\S]*endedFilteredCloudCaches/);
   assert.match(offline, /cloudListWithDrafts\(filteredCloudCaches, renderCloudCacheCard\)/);
   assert.match(offline, /activeFilteredCloudArchives[\s\S]*endedFilteredCloudArchives/);

@@ -595,7 +595,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
           }
         }}
         onRecordUpdated={() => void reload()} onNoteSaved={() => void reload()}
-        onRecordDeleted={() => void reload()} cycleOptions={cycles.map((c) => ({ id: c.id, label: c.display_name || term.cycleLabel(c.cycle_no) }))}
+        onRecordDeleted={() => void reload()} cycleOptions={!archive.cycle_enabled ? [] : cycles.map((c) => ({ id: c.id, label: c.display_name || term.cycleLabel(c.cycle_no) }))}
         onCycleChange={(recordId, cycleId) => change(async () => {
           const result = await supabase.from("records").update({ cycle_id: cycleId }).eq("id", recordId).eq("archive_id", archiveId);
           if (result.error) throw result.error;
@@ -649,10 +649,10 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
         }, false);
       }}
     />
-  </fieldset>{quarantined && !suspended && showVerificationAction ? <p role="status">
-    {language === "zh" ? "账号与项目权限正在重新核验，编辑内容已暂停。" : "Revalidating account and project access. The editor is paused."}
+  </fieldset>{quarantined && !suspended && showVerificationAction ? <p role="status" style={{ margin: 16, padding: 14, background: "#fff", borderRadius: 12, color: "#435841" }}>
+    {language === "zh" ? "正在确认项目访问权限…" : "Checking project access…"}
     <button type="button" onClick={() => { void revalidateAndroidAuthSession().then(() => revalidateRecordPublication()).catch(() => undefined); }}>
-      {language === "zh" ? "重新验证" : "Verify again"}
+      {language === "zh" ? "重试" : "Retry"}
     </button>
   </p> : null}</>;
 }

@@ -75,7 +75,19 @@ export async function loadPublicVideoCards(authorId: string): Promise<VideoCardL
     .limit(60);
   if (error) throw error;
 
-  const cards = (data || []) as unknown as Array<Omit<VideoCardRow, "category_id" | "category">>;
+  return hydratePublicVideoCards(data || []);
+}
+
+export async function loadFollowedVideoCards(userId: string) {
+  const { data, error } = await supabase.from("video_card_follows")
+    .select("created_at,card:video_cards!inner(" + VIDEO_CARD_PUBLIC_SELECT + ")")
+    .eq("user_id", userId).eq("card.visibility", "public").order("created_at", { ascending: false });
+  if (error) throw error;
+  return hydratePublicVideoCards(((data || []) as unknown as { card: VideoCardRow }[]).map(row => row.card));
+}
+
+async function hydratePublicVideoCards(rows: unknown[]) {
+  const cards = rows as Array<Omit<VideoCardRow, "category_id" | "category">>;
   if (cards.length === 0) return [];
   const authorIds = Array.from(new Set(cards.map((card) => card.user_id)));
   const { data: profileData, error: profileError } = await supabase

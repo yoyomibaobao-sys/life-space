@@ -1,4 +1,5 @@
 "use client";
+import UiIcon from "@/components/ui/UiIcon";
 
 import { useEffect, useRef, useState } from "react";
 import DiscoverSearchForm from "@/components/discover-search/DiscoverSearchForm";
@@ -24,7 +25,8 @@ import type { FeedItem } from "@/lib/discover-types";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
 export default function DiscoverSearchPage({ onBack, onOpenProject, initialSearch }: { onBack?: () => void; onOpenProject?: (item: DiscoveryProjectFeedItem) => void; initialSearch?: string } = {}) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const [sourceRecord, setSourceRecord] = useState("");
   const [filters, setFilters] = useState<SearchFilters>(emptySearchFilters);
   const [searchKind, setSearchKind] = useState<ActivitySearchScope>("all");
   const [projectResults, setProjectResults] =
@@ -73,7 +75,7 @@ async function performSearch(
   } else if (nextKind === "projects") {
     setProjectResults(await fetchDiscoverProjectSearchResults(nextFilters));
   } else {
-    setRecordResults(await fetchDiscoverSearchResults(nextFilters));
+    setRecordResults(await fetchDiscoverSearchResults(nextFilters, related ? { sourceRecord } : undefined));
   }
   setSearchLoading(false);
 }
@@ -93,6 +95,7 @@ function clearSearchFilters() {
   setFromArchiveTitle("");
 }
 
+const related = Boolean(fromArchiveId && filters.tag && searchKind === "records");
 const hasFilters = Object.entries(filters).some(([key, value]) =>
   key === "category" ? value !== "all" : Boolean(value)
 );
@@ -119,6 +122,7 @@ const hasFilters = Object.entries(filters).some(([key, value]) =>
 
     skipNextUrlSyncRef.current = true;
     setIsMobileViewport(mobile);
+    setSourceRecord(params.get("fromRecord") || "");
     setFromArchiveId(params.get("fromArchive") || "");
     setFromArchiveTitle(params.get("fromTitle") || "");
     setFilters(initialFilters);
@@ -144,15 +148,15 @@ const hasFilters = Object.entries(filters).some(([key, value]) =>
     window.removeEventListener("resize", updateViewportMode);
   };
 
-}, []);
+}, [initialSearch]);
 
  useEffect(() => {
   if (!initialized) return;
   const timer = window.setTimeout(() => {
     const syncUrl = initialSearch === undefined && !skipNextUrlSyncRef.current;
     skipNextUrlSyncRef.current = false;
-    void performSearch(filters, searchKind, { syncUrl });
-  }, 280);
+    void performSearch(filters, searchKind, { syncUrl }).catch(() => { setRecordResults([]); setSearchLoading(false); });
+  }, related ? 0 : 280);
 
   return () => window.clearTimeout(timer);
   // performSearch intentionally runs from the latest filter snapshot.
@@ -161,11 +165,11 @@ const hasFilters = Object.entries(filters).some(([key, value]) =>
 
   return (
     <>
-      <DiscoverSearchHeader
+      {initialized && (related ? <header style={{padding: 12, display: "flex", alignItems: "center", gap: 12}}><button type="button" aria-label={t.nav.back} onClick={onBack ?? (() => window.history.back())}><UiIcon name="arrow-left" size={20} /></button><strong>{language === "zh" ? "相关记录" : "Related records"} · {filters.tag}</strong></header> : <DiscoverSearchHeader
         searchKind={searchKind}
         onSearchKindChange={changeSearchKind}
         onBack={onBack}
-      />
+      />)}
       <main
       style={{
         padding: "10px 14px 14px",
@@ -173,27 +177,27 @@ const hasFilters = Object.entries(filters).some(([key, value]) =>
         margin: "0 auto",
       }}
     >
-      {searchKind === "records" ? (
+      {!related && searchKind === "records" ? (
         <DiscoverSearchFromArchiveNotice
           fromArchiveId={fromArchiveId}
           fromArchiveTitle={fromArchiveTitle}
         />
       ) : null}
 
-      <DiscoverSearchForm
+      {initialized && !related && <DiscoverSearchForm
         searchKind={searchKind}
         filters={filters}
         onFiltersChange={setFilters}
         onSearchKindChange={changeSearchKind}
-      />
+      />}
 
-      {hasFilters ? (
+      {!related && hasFilters ? (
         <button type="button" onClick={clearSearchFilters} style={clearFiltersStyle}>
           {t.discover.search_ui.clear_filters}
         </button>
       ) : null}
 
-      {searchKind !== "records" ? (
+      {initialized && searchKind !== "records" ? (
         <DiscoverSearchResults
           kind="projects"
           onOpenProject={onOpenProject}
@@ -205,11 +209,11 @@ const hasFilters = Object.entries(filters).some(([key, value]) =>
           hideHeader={isMobileViewport}
         />
       ) : null}
-      {searchKind !== "projects" ? (
+      {initialized && searchKind !== "projects" ? (
         <DiscoverSearchResults
           kind="records"
           projectItems={[]}
-          recordItems={recordResults}
+          recordItems={related ? recordResults.filter(item => item.record_id !== sourceRecord) : recordResults}
           experienceItems={[]}
           loading={searchLoading}
           hasRun={searchHasRun}

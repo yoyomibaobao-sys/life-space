@@ -1311,9 +1311,9 @@ saveRecentArchiveBrowse({
     setLightboxIndex(index);
   }
 
-  function getSameTagSearchHref(tag: string) {
+  function getSameTagSearchHref(tag: string, recordId: string) {
     const encodedTag = encodeURIComponent(tag);
-    const fromParams = `fromArchive=${encodeURIComponent(activeArchive.id)}&fromTitle=${encodeURIComponent(
+    const fromParams = `fromRecord=${encodeURIComponent(recordId)}&fromArchive=${encodeURIComponent(activeArchive.id)}&fromTitle=${encodeURIComponent(
       activeArchive.title || archiveDisplayName
     )}`;
 
@@ -2208,7 +2208,7 @@ saveRecentArchiveBrowse({
           .map((tag) => {
             const currentRecordIsIncluded = activeArchive.is_public && item.visibility === "public";
             const count = getOtherSameTagMatchCount(getSameTagCount(tag), currentRecordIsIncluded);
-            return { tag, count, href: count > 0 ? getSameTagSearchHref(tag) : "" };
+            return { tag, count, href: count > 0 ? getSameTagSearchHref(tag, item.id) : "" };
           })
           .filter((entry) => Boolean(entry.href));
 
@@ -2242,7 +2242,7 @@ saveRecentArchiveBrowse({
               setRecords((prev) => prev.filter((record) => record.id !== recordId));
               setReloadKey((value) => value + 1);
             }}
-            cycleOptions={cycleOptions}
+            cycleOptions={cycleEnabled ? cycleOptions : []}
             onCycleChange={handleRecordCycleChange}
           />
         );

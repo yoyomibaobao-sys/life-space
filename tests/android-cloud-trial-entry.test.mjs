@@ -17,13 +17,10 @@ test("retired cloud-trial invitation is not shown in profile or My Space", () =>
   assert.match(zh, /data_protection_title: "Plus 回落 Free 后的数据保护特权条款"/);
 });
 
-test("paid and internal accounts do not get the invitation; offline does not claim", () => {
-  const entry = read("components/profile/AndroidCloudTrialEntry.tsx");
-  for (const state of ["paid_membership_history", "converted_to_paid", "internal_test_account", "membership_active"]) {
-    assert.ok(entry.includes(state));
+test("retired invitation and expiry reminder are absent for every account", () => {
+  for (const file of ["components/profile/AndroidCloudTrialEntry.tsx", "components/archive-ui/AndroidCloudTrialReminder.tsx"]) {
+    assert.throws(() => read(file), { code: "ENOENT" });
   }
-  assert.match(entry, /if \(!userId \|\| !online\)/);
-  assert.match(entry, /if \(!userId \|\| !online \|\| !offer\?\.can_claim \|\| offer\.claimed \|\| busy\.current\) return;/);
 });
 
 test("Android My Space offers Free 30MB and paid Plus without exposing retired trial actions", () => {

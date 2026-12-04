@@ -168,9 +168,7 @@ test("Website project decisions retain owner epoch and pending queue safety", ()
   const archive = read("app/archive/page.tsx");
   assert.match(archive, /archiveDecision\.epoch === ownerEpochRef\.current/);
   assert.match(archive, /archiveDecision\.ownerId === sessionOwnerRef\.current/);
-  assert.match(archive, /item\.summaries\[0\]\.local_archive_id === archiveDecision\.archiveId/);
-  assert.match(archive, /await cancelNeverUploadedCloudArchive\(summary\.local_archive_id, currentOwnerContext\)/);
-  assert.match(archive, /await discardUnattemptedPendingArchiveEdit\(summary\.local_archive_id, currentOwnerContext\)/);
+  assert.doesNotMatch(archive, /cancelNeverUploadedCloudArchive|discardUnattemptedPendingArchiveEdit/);
   assert.doesNotMatch(archive, /window\.confirm\(/);
 });
 

@@ -1122,10 +1122,15 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
   const { language, t } = useLanguage();
   const copy = t.plant.detail;
 
-  const [plant, setPlant] = useState<PlantSpeciesRow | null>(null);
+  const cachedPlant = useMemo(() => offlineGuide ? {
+      id: offlineGuide.plantId || offlineGuide.id || id || offlineGuide.label,
+      common_name: offlineGuide.label, scientific_name: offlineGuide.nameEn || null,
+      slug: offlineGuide.plantSlug || null, category: getOfflinePlantCategory(offlineGuide), is_active: true,
+    } as PlantSpeciesRow : null, [offlineGuide, id]);
+  const [plant, setPlant] = useState<PlantSpeciesRow | null>(cachedPlant);
   const [i18n, setI18n] = useState<PlantSpeciesI18nRow[]>([]);
   const [aliases, setAliases] = useState<PlantAliasRow[]>([]);
-  const [basicOverview, setBasicOverview] = useState<string | null>(null);
+  const [basicOverview, setBasicOverview] = useState<string | null>(() => offlineGuide ? getOfflineGuideOverview(offlineGuide, language) : null);
   const [parameters, setParameters] = useState<PlantParametersRow | null>(null);
   const [growthCycle, setGrowthCycle] = useState<PlantGrowthCycleRow | null>(null);
   const [careGuide, setCareGuide] = useState<PlantCareGuideRow | null>(null);
@@ -1145,7 +1150,7 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
   const [interestAdded, setInterestAdded] = useState(false);
   const [actionLoading, setActionLoading] = useState<"interest" | null>(null);
   const [actionMessage, setActionMessage] = useState<ActionMessage | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedPlant);
   const [visibleCards, setVisibleCards] = useState(RELATED_ARCHIVE_LIMIT);
   const [visibleRecords, setVisibleRecords] = useState(RELATED_ARCHIVE_LIMIT);
   const [authRevision, setAuthRevision] = useState(0);
@@ -1176,11 +1181,6 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
 
   useEffect(() => {
     let cancelled = false;
-    const cachedPlant = offlineGuide ? {
-      id: offlineGuide.plantId || offlineGuide.id || id || offlineGuide.label,
-      common_name: offlineGuide.label, scientific_name: offlineGuide.nameEn || null,
-      slug: offlineGuide.plantSlug || null, category: getOfflinePlantCategory(offlineGuide), is_active: true,
-    } as PlantSpeciesRow : null;
     if (cachedPlant) {
       setPlant(cachedPlant);
       setBasicOverview(getOfflineGuideOverview(offlineGuide!, language));
