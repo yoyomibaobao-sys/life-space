@@ -954,6 +954,12 @@ function App() {
   const online = serviceConnectivity.status === "online";
   const auth = useAndroidAuthState();
   const cloudUserId = auth.status === "signed-in" ? auth.sessionUserId : null;
+  const listScope = online && cloudUserId && auth.verification === "verified" &&
+    ["following", "list", "activity", "my-experience", "video-cards"].includes(screen.kind)
+    ? JSON.stringify([cloudUserId, language]) : "";
+  const keepFollowing = useRecentlyVisibleList(screen.kind === "following", listScope);
+  const keepExperience = useRecentlyVisibleList(screen.kind === "my-experience", listScope);
+
   const [cloudTrialAccess, setCloudTrialAccess] = useState<{
     userId: string;
     lifecycle: string;
@@ -1310,7 +1316,12 @@ function App() {
     return result.detail;
   }, [ownerContext]);
 
-  const loadActivity = useCallback(async () => {
+  const activityRequest = useRef(0);
+  const lastActivity = useRef({ scope: "", time: 0 });
+  const activityScope = JSON.stringify([auth.status, cloudUserId, language, activityFilterMode, activityHelpOnly]);
+  const loadActivity = useCallback(async (force = false) => {
+    if (!force && isAndroidOnline() && lastActivity.current.scope === activityScope && Date.now() - lastActivity.current.time < 30000) return;
+    const request = ++activityRequest.current;
     if (!isAndroidOnline()) {
       setActivityItems([]);
       setActivityError(false);
@@ -1326,14 +1337,17 @@ function App() {
         limit: 24,
       });
       if (result.error) throw result.error;
-      if (isAndroidOnline()) setActivityItems(result.items);
+      if (isAndroidOnline() && request === activityRequest.current) {
+        lastActivity.current = { scope: activityScope, time: Date.now() };
+        setActivityItems(result.items);
+      }
     } catch (error) {
       console.warn("local shell discovery feed", error);
-      setActivityError(true);
+      if (request === activityRequest.current) setActivityError(true);
     } finally {
-      setActivityLoading(false);
+      if (request === activityRequest.current) setActivityLoading(false);
     }
-  }, [activityFilterMode, activityHelpOnly]);
+  }, [activityFilterMode, activityHelpOnly, activityScope]);
 
   const loadExperience = useCallback(async () => {
     if (!isAndroidOnline()) {
@@ -1364,6 +1378,8 @@ function App() {
     setCloudLoading(false);
     setCloudArchives([]); setLoadedCloudOwner(null);
     setCloudTaxonomy([]);
+    activityRequest.current++;
+    lastActivity.current = { scope: "", time: 0 };
     setActivityItems([]);
     setPublicDetailItem(null);
     setExperienceItems([]);
@@ -3243,7 +3259,7 @@ function App() {
             <MobileNetworkUnavailableState onReconnect={reconnect} />
           ) : (
             <DiscoverProjectGrid
-              items={activityItems}
+              items={lastActivity.current.scope === activityScope ? activityItems : []}
               helpOnly={activityHelpOnly}
               showCategoryBadge={activityFilterMode === "all"}
               initialLoading={activityLoading}
@@ -3252,7 +3268,7 @@ function App() {
               loadMoreError={false}
               hasMore={false}
               loaderRef={activityLoaderRef}
-              onRetryInitial={() => void loadActivity()}
+              onRetryInitial={() => void loadActivity(true)}
               onRetryMore={() => undefined}
               onOpenProject={(item) => openDiscoveryProject(item, "activity")}
             />
@@ -3354,8 +3370,8 @@ function App() {
         )}
       </> : null}
 
-      {screen.kind === "following" ? (
-        <div data-android-shell-page="following">
+      {screen.kind === "following" || keepFollowing ? (
+        <div key={"following-" + listScope} hidden={screen.kind !== "following"} data-android-shell-page="following">
           {auth.status === "checking" ? (
             <section className="panel empty">{copy.cloudLoading}</section>
           ) : (
@@ -3400,7 +3416,7 @@ function App() {
       {(screen.kind === "video-cards" || (online && auth.status === "signed-in" && cloudUserId && screen.kind === "my-experience")) ? <div key={"video-cards-" + cloudUserId + "-" + auth.status + "-" + online} style={{ display: screen.kind === "video-cards" ? "contents" : "none" }}><MyVideoCardsContent embeddedSpace spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={requireVideoLogin} /></div> : null}
       {screen.kind === "video-editor" ? <VideoCardEditorContent key={screen.id || "new"} cardId={screen.id}
         onRequireLogin={requireVideoLogin} onSaved={() => { if (cloudUserId && online) void loadShellIdentity(cloudUserId); setScreen({ kind: "video-cards" }); }} /> : null}
-      {(screen.kind === "my-experience" || (online && auth.status === "signed-in" && cloudUserId && screen.kind === "video-cards")) ? <div key={"my-experience-" + cloudUserId + "-" + auth.status + "-" + online} style={{ display: screen.kind === "my-experience" ? "contents" : "none" }}><MyExperienceCardsContent mineOnly embeddedSpace androidPortraitCards spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={() => openCloudLogin("profile", undefined, "/experience-cards")} /></div> : null}
+      {(screen.kind === "my-experience" || keepExperience || (online && auth.status === "signed-in" && cloudUserId && screen.kind === "video-cards")) ? <div key={"my-experience-" + cloudUserId + "-" + auth.status + "-" + online} style={{ display: screen.kind === "my-experience" ? "contents" : "none" }}><MyExperienceCardsContent mineOnly embeddedSpace androidPortraitCards spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={() => openCloudLogin("profile", undefined, "/experience-cards")} /></div> : null}
       {screen.kind === "experience-new" ? (() => {
         const params = new URLSearchParams((screen.search || "").replace(/^\?/, ""));
         return <div data-android-shell-page="experience-new">
@@ -4746,3 +4762,13 @@ function RecordForm({ copy, archive, language, record, allowOfflineAppend = fals
 }
 
 createRoot(document.getElementById("root")!).render(<App />);
+
+function useRecentlyVisibleList(visible: boolean, scope: string) {
+  const [savedScope, setSavedScope] = useState("");
+  useEffect(() => {
+    if (!scope || visible) { setSavedScope(scope); return; }
+    const timeout = window.setTimeout(() => setSavedScope(""), 30000);
+    return () => window.clearTimeout(timeout);
+  }, [visible, scope]);
+  return Boolean(scope && savedScope === scope);
+}
