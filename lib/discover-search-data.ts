@@ -328,17 +328,19 @@ export async function fetchDiscoverProjectSearchResults(
 }
 
 export async function fetchDiscoverExperienceCardSearchResults(
-  filters: SearchFilters
+  filters: SearchFilters, throwOnError = false, range?: [number, number], onCount?: (n:number)=>void
 ): Promise<ExperienceCardListItem[]> {
-  const { data, error } = await supabase
+  const query = supabase
     .from("experience_cards")
     .select("*")
     .eq("status", "published")
     .order("published_at", { ascending: false, nullsFirst: false })
-    .order("id", { ascending: false })
-    .limit(SEARCH_BATCH_SIZE);
+    .order("id", { ascending: false });
+  const {data,error} = await (range ? query.range(...range) : query.limit(SEARCH_BATCH_SIZE));
+  onCount?.(data?.length ?? 0);
 
   if (error) {
+    if (throwOnError) throw error;
     console.error("discover experience card search error:", error);
     return [];
   }

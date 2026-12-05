@@ -1,5 +1,8 @@
 "use client";
+import { warmThumbnails, firstScreen, previewExperienceCards } from "@/lib/android-first-screen";
 import PublicVideoCardGallery from "@/components/video-card/PublicVideoCardGallery";
+import { listenForRefresh } from "@/lib/android-list-refresh";
+import { followedVideoHead } from "@/lib/android-personal-previews";
 import { loadFollowedVideoCards, type VideoCardListItem } from "@/lib/video-cards";
 
 import {
@@ -139,6 +142,7 @@ type FollowProjectCard = {
   statusLabel: string;
   statusKind: "help" | "resolved" | "ended" | "normal";
   coverUrl: string | null;
+  thumbnailUrl?: string | null;
   followedAt: string | null;
 };
 
@@ -153,25 +157,30 @@ type FollowUserCard = {
   publicArchives: FollowProjectCard[];
 };
 
-export default function FollowPage() {
+export default function FollowPage({cacheOwner, visible = true, prepare = false}: {prepare?: boolean; visible?: boolean; cacheOwner?: string | null} = {}) {
   const shellNavigate = useInternalNavigate();
   const navigate = (href: string) => { if (!shellNavigate?.(href)) window.location.assign(href); };
   const { language, t } = useLanguage();
+  const cache = firstScreen(cacheOwner, language, "following");
+  const resourceCache = firstScreen(cacheOwner, language, "following-experience");
+  const videoCache = firstScreen(cacheOwner, language, "following-videos");
+  const [preview] = useState(() => cache.read<{projects: FollowProjectCard[]; users: FollowUserCard[]; categories: FollowedContentCategory[]; assignments: Record<string,string>}>());
+  const [savedPreview] = useState(() => resourceCache.read<ExperienceCardListItem[]>());
   const followT = t.follow;
   const recordsLabel = shellNavigate ? followT.records : language === "zh" ? "关注的记录" : "Followed records";
   const experienceLabel = language === "zh" ? "资源" : "Resources";
   const [resourceKind, setResourceKind] = useState<"experience" | "videos">("experience");
-  const [videos, setVideos] = useState<{ user: string; items: VideoCardListItem[]; error?: boolean } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [videos, setVideos] = useState<{ user: string; items: VideoCardListItem[]; error?: boolean } | null>(() => videoCache.read<{user:string;items:VideoCardListItem[]}>() ?? null);
+  const [loading, setLoading] = useState(!preview);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(preview ? cacheOwner ?? null : null);
   const [tab, setTab] = useState<TabKey>(() => getInitialTabFromUrl());
   const [keyword, setKeyword] = useState("");
   const [projectStatus, setProjectStatus] = useState<ProjectStatusFilter>("all");
-  const [projectCards, setProjectCards] = useState<FollowProjectCard[]>([]);
-  const [userCards, setUserCards] = useState<FollowUserCard[]>([]);
-  const [savedExperienceCards, setSavedExperienceCards] = useState<ExperienceCardListItem[]>([]);
-  const [followedCategories, setFollowedCategories] = useState<FollowedContentCategory[]>([]);
-  const [followedCategoryAssignments, setFollowedCategoryAssignments] = useState<Record<string, string>>({});
+  const [projectCards, setProjectCards] = useState<FollowProjectCard[]>(preview?.projects ?? []);
+  const [userCards, setUserCards] = useState<FollowUserCard[]>(preview?.users ?? []);
+  const [savedExperienceCards, setSavedExperienceCards] = useState<ExperienceCardListItem[]>(savedPreview ?? []);
+  const [followedCategories, setFollowedCategories] = useState<FollowedContentCategory[]>(preview?.categories ?? []);
+  const [followedCategoryAssignments, setFollowedCategoryAssignments] = useState<Record<string, string>>(preview?.assignments ?? {});
   const [selectedRecordCategoryId, setSelectedRecordCategoryId] = useState("all");
   const [selectedExperienceCategoryId, setSelectedExperienceCategoryId] = useState("all");
   const [projectLoadError, setProjectLoadError] = useState(false);
@@ -195,18 +204,41 @@ export default function FollowPage() {
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const online = useAndroidConnectivity();
   const activeTab = tab;
+  const [expanded, setExpanded] = useState(false);
+  const visited = useRef(false);
+  const bounded = prepare && !expanded;
+  const enabled = visible || prepare;
   useEffect(() => {
-    if (!currentUserId || !online || tab !== "experience" || resourceKind !== "videos") return;
+    if (!visible || !prepare) return;
+    if (visited.current) { setExpanded(true); setLoadVersion(value=>value+1); }
+    visited.current = true;
+    const expand = () => setExpanded(true);
+    window.addEventListener("scroll", expand, {passive:true, once:true});
+    return () => window.removeEventListener("scroll", expand);
+  }, [visible, prepare]);
+  useEffect(() => {
+    if (prepare && visible && (keyword || selectedUserId !== "all" || selectedRecordCategoryId !== "all" || selectedExperienceCategoryId !== "all" || projectStatus !== "all")) setExpanded(true);
+  }, [prepare,visible,keyword,selectedUserId,selectedRecordCategoryId,selectedExperienceCategoryId,projectStatus]);
+  useEffect(() => {
+    if (!visible || !currentUserId || !online || tab !== "experience" || resourceKind !== "videos") return;
     let active = true;
-    loadFollowedVideoCards(currentUserId).then(items => {
-      if (active) setVideos({user: currentUserId, items});
+    const readVideos = async () => {
+      if (cacheOwner !== currentUserId) return loadFollowedVideoCards(currentUserId);
+      const head = await followedVideoHead(currentUserId,language) ?? [];
+      if (active) setVideos({user:currentUserId,items:head});
+      return head.length < 8 ? head : [...head,...await loadFollowedVideoCards(currentUserId,8)];
+    };
+    const refreshVideos = () => readVideos().then(items => {
+      if (active) { setVideos({user: currentUserId, items}); videoCache.save({user: currentUserId, items: items.slice(0,24)}); }
     }).catch(() => { if (active) setVideos({user: currentUserId, items: [], error: true}); });
-    return () => { active = false; };
-  }, [currentUserId, online, resourceKind, tab]);
+    void refreshVideos();
+    const stop = shellNavigate ? listenForRefresh("following", refreshVideos) : undefined;
+    return () => { active = false; stop?.(); };
+  }, [currentUserId, online, resourceKind, tab, visible]);
   const followedVideos = !videos || videos.user !== currentUserId ? <p role="status">{language === "zh" ? "正在读取视频…" : "Loading videos…"}</p>
     : videos.error ? <p role="alert">{language === "zh" ? "读取关注的视频失败。" : "Could not load followed videos."}</p>
     : <PublicVideoCardGallery viewerId={currentUserId} language={language} followedList items={videos.items.filter(item => item.title.toLowerCase().includes(keyword.trim().toLowerCase()))}
-        onRemoved={id => setVideos(prev => prev && ({ ...prev, items: prev.items.filter(item => item.id !== id) }))} />;
+        onRemoved={id => { videoCache.clear(); setVideos(prev => prev && ({ ...prev, items: prev.items.filter(item => item.id !== id) })); }} />;
   const [userMenuTargetId, setUserMenuTargetId] = useState<string | null>(null);
   const [pinnedUserIds, setPinnedUserIds] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
@@ -236,7 +268,8 @@ export default function FollowPage() {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      setLoading(true);
+      if (!enabled) return;
+      setLoading(!preview && !cache.read());
       setProjectLoadError(false);
       setUserProjectsError(false);
       setExperienceLoadError(false);
@@ -282,22 +315,23 @@ export default function FollowPage() {
         return { categories: [] as FollowedContentCategory[], assignments: {} as Record<string, string> };
       });
 
+      const boundedQuery = <T extends { limit(n:number): unknown }>(query:T): T => bounded ? query.limit(8) as T : query;
       const [archiveFollowsResult, userFollowsResult, bookmarksResult, followedCategoriesState] = await Promise.all([
-        supabase
+        boundedQuery(supabase
           .from("archive_follows")
           .select("archive_id, created_at")
           .eq("user_id", user.id)
-          .order("created_at", { ascending: false }),
-        supabase
+          .order("created_at", { ascending: false })),
+        boundedQuery(supabase
           .from("follows")
           .select("following_id, created_at")
           .eq("follower_id", user.id)
-          .order("created_at", { ascending: false }),
-        supabase
+          .order("created_at", { ascending: false })),
+        boundedQuery(supabase
           .from("experience_card_bookmarks")
           .select("card_id, created_at")
           .eq("user_id", user.id)
-          .order("created_at", { ascending: false }),
+          .order("created_at", { ascending: false })),
         followedCategoriesPromise,
       ]);
 
@@ -338,7 +372,7 @@ export default function FollowPage() {
         : Promise.resolve({ data: [] as ArchiveRow[], error: null });
 
       const followedUsersProjectsPromise = followedUserIds.length
-        ? fetchAllFollowedPublicProjects()
+        ? bounded ? fetchFollowedPublicProjects({cursor:null,limit:8}) : fetchAllFollowedPublicProjects()
         : Promise.resolve({ items: [] as DiscoveryProjectFeedItem[], error: null });
 
       const recordsPromise = archiveIds.length
@@ -376,6 +410,7 @@ export default function FollowPage() {
           followerCountsPromise,
         ]);
 
+      if (cacheOwner && [archiveFollowsResult,userFollowsResult,bookmarksResult,archivesResult,followedUsersProjectsResult,recordsResult,savedCardsResult].some(result=>result.error)) { setProjectLoadError(true); setLoading(false); return; }
       const archives = (archivesResult.data || []) as ArchiveRow[];
       const followedUsersProjects = followedUsersProjectsResult.items;
       const records = (recordsResult.data || []) as RecordRow[];
@@ -471,7 +506,7 @@ export default function FollowPage() {
             ? latestMediaMap.get(latestRecord.id)
             : null;
 
-          if (archive.cover_image_path || archive.cover_image_url) {
+          if (!cacheOwner && (archive.cover_image_path || archive.cover_image_url)) {
             return {
               url: archive.cover_image_url,
               path: archive.cover_image_path,
@@ -516,6 +551,7 @@ export default function FollowPage() {
             followerCount: followerCountMap.get(archive.id) || 0,
             statusLabel: getProjectStatusLabel(archive.help_status, archive.status, followT),
             statusKind: getProjectStatusKind(archive.help_status, archive.status),
+            thumbnailUrl: projectCoverPairs[index]?.display_thumb_url !== projectCoverPairs[index]?.display_url ? projectCoverPairs[index]?.display_thumb_url : null,
             coverUrl:
               projectCoverPairs[index]?.display_thumb_url ||
               projectCoverPairs[index]?.display_url ||
@@ -568,6 +604,7 @@ export default function FollowPage() {
                 ? followT.status_ended
                 : followT.status_ongoing,
           statusKind,
+          thumbnailUrl: project.thumbnail_url,
           coverUrl: project.display_image_url || null,
           followedAt: null,
         });
@@ -595,12 +632,14 @@ export default function FollowPage() {
         .sort((a, b) => getTimeValue(b.followedAt) - getTimeValue(a.followedAt));
 
       if (cancelled) return;
+      if (cacheOwner === user.id && !archiveFollowsResult.error && !userFollowsResult.error) cache.save({projects: nextProjectCards.slice(0,24).map(card => ({...card, coverUrl: card.thumbnailUrl ?? null})), users: nextUserCards.slice(0,24).map(user => ({...user, publicArchives: user.publicArchives.slice(0,24).map(card => ({...card, coverUrl: card.thumbnailUrl ?? null}))})), categories: followedCategoriesState.categories, assignments: followedCategoriesState.assignments});
+      if (cacheOwner) warmThumbnails(nextProjectCards.map(card=>card.thumbnailUrl));
       setProjectCards(nextProjectCards);
       setUserCards(nextUserCards);
       setFollowedCategories(followedCategoriesState.categories);
       setFollowedCategoryAssignments(followedCategoriesState.assignments);
       setLoading(false);
-      setExperiencePending(true);
+      setExperiencePending(!savedPreview && !resourceCache.read());
       const savedRows = (savedCardsResult.data || []) as ExperienceCardRow[];
       const savedPublicStates = await Promise.all(
         savedRows.map(async (row) => {
@@ -622,19 +661,21 @@ export default function FollowPage() {
 
       if (cancelled) return;
       setExperiencePending(false);
-      setSavedExperienceCards(
-        bookmarkedIds
+      const orderedSavedCards = bookmarkedIds
           .map((cardId) => savedCardById.get(cardId))
-          .filter((item): item is ExperienceCardListItem => Boolean(item))
-      );
+          .filter((item): item is ExperienceCardListItem => Boolean(item));
+      if (cacheOwner) warmThumbnails(orderedSavedCards.map(card=>card.thumbnailUrl));
+      setSavedExperienceCards(orderedSavedCards);
+      if (cacheOwner === user.id && !bookmarksResult.error && !savedCardsResult.error) resourceCache.save(previewExperienceCards(orderedSavedCards));
       setFollowedCategories(followedCategoriesState.categories);
       setFollowedCategoryAssignments(followedCategoriesState.assignments);
       setLoading(false);
     }
 
     void load().catch(() => { if (!cancelled) { setLoading(false); setExperiencePending(false); setExperienceLoadError(true); } });
-    return () => { cancelled = true; };
-  }, [followT, language, loadVersion, online, shellNavigate]);
+    const stop = enabled && shellNavigate ? listenForRefresh("following", load) : undefined;
+    return () => { cancelled = true; stop?.(); };
+  }, [followT, language, loadVersion, online, shellNavigate, enabled, bounded]);
 
   const filteredProjectCards = useMemo(() => {
     const search = keyword.trim().toLowerCase();
@@ -767,6 +808,7 @@ export default function FollowPage() {
       return;
     }
 
+    cache.clear();
     setProjectCards((prev) => prev.filter((item) => item.id !== archiveId));
     setProjectSubmitting(false);
     setProjectConfirmId(null);
@@ -790,6 +832,7 @@ export default function FollowPage() {
       return;
     }
 
+    cache.clear();
     setUserCards((prev) => prev.filter((item) => item.id !== userId));
     setPinnedUserIds((current) => {
       const next = current.filter((id) => id !== userId);
@@ -845,6 +888,7 @@ export default function FollowPage() {
     ]);
   }
 
+  if (prepare && !visible) return null;
   return (
     <>
       {isMobileViewport ? (

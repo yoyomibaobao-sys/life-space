@@ -22,6 +22,12 @@ import { saveRecentArchiveBrowse } from "@/lib/recent-browse";
 import { displayedArchiveRecordCount } from "@/lib/archive-record-count";
 import { formatDateTime, getDayNumber } from "@/lib/archive-detail-utils";
 
+type ReturnPosition = { scope: string; tab: ArchiveProjectDetailTabId; y: number };
+function getReturnPosition(scope: string): ReturnPosition | undefined {
+  const position = typeof window !== "undefined" && window.history.state?.projectReturn;
+  return position?.scope === scope ? position : undefined;
+}
+
 // Public, local, cached and live owner details share the same presentation tree.
 export default function ReadonlyPublicProjectDetail({ item, language, onBack, currentUserId }: {
   item: ReadonlyPublicProjectSummary;
@@ -34,7 +40,7 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, cu
   const [records, setRecords] = useState<RecordItem[]>([]);
   const [subcategoryLabel, setSubcategoryLabel] = useState<string | null>(null);
   const [groupLabel, setGroupLabel] = useState<string | null>(null);
-  const [tab, setTab] = useState<ArchiveProjectDetailTabId>("records");
+  const [tab, setTab] = useState<ArchiveProjectDetailTabId>(() => getReturnPosition(`${item.archive_id}:${currentUserId || ""}`)?.tab ?? "records");
   const [loading, setLoading] = useState(true);
   const [follow, setFollow] = useState<{ scope: string; followed: boolean; count: number } | null>(null);
   const [followBusy, setFollowBusy] = useState(false);
@@ -127,6 +133,12 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, cu
   }, [item.archive_id]);
 
   const sameTagLinksFor = useAndroidSameTagLinks(archive, records, !loading && !error);
+  useEffect(() => {
+    const position = getReturnPosition(followScope);
+    if (loading || !archive || !position) return;
+    const frame = requestAnimationFrame(() => window.scrollTo(0, position.y));
+    return () => cancelAnimationFrame(frame);
+  }, [loading, archive, followScope]);
   if (loading) return <ArchiveProjectDetailLoading>{language === "zh" ? "正在读取…" : "Loading…"}</ArchiveProjectDetailLoading>;
   if (error || !archive) return <ArchiveProjectDetailStatus status="error"
     title={language === "zh" ? "无法读取公开项目" : "Could not load project"}
@@ -135,8 +147,8 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, cu
 
   const displayUsername = item.profile_display_name?.trim() || (language === "zh" ? "用户" : "User");
   const userSpaceLink = archive.user_id && currentUserId !== archive.user_id ? (
-    <InternalLink href={`/user/${archive.user_id}`} style={{ display: "inline-block", marginTop: 6, color: "#416b42", fontSize: 13, textDecoration: "none" }}>
-      {t.archive.enter_user_space_prefix}{displayUsername}{t.archive.enter_user_space_suffix}
+    <InternalLink href={`/user/${archive.user_id}`} onClick={() => window.history.replaceState({...window.history.state, projectReturn: {scope: followScope, tab, y: window.scrollY}}, "")} style={{ display: "inline-block", marginInlineStart: "auto", color: "#416b42", fontSize: 13, textDecoration: "none" }}>
+      {displayUsername}
     </InternalLink>
   ) : null;
 
@@ -163,7 +175,6 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, cu
     dialogs={<ConfirmDialog open={confirmUnfollow} title={t.archive.unfollow_title} message={t.archive.unfollow_message}
       confirmText={t.archive.unfollow} cancelText={t.archive.keep_following} confirmDisabled={followBusy} cancelDisabled={followBusy}
       onClose={() => setConfirmUnfollow(false)} onConfirm={() => changeFollow(true)} />}
-    statusBadge={language === "zh" ? "公开" : "Public"}
     activeTab={tab} onTabChange={setTab} experienceTabLabel={t.archive.experience_cards}
     experienceContent={null}
     onToggleArchiveVisibility={() => undefined}

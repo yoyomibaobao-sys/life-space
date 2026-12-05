@@ -6,6 +6,8 @@ import type { ArchiveCycle } from "@/lib/archive-detail-types";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
 export default function ArchiveAddRecordSection({
+  projectTitle,
+  cycleEnabled,
   archiveId,
   archiveCategory,
   archiveIsPublic,
@@ -19,6 +21,8 @@ export default function ArchiveAddRecordSection({
   initialNote,
   publicationAccess,
 }: {
+  projectTitle?: string;
+  cycleEnabled?: boolean;
   archiveId: string;
   archiveCategory?: string | null;
   archiveIsPublic: boolean;
@@ -37,12 +41,12 @@ export default function ArchiveAddRecordSection({
   if (mobileMode && !open) return null;
 
   return (
-    <ArchiveRecordComposer
+    <ArchiveRecordComposer title={projectTitle}
       mobileMode={mobileMode}
       open={open}
       onClose={onClose}
     >
-      <AddRecord
+      <AddRecord onCancel={projectTitle ? onClose : undefined} cycleEnabled={cycleEnabled}
         archiveId={archiveId}
         archiveCategory={archiveCategory}
         archiveIsPublic={archiveIsPublic}

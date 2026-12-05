@@ -1,9 +1,10 @@
 "use client";
 
+import MobileNetworkUnavailableState from "@/components/mobile/MobileNetworkUnavailableState";
 import Link, { useInternalNavigate } from "@/components/navigation/InternalLink";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
-import { readMemberGuideLibrary } from "@/lib/member-guide-cache";
+import { readMemberGuideLibrary, refreshMemberGuideLibrary } from "@/lib/member-guide-cache";
 import {
   type EnvironmentFilters,
   type PlantParameterLite,
@@ -299,7 +300,11 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
     INITIAL_VISIBLE_PLANT_COUNT,
   );
   const [loading, setLoading] = useState(true);
-  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const waitForPlantSnapshot = Boolean(shellNavigate && !offline && offlineSignedIn && cacheOwnerId);
+  const [plantSnapshotOwner, setPlantSnapshotOwner] = useState<string | null>(null);
+  const pendingPlantSnapshot = waitForPlantSnapshot && plantSnapshotOwner !== cacheOwnerId;
+  const plantListLoading = loading || pendingPlantSnapshot;
+  const [isMobileViewport, setIsMobileViewport] = useState(() => Boolean(shellNavigate && typeof window !== "undefined" && window.innerWidth < 760));
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const desktopSearchWrapRef = useRef<HTMLDivElement>(null);
   const resultsSectionRef = useRef<HTMLElement>(null);
@@ -466,21 +471,30 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
     })) as BasicOverview[];
     // The bundled directory is the display baseline in both online and offline
     // modes. Remote data enriches it later and must never block the screen.
-    setPlants(fallbackPlants);
-    setAliases(fallbackAliases);
-    setBasicOverviews(fallbackOverviews);
-    setBasicOverviewsEn(fallbackOverviewsEn);
-    setParameters([]);
-    setLoading(!offline && fallbackPlants.length === 0);
+    {
+      setPlantSnapshotOwner(null);
+      setPlants(fallbackPlants);
+      setAliases(fallbackAliases);
+      setBasicOverviews(fallbackOverviews);
+      setBasicOverviewsEn(fallbackOverviewsEn);
+      setParameters([]);
+      setLoading(!offline && fallbackPlants.length === 0);
+    }
     setPlantCatalogError(false);
 
-    if (offline) {
+    let cancelled = false;
+    if (offline || (shellNavigate && offlineSignedIn && cacheOwnerId)) {
       setIsSignedIn(offlineSignedIn);
       // An offline view may keep the public basics but never inherit
       // an earlier online membership entitlement after connectivity changes.
       setHasCloudAccess(false);
-      let cancelled = false;
-      if (offlineSignedIn && cacheOwnerId) void readMemberGuideLibrary(cacheOwnerId,"plant",language).then(rows => {
+      const showCached = async (rows: Awaited<ReturnType<typeof readMemberGuideLibrary>>) => {
+        if (!cacheOwnerId) return;
+        if (!rows && !offline && !cancelled) {
+          await refreshMemberGuideLibrary(cacheOwnerId, "plant", language, () => !cancelled);
+          rows = await readMemberGuideLibrary(cacheOwnerId,"plant",language);
+        }
+        if (!rows && !offline && !cancelled) { void load(); return; }
         if (cancelled || !rows) return;
         const catalog = rows.map(row => row.catalog as unknown as PublicPlantCatalogRow);
         setPlants(catalog);
@@ -490,10 +504,15 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
         setBasicOverviewsEn(catalog.map(row => ({species_id:row.id,summary:savedOverviewById.get(row.id)?.overviewEn ?? row.summary_en})));
         setParameters(rows.flatMap(row => row.detail.parameters ? [row.detail.parameters as PlantParameterLite] : []));
         setHasCloudAccess(true);
-      });
+        setPlantSnapshotOwner(cacheOwnerId);
+        setLoading(false);
+      };
+      if (offlineSignedIn && cacheOwnerId) void readMemberGuideLibrary(cacheOwnerId,"plant",language).then(showCached).catch(() => { if (!cancelled) {setLoading(false); setPlantSnapshotOwner(cacheOwnerId);} });
+      if (offline) return () => { cancelled = true; };
+      const count = () => cacheOwnerId && void getGuideInterestCount(cacheOwnerId).then(value => {if (!cancelled) setInterestCount(value);}).catch(() => {});
+      count();
       return () => { cancelled = true; };
     }
-    let cancelled = false;
     async function load() {
       const catalogRequest = withGuideRemoteTimeout(
         loadGuideDirectoryRows<PublicPlantCatalogRow>(loadPublicPlantCatalogPage),
@@ -513,6 +532,11 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
       if (cancelled) return;
 
       setIsSignedIn(Boolean(user));
+      if (!user || (cacheOwnerId && user.id !== cacheOwnerId)) {
+        setHasCloudAccess(false);
+        setParameters([]);
+        setInterestCount(null);
+      }
 
       const canReadFullGuide = Boolean(user);
       // Enable environment filters only after the corresponding parameter snapshot is ready.
@@ -588,6 +612,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
       setParameters(parameterData || []);
       setHasCloudAccess(canReadFullGuide && Boolean(parameterResult && !parameterResult.error && parameterResult.data));
       setInterestCount(interestCountResult);
+      setPlantSnapshotOwner(cacheOwnerId ?? null);
       setLoading(false);
     }
 
@@ -595,6 +620,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
       if (cancelled) return;
       setLoading(false);
       setPlantCatalogError(true);
+      setPlantSnapshotOwner(cacheOwnerId ?? null);
     });
     return () => { cancelled = true; };
   }, [offline, offline ? offlineDirectory : null, offlineSignedIn, cacheOwnerId, language]);
@@ -1437,7 +1463,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: hasCloudAccess
+                  gridTemplateColumns: hasCloudAccess || pendingPlantSnapshot
                     ? "minmax(0, 1fr) 100px auto"
                     : "minmax(0, 1fr) 100px",
                   alignItems: "center",
@@ -1465,11 +1491,11 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
                   fill
                   toolbar
                 />
-                {hasCloudAccess ? (
+                {hasCloudAccess || pendingPlantSnapshot ? (
                   <button
                     type="button"
                     onClick={toggleMobileFilters}
-                    disabled={Boolean(query)}
+                    disabled={pendingPlantSnapshot || Boolean(query)}
                     title={query ? t.plant.global_search_filter_hint : undefined}
                     aria-expanded={!query && mobileFiltersOpen}
                     aria-label={!query && mobileFiltersOpen ? t.plant.hide_filters : t.plant.show_filters}
@@ -1525,10 +1551,10 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
         style={{ marginTop: isMobileViewport ? 10 : 18, scrollMarginTop: 12 }}
       >
         {!isMobileViewport ? <h2 style={{ margin: "0 0 8px", fontSize: 18 }}>{t.plant.all_plants}</h2> : null}
-        <GuideResultsBar count={filteredPlants.length} loading={loading} savedLink={isMobileViewport ? <PlantMenu signedIn={isSignedIn} interestCount={interestCount} compact /> : null} />
+        <GuideResultsBar count={filteredPlants.length} loading={plantListLoading} savedLink={isMobileViewport ? <PlantMenu signedIn={isSignedIn} interestCount={interestCount} compact /> : null} />
         {plantCatalogError ? <p role="alert" style={{ color: "#71806d", fontSize: 13 }}>{t.plant.search_load_error}</p> : null}
 
-        {loading ? (
+        {plantListLoading ? (
           <div
             style={{
               padding: 20,
@@ -1736,7 +1762,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
         ) : null}
       </section>}
       </>
-      ) : (
+      ) : offline && !publicGuidesLoading && !publicGuides.some(entry => entry.category === guideSection) ? <MobileNetworkUnavailableState /> : (
         <PublicGuideLibrary
           category={guideSection}
           entries={selectActivePublicGuideEntries(publicGuides, guideSection)}

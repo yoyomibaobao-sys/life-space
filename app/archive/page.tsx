@@ -2496,7 +2496,10 @@ export default function ArchivePage() {
     );
   }
 
-  if (!ready) return null;
+  if (!ready) return <main aria-busy="true" aria-label={language === "zh" ? "正在打开我的空间" : "Opening My Space"}
+    style={{ display: "grid", justifyItems: "center", paddingTop: 48 }}>
+    <img src="/brand/youshi-space-icon-192.png" alt="" width={54} height={54} style={{borderRadius:12}} />
+  </main>;
 
   return (
     <>

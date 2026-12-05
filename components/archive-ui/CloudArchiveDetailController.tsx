@@ -519,7 +519,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
           onSave={({ enabled }) => patchArchive({ cycle_enabled: enabled, next_cycle_name: null })} />
       </>}
       recordComposer={<ArchiveAddRecordSection archiveId={archiveId} archiveCategory={archive.category}
-        archiveIsPublic={archive.is_public} activeCycles={activeCycles} mobileMode open={addOpen}
+        projectTitle={archive.title} archiveIsPublic={archive.is_public} activeCycles={archive.cycle_enabled ? activeCycles : []} cycleEnabled={Boolean(archive.cycle_enabled)} mobileMode open={addOpen}
         initialFiles={initialFiles} initialCapturedAt={initialCapturedAt} initialNote={initialNote}
         publicationAccess={{ ownerId: userId, scope: access.current, state: quarantined ? "checking" : membershipState,
           isCurrent: hasPublicationAccess, revalidate: revalidateRecordPublication }}

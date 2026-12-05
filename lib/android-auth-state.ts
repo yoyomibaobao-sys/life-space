@@ -190,7 +190,7 @@ export function createAndroidAuthController(options: AndroidAuthControllerOption
     await options.offlineOwner?.revoke().catch(() => undefined);
   }
 
-  async function restoreOfflineOwner(epoch = authEpoch) {
+  async function restoreOfflineOwner(epoch = authEpoch, checkGuest = false) {
     if (options.isExplicitlySignedOut() || loginInProgress) return snapshot;
     let owner: StoredLocalOwnerContext | null = null;
     try {
@@ -209,7 +209,20 @@ export function createAndroidAuthController(options: AndroidAuthControllerOption
         rememberedOwner: options.loadRememberedOwner(), explicitSignedOut: false,
         verification: "offline-owner-read", offlineReadOwner: owner,
       });
-    } else publishChecking("service-unavailable", false);
+    } else {
+      publishChecking("service-unavailable", false);
+      // A fresh install can render the public guest space without a network.
+      // Existing owner proofs, remembered identities and tokens stay protected.
+      if (checkGuest && epoch === authEpoch && !loginInProgress && !snapshot.offlineReadOwner &&
+          !snapshot.rememberedOwner && !pendingSessionUserId && !options.isExplicitlySignedOut()) {
+        try {
+          const local = await options.client.auth.getSession();
+          if (epoch === authEpoch && !loginInProgress && !local.error && !local.data.session &&
+              !options.loadRememberedOwner() && !pendingSessionUserId) publishSignedOut("no-session", false);
+        } catch { /* Unknown credentials must remain in checking. */ }
+      }
+
+    }
     return snapshot;
   }
 
@@ -355,7 +368,7 @@ export function createAndroidAuthController(options: AndroidAuthControllerOption
 
       const epoch = authEpoch;
       if (!options.isServiceOnline()) {
-        await restoreOfflineOwner(epoch);
+        await restoreOfflineOwner(epoch, true);
         initialized = true;
         return snapshot;
       }

@@ -29,7 +29,7 @@ export function DiscoverProjectCard({
   onOpen?: () => void;
 }) {
   const { language, t } = useLanguage();
-  const [imageFailed, setImageFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const title = item.archive_title?.trim() || t.discover.unnamed_project;
   const categoryLabel = getArchiveCategoryLabel(item.category, language);
   const categoryIcon = getArchiveCategoryIcon(item.category);
@@ -52,7 +52,7 @@ export function DiscoverProjectCard({
     fallback: item.profile_region,
   });
   const region = projectRegion || profileRegion;
-  const showImage = Boolean(item.display_image_url) && !imageFailed;
+  const showImage = Boolean(item.display_image_url) && item.display_image_url !== failedUrl;
 
   return (
     <Link
@@ -72,7 +72,7 @@ export function DiscoverProjectCard({
             loading={eager ? "eager" : "lazy"}
             sizes="(max-width: 1023px) 50vw, 25vw"
             className={styles.image}
-            onError={() => setImageFailed(true)}
+            onError={() => setFailedUrl(item.display_image_url ?? null)}
           />
         ) : (
           <div className={styles.imagePlaceholder} aria-hidden="true">

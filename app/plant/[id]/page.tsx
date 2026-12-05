@@ -1,5 +1,6 @@
 "use client";
 
+import MobileNetworkUnavailableState from "@/components/mobile/MobileNetworkUnavailableState";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/navigation/InternalLink";
@@ -2100,7 +2101,7 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
               {language === "zh" ? "加载更多经验卡" : "Load more experience cards"}
             </button> : null}
           </>
-        ) : <PlantTabAccessNotice label={copy.related_experience_cards} copy={copy} />
+        ) : <MobileNetworkUnavailableState />
       ) : null}
 
       {activeTab === "records" ? (
@@ -2118,7 +2119,7 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
               {language === "zh" ? "加载更多种植记录" : "Load more growing records"}
             </button> : null}
           </>
-        ) : offline ? <PlantTabAccessNotice label={copy.related_growing_records} copy={copy} /> : (
+        ) : offline ? <MobileNetworkUnavailableState /> : (
           <section className={styles.sectionCard}>
             <h2>{copy.related_growing_records}</h2>
             {freeRelatedRecords.length ? freeRelatedRecords.map((record) => (

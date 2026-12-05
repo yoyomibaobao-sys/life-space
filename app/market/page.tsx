@@ -1,5 +1,7 @@
 "use client";
 
+import { listenForRefresh } from "@/lib/android-list-refresh";
+import { firstScreen, requestList, warmThumbnails } from "@/lib/android-first-screen";
 import InternalLink, { useInternalNavigate } from "@/components/navigation/InternalLink";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
@@ -21,12 +23,14 @@ import MobileMarketFeedCard from "@/components/market/MobileMarketFeedCard";
 import { scoreMarketRegion } from "@/lib/market-region";
 import { useAndroidConnectivity } from "@/lib/android-connectivity";
 
-export default function MarketPage() {
+export default function MarketPage({ cacheOwner }: { cacheOwner?: string | null } = {}) {
   const shellNavigate = useInternalNavigate();
   const { language, t } = useLanguage();
-  const [items, setItems] = useState<MarketPostDisplayRow[]>([]);
-  const [profiles, setProfiles] = useState<Map<string, ProfileBrief>>(new Map());
-  const [loading, setLoading] = useState(true);
+  const cache = firstScreen(cacheOwner, language, "market");
+  const [preview] = useState(() => cache.read<{items: MarketPostDisplayRow[]; profiles: [string,ProfileBrief][]}>());
+  const [items, setItems] = useState<MarketPostDisplayRow[]>(preview?.items ?? []);
+  const [profiles, setProfiles] = useState<Map<string, ProfileBrief>>(new Map(preview?.profiles));
+  const [loading, setLoading] = useState(!preview);
   const [loadError, setLoadError] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -54,7 +58,7 @@ export default function MarketPage() {
   useEffect(() => {
     let cancelled = false;
 
-    async function loadMarketPosts() {
+    async function loadMarketPosts(refresh = false) {
       if (!online) {
         if (cancelled) return;
         setItems([]);
@@ -65,29 +69,42 @@ export default function MarketPage() {
         return;
       }
 
-      setLoading(true);
+      if (!refresh && !preview) setLoading(true);
       setLoadError(false);
-      const result = await fetchMarketFeed({
-        typeFilter,
-        categoryFilter,
-      });
+      const headOnly = Boolean(cacheOwner && typeFilter === "all" && categoryFilter === "all");
+      const fetchRows = () => fetchMarketFeed({typeFilter, categoryFilter, ...(headOnly ? {limit:8,offset:0}: {})});
+      const result = cacheOwner && typeFilter === "all" && categoryFilter === "all"
+        ? await requestList(JSON.stringify([cacheOwner, language, "market"]), fetchRows) : await fetchRows();
+      if (!result) return;
 
       if (cancelled) return;
 
       if (result.error) {
         console.error("load market feed error:", result.error);
+        if (shellNavigate) {setLoadError(true); setLoading(false); return;}
       }
       setLoadError(Boolean(result.error));
 
       setCurrentUserId(result.currentUserId);
+      if (cacheOwner && typeFilter === "all" && categoryFilter === "all") {
+        const head = result.items.slice(0,24).map(item => ({...item, cover_image_url:null, display_cover_image_url:null, display_cover_thumb_url:item.display_cover_thumb_url !== item.display_cover_image_url ? item.display_cover_thumb_url : null}));
+        cache.save({items:head, profiles:[...result.profiles].filter(([id]) => head.some(row=>row.user_id===id))});
+        warmThumbnails(head.map(row=>row.display_cover_thumb_url));
+      }
       setItems(result.items);
       setProfiles(result.profiles);
       setLoading(false);
+      if (headOnly && result.items.length === 8) {
+        const tail = await fetchMarketFeed({typeFilter,categoryFilter,limit:72,offset:8});
+        if (!cancelled && !tail.error) {setProfiles(new Map([...result.profiles,...tail.profiles])); setItems([...result.items,...tail.items.filter(item=>!result.items.some(row=>row.id===item.id))]);}
+      }
     }
 
+    const stop = shellNavigate ? listenForRefresh("market", () => loadMarketPosts(true)) : undefined;
     void loadMarketPosts();
     return () => {
       cancelled = true;
+      stop?.();
     };
   }, [typeFilter, categoryFilter, online, retryKey]);
 

@@ -1887,16 +1887,8 @@ function buildSummary(
       image.archive_id === archive.id && visibleRecordIds.has(image.record_id)
   );
   const latestRecord = archiveRecords[0] || null;
-  const coverRecord = archiveRecords.find((record) =>
-    archiveImages.some((image) => image.record_id === record.id)
-  );
-  const coverImage =
-    (coverRecord &&
-      archiveImages
-        .filter((image) => image.record_id === coverRecord.id)
-        .sort((a, b) => a.sort_order - b.sort_order)[0]) ||
-    archiveImages.sort((a, b) => a.sort_order - b.sort_order)[0] ||
-    null;
+  const coverImage = archiveImages.filter(image => image.record_id === latestRecord?.id)
+    .sort((a, b) => a.sort_order - b.sort_order)[0] || null;
 
   return {
     ...archive,

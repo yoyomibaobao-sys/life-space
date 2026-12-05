@@ -81,6 +81,11 @@ import {
   resolveAndroidReadOwner,
   useAndroidAuthState,
 } from "@/lib/android-auth-state";
+import { fetchMarketFeed } from "@/lib/market-feed";
+import { personalExperienceHead, personalVideoHead, followedVideoHead } from "@/lib/android-personal-previews";
+import PullRefresh from "./PullRefresh";
+import { useAndroidListRefresh } from "@/lib/android-list-refresh";
+import { firstScreen, requestList, warmThumbnails, removeRedundantPreviews, clearFirstScreens, previewExperienceCards } from "@/lib/android-first-screen";
 import UiIcon from "@/components/ui/UiIcon";
 import SegmentedChoice from "@/components/ui/SegmentedChoice";
 import ArchiveProjectCard from "@/components/archive-ui/ArchiveProjectCard";
@@ -181,7 +186,7 @@ import {
 } from "@/lib/discover-diverse-project-feed";
 import type { DiscoveryProjectFeedItem } from "@/lib/discover-project-types";
 import { fetchDiscoverExperienceCardSearchResults } from "@/lib/discover-search-data";
-import { emptySearchFilters } from "@/lib/discover-search-types";
+import { emptySearchFilters, SEARCH_BATCH_SIZE } from "@/lib/discover-search-types";
 import type { ExperienceCardListItem } from "@/lib/experience-card-types";
 import { DiscoverFilterBar } from "@/components/discover/DiscoverFilterBar";
 import { DiscoverProjectGrid } from "@/components/discover/DiscoverProjectGrid";
@@ -767,8 +772,15 @@ function App() {
     });
   }
 
+  const recentScroll = useRef(new Map<string, number>());
+  function listScrollKey(kind: Screen["kind"]) {
+    return previewOwner && ["list", "activity", "experience", "guides", "my-experience", "video-cards", "following"].includes(kind)
+      ? JSON.stringify([previewOwner, language, kind]) : null;
+  }
   function setScreen(next: Screen, replace = false) {
     const leaving = screenRef.current;
+    const previousKey = listScrollKey(leaving.kind);
+    if (previousKey) recentScroll.current.set(previousKey, window.scrollY);
     const replacing = replace || replaceCompletedFlowRef.current;
     if (replacing) {
       if (shellStackRef.current.length === 0) shellStackRef.current.push(next);
@@ -792,7 +804,9 @@ function App() {
     }
     screenRef.current = next;
     setScreenState(next);
-    window.scrollTo({ top: 0, behavior: "auto" });
+    const savedTop = recentScroll.current.get(listScrollKey(next.kind) ?? "");
+    if (savedTop) restoreShellScroll(savedTop);
+    else window.scrollTo({ top: 0, behavior: "auto" });
   }
 
   function backFromMarketDetail() {
@@ -954,6 +968,9 @@ function App() {
   const online = serviceConnectivity.status === "online";
   const auth = useAndroidAuthState();
   const cloudUserId = auth.status === "signed-in" ? auth.sessionUserId : null;
+  const previewOwner = online && auth.verification === "verified" ? cloudUserId : null;
+  useEffect(() => { if (auth.explicitSignedOut) { clearFirstScreens(); recentScroll.current.clear(); } }, [auth.explicitSignedOut]);
+  useEffect(removeRedundantPreviews, []);
   const listScope = online && cloudUserId && auth.verification === "verified" &&
     ["following", "list", "activity", "my-experience", "video-cards"].includes(screen.kind)
     ? JSON.stringify([cloudUserId, language]) : "";
@@ -1236,7 +1253,14 @@ function App() {
     try {
       const { data, error, count } = await readCompleteOwnerCloudCatalog(resolvedUserId, (from, to) => supabase
         .from("archives")
-        .select("*", { count: "exact" })
+        .select("*,records!records_archive_id_fkey(record_time,primary_image_url,media!media_record_id_fkey(url,storage_path,thumb_path))", { count: "exact" })
+        .order("record_time", { referencedTable: "records", ascending: false, nullsFirst: false })
+        .order("id", { referencedTable: "records", ascending: true })
+        .limit(1, { referencedTable: "records" })
+        .eq("records.media.type", "image")
+        .order("sort_order", { referencedTable: "records.media", ascending: true, nullsFirst: false })
+        .order("created_at", { referencedTable: "records.media", ascending: true })
+        .limit(1, { referencedTable: "records.media" })
         .eq("user_id", resolvedUserId)
         .is("trashed_at", null)
         .order("created_at", { ascending: false })
@@ -1247,7 +1271,13 @@ function App() {
           getAndroidAuthSnapshot().status !== "signed-in" || getAndroidAuthSnapshot().verification !== "verified" ||
           getAndroidAuthSnapshot().explicitSignedOut || getAndroidAuthSnapshot().sessionUserId !== resolvedUserId) return false;
       rememberConfirmedCloudCatalog(resolvedUserId, data || [], count);
-      const cloudRows = (data || []) as CloudArchiveSummary[];
+      const cloudRows: CloudArchiveSummary[] = (data || []).map(({records, ...archive}) => {
+        const latest = records?.[0];
+        const photo = latest?.media?.[0];
+        return {...archive, last_record_time: latest?.record_time ?? null,
+          cover_image_url: photo?.url ?? latest?.primary_image_url ?? null,
+          cover_image_path: photo?.storage_path ?? null, cover_thumb_path: photo?.thumb_path ?? null};
+      });
       let displayRows = cloudRows;
       try {
         const covers = await resolveMediaDisplayPairs(supabase, cloudRows.map((archive) => ({
@@ -1301,7 +1331,7 @@ function App() {
     } finally {
       if (requestId === cloudListRequestRef.current) setCloudLoading(false);
     }
-  }, [copy.cloudLoadFailed, loadList]);
+  }, [copy.cloudLoadFailed, language, loadList]);
 
   const loadDetail = useCallback(async (
     archiveId: string,
@@ -1316,12 +1346,24 @@ function App() {
     return result.detail;
   }, [ownerContext]);
 
+  const previousListScreen = useRef(screen.kind);
+  useEffect(() => {
+    const returning = previousListScreen.current !== "list" && screen.kind === "list";
+    previousListScreen.current = screen.kind;
+    if (returning && previewOwner) void loadCloudList(previewOwner, {readOnly: true});
+  }, [screen.kind, previewOwner, loadCloudList]);
+
   const activityRequest = useRef(0);
   const lastActivity = useRef({ scope: "", time: 0 });
-  const activityScope = JSON.stringify([auth.status, cloudUserId, language, activityFilterMode, activityHelpOnly]);
-  const loadActivity = useCallback(async (force = false) => {
-    if (!force && isAndroidOnline() && lastActivity.current.scope === activityScope && Date.now() - lastActivity.current.time < 30000) return;
-    const request = ++activityRequest.current;
+  const activityScope = JSON.stringify([auth.status, auth.verification, cloudUserId, language, activityFilterMode, activityHelpOnly]);
+  const activityPreview = useMemo(() => firstScreen(previewOwner, language, activityScope).read<DiscoveryProjectFeedItem[]>(), [previewOwner, language, activityScope]);
+  const experienceScope = JSON.stringify([auth.status, previewOwner, language]);
+  const experienceRequest = useRef(0);
+  const [experienceLoadedScope, setExperienceLoadedScope] = useState("");
+  const experiencePreview = useMemo(() => firstScreen(previewOwner, language, "discover-experience").read<ExperienceCardListItem[]>(), [previewOwner, language]);
+  const loadActivity = useCallback(async (background = false) => {
+    if (background && lastActivity.current.scope === activityScope) return;
+    const request = background ? activityRequest.current : ++activityRequest.current;
     if (!isAndroidOnline()) {
       setActivityItems([]);
       setActivityError(false);
@@ -1330,15 +1372,18 @@ function App() {
     setActivityLoading(true);
     setActivityError(false);
     try {
-      const result = await fetchDiverseDiscoveryProjectBatch({
+      const result = await requestList("activity:" + activityScope, () => fetchDiverseDiscoveryProjectBatch({
         state: createInitialDiscoveryDiversityState(),
         category: activityFilterMode === "all" || activityFilterMode === "help" ? null : activityFilterMode,
         helpOnly: activityHelpOnly,
         limit: 24,
-      });
+      }), background);
+      if (!result) return;
       if (result.error) throw result.error;
       if (isAndroidOnline() && request === activityRequest.current) {
         lastActivity.current = { scope: activityScope, time: Date.now() };
+        firstScreen(previewOwner, language, activityScope).save(result.items.slice(0,24).map(item => ({...item, latest_public_primary_image_url: null, display_image_url: item.thumbnail_url ?? null})));
+        warmThumbnails(result.items.map(item => item.thumbnail_url));
         setActivityItems(result.items);
       }
     } catch (error) {
@@ -1347,9 +1392,10 @@ function App() {
     } finally {
       if (request === activityRequest.current) setActivityLoading(false);
     }
-  }, [activityFilterMode, activityHelpOnly, activityScope]);
+  }, [activityFilterMode, activityHelpOnly, activityScope, previewOwner, language]);
 
-  const loadExperience = useCallback(async () => {
+  const loadExperience = useCallback(async (background = false) => {
+    const request = background ? experienceRequest.current : ++experienceRequest.current;
     if (!isAndroidOnline()) {
       setExperienceItems([]);
       setExperienceError(false);
@@ -1358,17 +1404,30 @@ function App() {
     setExperienceLoading(true);
     setExperienceError(false);
     try {
-      const items = await fetchDiscoverExperienceCardSearchResults(
-        emptySearchFilters,
-      );
-      if (isAndroidOnline()) setExperienceItems(items);
+      const head = await requestList("experience:" + experienceScope, async () => {
+        let count = 0;
+        const cards = await fetchDiscoverExperienceCardSearchResults(emptySearchFilters,true,[0,7],n=>{count=n;});
+        return {cards,count};
+      }, background);
+      if (!head) return;
+      const items = head.cards;
+      if (isAndroidOnline() && request === experienceRequest.current) {
+        firstScreen(previewOwner, language, "discover-experience").save(previewExperienceCards(items));
+        warmThumbnails(items.map(item => item.thumbnailUrl));
+        setExperienceItems(items);
+        setExperienceLoadedScope(experienceScope);
+        if (!background && head.count === 8) {
+          const tail = await fetchDiscoverExperienceCardSearchResults(emptySearchFilters,true,[8,SEARCH_BATCH_SIZE-1]);
+          if (request === experienceRequest.current && isAndroidOnline()) setExperienceItems([...items,...tail.filter(card=>!items.some(row=>row.id===card.id))]);
+        }
+      }
     } catch (error) {
       console.warn("local shell experience feed", error);
-      setExperienceError(true);
+      if (request === experienceRequest.current) setExperienceError(true);
     } finally {
-      setExperienceLoading(false);
+      if (request === experienceRequest.current) setExperienceLoading(false);
     }
-  }, []);
+  }, [previewOwner, language, experienceScope]);
 
   useEffect(() => {
     if (online) return;
@@ -1378,6 +1437,8 @@ function App() {
     setCloudLoading(false);
     setCloudArchives([]); setLoadedCloudOwner(null);
     setCloudTaxonomy([]);
+    experienceRequest.current++;
+    setExperienceLoadedScope("");
     activityRequest.current++;
     lastActivity.current = { scope: "", time: 0 };
     setActivityItems([]);
@@ -1482,6 +1543,32 @@ function App() {
     return () => { stopped = true; window.clearTimeout(timer); };
   }, [online, auth.status, auth.verification, auth.explicitSignedOut, auth.sessionUserId, language]);
 
+  const [warmFollowOwner,setWarmFollowOwner] = useState<string | null>(null);
+  const warmFeeds = useRef(new Set<string>());
+  useEffect(() => {
+    if (!previewOwner || warmFeeds.current.has(experienceScope)) return;
+    const timer = window.setTimeout(() => {
+      warmFeeds.current.add(experienceScope);
+      setWarmFollowOwner(previewOwner);
+      void (async () => {
+        for (const load of [personalExperienceHead, personalVideoHead, followedVideoHead]) {
+          if (!isAndroidOnline() || getAndroidAuthSnapshot().sessionUserId !== previewOwner) break;
+          try { await load(previewOwner, language, true); } catch { /* The page can retry on entry. */ }
+        }
+      })();
+      void loadExperience(true);
+      void loadActivity(true);
+      void requestList(JSON.stringify([previewOwner, language, "market"]), async () => {
+        const result = await fetchMarketFeed({limit:8,offset:0});
+        if (result.error) throw result.error;
+        if (getAndroidAuthSnapshot().sessionUserId === previewOwner) warmThumbnails(result.items.slice(0,8).map(row => row.display_cover_thumb_url !== row.display_cover_image_url ? row.display_cover_thumb_url : null));
+        return result;
+      }, true).catch(() => {});
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [previewOwner, experienceScope, loadExperience, loadActivity]);
+  useAndroidListRefresh("activity", online, loadActivity);
+  useAndroidListRefresh("experience", online, loadExperience);
   useEffect(() => {
     if (screen.kind !== "activity" || !online) return;
     void loadActivity();
@@ -1809,13 +1896,16 @@ function App() {
       return true;
     }
     if (routed.kind === "video-cards" || routed.kind === "video-editor") {
+      if (!online && routed.kind === "video-cards") { setScreen({ kind: "video-cards" }); return true; }
       if (auth.status === "signed-out") openCloudLogin("profile", undefined, pathname);
       else if (!online || auth.status !== "signed-in") showToast(language === "zh" ? "联网后可查看视频卡" : "Connect to view video cards");
       else setScreen(routed.kind === "video-cards" ? { kind: "video-cards" } : { kind: "video-editor", id: routed.id });
       return true;
     }
     if (routed.kind === "my-experience") {
-      if (auth.status !== "signed-in") { openCloudLogin("profile", undefined, "/experience-cards"); return true; }
+      if (auth.status !== "signed-in" && !online) { setScreen({ kind: "my-experience" }); return true; }
+      if (auth.status === "signed-out") { openCloudLogin("profile", undefined, "/experience-cards"); return true; }
+      if (auth.status !== "signed-in") { showToast(copy.cloudLoading); return true; }
       setScreen({ kind: "my-experience" });
       return true;
     }
@@ -2389,7 +2479,8 @@ function App() {
     }
   }
   const cloudSourceCount = workspace.counts.cloud;
-  const visibleExperienceItems = experienceItems.filter((item) => {
+  const displayedExperience = experienceLoadedScope === experienceScope ? experienceItems : experiencePreview;
+  const visibleExperienceItems = (displayedExperience ?? []).filter((item) => {
     if (experienceCategoryFilter !== "all" && item.archiveCategory !== experienceCategoryFilter) {
       return false;
     }
@@ -2784,7 +2875,7 @@ function App() {
   const spaceNavigation = hasAuthenticatedIdentity ? (
     <PersonalSpaceSectionNav active={screen.kind === "my-experience" ? "experience" : screen.kind === "video-cards" ? "videos" : "projects"} language={language} projectCount={cloudSourceCount} experienceCount={experienceCardCount ?? 0} videoCount={videoCardCount}
       onProjects={() => { if (screen.kind !== "list") { setProjectSearchOpen(false); setProjectQuery(""); setScreen({ kind: "list" }); } }}
-      onExperience={() => { if (screen.kind === "my-experience") return; setProjectSearchOpen(false); setProjectQuery(""); if (online) applyShellPath("/experience-cards"); else showToast(language === "zh" ? "联网后可查看经验卡" : "Connect to view cards"); }}
+      onExperience={() => { if (screen.kind === "my-experience") return; setProjectSearchOpen(false); setProjectQuery(""); applyShellPath("/experience-cards"); }}
       onVideos={() => { if (screen.kind === "video-cards") return; setProjectSearchOpen(false); setProjectQuery(""); applyShellPath("/video-cards"); }}
       onSearch={() => { setProjectSearchOpen(v => !v); if (projectSearchOpen) setProjectQuery(""); }} searchExpanded={projectSearchOpen} />
   ) : null;
@@ -2807,6 +2898,7 @@ function App() {
       <KeyboardLayoutGuard />
       <AndroidUpdateNotice pathname={screen.kind === "app-update" ? "/app-update" : "/archive"} />
     <main className="offline-shell">
+      <PullRefresh page={screen.kind} online={online} english={language === "en"} />
       {screen.kind === "welcome" || screen.kind === "about" ? <AndroidBrandIntroduction
         language={language} onLanguageChange={toggleLanguage}
         onBack={screen.kind === "about" ? returnToProfile : undefined}
@@ -2825,7 +2917,17 @@ function App() {
       ) : null}
       {taxonomySyncWarning ? <section className="notice warning" role="status"><p>{taxonomySyncWarning}</p><button type="button" onClick={() => setTaxonomySyncWarning(null)}>{language === "zh" ? "知道了" : "Dismiss"}</button></section> : null}
 
-      {screen.kind === "list" ? (
+      {screen.kind === "list" && auth.status === "signed-out" && !hasAuthenticatedIdentity ? (
+        <AndroidBrandIntroduction language={language} onLanguageChange={toggleLanguage}
+          onBrowseHome={() => setScreen({ kind: "activity" })}
+          onRegister={() => setScreen({ kind: "register" })}
+          onLogin={() => openCloudLogin("list-cloud")}
+          onMembership={() => setScreen({ kind: "membership-benefits" })} />
+      ) : screen.kind === "list" && auth.status === "checking" && !hasAuthenticatedIdentity ? (
+        <section aria-busy="true" aria-label={copy.loading} style={{textAlign:"center",padding:"48px 0"}}>
+          <img src="/brand/youshi-space-icon-192.png" alt="" width={54} height={54} />
+        </section>
+      ) : screen.kind === "list" ? (
         <div data-android-shell-page="personal-space">
         <ArchiveWorkspaceTemplate<ShellSourceFilter>
           headerSlot={
@@ -2931,7 +3033,7 @@ function App() {
               </div>
               {sourceFilter === "cloud" && !filteredPending.length && (liveCloudWorkspace ? !filteredCloudArchives.length : !filteredCloudCaches.length)
                 ? cloudLoading ? <section className="panel empty">{copy.cloudLoading}</section>
-                  : !cloudError ? <section className="panel empty">{liveCloudWorkspace ? (language === "zh" ? "还没有云端项目" : "No cloud projects yet") : copy.noCachedProjects}</section> : null
+                  : !cloudError ? <section className="panel empty">{liveCloudWorkspace ? (language === "zh" ? "还没有云端项目" : "No cloud projects yet") : !online ? copy.cloudUnavailable : copy.noCachedProjects}</section> : null
                 : null}
             </>
           ) : null}
@@ -3259,16 +3361,16 @@ function App() {
             <MobileNetworkUnavailableState onReconnect={reconnect} />
           ) : (
             <DiscoverProjectGrid
-              items={lastActivity.current.scope === activityScope ? activityItems : []}
+              items={lastActivity.current.scope === activityScope ? activityItems : activityPreview ?? []}
               helpOnly={activityHelpOnly}
               showCategoryBadge={activityFilterMode === "all"}
-              initialLoading={activityLoading}
+              initialLoading={activityLoading && lastActivity.current.scope !== activityScope && !activityPreview}
               loadingMore={false}
               initialError={activityError}
               loadMoreError={false}
               hasMore={false}
               loaderRef={activityLoaderRef}
-              onRetryInitial={() => void loadActivity(true)}
+              onRetryInitial={() => void loadActivity()}
               onRetryMore={() => undefined}
               onOpenProject={(item) => openDiscoveryProject(item, "activity")}
             />
@@ -3344,11 +3446,11 @@ function App() {
         ) : null}
         {!online ? (
           <MobileNetworkUnavailableState onReconnect={reconnect} />
-        ) : experienceLoading ? (
+        ) : experienceLoading && !displayedExperience ? (
           <section className="panel empty">
             {language === "zh" ? "正在读取经验…" : "Loading experience…"}
           </section>
-        ) : experienceError ? (
+        ) : experienceError && !displayedExperience ? (
           <section className="notice warning">
             <p>{language === "zh" ? "经验读取失败，请稍后重试。" : "Could not load experience."}</p>
             <div className="action-row">
@@ -3370,19 +3472,19 @@ function App() {
         )}
       </> : null}
 
-      {screen.kind === "following" || keepFollowing ? (
-        <div key={"following-" + listScope} hidden={screen.kind !== "following"} data-android-shell-page="following">
-          {auth.status === "checking" ? (
+      {screen.kind === "following" || keepFollowing || (previewOwner && warmFollowOwner === previewOwner) ? (
+        <div key={JSON.stringify(["following",previewOwner,language])} hidden={screen.kind !== "following"} data-android-shell-page="following">
+          {!online ? <MobileNetworkUnavailableState onReconnect={reconnect} /> : auth.status === "checking" ? (
             <section className="panel empty">{copy.cloudLoading}</section>
           ) : (
-            <><FollowPage />{online && auth.status === "signed-out" ? <button type="button" className="primary-button" style={{ display: "block", margin: "16px auto" }} onClick={() => openCloudLogin("following")}>{copy.login}</button> : null}</>
+            <><FollowPage prepare={Boolean(previewOwner && warmFollowOwner === previewOwner)} visible={screen.kind === "following"} key={JSON.stringify([previewOwner,language])} cacheOwner={previewOwner} />{online && auth.status === "signed-out" ? <button type="button" className="primary-button" style={{ display: "block", margin: "16px auto" }} onClick={() => openCloudLogin("following")}>{copy.login}</button> : null}</>
           )}
         </div>
       ) : null}
 
       {screen.kind === "market" || screen.kind === "market-detail" ? (
         <div data-android-shell-page="market" hidden={screen.kind !== "market"}>
-          <MarketPage />
+          {online ? <MarketPage key={JSON.stringify([previewOwner, language])} cacheOwner={previewOwner} /> : <MobileNetworkUnavailableState onReconnect={reconnect} />}
         </div>
       ) : null}
 
@@ -3413,10 +3515,11 @@ function App() {
       {screen.kind === "market-detail" ? <AndroidMarketDetailController id={screen.id}
         online={online} onBack={backFromMarketDetail} /> : null}
 
-      {(screen.kind === "video-cards" || (online && auth.status === "signed-in" && cloudUserId && screen.kind === "my-experience")) ? <div key={"video-cards-" + cloudUserId + "-" + auth.status + "-" + online} style={{ display: screen.kind === "video-cards" ? "contents" : "none" }}><MyVideoCardsContent embeddedSpace spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={requireVideoLogin} /></div> : null}
+      {!online && (screen.kind === "my-experience" || screen.kind === "video-cards") ? <>{sharedSpaceControls}<MobileNetworkUnavailableState onReconnect={reconnect} /></> : null}
+      {online && (screen.kind === "video-cards" || (online && auth.status === "signed-in" && cloudUserId && screen.kind === "my-experience")) ? <div key={"video-cards-" + cloudUserId + "-" + auth.status + "-" + online} style={{ display: screen.kind === "video-cards" ? "contents" : "none" }}><MyVideoCardsContent visible={screen.kind === "video-cards"} key={JSON.stringify([previewOwner,language])} cacheOwner={previewOwner} embeddedSpace spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={requireVideoLogin} /></div> : null}
       {screen.kind === "video-editor" ? <VideoCardEditorContent key={screen.id || "new"} cardId={screen.id}
         onRequireLogin={requireVideoLogin} onSaved={() => { if (cloudUserId && online) void loadShellIdentity(cloudUserId); setScreen({ kind: "video-cards" }); }} /> : null}
-      {(screen.kind === "my-experience" || keepExperience || (online && auth.status === "signed-in" && cloudUserId && screen.kind === "video-cards")) ? <div key={"my-experience-" + cloudUserId + "-" + auth.status + "-" + online} style={{ display: screen.kind === "my-experience" ? "contents" : "none" }}><MyExperienceCardsContent mineOnly embeddedSpace androidPortraitCards spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={() => openCloudLogin("profile", undefined, "/experience-cards")} /></div> : null}
+      {online && (screen.kind === "my-experience" || keepExperience || (online && auth.status === "signed-in" && cloudUserId && screen.kind === "video-cards")) ? <div key={"my-experience-" + cloudUserId + "-" + auth.status + "-" + online} style={{ display: screen.kind === "my-experience" ? "contents" : "none" }}><MyExperienceCardsContent visible={screen.kind === "my-experience"} key={JSON.stringify([previewOwner,language])} cacheOwner={previewOwner} mineOnly embeddedSpace androidPortraitCards spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={() => openCloudLogin("profile", undefined, "/experience-cards")} /></div> : null}
       {screen.kind === "experience-new" ? (() => {
         const params = new URLSearchParams((screen.search || "").replace(/^\?/, ""));
         return <div data-android-shell-page="experience-new">
@@ -3434,7 +3537,7 @@ function App() {
           />
         </div>;
       })() : null}
-      {screen.kind === "experience-detail" ? screen.returnTo === "my-experience" ? (
+      {screen.kind === "experience-detail" ? !online ? <MobileNetworkUnavailableState onReconnect={reconnect} /> : screen.returnTo === "my-experience" ? (
         <ExperienceCardContent key={screen.id} id={screen.id} routerless
           onBack={() => goBackInShell({ kind: "my-experience" })}
           onMissingUser={() => openCloudLogin("profile", undefined, "/experience-cards")}
@@ -3447,7 +3550,7 @@ function App() {
       ) : null}
 
       {screen.kind === "guides" ? (
-        <div data-android-shell-page="guides">
+        <div key={JSON.stringify([previewOwner,language,online])} data-android-shell-page="guides">
           <PlantPage offline={!online || offlineOwnerRead} offlineDirectory={directory} offlineSignedIn={Boolean(readOwnerContext?.userId)} cacheOwnerId={auth.explicitSignedOut ? null : readOwnerContext?.userId} />
         </div>
       ) : null}
@@ -4638,6 +4741,7 @@ function RecordForm({ copy, archive, language, record, allowOfflineAppend = fals
   const [qualities, setQualities] = useState(new Map<File, PhotoQuality>());
   const ownerId = resolveAndroidReadOwner(getAndroidAuthSnapshot())?.userId;
   const preferredQuality = plusPhotos && ownerId && (!archive.local_owner_user_id || archive.local_owner_user_id === ownerId) ? defaultPhotoQuality(ownerId) : "standard";
+  const [nextPhotoQuality,setNextPhotoQuality] = useState<PhotoQuality | null>(null);
   const qualityFor = (file: File): PhotoQuality => plusPhotos ? qualities.get(file) ?? preferredQuality : "standard";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -4647,6 +4751,7 @@ function RecordForm({ copy, archive, language, record, allowOfflineAppend = fals
   function addFiles(incoming: FileList | File[] | null) {
     const images = Array.from(incoming || []).filter((file) => file.type.startsWith("image/"));
     if (keptImages.length + files.length + images.length > MAX_PHOTOS) { setError(copy.photoLimit); return; }
+    if (plusPhotos) setQualities(previous => { const next = new Map(previous); for (const file of images) next.set(file,nextPhotoQuality ?? preferredQuality); return next; });
     setError(""); setFiles((previous) => [...previous, ...images]);
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -4718,23 +4823,19 @@ function RecordForm({ copy, archive, language, record, allowOfflineAppend = fals
   }
   return <>
     <MobilePageHeaderView
-      title={record ? copy.edit : copy.addRecord}
-      titleText={record ? copy.edit : copy.addRecord}
+      title={record ? copy.edit : archive.title}
+      titleText={record ? copy.edit : archive.title}
+      right={record ? undefined : <small style={{color:"#64715f"}}>{copy.addRecord}</small>}
       showBack
       ariaLabel={copy.back}
       onBack={onCancel}
     />
     <section className="panel"><form className="form" onSubmit={submit}>
-      <div className="project-meta">{archive.title}</div>
-      <div className="record-option-grid">
-        <label className="field">{language === "zh" ? "时间" : "Time"}<select value={timeMode} onChange={(e) => setTimeMode(e.target.value as "photo" | "record" | "custom")} disabled={busy}><option value="photo">{language === "zh" ? "照片时间" : "Photo time"}</option><option value="record">{language === "zh" ? "记录时间" : "Record time"}</option><option value="custom">{language === "zh" ? "自定义时间" : "Custom time"}</option></select></label>
-        <div className="field"><label>{copy.visibility}</label><SegmentedChoice label={copy.visibility} value={visibility} options={[{ value: "private", label: language === "zh" ? "仅自己可见" : "Only me" }, { value: "public", label: language === "zh" ? "公开" : "Public" }]} onChange={(value) => setVisibility(value as "public" | "private")} /></div>
-      </div>
-      {timeMode === "record" ? <label className="field">{language === "zh" ? "记录时间" : "Record time"}<input type="datetime-local" value={recordTime} onChange={(e) => setRecordTime(e.target.value)} required disabled={busy} /></label> : null}
-      {timeMode === "custom" ? <label className="field">{language === "zh" ? "自定义时间" : "Custom time"}<input type="datetime-local" value={customTime} onChange={(e) => setCustomTime(e.target.value)} required disabled={busy} /></label> : null}
-      {archive.cycle_enabled ? <label className="field">{periods.assignLabel}<select value={cycleId} disabled={busy} onChange={(e) => setCycleId(e.target.value)}><option value="">{periods.unassignedOption}</option>{(archive.cycles || []).filter((cycle) => record || cycle.status === "active").map((cycle) => <option key={cycle.id} value={cycle.id}>{cycle.display_name || periods.cycleLabel(cycle.cycle_no)}</option>)}</select></label> : null}
+      {record && <div className="project-meta">{archive.title}</div>}
       <label className="field">{copy.recordNote}<textarea value={note} onChange={(e) => { setNote(e.target.value); if (error === copy.requiredRecord) setError(""); }} placeholder={language === "zh" ? "填写记录内容（照片选填）" : "Write a note (photos optional)"} maxLength={8000} disabled={busy} /></label>
-      <div className="field"><label>{language === "zh" ? "照片（选填，最多 10 张）" : "Photos (optional, max 10)"}</label>{keptImages.length + files.length > 0 ? <small>{keptImages.length + files.length} {copy.photos}</small> : null}
+      <div className="field"><label>{language === "zh" ? "照片（选填，最多 10 张）" : "Photos (optional, max 10)"}</label>
+        {plusPhotos && <label className="record-quality">{language === "zh" ? "照片清晰度" : "Photo quality"}<select value={nextPhotoQuality ?? preferredQuality} disabled={busy} onChange={e=>setNextPhotoQuality(e.target.value as PhotoQuality)}>{photoQualities.map(q=><option key={q} value={q}>{photoQualityLabel(q,language)}</option>)}</select></label>}
+        {keptImages.length + files.length > 0 ? <small>{keptImages.length + files.length} {copy.photos}</small> : null}
         {keptImages.length ? <div className="photo-grid">{keptImages.map(image => <div className="photo-preview" key={image.id}>
           <BlobImage image={image} alt={copy.photos} />
           {image.sync.status === "pending-cloud-sync" && !image.sync.attempt_count && !image.sync.cloud_media_id && !image.sync.cloud_media_url ?
@@ -4755,8 +4856,15 @@ function RecordForm({ copy, archive, language, record, allowOfflineAppend = fals
         }}>{copy.album}</button></div>
       </div>
       {!record && files.length > 1 ? <label style={{ display: "flex", alignItems: "center", gap: 8 }}><input type="checkbox" checked={splitByDate} onChange={(e) => setSplitByDate(e.target.checked)} disabled={busy} /><span>{language === "zh" ? "按日期分开生成多条记录" : "Create separate records by date"}</span></label> : null}
+      <div className="record-option-grid" style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:8,alignItems:"end"}}>
+        <label className="field">{language === "zh" ? "时间" : "Time"}<select value={timeMode} onChange={(e) => setTimeMode(e.target.value as "photo" | "record" | "custom")} disabled={busy}><option value="photo">{language === "zh" ? "照片时间" : "Photo time"}</option><option value="record">{language === "zh" ? "记录时间" : "Record time"}</option><option value="custom">{language === "zh" ? "自定义时间" : "Custom time"}</option></select></label>
+        <div className="field"><label>{copy.visibility}</label><SegmentedChoice label={copy.visibility} value={visibility} options={[{ value: "private", label: language === "zh" ? "仅自己可见" : "Only me" }, { value: "public", label: language === "zh" ? "公开" : "Public" }]} onChange={(value) => setVisibility(value as "public" | "private")} /></div>
+      </div>
+      {timeMode === "record" ? <label className="field">{language === "zh" ? "记录时间" : "Record time"}<input type="datetime-local" value={recordTime} onChange={(e) => setRecordTime(e.target.value)} required disabled={busy} /></label> : null}
+      {timeMode === "custom" ? <label className="field">{language === "zh" ? "自定义时间" : "Custom time"}<input type="datetime-local" value={customTime} onChange={(e) => setCustomTime(e.target.value)} required disabled={busy} /></label> : null}
+      {archive.cycle_enabled ? <label className="field">{periods.assignLabel}<select value={cycleId} disabled={busy} onChange={(e) => setCycleId(e.target.value)}><option value="">{periods.unassignedOption}</option>{(archive.cycles || []).filter((cycle) => record || cycle.status === "active").map((cycle) => <option key={cycle.id} value={cycle.id}>{cycle.display_name || periods.cycleLabel(cycle.cycle_no)}</option>)}</select></label> : null}
       {error ? <section className="notice warning" role="alert"><p>{error}</p></section> : null}
-      <div className="submit-row"><button className="secondary-button" type="button" onClick={onCancel} disabled={busy}>{copy.cancel}</button><button className="primary-button" type="submit" disabled={busy}>{busy ? copy.saving : copy.save}</button></div>
+      <div className="submit-row"><button className="secondary-button" type="button" onClick={onCancel} disabled={busy}>{copy.cancel}</button><button className="primary-button" type="submit" disabled={busy}>{busy ? copy.saving : language === "zh" ? "确认" : "Confirm"}</button></div>
     </form></section>
   </>;
 }

@@ -42,13 +42,14 @@ const VIDEO_CARD_SELECT =
 const VIDEO_CARD_PUBLIC_SELECT =
   "id,user_id,title,video_url,description,source_type,source_credit,visibility,created_at,updated_at";
 
-export async function loadMyVideoCards(userId: string): Promise<VideoCardRow[]> {
-  const { data, error } = await supabase
+export async function loadMyVideoCards(userId: string, from?: number, to = 999): Promise<VideoCardRow[]> {
+  const query = supabase
     .from("video_cards")
     .select(VIDEO_CARD_SELECT)
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false });
+  const { data, error } = await (from === undefined ? query : query.range(from, to));
   if (error) throw error;
   return (data || []) as unknown as VideoCardRow[];
 }
@@ -78,10 +79,11 @@ export async function loadPublicVideoCards(authorId: string): Promise<VideoCardL
   return hydratePublicVideoCards(data || []);
 }
 
-export async function loadFollowedVideoCards(userId: string) {
-  const { data, error } = await supabase.from("video_card_follows")
+export async function loadFollowedVideoCards(userId: string, from?: number, to = 999) {
+  const query = supabase.from("video_card_follows")
     .select("created_at,card:video_cards!inner(" + VIDEO_CARD_PUBLIC_SELECT + ")")
     .eq("user_id", userId).eq("card.visibility", "public").order("created_at", { ascending: false });
+  const { data, error } = await (from === undefined ? query : query.range(from, to));
   if (error) throw error;
   return hydratePublicVideoCards(((data || []) as unknown as { card: VideoCardRow }[]).map(row => row.card));
 }

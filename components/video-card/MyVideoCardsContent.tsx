@@ -3,6 +3,8 @@
 import Link from "@/components/navigation/InternalLink";
 import FlatCategoryRail from "@/components/archive-ui/FlatCategoryRail";
 import PersonalSpaceSectionNav from "@/components/archive-ui/PersonalSpaceSectionNav";
+import { personalVideoHead } from "@/lib/android-personal-previews";
+import { firstScreen } from "@/lib/android-first-screen";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -28,16 +30,18 @@ type ConfirmTarget =
   | { kind: "category"; id: string; label: string }
   | null;
 
-export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigation = false, embeddedSpace = false, spaceControls, searchQuery = "" }: { onRequireLogin: () => void; showSpaceNavigation?: boolean; embeddedSpace?: boolean; spaceControls?: ReactNode; searchQuery?: string }) {
+export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigation = false, embeddedSpace = false, spaceControls, searchQuery = "", cacheOwner, visible = true }: { onRequireLogin: () => void; showSpaceNavigation?: boolean; embeddedSpace?: boolean; spaceControls?: ReactNode; visible?: boolean; cacheOwner?: string | null; searchQuery?: string }) {
   const { language } = useLanguage();
   const english = language === "en";
+  const cache = firstScreen(cacheOwner, language, "my-videos");
+  const [preview] = useState(() => cache.read<{cards: VideoCardRow[]; categories: VideoCardCategory[]}>());
   const [userId, setUserId] = useState<string | null>(null);
-  const [cards, setCards] = useState<VideoCardRow[]>([]);
-  const [categories, setCategories] = useState<VideoCardCategory[]>([]);
+  const [cards, setCards] = useState<VideoCardRow[]>(preview?.cards ?? []);
+  const [categories, setCategories] = useState<VideoCardCategory[]>(preview?.categories ?? []);
   const [categoryFilter, setCategoryFilter] = useState<"all" | string>("all");
   const [isPlus, setIsPlus] = useState(false);
   const [membershipReady, setMembershipReady] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!preview);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState(false);
   const [busyCardId, setBusyCardId] = useState<string | null>(null);
@@ -50,6 +54,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
       loadMyVideoCards(ownerId),
       loadVideoCardCategories(ownerId),
     ]);
+    if (cacheOwner === ownerId) cache.save({cards: nextCards.slice(0,24), categories: nextCategories});
     setCards(nextCards);
     setCategories(nextCategories);
     if (categoryFilter !== "all" && !nextCategories.some((category) => category.id === categoryFilter)) {
@@ -60,7 +65,8 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
   useEffect(() => {
     let active = true;
     async function load() {
-      setLoading(true);
+      if (!visible) return;
+      setLoading(!preview && !cache.read());
       setErrorText("");
       const { data: authData, error: authError } = await supabase.auth.getUser();
       if (authError || !authData.user) {
@@ -71,6 +77,22 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
       if (!active) return;
       setUserId(ownerId);
 
+      if (cacheOwner === ownerId) {
+        try {
+          const [head, membership] = await Promise.all([personalVideoHead(ownerId,language),supabase.rpc("get_my_membership")]);
+          if (!active || !head) return;
+          const value = normalizeMembershipRpcResult(membership.data);
+          setIsPlus(!membership.error && value?.user_id === ownerId && hasActivePlus(value));
+          setMembershipReady(!membership.error && Boolean(value));
+          setCards(head.cards); setCategories(head.categories); setLoading(false);
+          if (head.cards.length === 8) {
+            const tail = await loadMyVideoCards(ownerId,8);
+            if (active) setCards([...head.cards,...tail.filter(card=>!head.cards.some(row=>row.id===card.id))]);
+          }
+        } catch (error) { if (active) setErrorText(getVideoCardErrorText(error,english ? "en" : "zh")); }
+        finally { if (active) setLoading(false); }
+        return;
+      }
       const [nextCardsResult, nextCategoriesResult, membershipResult] = await Promise.all([
         loadMyVideoCards(ownerId).then((data) => ({ data, error: null })).catch((error) => ({ data: [], error })),
         loadVideoCardCategories(ownerId).then((data) => ({ data, error: null })).catch((error) => ({ data: [], error })),
@@ -80,8 +102,9 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
       if (nextCardsResult.error || nextCategoriesResult.error) {
         setErrorText(getVideoCardErrorText(nextCardsResult.error || nextCategoriesResult.error, english ? "en" : "zh"));
       }
-      setCards(nextCardsResult.data);
-      setCategories(nextCategoriesResult.data);
+      if (cacheOwner === ownerId && !nextCardsResult.error && !nextCategoriesResult.error) cache.save({cards: nextCardsResult.data.slice(0,24), categories: nextCategoriesResult.data});
+      if (!cacheOwner || !nextCardsResult.error) setCards(nextCardsResult.data);
+      if (!cacheOwner || !nextCategoriesResult.error) setCategories(nextCategoriesResult.data);
       const membership = normalizeMembershipRpcResult(membershipResult.data);
       setIsPlus(!membershipResult.error && membership?.user_id === ownerId && hasActivePlus(membership));
       setMembershipReady(!membershipResult.error && Boolean(membership));
@@ -89,7 +112,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
     }
     void load();
     return () => { active = false; };
-  }, [english, onRequireLogin]);
+  }, [english, onRequireLogin, visible]);
 
   const query = searchQuery.trim().toLocaleLowerCase();
   const filteredCards = useMemo(

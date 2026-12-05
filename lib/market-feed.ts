@@ -32,6 +32,7 @@ export type MarketFeedParams = {
   typeFilter?: "all" | MarketPostType;
   categoryFilter?: "all" | MarketItemCategory;
   limit?: number;
+  offset?: number;
 };
 
 export type MarketFeedResult = {
@@ -69,6 +70,7 @@ export async function fetchMarketFeed({
   typeFilter = "all",
   categoryFilter = "all",
   limit = 80,
+  offset,
 }: MarketFeedParams = {}): Promise<MarketFeedResult> {
   try {
     // Public browsing must not wait for the optional account lookup.
@@ -78,8 +80,8 @@ export async function fetchMarketFeed({
       .from("market_posts")
       .select("*")
       .eq("status", "active")
-      .order("created_at", { ascending: false })
-      .limit(limit);
+      .order("created_at", { ascending: false });
+    query = offset === undefined ? query.limit(limit) : query.order("id",{ascending:false}).range(offset,offset+limit-1);
 
     if (typeFilter !== "all") {
       query = query.eq("post_type", typeFilter);

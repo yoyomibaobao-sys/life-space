@@ -77,6 +77,8 @@ import {
 type RecordVisibility = "public" | "private";
 
 type Props = {
+  cycleEnabled?: boolean;
+  onCancel?: () => void;
   publicationAccess?: {
     ownerId: string;
     scope?: object;
@@ -118,12 +120,15 @@ export default function AddRecord({
   initialCapturedAt = [],
   initialNote = "",
   publicationAccess,
+  cycleEnabled,
+  onCancel,
 }: Props) {
   const { language, t } = useLanguage();
   const copy = t.record;
   const terminology = getArchiveCycleTerminology(archiveCategory, language);
   const [text, setText] = useState(initialNote);
   const [files, setFiles] = useState<File[]>([]);
+  const [nextQuality, setNextQuality] = useState<PhotoQuality | null>(null);
   const [qualities, setQualities] = useState(new Map<File, PhotoQuality>());
   const [filePreviews, setFilePreviews] = useState<SelectedPreview[]>([]);
   const [timeMode, setTimeMode] = useState("exif");
@@ -554,6 +559,14 @@ export default function AddRecord({
       url: URL.createObjectURL(file),
       name: file.name,
     }));
+    if (publicationAccess && hasActivePlus(membership)) {
+      const quality = nextQuality ?? defaultPhotoQuality(membershipScope.current.ownerId);
+      setQualities(previous => {
+        const updated = new Map(previous);
+        for (const file of accepted) if (!updated.has(file)) updated.set(file, quality);
+        return updated;
+      });
+    }
     filePreviewsRef.current = [...filePreviewsRef.current, ...previews];
     setFiles((prev) => [...prev, ...accepted]);
     setFilePreviews((prev) => [...prev, ...previews]);
@@ -1360,48 +1373,8 @@ export default function AddRecord({
     }
   }
 
-  if (identityBlocked || membershipScope.current.revoked || membershipScope.current.archiveId !== archiveId ||
-      (publicationAccess && membershipScope.current.ownerId && publicationAccess.ownerId !== membershipScope.current.ownerId)) return <p role="alert">{language === "zh" ? "请重新验证当前账号。" : "Verify the current account again."}</p>;
-
-  return (
-    <div hidden={editorPaused} aria-hidden={editorPaused || undefined}
-      data-cloud-editor-paused={editorPaused ? "true" : "false"}
-      style={{ marginBottom: "20px", display: editorPaused ? "none" : undefined }}
-      onClickCapture={(event) => { if (membershipScope.current.paused || membershipScope.current.revoked || (publicationAccessRef.current && !publicationAccessRef.current.isCurrent())) { event.preventDefault(); event.stopPropagation(); } }}
-      onSubmitCapture={(event) => { if (membershipScope.current.paused || membershipScope.current.revoked || (publicationAccessRef.current && !publicationAccessRef.current.isCurrent())) { event.preventDefault(); event.stopPropagation(); } }}>
-      {membershipUnknown || (publicationAccess && publicationAccess.state !== "allowed" && publicationAccess.state !== "denied") ? (
-        <p role="status">
-          <button type="button" onClick={() => { void retryMembership(); }} disabled={membershipLoading}>
-            {language === "zh" ? "重新验证" : "Verify again"}
-          </button>
-        </p>
-      ) : null}
-      {contentBlocked && !membershipLoading && !membershipUnknown &&
-        (!publicationAccess || publicationAccess.state === "allowed" || publicationAccess.state === "denied") ? (
-          <InternalLink href="/membership" className="secondary-button">{t.archive.learn_cloud_membership}</InternalLink>
-      ) : null}
-
-      {mobileMode ? (
-        <label style={mobileFieldStyle}>
-          <span style={mobileFieldLabelStyle}>{language === "zh" ? "记录内容" : "Record"}</span>
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={placeholder || (language === "zh" ? "填写记录内容（照片选填）" : "Write a note (photos optional)") }
-            rows={5}
-            style={mobileTextAreaStyle}
-          />
-        </label>
-      ) : (
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={placeholder || (language === "zh" ? "填写记录内容（照片选填）" : "Write a note (photos optional)") }
-          style={{ padding: "10px", width: "100%", boxSizing: "border-box" }}
-        />
-      )}
-
-      {sortedActiveCycles.length > 0 ? (
+  const cycleOptions = <>
+      {(cycleEnabled ?? (sortedActiveCycles.length > 0)) ? (
         <label style={cycleSelectLabelStyle}>
           <span>{terminology.assignLabel}</span>
           <select
@@ -1433,6 +1406,9 @@ export default function AddRecord({
         </label>
       ) : null}
 
+</>;
+  const recordOptions = <>
+      {!publicationAccess && cycleOptions}
       <div style={mobileMode ? mobileOptionGridStyle : undefined}>
         <label style={mobileMode ? mobileFieldStyle : undefined}>
           {mobileMode ? <span style={mobileFieldLabelStyle}>{language === "zh" ? "时间" : "Time"}</span> : null}
@@ -1491,6 +1467,50 @@ export default function AddRecord({
         </div>
       )}
 
+{publicationAccess && cycleOptions}</>;
+
+  if (identityBlocked || membershipScope.current.revoked || membershipScope.current.archiveId !== archiveId ||
+      (publicationAccess && membershipScope.current.ownerId && publicationAccess.ownerId !== membershipScope.current.ownerId)) return <p role="alert">{language === "zh" ? "请重新验证当前账号。" : "Verify the current account again."}</p>;
+
+  return (
+    <div hidden={editorPaused} aria-hidden={editorPaused || undefined}
+      data-cloud-editor-paused={editorPaused ? "true" : "false"}
+      style={{ marginBottom: "20px", display: editorPaused ? "none" : undefined }}
+      onClickCapture={(event) => { if (membershipScope.current.paused || membershipScope.current.revoked || (publicationAccessRef.current && !publicationAccessRef.current.isCurrent())) { event.preventDefault(); event.stopPropagation(); } }}
+      onSubmitCapture={(event) => { if (membershipScope.current.paused || membershipScope.current.revoked || (publicationAccessRef.current && !publicationAccessRef.current.isCurrent())) { event.preventDefault(); event.stopPropagation(); } }}>
+      {membershipUnknown || (publicationAccess && publicationAccess.state !== "allowed" && publicationAccess.state !== "denied") ? (
+        <p role="status">
+          <button type="button" onClick={() => { void retryMembership(); }} disabled={membershipLoading}>
+            {language === "zh" ? "重新验证" : "Verify again"}
+          </button>
+        </p>
+      ) : null}
+      {contentBlocked && !membershipLoading && !membershipUnknown &&
+        (!publicationAccess || publicationAccess.state === "allowed" || publicationAccess.state === "denied") ? (
+          <InternalLink href="/membership" className="secondary-button">{t.archive.learn_cloud_membership}</InternalLink>
+      ) : null}
+
+      {mobileMode ? (
+        <label style={mobileFieldStyle}>
+          <span style={mobileFieldLabelStyle}>{language === "zh" ? "记录内容" : "Record"}</span>
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={placeholder || (language === "zh" ? "填写记录内容（照片选填）" : "Write a note (photos optional)") }
+            rows={5}
+            style={mobileTextAreaStyle}
+          />
+        </label>
+      ) : (
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={placeholder || (language === "zh" ? "填写记录内容（照片选填）" : "Write a note (photos optional)") }
+          style={{ padding: "10px", width: "100%", boxSizing: "border-box" }}
+        />
+      )}
+
+      {!publicationAccess && recordOptions}
       <div style={{ marginTop: "10px" }}>
         {mobileMode ? (
           <div style={mobilePhotoSectionStyle}>
@@ -1498,6 +1518,13 @@ export default function AddRecord({
               <strong>{language === "zh" ? `照片（选填，最多 ${MAX_RECORD_PHOTOS_PER_ADD} 张）` : `Photos (optional, max ${MAX_RECORD_PHOTOS_PER_ADD})`}</strong>
               {files.length > 0 ? <span>{files.length} {language === "zh" ? "张照片" : "photos"}</span> : null}
             </div>
+            {publicationAccess && hasActivePlus(membership) && <label style={mobileFieldStyle}>
+              {language === "zh" ? "照片画质" : "Photo quality"}
+              <select style={mobileControlStyle} value={nextQuality ?? defaultPhotoQuality(membershipScope.current.ownerId)}
+                onChange={event => setNextQuality(event.target.value as PhotoQuality)}>
+                {photoQualities.map(q => <option key={q} value={q}>{photoQualityLabel(q, language)}</option>)}
+              </select>
+            </label>}
             <div style={mobilePhotoActionsStyle}>
               <button type="button" onClick={() => cameraInputRef.current?.click()} disabled={loading || membershipLoading || contentBlocked} style={mobilePhotoButtonStyle}>
                 {copy.take_photo}
@@ -1655,6 +1682,7 @@ export default function AddRecord({
         </label>
       )}
 
+      {publicationAccess && recordOptions}
       {restoreNotice ? <p role="status" style={{ marginTop: 12, color: "#805d26", lineHeight: 1.6 }}>
         {restoreNotice}
       </p> : null}
@@ -1680,6 +1708,7 @@ export default function AddRecord({
         </section>
       ) : null}
 
+      {onCancel && <button type="button" className="secondary-button" onClick={onCancel} disabled={loading}>{t.cancel}</button>}
       <button
         onClick={() => void handleAdd()}
         disabled={loading || membershipLoading || contentBlocked || uploadWouldExceedStorage || submissionNeedsReview}
@@ -1700,7 +1729,7 @@ export default function AddRecord({
               : "pointer",
         }}
       >
-        {loading ? t.submitting : t.submit}
+        {loading ? t.submitting : onCancel ? (language === "zh" ? "确认" : "Confirm") : t.submit}
       </button>
       <ConfirmDialog
         open={helpConfirmationCurrent}
