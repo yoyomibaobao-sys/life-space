@@ -122,13 +122,15 @@ export function FollowedCategoryControls({
 
   return (
     <>
-      <FlatCategoryRail categories={categories} selected={selectedCategoryId} language={language}
-        onSelect={onSelectCategory} onCreate={userId ? addCategory : undefined}
-        onRename={userId ? async (id, name) => {
-          const category = categories.find(c => c.id === id);
-          return category ? saveRename(category, name) : false;
-        } : undefined}
-        onDelete={userId ? id => setDeleteTarget(categories.find(c => c.id === id) || null) : undefined} />
+      <div data-no-card-nav="true" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
+        <FlatCategoryRail categories={categories} selected={selectedCategoryId} language={language}
+          onSelect={onSelectCategory} onCreate={userId ? addCategory : undefined}
+          onRename={userId ? async (id, name) => {
+            const category = categories.find(c => c.id === id);
+            return category ? saveRename(category, name) : false;
+          } : undefined}
+          onDelete={userId ? id => setDeleteTarget(categories.find(c => c.id === id) || null) : undefined} />
+      </div>
       {error ? <p role="alert" style={errorStyle}>{error}</p> : null}
       <ConfirmDialog open={Boolean(deleteTarget)} title={copy.deleteTitle} message={copy.deleteMessage}
         confirmText={copy.remove} cancelText={copy.cancel} danger confirmDisabled={busy} cancelDisabled={busy}

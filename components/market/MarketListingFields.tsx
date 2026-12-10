@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   formatMarketTransactionMethods, getMarketPostTypeOptions, getMarketTransactionMethodOptions,
   marketTypeHasPrice, type MarketPostType, type MarketTransactionMethod,
@@ -36,12 +36,29 @@ export function MarketTransactionFields({ methods, place, setMethods, setPlace, 
   setPlace: (value: string) => void;
 }) {
   const { language, t } = useLanguage();
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOutside, true);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside, true);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
   return <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 8, alignItems: "end" }}>
     <div style={{ minWidth: 0 }}>
       <span style={labelStyle}>{t.market.transaction_method}</span>
-      <details style={{ position: "relative" }}>
-        <summary style={{ ...inputStyle, cursor: "pointer", minHeight: 36, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} aria-label={t.market.transaction_method}>
-          {formatMarketTransactionMethods(methods, language) || (language === "zh" ? "选择方式" : "Select")}
+      <details ref={menuRef} open={open} style={{ position: "relative" }}>
+        <summary onClick={event => { event.preventDefault(); setOpen(value => !value); }} style={{ ...inputStyle, cursor: "pointer", minHeight: 36, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} aria-label={t.market.transaction_method}>
+          {formatMarketTransactionMethods(methods, language) || (language === "zh" ? "选择交货方式" : "Select delivery method")}
         </summary>
         <div style={{ position: "absolute", top: "100%", left: 0, zIndex: 10, minWidth: "100%", width: "max-content", maxWidth: "calc(100vw - 40px)", background: "#fff", padding: 8, border: "1px solid #d8e3d3", borderRadius: 8, boxShadow: "0 3px 12px #0002", display: "grid", gap: 8 }}>
           {getMarketTransactionMethodOptions(language).map(option => <label key={option.value} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}>
@@ -53,7 +70,7 @@ export function MarketTransactionFields({ methods, place, setMethods, setPlace, 
     </div>
     <label style={{ minWidth: 0 }}>
       <span style={labelStyle}>{t.market.transaction_place}</span>
-      <input value={place} onChange={e => setPlace(e.target.value)} placeholder={t.market.transaction_place_placeholder} style={inputStyle} />
+      <input value={place} onChange={e => setPlace(e.target.value)} style={inputStyle} />
     </label>
   </div>;
 }

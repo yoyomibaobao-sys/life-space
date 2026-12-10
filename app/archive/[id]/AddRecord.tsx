@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { photoQualities, defaultPhotoQuality, photoQualityLabel, type PhotoQuality } from "@/lib/record-photo-quality";
+import { photoQualities, shortPhotoQualityLabel, defaultPhotoQuality, photoQualityLabel, type PhotoQuality } from "@/lib/record-photo-quality";
 import { supabase } from "@/lib/supabase";
 import { getAndroidAuthSnapshot, isConfirmedInvalidAndroidSession } from "@/lib/android-auth-state";
 import InternalLink from "@/components/navigation/InternalLink";
@@ -77,6 +77,8 @@ import {
 type RecordVisibility = "public" | "private";
 
 type Props = {
+  cycleEnabled?: boolean;
+  onCancel?: () => void;
   publicationAccess?: {
     ownerId: string;
     scope?: object;
@@ -94,6 +96,15 @@ type Props = {
   initialFiles?: File[];
   initialCapturedAt?: (string | null)[];
   initialNote?: string;
+  initialTimeMode?: "exif" | "custom";
+  initialRecordTime?: string;
+  initialCustomTime?: string;
+  initialVisibility?: RecordVisibility;
+  initialSplitByDate?: boolean;
+  initialQualities?: Map<File, PhotoQuality>;
+  autoSubmit?: boolean;
+  hideCycleSelection?: boolean;
+  forceUnassignedCycle?: boolean;
 };
 
 type SelectedPreview = {
@@ -117,23 +128,35 @@ export default function AddRecord({
   initialFiles = [],
   initialCapturedAt = [],
   initialNote = "",
+  initialTimeMode = "exif",
+  initialRecordTime,
+  initialCustomTime = "",
+  initialVisibility,
+  initialSplitByDate = false,
+  initialQualities,
+  autoSubmit = false,
+  hideCycleSelection = false,
+  forceUnassignedCycle = false,
   publicationAccess,
+  cycleEnabled,
+  onCancel,
 }: Props) {
   const { language, t } = useLanguage();
   const copy = t.record;
   const terminology = getArchiveCycleTerminology(archiveCategory, language);
   const [text, setText] = useState(initialNote);
   const [files, setFiles] = useState<File[]>([]);
-  const [qualities, setQualities] = useState(new Map<File, PhotoQuality>());
+  const [editQuality, setEditQuality] = useState(false);
+  const [qualities, setQualities] = useState(() => new Map(initialQualities || []));
   const [filePreviews, setFilePreviews] = useState<SelectedPreview[]>([]);
-  const [timeMode, setTimeMode] = useState("exif");
-  const [customTime, setCustomTime] = useState("");
-  const [splitByDate, setSplitByDate] = useState(false);
+  const [timeMode, setTimeMode] = useState<string>(initialTimeMode);
+  const [customTime, setCustomTime] = useState(initialCustomTime);
+  const [splitByDate, setSplitByDate] = useState(initialSplitByDate);
   const [recordVisibility, setRecordVisibility] =
-    useState<RecordVisibility>(archiveIsPublic ? "public" : "private");
+    useState<RecordVisibility>(archiveIsPublic ? initialVisibility ?? "public" : "private");
   const [isHelpRecord, setIsHelpRecord] = useState(false);
   const [helpConfirmation, setHelpConfirmation] = useState<{ archiveId: string; ownerId: string; epoch: number } | null>(null);
-  const [selectedCycleId, setSelectedCycleId] = useState<string | undefined>(undefined);
+  const [selectedCycleId, setSelectedCycleId] = useState<string | undefined>(forceUnassignedCycle ? "" : undefined);
   const [endSelectedCycleAfterSave, setEndSelectedCycleAfterSave] = useState(false);
   const [loading, setLoading] = useState(false);
   const [membership, setMembership] = useState<MyMembership | null>(null);
@@ -150,6 +173,7 @@ export default function AddRecord({
   const loadedQuickCaptureIdRef = useRef("");
   const quickCaptureId = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("quickCapture") || "";
   const initialFilesLoaded = useRef(false);
+  const autoSubmitStartedRef = useRef(false);
   useEffect(() => {
     if (initialFilesLoaded.current || !initialFiles.length) return;
     initialFilesLoaded.current = true;
@@ -283,10 +307,10 @@ export default function AddRecord({
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
       if (restoredVisibilityRef.current && archiveIsPublic) return;
-      setRecordVisibility(archiveIsPublic ? "public" : "private");
+      setRecordVisibility(archiveIsPublic ? initialVisibility ?? "public" : "private");
     }, 0);
     return () => window.clearTimeout(timeoutId);
-  }, [archiveIsPublic]);
+  }, [archiveIsPublic, initialVisibility]);
 
   const membershipScope = useRef({ live: true, revoked: false, paused: false, epoch: 0, archiveId, ownerId: publicationAccess?.ownerId || "", boundary: publicationAccess?.scope, pausedAuthority: null as ReturnType<typeof getAndroidAuthSnapshot> | null });
   const membershipRequest = useRef(0);
@@ -525,7 +549,8 @@ export default function AddRecord({
       return new Date(customTime).toISOString();
     }
 
-    return new Date().toISOString();
+    const fallback = initialRecordTime ? new Date(initialRecordTime) : new Date();
+    return Number.isNaN(fallback.getTime()) ? new Date().toISOString() : fallback.toISOString();
   }
 
   async function prepareSelectedPhotos(): Promise<TimedRecordPhoto<File>[]> {
@@ -554,6 +579,14 @@ export default function AddRecord({
       url: URL.createObjectURL(file),
       name: file.name,
     }));
+    if (publicationAccess && hasActivePlus(membership)) {
+      const quality = defaultPhotoQuality(membershipScope.current.ownerId);
+      setQualities(previous => {
+        const updated = new Map(previous);
+        for (const file of accepted) if (!updated.has(file)) updated.set(file, quality);
+        return updated;
+      });
+    }
     filePreviewsRef.current = [...filePreviewsRef.current, ...previews];
     setFiles((prev) => [...prev, ...accepted]);
     setFilePreviews((prev) => [...prev, ...previews]);
@@ -1360,6 +1393,121 @@ export default function AddRecord({
     }
   }
 
+  useEffect(() => {
+    if (!autoSubmit || autoSubmitStartedRef.current || loading || membershipLoading || contentBlocked ||
+        submissionNeedsReview || authPaused || identityBlocked || membershipScope.current.revoked ||
+        membershipScope.current.paused || membershipScope.current.archiveId !== archiveId ||
+        (initialFiles.length > 0 && (!initialFilesLoaded.current || files.length < initialFiles.length))) return;
+    autoSubmitStartedRef.current = true;
+    void handleAdd();
+    // This is a one-shot continuation of the global plus draft, not a retry loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSubmit, loading, membershipLoading, contentBlocked, submissionNeedsReview, authPaused, identityBlocked,
+      files.length, initialFiles.length, membership, publicationAccess?.state]);
+
+  const cycleOptions = <>
+      {(cycleEnabled ?? (sortedActiveCycles.length > 0)) ? (
+        <label style={cycleSelectLabelStyle}>
+          <span>{terminology.assignLabel}</span>
+          <select
+            value={effectiveCycleId}
+            onChange={(event) => {
+              setSelectedCycleId(event.target.value);
+              if (!event.target.value) setEndSelectedCycleAfterSave(false);
+            }}
+            style={cycleSelectStyle}
+          >
+            {sortedActiveCycles.map((cycle) => (
+              <option key={cycle.id} value={cycle.id}>
+                {cycle.display_name || terminology.cycleLabel(cycle.cycle_no)} ({formatLocalCycleDate(cycle.started_at)} {terminology.startDateSuffix})
+              </option>
+            ))}
+            <option value="">{terminology.unassignedOption}</option>
+          </select>
+        </label>
+      ) : null}
+
+      {selectedActiveCycle ? (
+        <label style={endCycleAfterSaveStyle}>
+          <input
+            type="checkbox"
+            checked={endSelectedCycleAfterSave}
+            onChange={(event) => setEndSelectedCycleAfterSave(event.target.checked)}
+          />
+          {terminology.selectedEndAction}
+        </label>
+      ) : null}
+
+</>;
+  const recordOptions = <>
+      {!publicationAccess && !hideCycleSelection && cycleOptions}
+      <div style={mobileMode ? mobileOptionGridStyle : undefined}>
+        <label style={mobileMode ? mobileTimeFieldStyle : undefined}>
+          {mobileMode ? <span style={mobileTimeLabelStyle}>{language === "zh" ? "记录时间" : "Record time"}</span> : null}
+          <select
+            value={timeMode}
+            aria-label={language === "zh" ? "记录时间" : "Record time"}
+            onChange={(e) => {
+              setTimeMode(e.target.value);
+              if (publicationAccess && e.target.value === "custom" && !customTime) {
+                const now = new Date();
+                setCustomTime(new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0,16));
+              }
+            }}
+            style={mobileMode ? { ...mobileControlStyle, width: "auto", minWidth: 0, flex: 1 } : { marginTop: "10px", padding: "6px" }}
+          >
+            <option value="exif">{language === "zh" ? "照片拍摄时间" : "Photo time"}</option>
+            {!publicationAccess && <option value="now">{language === "zh" ? "记录时间" : "Record time"}</option>}
+            <option value="custom">{language === "zh" ? "自定义时间" : "Custom time"}</option>
+          </select>
+        </label>
+
+        {archiveIsPublic ? (
+          <div style={mobileMode ? mobileFieldStyle : undefined}>
+            {mobileMode && !publicationAccess ? <span style={mobileFieldLabelStyle}>{language === "zh" ? "公开范围" : "Visibility"}</span> : null}
+            <SegmentedChoice
+              label={language === "zh" ? "公开范围" : "Visibility"}
+              value={recordVisibility}
+              options={[
+                { value: "private", label: language === "zh" ? "私密" : "Private" },
+                { value: "public", label: language === "zh" ? "公开" : "Public" },
+              ]}
+              onChange={(value) => setRecordVisibility(value as RecordVisibility)}
+            />
+          </div>
+        ) : (
+          <div style={mobileMode ? mobilePrivateNoticeStyle : { marginLeft: 8, fontSize: 12, color: "#888" }}>
+            {mobileMode && !publicationAccess ? <span style={mobileFieldLabelStyle}>{language === "zh" ? "公开范围" : "Visibility"}</span> : null}
+            <span>{copy.project_private}</span>
+          </div>
+        )}
+      </div>
+
+      {!publicationAccess && (<div style={{ marginTop: "10px" }}>
+        <label style={{ fontSize: 13, color: "#555" }}>
+          <input
+            type="checkbox"
+            checked={isHelpRecord}
+            onChange={(e) => setIsHelpRecord(e.target.checked)}
+            style={{ marginRight: 6 }}
+          />
+          {copy.ask_for_help}
+        </label>
+      </div>)}
+
+      {timeMode === "custom" && (
+        <div style={{ marginTop: "10px" }}>
+          <input
+            type="datetime-local"
+            value={customTime}
+            onChange={(e) => setCustomTime(e.target.value)}
+            style={{ padding: "6px" }}
+          />
+        </div>
+      )}
+
+{!hideCycleSelection && publicationAccess && cycleOptions}</>;
+
   if (identityBlocked || membershipScope.current.revoked || membershipScope.current.archiveId !== archiveId ||
       (publicationAccess && membershipScope.current.ownerId && publicationAccess.ownerId !== membershipScope.current.ownerId)) return <p role="alert">{language === "zh" ? "请重新验证当前账号。" : "Verify the current account again."}</p>;
 
@@ -1401,103 +1549,15 @@ export default function AddRecord({
         />
       )}
 
-      {sortedActiveCycles.length > 0 ? (
-        <label style={cycleSelectLabelStyle}>
-          <span>{terminology.assignLabel}</span>
-          <select
-            value={effectiveCycleId}
-            onChange={(event) => {
-              setSelectedCycleId(event.target.value);
-              if (!event.target.value) setEndSelectedCycleAfterSave(false);
-            }}
-            style={cycleSelectStyle}
-          >
-            {sortedActiveCycles.map((cycle) => (
-              <option key={cycle.id} value={cycle.id}>
-                {cycle.display_name || terminology.cycleLabel(cycle.cycle_no)} ({formatLocalCycleDate(cycle.started_at)} {terminology.startDateSuffix})
-              </option>
-            ))}
-            <option value="">{terminology.unassignedOption}</option>
-          </select>
-        </label>
-      ) : null}
-
-      {selectedActiveCycle ? (
-        <label style={endCycleAfterSaveStyle}>
-          <input
-            type="checkbox"
-            checked={endSelectedCycleAfterSave}
-            onChange={(event) => setEndSelectedCycleAfterSave(event.target.checked)}
-          />
-          {terminology.selectedEndAction}
-        </label>
-      ) : null}
-
-      <div style={mobileMode ? mobileOptionGridStyle : undefined}>
-        <label style={mobileMode ? mobileFieldStyle : undefined}>
-          {mobileMode ? <span style={mobileFieldLabelStyle}>{language === "zh" ? "时间" : "Time"}</span> : null}
-          <select
-            value={timeMode}
-            onChange={(e) => setTimeMode(e.target.value)}
-            style={mobileMode ? mobileControlStyle : { marginTop: "10px", padding: "6px" }}
-          >
-            <option value="exif">{language === "zh" ? "照片时间" : "Photo time"}</option>
-            <option value="now">{language === "zh" ? "记录时间" : "Record time"}</option>
-            <option value="custom">{language === "zh" ? "自定义时间" : "Custom time"}</option>
-          </select>
-        </label>
-
-        {archiveIsPublic ? (
-          <div style={mobileMode ? mobileFieldStyle : undefined}>
-            {mobileMode ? <span style={mobileFieldLabelStyle}>{language === "zh" ? "公开范围" : "Visibility"}</span> : null}
-            <SegmentedChoice
-              label={language === "zh" ? "公开范围" : "Visibility"}
-              value={recordVisibility}
-              options={[
-                { value: "private", label: language === "zh" ? "仅自己可见" : "Only me" },
-                { value: "public", label: language === "zh" ? "公开" : "Public" },
-              ]}
-              onChange={(value) => setRecordVisibility(value as RecordVisibility)}
-            />
-          </div>
-        ) : (
-          <div style={mobileMode ? mobilePrivateNoticeStyle : { marginLeft: 8, fontSize: 12, color: "#888" }}>
-            {mobileMode ? <span style={mobileFieldLabelStyle}>{language === "zh" ? "公开范围" : "Visibility"}</span> : null}
-            <span>{copy.project_private}</span>
-          </div>
-        )}
-      </div>
-
-      {!publicationAccess && (<div style={{ marginTop: "10px" }}>
-        <label style={{ fontSize: 13, color: "#555" }}>
-          <input
-            type="checkbox"
-            checked={isHelpRecord}
-            onChange={(e) => setIsHelpRecord(e.target.checked)}
-            style={{ marginRight: 6 }}
-          />
-          {copy.ask_for_help}
-        </label>
-      </div>)}
-
-      {timeMode === "custom" && (
-        <div style={{ marginTop: "10px" }}>
-          <input
-            type="datetime-local"
-            value={customTime}
-            onChange={(e) => setCustomTime(e.target.value)}
-            style={{ padding: "6px" }}
-          />
-        </div>
-      )}
-
+      {!publicationAccess && recordOptions}
       <div style={{ marginTop: "10px" }}>
+            <div style={mobilePhotoHeadingStyle}>
+              <strong style={{ minWidth: 0 }} title={language === "zh" ? `照片（选填，最多 ${MAX_RECORD_PHOTOS_PER_ADD} 张）` : `Up to ${MAX_RECORD_PHOTOS_PER_ADD} photos`}>{language === "zh" ? "照片（选填）" : "Photos (optional)"}</strong>
+              {publicationAccess && hasActivePlus(membership) ? <button type="button" aria-pressed={editQuality} disabled={loading || membershipLoading || contentBlocked} onClick={() => setEditQuality(!editQuality)} style={qualityToggleStyle}><span aria-hidden="true" style={{ width: 18, height: 18, flex: "0 0 18px", boxSizing: "border-box", border: `2px solid ${editQuality ? "#008577" : "#808080"}`, borderRadius: "50%", display: "inline-grid", placeItems: "center" }}>{editQuality ? <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#008577" }} /> : null}</span><span>{language === "zh" ? "修改清晰度" : "Adjust clarity"}</span></button> : null}
+              {!(publicationAccess && hasActivePlus(membership)) && files.length > 0 ? <span>{files.length} {language === "zh" ? "张照片" : "photos"}</span> : null}
+            </div>
         {mobileMode ? (
           <div style={mobilePhotoSectionStyle}>
-            <div style={mobilePhotoHeadingStyle}>
-              <strong>{language === "zh" ? `照片（选填，最多 ${MAX_RECORD_PHOTOS_PER_ADD} 张）` : `Photos (optional, max ${MAX_RECORD_PHOTOS_PER_ADD})`}</strong>
-              {files.length > 0 ? <span>{files.length} {language === "zh" ? "张照片" : "photos"}</span> : null}
-            </div>
             <div style={mobilePhotoActionsStyle}>
               <button type="button" onClick={() => cameraInputRef.current?.click()} disabled={loading || membershipLoading || contentBlocked} style={mobilePhotoButtonStyle}>
                 {copy.take_photo}
@@ -1566,7 +1626,7 @@ export default function AddRecord({
         />
 
 
-        {hasActivePlus(membership) && files.length > 1 && (
+        {!publicationAccess && hasActivePlus(membership) && files.length > 1 && (
           <label>{language === "zh" ? "批量设置画质 " : "Set quality for all "}
             <select value="" disabled={loading} onChange={event => {
               const quality = event.target.value as PhotoQuality;
@@ -1606,7 +1666,7 @@ export default function AddRecord({
                     display: "block",
                   }}
                 />
-                {hasActivePlus(membership) && (
+                {hasActivePlus(membership) && (!publicationAccess || editQuality) && (
                   <select aria-label={preview.name + (language === "zh" ? " 画质" : " quality")}
                     style={{ position: "absolute", bottom: 0, width: "100%" }}
                     disabled={loading} value={selectedQuality(files[index], membership)}
@@ -1614,7 +1674,7 @@ export default function AddRecord({
                       const quality = event.target.value as PhotoQuality;
                       setQualities(previous => new Map(previous).set(files[index], quality));
                     }}>
-                    {photoQualities.map(q => <option key={q} value={q}>{photoQualityLabel(q, language)}</option>)}
+                    {photoQualities.map(q => <option key={q} value={q}>{(publicationAccess ? shortPhotoQualityLabel : photoQualityLabel)(q, language)}</option>)}
                   </select>
                 )}
                 <button
@@ -1644,6 +1704,7 @@ export default function AddRecord({
 
       </div>
 
+
       {files.length > 1 && (
         <label style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 8 }}>
           <input
@@ -1655,6 +1716,7 @@ export default function AddRecord({
         </label>
       )}
 
+      {publicationAccess && recordOptions}
       {restoreNotice ? <p role="status" style={{ marginTop: 12, color: "#805d26", lineHeight: 1.6 }}>
         {restoreNotice}
       </p> : null}
@@ -1680,6 +1742,7 @@ export default function AddRecord({
         </section>
       ) : null}
 
+      {onCancel && <button type="button" className="secondary-button" onClick={onCancel} disabled={loading}>{t.cancel}</button>}
       <button
         onClick={() => void handleAdd()}
         disabled={loading || membershipLoading || contentBlocked || uploadWouldExceedStorage || submissionNeedsReview}
@@ -1700,7 +1763,7 @@ export default function AddRecord({
               : "pointer",
         }}
       >
-        {loading ? t.submitting : t.submit}
+        {loading ? t.submitting : onCancel ? (language === "zh" ? "确认" : "Confirm") : t.submit}
       </button>
       <ConfirmDialog
         open={helpConfirmationCurrent}
@@ -1724,6 +1787,22 @@ const mobileFieldLabelStyle: CSSProperties = {
   fontSize: 14,
   fontWeight: 600,
 };
+
+const mobileTimeFieldStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  minWidth: 0,
+  marginTop: 10,
+};
+
+const mobileTimeLabelStyle: CSSProperties = {
+  ...mobileFieldLabelStyle,
+  flex: "0 0 auto",
+  whiteSpace: "nowrap",
+};
+
+const qualityToggleStyle: CSSProperties = { display: "inline-flex", alignItems: "center", flexShrink: 0, gap: 5, padding: "2px 0", border: 0, background: "transparent", color: "#40583d", fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", cursor: "pointer" };
 
 const mobileTextAreaStyle: CSSProperties = {
   width: "100%",
@@ -1774,7 +1853,7 @@ const mobilePhotoSectionStyle: CSSProperties = {
 
 const mobilePhotoHeadingStyle: CSSProperties = {
   display: "flex",
-  alignItems: "baseline",
+  alignItems: "center",
   justifyContent: "space-between",
   gap: 10,
   color: "#344633",

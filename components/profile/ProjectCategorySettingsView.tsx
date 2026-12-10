@@ -73,11 +73,7 @@ export default function ProjectCategorySettingsView({
             {isEnglish ? "Back to profile" : "返回个人资料"}
           </InternalLink> : null}
           {!onBack ? <h1 className="mobile-app-desktop-only" style={desktopTitleStyle}>{pageTitle}</h1> : null}
-          <p style={introStyle}>
-            {hideLocalSpace
-              ? (isEnglish ? "Cloud groups only. Existing local groups are preserved." : "此处仅设置云空间分组，已有本地分组数据保留。")
-              : (isEnglish ? "Cloud and local groups are configured independently. Hiding a level does not delete existing groups." : "云空间与本地分别设置。关闭层级只隐藏对应选择，不删除已有分组数据。")}
-          </p>
+          <p style={introStyle}>{isEnglish ? "Enable or disable groups here. Edit group names in My Space." : "在此启用或关闭分组，具体分组名称可在「我的空间」中调整。"}</p>
         </header>
 
         {!hideLocalSpace ? <nav style={spaceTabsStyle} aria-label={isEnglish ? "Project space" : "项目空间"}>
@@ -95,10 +91,7 @@ export default function ProjectCategorySettingsView({
           ))}
         </nav> : null}
 
-        <div style={{ ...introStyle, marginBottom: 14 }}>
-          <p style={{ margin: "0 0 6px" }}>{t.archive_workspace.group_setup_hint}</p>
-          <p style={{ margin: 0 }}>{t.archive_workspace.group_options_hint}</p>
-        </div>
+        
 
         {cloudLocked ? <section style={messageStyle}>{isEnglish ? "Reconnect to edit cloud groups." : "联网后可编辑云端分组。"}</section> : null}
         {loading ? (
@@ -193,8 +186,8 @@ function spaceTabStyle(active: boolean): CSSProperties {
 }
 const categoryListStyle: CSSProperties = { display: "grid", gap: 12 };
 const categoryCardStyle: CSSProperties = { overflow: "hidden", border: "1px solid #dfe8da", borderRadius: 16, background: "#fff", boxShadow: "0 5px 16px rgba(38, 61, 36, 0.04)" };
-const categoryHeadingStyle: CSSProperties = { minHeight: 52, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "0 15px", borderBottom: "1px solid #edf1e9", color: "#314b30" };
-const settingRowStyle: CSSProperties = { minHeight: 54, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "0 15px", borderBottom: "1px solid #f0f3ed", color: "#50604d", fontSize: 15 };
+const categoryHeadingStyle: CSSProperties = { minHeight: 40, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "0 15px", borderBottom: "1px solid #edf1e9", color: "#314b30" };
+const settingRowStyle: CSSProperties = { minHeight: 40, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "0 15px", borderBottom: "1px solid #f0f3ed", color: "#50604d", fontSize: 15 };
 function toggleStyle(active: boolean): CSSProperties {
   return { position: "relative", width: 50, height: 30, flex: "0 0 50px", padding: 0, border: "1px solid #cad8c6", borderRadius: 999, background: active ? "#56854e" : "#e8eee5", cursor: "pointer" };
 }

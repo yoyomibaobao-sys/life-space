@@ -41,6 +41,7 @@ export type DiscoveryProjectFeedItem = Omit<
   profile_city: string | null;
   card_summary: string | null;
   display_image_url: string | null;
+  thumbnail_url?: string | null;
 };
 
 export type DiscoveryProjectCursor = {

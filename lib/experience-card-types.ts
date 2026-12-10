@@ -24,6 +24,7 @@ export type ExperienceCardListItem = ExperienceCardRow & {
   archiveCategory: string | null;
   systemName: string | null;
   coverUrl: string | null;
+  thumbnailUrl?: string | null;
   authorName: string;
   authorAvatarUrl: string | null;
   authorRegion: string;

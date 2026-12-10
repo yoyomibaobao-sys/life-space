@@ -648,7 +648,8 @@ test("public Experience opens compact previews into live full-screen playback wi
   assert.match(player, /buildExperienceCardVideoScenes/);
   assert.match(player, /detail\.card\.playback_media_ids/);
   assert.doesNotMatch(player, /<video|Blob|\.mp4/);
-  assert.match(player, /!fullscreen \? <div[\s\S]*?href=\{`\/experience-cards\/\$\{detail\.card\.id\}`\}/);
+  assert.match(player, /showMeta = true/);
+  assert.match(player, /!fullscreen && showMeta \? <div[\s\S]*?href=\{`\/experience-cards\/\$\{detail\.card\.id\}`\}/);
   assert.match(gallery, /item\.coverUrl/);
   assert.match(gallery, /loading="lazy"/);
   assert.match(gallery, /loadExperienceCard\(item\.id\)/);
@@ -662,10 +663,10 @@ test("public Experience opens compact previews into live full-screen playback wi
   assert.match(feedPage, /fetchDiscoverExperienceCardSearchResults/);
   assert.match(feedPage, /PublicExperienceGallery/);
   assert.match(feedStyles, /scroll-snap-type: y mandatory/);
-  assert.match(feedStyles, /@media \(min-width: 760px\) and \(pointer: fine\)[\s\S]*?100dvh \* 9 \/ 16/);
+  assert.match(feedStyles, /@media \(min-width: 760px\) and \(pointer: fine\)[\s\S]*?\.fullscreenPhoto \{ object-fit: cover/);
   assert.match(player, /!fullscreen \? <span style=\{sceneShadeStyle\}/);
   assert.match(player, /fullscreenHeadingStyle/);
-  assert.match(player, /const fullscreenRecordCaptionStyle[\s\S]*?background: "rgba\(15,25,15,\.1\)"[\s\S]*?textShadow: "0 1px 3px #172618"/);
+  assert.match(player, /const fullscreenRecordCaptionStyle[\s\S]*?background: "rgba\(15,25,15,\.1\)"[\s\S]*?textShadow: "0 1px 2px #101710/);
   assert.match(player, /type="range"[\s\S]*valueAsNumber/);
   assert.match(feedStyles, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
   assert.match(feedStyles, /@media \(max-width: 759px\)[\s\S]*?repeat\(2, minmax\(0, 1fr\)\)/);
@@ -738,7 +739,8 @@ test("guidance favorites and discovery cards use the simplified hierarchy withou
     assert.match(guideInterests, new RegExp(`from\\("${table}"\\)[\\s\\S]*?count: "exact", head: true[\\s\\S]*?eq\\("user_id", userId\\)`));
   }
   assert.match(guide, /placeholder=\{t\.plant\.global_search\}/);
-  assert.match(guide, /type="submit"[\s\S]*?\{t\.plant\.search\}[\s\S]*?<\/button>/);
+  assert.doesNotMatch(guide, /type="submit"[\s\S]*?\{t\.plant\.search\}[\s\S]*?<\/button>/);
+  assert.match(guide, /onSubmit=\{\(event\) => \{\s*event.preventDefault\(\);\s*executeSearch\(\)/);
   assert.match(guide, /MAX_RECENT_SEARCHES = 8/);
   assert.match(guide, /PLANT_SEARCH_HISTORY_KEY/);
   assert.match(guide, /window\.localStorage\.setItem/);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
+import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
 import InternalLink from "@/components/navigation/InternalLink";
 import MarketShareButton from "@/components/market/MarketShareControl";
 import MarketCommentsSection from "@/components/market/MarketCommentsSection";
@@ -13,7 +14,7 @@ import { extractExternalHttpUrl } from "@/lib/external-url";
 import type { LightboxImage } from "@/lib/archive-detail-types";
 import type { MarketDetailPayload, MarketPostDisplayRow, MarketDetailMediaRow as MarketMediaRow } from "@/lib/market-detail-loader";
 
-export default function MarketDetailView({ payload, loading, working, online, onBack, onStatus, onDelete, onExternalLink }: {
+export default function MarketDetailView({ payload, loading, working, online, onBack, onStatus, onDelete, onExternalLink, android = false }: {
   payload: MarketDetailPayload | null;
   loading: boolean;
   working: boolean;
@@ -21,6 +22,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
   onBack: () => void;
   onStatus: (status: "active" | "ended") => void;
   onDelete: () => void;
+  android?: boolean;
   onExternalLink?: (url: string) => void;
 }) {
   const { language, t } = useLanguage();
@@ -70,14 +72,18 @@ export default function MarketDetailView({ payload, loading, working, online, on
     setLightboxIndex(nextIndex);
   }
 
+  const header = android ? <MobilePageHeaderView title={item?.title || t.market.detail_title}
+    titleText={item?.title || t.market.detail_title} onBack={onBack} ariaLabel={t.nav.back}
+    right={item && <MarketShareButton item={item} disabled={!online} />} /> : null;
+
   if (loading) {
-    return <main data-market-detail-view="true" style={pageStyle}>{t.market.loading}</main>;
+    return <main data-market-detail-view="true" style={pageStyle}>{header}{t.market.loading}</main>;
   }
 
   if (!item) {
     return (
       <main data-market-detail-view="true" style={pageStyle}>
-        <div style={shellStyle}>
+        {header}<div style={shellStyle}>
           <button type="button" onClick={onBack} className="mobile-app-desktop-only" style={backLinkStyle}>
             <UiIcon name="arrow-left" size={15} /> {t.market.back_to_market}
           </button>
@@ -97,10 +103,22 @@ export default function MarketDetailView({ payload, loading, working, online, on
   const updated = getMarketUpdatedTime(item);
   const method = formatMarketTransactionMethods(item.transaction_methods, language);
   const place = item.transaction_place?.trim();
+  const transaction = method || place ? (
+              <section style={summaryInlineStyle}>
+                {method ? <span style={summaryInlineItemStyle}><span style={summaryLabelStyle}>{t.market.transaction_method}</span><span style={summaryValueStyle}>{method}</span></span> : null}
+                {place ? <span style={summaryInlineItemStyle}><span style={summaryLabelStyle}>{t.market.transaction_place}</span><span style={{ ...summaryValueStyle, overflowWrap: "anywhere" }}>{place}</span></span> : null}
+              </section>
+            ) : null;
+  const compactDate = (value: string | null, withTime: boolean) => {
+    const full = formatPreciseDateTime(value);
+    const date = withTime ? full : full.split(" ")[0];
+    return date.startsWith(new Date().getFullYear()+"/") ? date.slice(5) : date;
+  };
   const externalUrl = extractExternalHttpUrl(item.external_url || "");
 
   return (
     <>
+      {header}
       <main data-market-detail-view="true" style={pageStyle}>
         <div style={shellStyle}>
           <button type="button" onClick={onBack} className="mobile-app-desktop-only" style={backLinkStyle}>
@@ -108,7 +126,23 @@ export default function MarketDetailView({ payload, loading, working, online, on
           </button>
 
           <section style={panelStyle}>
-            <div style={{ ...topRowStyle, marginTop: 0, flexWrap: "wrap" }}>
+            {android ? <>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"4px 12px",flexWrap:"wrap"}}>
+                <InternalLink href={isOwner ? "/archive" : `/user/${item.user_id}`} style={{...publisherLinkStyle,fontWeight:650}}>{profile?.username || t.market.unset_username}</InternalLink>
+                <div style={{...timeStyle,marginInlineStart:"auto",textAlign:"right",whiteSpace:"nowrap"}}>
+                  <div>{language === "zh" ? "发布" : "Posted"} {compactDate(item.published_at || item.created_at,false)}</div>
+                  {updated && <div>{language === "zh" ? "更新" : "Updated"} {compactDate(updated,true)}</div>}
+                </div>
+              </div>
+              <div style={topRowStyle}>
+                <div style={badgeRowStyle}><span style={typeBadgeStyle}>{getMarketPostTypeLabel(item.post_type,language)}</span>
+                {price && <strong style={{fontSize:22,color:"#924a28"}}>{price}</strong>}
+                {item.status === "ended" && <span style={endedBadgeStyle}>{t.market.ended}</span>}</div>
+                <span style={categoryBadgeStyle}>{getMarketItemCategoryLabel(item.item_category,language)}</span>
+              </div>
+              <div style={timeStyle}>{language === "zh" ? "浏览" : "Views"} {item.view_count ?? 0}</div>
+              {transaction}
+            </> : <><div style={{ ...topRowStyle, marginTop: 0, flexWrap: "wrap" }}>
               <h1 style={{ ...titleStyle, fontSize: isMobileViewport ? 20 : 25, flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{item.title}</h1>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <div style={{ display: "grid", gap: 2, textAlign: "right" }}>
@@ -129,6 +163,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
                 {profile?.username || t.market.unset_username}
               </InternalLink>
             </div>
+            </>}
             {coverImageUrl ? (
               <button
                 type="button"
@@ -139,14 +174,14 @@ export default function MarketDetailView({ payload, loading, working, online, on
                 <img
                   src={coverThumbUrl || coverImageUrl}
                   alt={item.title}
-                  style={coverImageStyle}
+                  style={android ? {...coverImageStyle,width:"100%",height:"auto",aspectRatio:"1",objectFit:"cover"} : coverImageStyle}
                 />
               </button>
             ) : null}
 
             {additionalMarketMedia.length > 0 ? (
-              <section style={marketMediaSectionStyle}>
-                <div style={marketMediaTitleStyle}>{t.market.images}</div>
+              <section style={android ? {marginTop:4} : marketMediaSectionStyle}>
+                {!android && <div style={marketMediaTitleStyle}>{t.market.images}</div>}
                 <div style={marketMediaGridStyle}>
                   {additionalMarketMedia.map((media) => {
                     const mediaImageUrl = media.display_url;
@@ -187,12 +222,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
               </section>
             ) : null}
 
-            {method || place ? (
-              <section style={summaryInlineStyle}>
-                {method ? <span style={summaryInlineItemStyle}><span style={summaryLabelStyle}>{t.market.transaction_method}</span><span style={summaryValueStyle}>{method}</span></span> : null}
-                {place ? <span style={summaryInlineItemStyle}><span style={summaryLabelStyle}>{t.market.transaction_place}</span><span style={{ ...summaryValueStyle, overflowWrap: "anywhere" }}>{place}</span></span> : null}
-              </section>
-            ) : null}
+            {!android && transaction}
             {item.description ? (
               <section style={descriptionBlockStyle}>{item.description}</section>
             ) : null}

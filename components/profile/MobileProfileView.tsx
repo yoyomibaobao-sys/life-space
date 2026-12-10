@@ -18,8 +18,8 @@ import {
   mobileProfileShellStyle,
   androidProfileIdentityAvatarFallbackStyle,
   androidProfileIdentityAvatarStyle,
-  androidProfileIdentityEmailStyle,
   androidProfileIdentityUsernameStyle,
+  androidProfileIdentityEmailStyle,
   profileIdentityAvatarColumnStyle,
   profileIdentityAvatarFallbackStyle,
   profileIdentityAvatarStyle,
@@ -34,7 +34,6 @@ import {
   profileIdentityStatLabelStyle,
   profileIdentityStatValueStyle,
   profileIdentityMembershipStyle,
-  profileIdentityLogoutButtonStyle,
   profileIdentityTopStyle,
   projectCategorySettingsLinkStyle,
   projectCategorySettingsTitleStyle,
@@ -59,6 +58,7 @@ export default function MobileProfileView({
   storageText,
   locationText,
   androidIdentityLayout = false,
+  canUpgrade = false,
   identityTop,
   identityPrelude,
   identityAfterStats,
@@ -88,6 +88,7 @@ export default function MobileProfileView({
   storageText: string;
   locationText?: string | null;
   androidIdentityLayout?: boolean;
+  canUpgrade?: boolean;
   canEditIdentity?: boolean;
   identityTop?: ReactNode;
   identityPrelude?: ReactNode;
@@ -122,20 +123,21 @@ export default function MobileProfileView({
               <UiIcon name="arrow-left" size={20} strokeWidth={1.8} />
             </InternalLink>
           )}
-          <h1 style={{ flex: 1, margin: "0 40px 0 0", lineHeight: "40px", textAlign: "center", fontSize: 17, color: "#293d2a" }}>{language === "zh" ? "用户信息" : "Profile"}</h1>
+          <h1 style={{ minWidth: 0, margin: 0, lineHeight: "40px", textAlign: "center", fontSize: 17, color: "#293d2a" }}>{language === "zh" ? "账户信息" : "Account information"}</h1>
+          {onLogout ? <button type="button" onClick={() => setLogoutConfirmOpen(true)} style={profileHeaderLogoutButtonStyle}>{logoutLabel || t.nav.logout_full}</button> : <span aria-hidden="true" style={{ width: 72 }} />}
         </header>
       ) : onBack ? (
         <MobilePageHeaderView
-          title={t.profile.settings_title}
-          titleText={t.profile.settings_title}
+          title={language === "zh" ? "账户信息" : "Account information"}
+          titleText={language === "zh" ? "账户信息" : "Account information"}
           showBack
           ariaLabel={t.nav.back}
           onBack={onBack}
         />
       ) : (
         <MobilePageHeader
-          title={t.profile.settings_title}
-          titleText={t.profile.settings_title}
+          title={language === "zh" ? "账户信息" : "Account information"}
+          titleText={language === "zh" ? "账户信息" : "Account information"}
           fallbackHref={fallbackHref}
           ariaLabel={t.nav.back}
         />
@@ -162,22 +164,11 @@ export default function MobileProfileView({
                         ) : null}
                       </div>
                       <div style={profileIdentityDetailsStyle}>
-                        <div style={androidProfileIdentityUsernameStyle}>{username}</div>
-                        {email ? <div style={androidProfileIdentityEmailStyle} title={email}>{email}</div> : null}
+                        <div style={androidProfileIdentityUsernameStyle}>{username}</div>{email ? <div style={androidProfileIdentityEmailStyle} title={email}>{email}</div> : null}
                         <div style={profileIdentityMembershipStyle}>{membershipLine || userType}</div>
                       </div>
                     </>
-                  )}
-                  {onLogout ? (
-                    <button
-                      type="button"
-                      style={profileIdentityLogoutButtonStyle}
-                      onClick={() => setLogoutConfirmOpen(true)}
-                    >
-                      {logoutLabel || t.nav.logout_full}
-                    </button>
-                  ) : null}
-                </div>
+                  )}                </div>
                 {identityAfterStats || (locationText ? (
                   <div style={profileIdentityLocationRowStyle}>{locationText}</div>
                 ) : null)}
@@ -203,7 +194,7 @@ export default function MobileProfileView({
                         <span style={profileIdentityAvatarFallbackStyle}><UiIcon name="sprout" size={24} /></span>
                       )}
                       <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={savedUsernameStyle}>{username}</div>
+                        <div style={savedUsernameStyle}>{username} {canUpgrade && <InternalLink href="/membership/payment">{language === "zh" ? "开通 Plus 会员" : "Open Plus membership"}</InternalLink>}</div>
                       </div>
                     </>
                   )}
@@ -309,12 +300,32 @@ const profileBackOnlyHeaderStyle: CSSProperties = {
   top: 0,
   zIndex: 100,
   minHeight: "calc(40px + var(--app-safe-area-top, env(safe-area-inset-top, 0px)))",
-  display: "flex",
+  display: "grid",
+  gridTemplateColumns: "40px minmax(0, 1fr) auto",
   alignItems: "flex-end",
+  gap: 6,
   padding: "var(--app-safe-area-top, env(safe-area-inset-top, 0px)) 8px 0",
   background: "rgba(250,252,248,0.97)",
   backdropFilter: "blur(10px)",
   boxSizing: "border-box",
+};
+
+const profileHeaderLogoutButtonStyle: CSSProperties = {
+  minWidth: 72,
+  minHeight: 30,
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  border: "1px solid #e6d9c7",
+  borderRadius: 9,
+  padding: "5px 9px",
+  background: "#faf6ef",
+  color: "#785b3c",
+  fontSize: 13,
+  fontWeight: 700,
+  lineHeight: 1.2,
+  whiteSpace: "nowrap",
+  cursor: "pointer",
 };
 
 const profileBackOnlyButtonStyle: CSSProperties = {

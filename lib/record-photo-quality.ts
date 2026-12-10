@@ -8,6 +8,10 @@ export function photoQualityLabel(quality: PhotoQuality, language: string) {
   return labels[quality];
 }
 
+export function shortPhotoQualityLabel(quality: PhotoQuality, language: string) {
+  return (language === "zh" ? {standard: "标准", high: "高清", original: "原始"} : {standard: "Standard", high: "High", original: "Original"})[quality];
+}
+
 export function defaultPhotoQuality(ownerId: string): PhotoQuality {
   try {
     const value = localStorage.getItem("record-photo-quality:" + ownerId);

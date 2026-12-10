@@ -277,8 +277,8 @@ export default function ArchiveProjectDetailView({
           ))}
         </header> : null}
 
-        <div style={archiveProjectDetailStatsStyle}>
-          {reportSlot}
+        <div style={profileExtra ? {...archiveProjectDetailStatsStyle, gap:"3px 8px", padding:"2px 8px", marginBottom:4} : archiveProjectDetailStatsStyle}>
+          {profileExtra ? <span style={{ marginInlineEnd: "auto" }}>{profileExtra}</span> : null}
           {archiveDisplayName ? (
             encyclopediaHref ? (
               <InternalLink href={encyclopediaHref} style={archiveProjectDetailGuideLinkStyle}>
@@ -294,6 +294,8 @@ export default function ArchiveProjectDetailView({
               <span data-pending-record-count="true" style={{color: "#5b6b57", fontSize: 12, lineHeight: 1.4}}>{statusDetail}</span>
             </span> : <span style={archiveProjectDetailBadgeStyle}>{statusBadge}</span>
           ) : null}
+          
+          {profileExtra && <span aria-hidden="true" style={{flexBasis:"100%",height:0}} />}
           <ProjectMetaLine
             followerCount={followerCount}
             viewCount={viewCount}
@@ -304,6 +306,7 @@ export default function ArchiveProjectDetailView({
             order={["view", "follow", "record", "duration"]}
             style={{ minWidth: 0, flex: "1 1 auto", gap: "5px 10px", fontSize: 13 }}
           />
+          {reportSlot && <div style={{marginInlineStart:"auto"}}>{reportSlot}</div>}
         </div>
 
         {statusNotice}
@@ -353,7 +356,6 @@ export default function ArchiveProjectDetailView({
                 storageLabel={storageLabel}
                 storageTone={storageTone}
                 visibilityLabel={visibilityLabel}
-                profileExtra={profileExtra}
               />
             </div>
             {isMobileViewport && mode === "owner" ? mobileOwnerSettings : null}

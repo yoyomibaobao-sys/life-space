@@ -319,13 +319,13 @@ function personalSpaceIdentityStyle(mobile: boolean): CSSProperties {
     alignItems: "center",
     justifyContent: "space-between",
     gap: mobile ? 8 : 14,
-    marginBottom: mobile ? 8 : 12,
+    marginBottom: mobile ? 8 : 6,
     marginTop: 0,
     marginLeft: 0,
     marginRight: 0,
     padding: mobile
       ? "7px 2px"
-      : "0 0 10px",
+      : "0 0 6px",
     borderBottom: "1px solid #edf1ea",
     background: "transparent",
   };
@@ -358,18 +358,13 @@ const personalSpaceAvatarFallbackStyle: CSSProperties = {
   flexShrink: 0,
 };
 
-const personalSpaceTitleStyle: CSSProperties = {
-  margin: 0,
-  color: "#1f2d1f",
-  fontSize: 20,
-  fontWeight: 700,
-};
-
 const personalSpaceUsernameStyle: CSSProperties = {
-  marginTop: 2,
+  margin: 0,
   overflow: "hidden",
-  color: "#768272",
-  fontSize: 13,
+  color: "#253725",
+  fontSize: 16,
+  fontWeight: 700,
+  lineHeight: 1.2,
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
 };
@@ -396,8 +391,7 @@ export function PersonalSpaceDesktopIdentity({ avatarUrl, username, title }: { a
       {avatarUrl ? <img src={avatarUrl} alt={username || title} style={personalSpaceAvatarStyle} /> :
         <span style={personalSpaceAvatarFallbackStyle}><UiIcon name="user" size={20} /></span>}
       <div style={{ minWidth: 0 }}>
-        <h1 style={personalSpaceTitleStyle}>{title}</h1>
-        <div style={personalSpaceUsernameStyle}>{username}</div>
+        <h1 style={personalSpaceUsernameStyle}>{username}</h1>
       </div>
     </div>
   </section>;

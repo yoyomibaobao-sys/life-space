@@ -70,6 +70,15 @@ test("welcome and About share new bilingual copy and preserve their distinct act
   assert.ok(motto.props.style.fontWeight >= 600);
   assert.match(motto.props.style.color, /^#/);
 
+  const guestSpace = Brand({ language: "zh", ...actions, onBack: undefined, onMembership: () => calls.push("membership") });
+  assert.equal(guestSpace.props["data-android-shell-page"], "guest-space");
+  const guestSpaceButtons = visit(guestSpace).filter(node => node.type === "button");
+  assert.deepEqual(guestSpaceButtons.map(textOf), ["中文", "EN", "浏览首页", "注册", "登录", "会员类别说明"]);
+  for (const [index, action] of ["zh","en","home","register","login","membership"].entries()) {
+    guestSpaceButtons[index].props.onClick();
+    assert.equal(calls.at(-1), action);
+  }
+
   const guestAbout = Brand({ language: "zh", ...actions });
   assert.equal(guestAbout.props["data-android-shell-page"], "about");
   const guestButtons = visit(guestAbout).filter((node) => node.type === "button");
@@ -124,7 +133,7 @@ test("Android-only header and registration presentation keeps website and auth c
   const guide = await readFile(new URL("../app/plant/page.tsx", import.meta.url), "utf8");
   assert.match(guide, /const shellNavigate = useInternalNavigate\(\)/);
   assert.match(guide, /showGuestLanguageSwitcher=\{!shellNavigate\}/);
-  assert.match(shell, /className="primary-button" style=\{\{ display: "block", margin: "16px auto" \}\}/);
+  assert.match(shell, /guestActions=\{auth.status === "signed-out"[\s\S]*?kind:"register"[\s\S]*?openCloudLogin\("following"\)/);
   assert.doesNotMatch(registration, /<h1>\{t\.auth\.register_title\}<\/h1>/);
   assert.doesNotMatch(registration, /\{t\.auth\.registration_intro\}/);
   assert.doesNotMatch(registration, /注册后获得账号编号/);

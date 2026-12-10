@@ -11,9 +11,9 @@ export default function RecordPhotoQualityPreference({ ownerId, language, groupe
 function QualityRow({ ownerId, language, grouped }: { ownerId: string; language: string; grouped: boolean }) {
   const [quality, setQuality] = useState(() => defaultPhotoQuality(ownerId));
   const [failed, setFailed] = useState(false);
-  const label = language === "zh" ? "记录照片上传时默认画质" : "Default upload quality for record photos";
+  const label = language === "zh" ? "记录照片的默认画质" : "Default upload quality for record photos";
   return <div style={{ ...languageInlineStyle, ...(grouped ? mobileGroupedRowStyle : {}), flexWrap: "wrap" }}>
-    <label style={{ fontSize: 15, fontWeight: 700, color: "#334c32", display: "flex", flex: "1 1 auto", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+    <label style={{ fontSize: 14, fontWeight: 500, color: "#334c32", display: "flex", flex: "1 1 auto", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
       <span>{label}</span>
       <select value={quality} onChange={event => {
         const value = event.target.value as PhotoQuality;

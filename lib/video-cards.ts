@@ -42,13 +42,14 @@ const VIDEO_CARD_SELECT =
 const VIDEO_CARD_PUBLIC_SELECT =
   "id,user_id,title,video_url,description,source_type,source_credit,visibility,created_at,updated_at";
 
-export async function loadMyVideoCards(userId: string): Promise<VideoCardRow[]> {
-  const { data, error } = await supabase
+export async function loadMyVideoCards(userId: string, from?: number, to = 999): Promise<VideoCardRow[]> {
+  const query = supabase
     .from("video_cards")
     .select(VIDEO_CARD_SELECT)
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false });
+  const { data, error } = await (from === undefined ? query : query.range(from, to));
   if (error) throw error;
   return (data || []) as unknown as VideoCardRow[];
 }
@@ -78,10 +79,11 @@ export async function loadPublicVideoCards(authorId: string): Promise<VideoCardL
   return hydratePublicVideoCards(data || []);
 }
 
-export async function loadFollowedVideoCards(userId: string) {
-  const { data, error } = await supabase.from("video_card_follows")
+export async function loadFollowedVideoCards(userId: string, from?: number, to = 999) {
+  const query = supabase.from("video_card_follows")
     .select("created_at,card:video_cards!inner(" + VIDEO_CARD_PUBLIC_SELECT + ")")
     .eq("user_id", userId).eq("card.visibility", "public").order("created_at", { ascending: false });
+  const { data, error } = await (from === undefined ? query : query.range(from, to));
   if (error) throw error;
   return hydratePublicVideoCards(((data || []) as unknown as { card: VideoCardRow }[]).map(row => row.card));
 }
@@ -190,7 +192,7 @@ export async function assignVideoCardCategory(
 export function getVideoCardErrorText(error: unknown, language: "zh" | "en" = "zh") {
   const message = error && typeof error === "object" && "message" in error ? String(error.message) : String(error || "");
   if (message.includes("video_card_plus_required")) {
-    return language === "en" ? "Only Plus members can create or edit video cards." : "仅 Plus 会员可以创建或编辑视频卡。";
+    return language === "en" ? "Only Plus members can create or edit media items." : "仅 Plus 会员可以创建或编辑媒体。";
   }
   if (message.includes("video_card_url_unsupported")) {
     return language === "en" ? "Use a YouTube or Bilibili link." : "请填写 YouTube 或哔哩哔哩视频链接。";
@@ -201,5 +203,5 @@ export function getVideoCardErrorText(error: unknown, language: "zh" | "en" = "z
   if (message.includes("video_card_category_forbidden")) {
     return language === "en" ? "That category is unavailable." : "所选分类不可用。";
   }
-  return language === "en" ? "The video card could not be saved. Try again." : "视频卡保存失败，请重试。";
+  return language === "en" ? "The media item could not be saved. Try again." : "媒体条目保存失败，请重试。";
 }

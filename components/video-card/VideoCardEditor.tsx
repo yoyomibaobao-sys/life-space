@@ -106,7 +106,7 @@ export function VideoCardEditorContent({ cardId, onSaved, onRequireLogin }: Vide
           .maybeSingle();
         if (!active) return;
         if (error || !data) {
-          setErrorText(english ? "This video card is unavailable." : "找不到这张视频卡，或你没有编辑权限。");
+          setErrorText(english ? "This media item is unavailable." : "找不到这条媒体，或你没有编辑权限。");
         } else {
           setTitle(data.title || "");
           setVideoUrl(data.video_url || "");
@@ -166,7 +166,7 @@ export function VideoCardEditorContent({ cardId, onSaved, onRequireLogin }: Vide
         if (!isPlus) throw new Error("video_card_plus_required");
         await createVideoCard({ title, videoUrl: normalizedUrl, description, sourceType, sourceCredit, visibility });
       }
-      showToast(english ? "Video card saved." : "视频卡已保存。");
+      showToast(english ? "Media item saved." : "媒体条目已保存。");
       onSaved();
     } catch (error) {
       setErrorText(getVideoCardErrorText(error, english ? "en" : "zh"));
@@ -176,7 +176,7 @@ export function VideoCardEditorContent({ cardId, onSaved, onRequireLogin }: Vide
   }
 
   const copy = {
-    title: english ? (cardId ? "Edit video card" : "New video card") : (cardId ? "编辑视频卡" : "新建视频卡"),
+    title: english ? (cardId ? "Edit media" : "Add media") : (cardId ? "编辑媒体" : "添加媒体"),
     name: english ? "Title" : "标题",
     url: english ? "YouTube / Bilibili link" : "YouTube / 哔哩哔哩链接",
     description: english ? "Description (optional)" : "简介（选填）",
@@ -185,18 +185,18 @@ export function VideoCardEditorContent({ cardId, onSaved, onRequireLogin }: Vide
     quoted: english ? "Quoted" : "引用",
     credit: english ? "Source / attribution (optional)" : "引用来源（选填）",
     visibility: english ? "Visibility" : "可见范围",
-    private: english ? "Private · only me" : "私密 · 仅自己可见",
+    private: english ? "Private" : "私密",
     public: english ? "Public · everyone" : "公开 · 所有人可见",
-    save: english ? "Save video card" : "保存视频卡",
+    save: english ? "Save media item" : "保存媒体条目",
     saving: english ? "Saving…" : "保存中…",
     cancel: english ? "Cancel" : "取消",
-    plusRequired: english ? "Only Plus members can create or edit video cards." : "视频卡仅限 Plus 会员创建或编辑。",
-    plusHint: english ? "You can still view public video cards with a Free account." : "Free 用户仍可浏览公开视频卡。",
+    plusRequired: english ? "Only Plus members can create or edit media items." : "媒体条目仅限 Plus 会员创建或编辑。",
+    plusHint: english ? "You can still view public media items with a Free account." : "Free 用户仍可浏览公开媒体条目。",
     plusLink: english ? "View Plus membership" : "查看 Plus 会员",
     externalOnly: english
-      ? "Video cards keep an external link only. LifeSpace does not upload, host, download, or play videos inside the app."
-      : "视频卡只保存外部链接。LifeSpace 不上传、不托管、不下载视频，也不提供站内播放。",
-    back: english ? "Back to video cards" : "返回视频卡",
+      ? "Media library keep an external link only. LifeSpace does not upload, host, download, or play videos inside the app."
+      : "媒体条目只保存外部链接。LifeSpace 不上传、不托管、不下载视频，也不提供站内播放。",
+    back: english ? "Back to media items" : "返回媒体库",
   };
 
   if (loading || !membershipReady) {

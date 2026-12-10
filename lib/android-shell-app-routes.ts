@@ -1,6 +1,7 @@
 export type AndroidShellRouteKind =
   | "list"
   | "profile"
+  | "user-space"
   | "adoption-sources"
   | "project-categories"
   | "activity"
@@ -63,6 +64,7 @@ const WEB_ROUTES = [
 
 export function getAndroidRouteCapability(pathname: string): AndroidRouteCapability {
   const path = pathname.replace(/\/+$/, "") || "/";
+  if (/^\/user\/[^/]+$/.test(path)) return "online-controller";
   if (path === "/profile/recent" || path === "/profile/trash" || path === "/profile" ||
       path === "/archive" || path === "/local/archive" || path === "/archive/interests" || path === "/profile/project-categories" ||
       path === "/feedback" || path === "/app-update" || path === "/membership/payment" || path === "/membership/refund" ||
@@ -195,6 +197,8 @@ export function parseAndroidShellPath(
   const path = pathname.replace(/\/+$/, "") || "/";
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
 
+  const user = /^\/user\/([^/]+)$/.exec(path);
+  if (user) return { kind: "user-space", id: user[1] };
   if (path === "/archive" || path === "/local/archive") return { kind: "list" };
   if (path === "/profile") return { kind: "profile" };
   if (path === "/profile/helpful" || path === "/profile/flowers") return { kind: "adoption-sources" };

@@ -39,7 +39,7 @@ test("cloud project visibility defaults and transitions stay unified", async () 
   assert.match(newProject, /is_public: archiveIsPublic/);
   assert.match(newProject, /recordVisibility = archiveIsPublic \? DEFAULT_RECORD_VISIBILITY : "private"/);
   assert.match(newProject, /default_record_visibility: recordVisibility/);
-  assert.match(addRecord, /useState<RecordVisibility>\(archiveIsPublic \? "public" : "private"\)/);
+  assert.match(addRecord, /useState<RecordVisibility>\(archiveIsPublic \? initialVisibility \?\? "public" : "private"\)/);
   assert.match(addRecord, /visibility: finalVisibility/);
   assert.match(quickCapture, /p_visibility: visibility/);
   assert.match(newProject, /visibility: recordVisibility/);

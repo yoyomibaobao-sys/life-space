@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
+import InternalLink from "@/components/navigation/InternalLink";
 import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
 import PublicExperiencePlayer from "@/components/experience-card/PublicExperiencePlayer";
 import { ExperienceFullscreenDetail } from "@/components/experience-card/PublicExperienceGallery";
@@ -45,7 +46,9 @@ export default function AndroidExperienceCardDetail({
     return () => { active = false; };
   }, [cardId]);
 
-  const title = language === "zh" ? "经验卡详情" : "Experience details";
+  const title = detail?.card.title || (language === "zh" ? "经验卡详情" : "Experience details");
+  const days = detail?.records.map(r => Date.parse(r.record_time)).filter(Number.isFinite) ?? [];
+  const span = days.length ? 1 + Math.floor((Math.max(...days)-Math.min(...days))/86400000) : 0;
 
   return (
     <div data-android-shell-page="experience-detail">
@@ -63,11 +66,9 @@ export default function AndroidExperienceCardDetail({
       ) : (
         <main style={pageStyle}>
           <section style={heroStyle}>
-            <h1 style={titleStyle}>{detail.card.title}</h1>
-            <div style={metaStyle}>
-              {detail.author?.username || (language === "zh" ? "用户" : "User")}
-              {detail.archive.title ? ` · ${detail.archive.title}` : ""}
-            </div>
+            <InternalLink href={`/user/${detail.card.user_id}`} style={titleStyle}>{detail.author?.username || (language === "zh" ? "用户" : "User")}</InternalLink>
+            <div style={metaStyle}>{[detail.archive.title,detail.archive.system_name || detail.archive.species_name_snapshot,
+              language === "zh" ? span+"天" : span+" days", (detail.card.playback_media_ids?.length ?? detail.records.reduce((n,r)=>n+r.media.filter(m=>m.type==="image").length,0))+(language === "zh" ? "张" : " photos")].filter(Boolean).join(" · ")}</div>
             {detail.card.description ? <p style={descriptionStyle}>{detail.card.description}</p> : null}
           </section>
 
@@ -84,7 +85,7 @@ export default function AndroidExperienceCardDetail({
               }
             }}
           >
-            <PublicExperiencePlayer detail={detail} active />
+            <PublicExperiencePlayer detail={detail} active showMeta={false} />
           </div>
 
           <section style={sectionStyle}>

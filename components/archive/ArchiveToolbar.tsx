@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
   archiveCategoryOptions,
@@ -24,6 +25,8 @@ export default function ArchiveToolbar({
 }: Props) {
   const { language, t } = useLanguage();
 
+  const [expanded, setExpanded] = useState(false);
+
   return (
     <section
       style={{
@@ -42,15 +45,10 @@ export default function ArchiveToolbar({
           flexWrap: "wrap",
         }}
       >
-        <div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: "#263326" }}>
-            {t.archive_workspace.new_project}
-          </div>
-          <div style={{ marginTop: 3, fontSize: 12, color: "#7d8a75" }}>
-            {t.archive_workspace.choose_category_hint}
-          </div>
-        </div>
-
+        <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
+          style={{ border: "1px solid #d8e6d0", borderRadius: 12, padding: "6px 12px", background: "#fbfdf8", color: "#254425", fontWeight: 700, cursor: "pointer" }}>
+          {t.archive_workspace.new_project} <span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
+        </button>
         {createDisabled && createDisabledHref ? (
           <Link
             href={createDisabledHref}
@@ -73,7 +71,7 @@ export default function ArchiveToolbar({
         ) : null}
       </div>
 
-      <div
+      {expanded && <div
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(132px, 1fr))",
@@ -123,7 +121,7 @@ export default function ArchiveToolbar({
             </button>
           );
         })}
-      </div>
+      </div>}
     </section>
   );
 }

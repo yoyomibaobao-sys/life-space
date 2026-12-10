@@ -76,7 +76,8 @@ test("one native connectivity subscription handles hot toggle, missed event on r
 test("signed-out cloud offers Free or Plus via bundled login; protected local content remains", () => {
   const shell = read("mobile-offline-src/main.tsx");
   const auth = read("lib/android-auth-state.ts");
-  assert.match(shell, /sourceFilter === "cloud" && !offlineOwnerRead && auth\.status !== "checking"/);
+  assert.match(shell, /screen\.kind === "list" && auth\.status === "signed-out" && !hasAuthenticatedIdentity \? \(\s*<AndroidBrandIntroduction/);
+  assert.match(shell, /sourceFilter === "cloud" && auth\.status === "signed-in" && online && !cloudReadable/);
   assert.doesNotMatch(shell, /openCloudLogin\(trialLoginTo|supabase\.rpc\("claim_my_cloud_trial"\)/);
   assert.match(shell, /Free 云空间（30 MB）；Plus 云空间为 1 GB/);
   assert.match(shell, /openCloudLogin\("list-cloud"\)/);

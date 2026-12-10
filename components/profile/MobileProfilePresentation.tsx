@@ -32,7 +32,7 @@ export function mobileProfileNavigation(input: {
       { href: "/download/android", label: en ? "Download Android app" : "下载安卓版", section: "support" as const },
     ] : []),
     ...(input.native ? [{ href: "/about", label: en ? "About LifeSpace·自然" : "关于 LifeSpace·自然", section: "support" as const }] : []),
-    { href: "/membership/payment", label: en ? "Cloud Membership" : "开通云会员", section: "membership" },
+    { href: "/membership/payment", label: en ? "Open Plus membership" : "开通 Plus 会员", section: "membership" },
     { value: "payment", label: en ? "Order progress" : "订单进度查询", section: "membership" },
     { href: "/membership/benefits", label: en ? "Membership types" : "会员类别说明", section: "membership" },
     { href: "/profile/recent", label: en ? "Browsing history" : "浏览历史", section: "data" },

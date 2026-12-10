@@ -57,7 +57,7 @@ export default function OfflineAndroidProfilePage({
   }, language);
 
   const modules: MobileProfileNavItem[] = [
-    { href: "/membership/payment", label: language === "en" ? "Cloud Membership" : "开通云会员", section: "membership" },
+    { href: "/membership/payment", label: language === "en" ? "Open Plus membership" : "开通 Plus 会员", section: "membership" },
     { value: "payment", label: language === "en" ? "Order progress" : "订单进度查询", section: "membership" },
     { href: "/membership/benefits", label: language === "en" ? "Membership types" : "会员类别说明", section: "membership" },
     { href: "/profile/recent", label: language === "en" ? "Browsing history" : "浏览历史", section: "data" },

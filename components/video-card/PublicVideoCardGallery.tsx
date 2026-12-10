@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import { showToast } from "@/components/Toast";
 import {
@@ -10,13 +10,14 @@ import {
 
 export default function PublicVideoCardGallery({
   items,
-  language = "zh", viewerId, followedList = false, onRemoved,
+  language = "zh", viewerId, followedList = false, onRemoved, categoryAction,
 }: {
   items: VideoCardListItem[];
   language?: "zh" | "en";
   viewerId?: string | null;
   followedList?: boolean;
   onRemoved?: (id: string) => void;
+  categoryAction?: (item: VideoCardListItem) => ReactNode;
 }) {
   const english = language === "en";
   const [marks, setMarks] = useState<{ user: string; ids: Set<string> } | null>(null);
@@ -44,13 +45,13 @@ export default function PublicVideoCardGallery({
   if (items.length === 0) {
     return (
       <section style={emptyStyle}>
-        {english ? "No public video cards yet." : "暂时还没有公开视频卡。"}
+        {english ? "No public media items yet." : "暂时还没有公开媒体条目。"}
       </section>
     );
   }
 
   return (
-    <section style={listStyle} aria-label={english ? "Public video cards" : "公开视频卡"}>
+    <section style={listStyle} aria-label={english ? "Public media items" : "公开媒体条目"}>
       {items.map((item) => (
         <article key={item.id} style={cardStyle}>
           <div style={metaStyle}>
@@ -75,7 +76,8 @@ export default function PublicVideoCardGallery({
               )}
               {item.authorName}
             </span>
-            {viewerId && viewerId !== item.user_id && (followedList || marks?.user === viewerId) && <button type="button" aria-pressed={followedList || marks?.ids.has(item.id)} disabled={busy} onClick={() => void toggle(item.id, followedList || Boolean(marks?.ids.has(item.id)))}>{followedList || marks?.ids.has(item.id) ? (english ? "Following" : "已关注") : (english ? "Follow" : "关注")}</button>}
+            {viewerId && viewerId !== item.user_id && (followedList || marks?.user === viewerId) && <button type="button" style={followButtonStyle} aria-pressed={followedList || marks?.ids.has(item.id)} disabled={busy} onClick={() => void toggle(item.id, followedList || Boolean(marks?.ids.has(item.id)))}>{followedList || marks?.ids.has(item.id) ? (english ? "Following" : "已关注") : (english ? "Follow" : "关注")}</button>}
+            {categoryAction?.(item)}
             <a href={item.video_url} target="_blank" rel="noopener noreferrer" style={openLinkStyle}>
               {english ? "Open video" : "打开视频"}
               <span aria-hidden="true">↗</span>
@@ -130,6 +132,7 @@ const avatarFallbackStyle = {
   fontSize: 11,
   fontWeight: 700,
 } as const;
+const followButtonStyle = { minHeight: 34, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", border: "1px solid #d6e4d2", borderRadius: 999, background: "#f2f8ef", color: "#3f703e", padding: "0 9px", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", cursor: "pointer" } as const;
 const openLinkStyle = {
   display: "inline-flex",
   alignItems: "center",

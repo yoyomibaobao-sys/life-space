@@ -1,5 +1,7 @@
 "use client";
 
+import { personalExperienceHead, readPersonalExperience } from "@/lib/android-personal-previews";
+import { firstScreen, previewExperienceCards } from "@/lib/android-first-screen";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import PersonalSpaceWebWorkspace from "@/components/archive-ui/PersonalSpaceWebWorkspace";
 import { useRouter } from "next/navigation";
@@ -32,19 +34,21 @@ export default function MyExperienceCardsPage() {
   return <PersonalSpaceWebWorkspace active="experience">{(controls, query) => <MyExperienceCardsContent mineOnly embeddedSpace spaceControls={controls} searchQuery={query} onRequireLogin={() => router.replace(buildLoginHref("/experience-cards"))} />}</PersonalSpaceWebWorkspace>;
 }
 
-export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, showSpaceNavigation = false, embeddedSpace = false, spaceControls, searchQuery = "", androidPortraitCards = false }: { onRequireLogin: () => void; mineOnly?: boolean; showSpaceNavigation?: boolean; embeddedSpace?: boolean; spaceControls?: ReactNode; searchQuery?: string; androidPortraitCards?: boolean }) {
+export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, showSpaceNavigation = false, embeddedSpace = false, spaceControls, searchQuery = "", androidPortraitCards = false, cacheOwner, visible = true }: { onRequireLogin: () => void; mineOnly?: boolean; showSpaceNavigation?: boolean; embeddedSpace?: boolean; spaceControls?: ReactNode; searchQuery?: string; visible?: boolean; cacheOwner?: string | null; androidPortraitCards?: boolean }) {
   const { language, t } = useLanguage();
-  const [items, setItems] = useState<CardListItem[]>([]);
+  const cache = firstScreen(cacheOwner, language, "my-experience");
+  const [preview] = useState(() => cache.read<CardListItem[]>());
+  const [items, setItems] = useState<CardListItem[]>(preview ?? []);
   const [savedItems, setSavedItems] = useState<ExperienceCardListItem[]>([]);
   const [activeTab, setActiveTab] = useState<"mine" | "saved">("mine");
   const [category, setCategory] = useState<"all" | ArchiveCategory>("all");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!preview);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CardListItem | null>(null);
   const [canManageExistingCard, setCanManageExistingCard] = useState(false);
 
   async function load() {
-    setLoading(true);
+    setLoading(!preview && !items.length);
     setCanManageExistingCard(false);
     const {
       data: { user },
@@ -56,7 +60,21 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
       return;
     }
 
-    const [{ data: cards }, { data: bookmarks }, lifecycleResult] = await Promise.all([
+    if (cacheOwner && mineOnly) {
+      try {
+        if (user.id !== cacheOwner) return;
+        const [head, permission] = await Promise.all([personalExperienceHead(user.id,language),supabase.rpc("can_manage_existing_experience_card")]);
+        if (!head) return;
+        setCanManageExistingCard(!permission.error && (Array.isArray(permission.data) ? permission.data[0] : permission.data) === true);
+        setItems(head); setLoading(false);
+        if (head.length === 8) {
+          const tail = await readPersonalExperience(user.id,language,8);
+          setItems([...head,...tail.filter(card => !head.some(row=>row.id===card.id))]);
+        }
+      } finally { setLoading(false); }
+      return;
+    }
+    const [{ data: cards, error: cardsError }, { data: bookmarks }, lifecycleResult] = await Promise.all([
       supabase
         .from("experience_cards")
         .select("*")
@@ -70,6 +88,7 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
         .order("created_at", { ascending: false }),
       supabase.rpc("can_manage_existing_experience_card"),
     ]);
+    if (cacheOwner && cardsError) { setLoading(false); return; }
     const lifecycleAllowed = lifecycleResult && !lifecycleResult.error
       ? (Array.isArray(lifecycleResult.data) ? lifecycleResult.data[0] : lifecycleResult.data) === true
       : false;
@@ -86,12 +105,12 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
       })),
     ]);
 
-    setItems(
-      hydratedRows.map((row, index) => ({
+    const nextItems = hydratedRows.map((row, index) => ({
         ...row,
         isPubliclyAvailable: publicStates[index],
-      }))
-    );
+      }));
+    setItems(nextItems);
+    if (!cardsError && cacheOwner === user.id) cache.save(previewExperienceCards(nextItems));
     const bookmarkedIds = (bookmarks || []).map((row) => row.card_id);
     if (bookmarkedIds.length > 0) {
       const { data: savedCards } = await supabase
@@ -117,15 +136,16 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
   }
 
   useEffect(() => {
-    void load();
+    if (visible) void load().catch(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [language]);
+  }, [language, visible]);
 
   async function handleDelete() {
     if (!deleteTarget || !canManageExistingCard) return;
     setBusyId(deleteTarget.id);
     try {
       await deleteExperienceCard(deleteTarget.id);
+      cache.clear();
       showToast(t.experience.deleted_toast);
       setDeleteTarget(null);
       await load();

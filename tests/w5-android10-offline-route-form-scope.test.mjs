@@ -88,6 +88,7 @@ test("synced cache editing is closed in UI and database but historical legitimat
 test("new project and record do not require any cycle metadata",()=>{
   assert.match(form,/const \[cycleEnabled, setCycleEnabled\] = useState\(Boolean\(archive\?\.cycle_enabled\)\)/);
   assert.match(form,/cycleEnabled, nextCycleName/);
-  assert.match(main,/cycle_id: cycleId \|\| null/);
+  assert.match(main,/const finalCycleId = enforcePrivateProject \? null : cycleId \|\| null/);
+  assert.match(main,/cycle_id: finalCycleId/);
   assert.doesNotMatch(form,/if \(!cycleEnabled\) \{\s*setError/);
 });

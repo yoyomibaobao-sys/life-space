@@ -1,3 +1,5 @@
+import type { PhotoQuality } from "./record-photo-quality";
+
 export type CreationDestination = "live-cloud" | "pending-cloud" | "local-only" | "login";
 export type QuickAddSource = "camera" | "gallery";
 export type QuickAddDraft = {
@@ -5,6 +7,12 @@ export type QuickAddDraft = {
   capturedAt: (string | null)[];
   source: QuickAddSource;
   note: string;
+  timeMode?: "photo" | "custom";
+  recordTime?: string;
+  customTime?: string;
+  visibility?: "public" | "private";
+  splitByDate?: boolean;
+  qualities?: Map<File, PhotoQuality>;
 };
 
 export type AndroidAuthStatus = "checking" | "signed-out" | "signed-in" | "offline-owner-read";

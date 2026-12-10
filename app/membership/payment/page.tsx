@@ -8,6 +8,8 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { buildLoginHref } from "@/lib/auth-return";
 import { getPayPalPaymentCopy } from "@/lib/i18n/paypal-payment";
 import { useLanguage } from "@/lib/i18n/useLanguage";
+import { normalizeMembershipRpcResult, hasActivePlus } from "@/lib/membership";
+import { PAYPAL_MEMBERSHIP_AMOUNT } from "@/lib/paypal-order";
 import { supabase } from "@/lib/supabase";
 import { resolveRuntimeCloudUrl } from "@/lib/runtime-cloud-origin";
 import { requestAndroidRemoteApi } from "@/lib/android-remote-api";
@@ -109,6 +111,9 @@ export default function MembershipPaymentPage() {
   const [paypalStarting, setPaypalStarting] = useState(false);
   const [paypalPaymentReady, setPaypalPaymentReady] = useState(false);
   const [userId, setUserId] = useState("");
+  const [term, setTerm] = useState<{start: Date; end: Date; renewal: boolean} | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [example, setExample] = useState(false);
   const [userEmail, setUserEmail] = useState("");
   const [order, setOrder] = useState<PaymentOrder | null>(null);
   const [cancelTarget, setCancelTarget] = useState<{ orderId: string; ownerId: string } | null>(null);
@@ -166,11 +171,25 @@ export default function MembershipPaymentPage() {
         return;
       }
 
-      const { data, error } = await supabase.rpc(
-        "get_my_open_membership_payment_order_json"
-      );
-
+      const [{data, error}, membershipResult] = await Promise.all([
+        supabase.rpc("get_my_open_membership_payment_order_json"),
+        supabase.rpc("get_my_membership"),
+      ]);
       if (!active) return;
+      const membership = normalizeMembershipRpcResult(membershipResult.data);
+      if (membershipResult.error) {
+        console.error("load membership payment term error:", membershipResult.error);
+        setTerm(null);
+      } else {
+        // A successful empty result has no active paid term, so show the Free estimate.
+        // Keep an RPC error unavailable rather than mislabeling an unknown Plus account.
+        const renewal = Boolean(membership && hasActivePlus(membership));
+        const start = renewal ? new Date(membership!.paid_until!) : new Date();
+        const end = new Date(start);
+        end.setFullYear(end.getFullYear() + 1);
+        if (end.getMonth() !== start.getMonth()) end.setDate(0);
+        setTerm({start, end, renewal});
+      }
       if (error) {
         console.error("load membership payment order error:", error);
         setErrorMessage(t.membership_page.order_load_failed);
@@ -200,6 +219,7 @@ export default function MembershipPaymentPage() {
       }
       return;
     }
+    const copiedEmail = option === "alipay" ? copyPaymentEmail(false) : Promise.resolve(false);
     setCreating(option);
     setErrorMessage("");
 
@@ -219,16 +239,22 @@ export default function MembershipPaymentPage() {
     const result = (Array.isArray(data) ? data[0] : data) as PaymentOrderRpcResult | null;
     const nextOrder = normalizeOrder(result);
     if (!result?.ok || !nextOrder) {
-      setErrorMessage(t.membership_page.order_create_failed);
-      showToast(t.membership_page.order_create_failed);
+      const message = result?.error_message === "refund_request_open"
+        ? (language === "zh" ? "此账号有一笔退款仍在处理中，处理结束后可创建新订单。" : "A refund is pending on this account. You can create an order after it is resolved.")
+        : t.membership_page.order_create_failed;
+      setErrorMessage(message);
+      showToast(message);
       return;
     }
 
     setOrder(nextOrder);
-    showToast(t.membership_page.order_created);
+    if (nextOrder.payment_method === "alipay" && await copiedEmail) setCopied(true);
+    else showToast(t.membership_page.order_created);
+    if (option === "paypal") await startPayPalCheckout(nextOrder);
   }
 
-  async function startPayPalCheckout() {
+  async function startPayPalCheckout(orderToPay = order) {
+    const order = orderToPay;
     if (
       !order ||
       order.payment_method !== "paypal" ||
@@ -297,13 +323,15 @@ export default function MembershipPaymentPage() {
     }
   }
 
-  async function copyPaymentEmail() {
+  async function copyPaymentEmail(notify = true) {
     if (!userEmail) return;
     try {
       await navigator.clipboard.writeText(userEmail);
-      showToast(t.membership_page.payment_email_copied);
+      if (notify) showToast(t.membership_page.payment_email_copied);
+      return true;
     } catch {
       showToast(t.membership_page.copy_failed);
+      return false;
     }
   }
 
@@ -421,6 +449,8 @@ export default function MembershipPaymentPage() {
     showToast(t.membership_page.order_submitted);
   }
 
+  const alipayPrice = order?.payment_method === "alipay" ? formatAmount(order) : t.membership_page.domestic_price.split("/")[0].trim();
+  const paypalPrice = order?.payment_method === "paypal" ? formatAmount(order) : "US$" + PAYPAL_MEMBERSHIP_AMOUNT;
   const orderStatusLabel = order
     ? order.status === "submitted"
       ? t.membership_page.order_status_submitted
@@ -458,7 +488,7 @@ export default function MembershipPaymentPage() {
       <header style={heroStyle}>
         <div className="mobile-app-desktop-only" style={eyebrowStyle}>{t.membership_page.payment_label}</div>
         <h1 className="mobile-app-desktop-only" style={titleStyle}>{t.membership_page.payment_page_title}</h1>
-        <h2 className="mobile-app-block-only" style={{ ...cardTitleStyle, fontSize: 20 }}>{t.membership_page.payment_label}</h2>
+        <h2 className="mobile-app-block-only" style={{ ...cardTitleStyle, fontSize: 20 }}>{t.membership_page.payment_page_title}</h2>
         <p style={subtitleStyle}>{paypalCopy.payment_intro}</p>
       </header>
 
@@ -475,22 +505,24 @@ export default function MembershipPaymentPage() {
         </section>
       ) : (
         <>
-          <section style={summaryCardStyle}>
-            <div style={summaryItemStyle}>
-              <span style={summaryLabelStyle}>{t.membership_page.payment_account}</span>
+          <section style={{...cardStyle,gap:6}}>
+            <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
+              <span>{language === "zh" ? "当前登录账号" : "Signed in as"}</span>
               <strong style={emailStyle}>{userEmail}</strong>
+              <button type="button" style={copyButtonStyle} onClick={() => void copyPaymentEmail()}>{language === "zh" ? "复制" : "Copy"}</button>
             </div>
-            <div style={summaryItemStyle}>
-              <span style={summaryLabelStyle}>{t.membership_page.payment_term}</span>
-              <strong>{t.membership_page.one_year}</strong>
-            </div>
+            {term ? <>
+              <div>{term.renewal ? (language === "zh" ? "续费起始时间" : "Renewal start date") : (language === "zh" ? "预计开通时间" : "Estimated activation date")} · {term.start.toLocaleDateString(language === "zh" ? "zh-CN" : "en-GB")}</div>
+              <div>{term.renewal ? (language === "zh" ? "续费到期时间" : "Renewal expiry date") : (language === "zh" ? "预计到期时间" : "Estimated expiry date")} · {term.end.toLocaleDateString(language === "zh" ? "zh-CN" : "en-GB")}</div>
+            </> : <div>{language === "zh" ? "暂未取得会员期限" : "Membership dates unavailable"}</div>}
+            <div>{t.membership_page.one_year} · {language === "zh" ? "支付宝" : "Alipay"} {alipayPrice} / PayPal {paypalPrice}</div>
           </section>
 
           {!order ? (
             <section style={paymentGridStyle}>
               <article style={paymentCardStyle}>
-                <div style={paymentLabelStyle}>{t.membership_page.domestic_users}</div>
-                <div style={priceStyle}>{t.membership_page.domestic_price}</div>
+                <div style={paymentLabelStyle}>{language === "zh" ? "方式一：支付宝" : "Option 1 · Alipay"}</div>
+                <div style={priceStyle}>{alipayPrice}</div>
                 <p style={bodyStyle}>{t.membership_page.alipay_order_hint}</p>
                 <button
                   type="button"
@@ -516,8 +548,8 @@ export default function MembershipPaymentPage() {
               </article>
 
               <article style={paymentCardStyle}>
-                <div style={paymentLabelStyle}>{t.membership_page.overseas_users}</div>
-                <div style={priceStyle}>{t.membership_page.overseas_price}</div>
+                <div style={paymentLabelStyle}>{language === "zh" ? "方式二：PayPal" : "Option 2 · PayPal"}</div>
+                <div style={priceStyle}>{paypalPrice}</div>
                 <p style={bodyStyle}>{paypalCopy.order_hint}</p>
                 <button
                   type="button"
@@ -532,7 +564,7 @@ export default function MembershipPaymentPage() {
                   {creating === "paypal"
                     ? t.membership_page.creating_order
                     : paypalPaymentReady
-                      ? t.membership_page.create_paypal_order
+                      ? (language === "zh" ? "PayPal 付款" : "Pay with PayPal")
                       : paypalCopy.unavailable_action}
                 </button>
                 {!paypalPaymentReady ? (
@@ -602,15 +634,6 @@ export default function MembershipPaymentPage() {
                           : paypalCopy.payment_steps}
                       </p>
                       {order.payment_method === "alipay" ? (
-                        <div style={paymentNoteStyle}>
-                          <span>{t.membership_page.payment_note_email}</span>
-                          <strong>{userEmail}</strong>
-                          <button type="button" onClick={() => void copyPaymentEmail()} style={copyButtonStyle}>
-                            {t.membership_page.copy_payment_email}
-                          </button>
-                        </div>
-                      ) : null}
-                      {order.payment_method === "alipay" ? (
                         orderDestinationReady ? (
                           <div style={alipayQrPanelStyle}>
                             <div style={alipayQrTitleStyle}>{t.membership_page.alipay_qr_title}</div>
@@ -669,18 +692,19 @@ export default function MembershipPaymentPage() {
                       <div style={{ minWidth: 0 }}>
                         <h2 style={stepTitleStyle}>{t.membership_page.upload_payment_proof}</h2>
                         <p style={bodyStyle}>{t.membership_page.upload_payment_proof_hint}</p>
-                        <label style={fieldLabelStyle} htmlFor="payment-proof">{t.membership_page.payment_proof}</label>
+
                         <input
                           id="payment-proof"
                           type="file"
                           accept="image/jpeg,image/png,image/webp"
                           onChange={selectProof}
-                          style={fileInputStyle}
+                          hidden aria-label={t.membership_page.payment_proof}
                         />
                         {proofFile ? <div style={fileNameStyle}>{proofFile.name}</div> : null}
-                        <button type="button" onClick={() => void submitProof()} disabled={submitting || !proofFile} style={primaryButtonStyle}>
-                          {submitting ? t.membership_page.submitting_order : t.membership_page.submit_for_confirmation}
-                        </button>
+                        <div style={{display:"flex",alignItems:"center",gap:8}}><button type="button" onClick={() => proofFile ? void submitProof() : document.getElementById("payment-proof")?.click()} disabled={submitting} style={primaryButtonStyle}>
+                          {submitting ? t.membership_page.submitting_order : (language === "zh" ? "提交付款凭证" : "Submit payment proof")}
+                        </button><button type="button" aria-expanded={example} style={copyButtonStyle} onClick={() => setExample(!example)}>{language === "zh" ? "凭证示例" : "Example"}</button></div>
+                        {example && <img src="/payments/proof-example.svg" width="240" alt={language === "zh" ? "凭证示例" : "Example receipt"} />}
                       </div>
                     </section>
                   ) : null}
@@ -691,6 +715,7 @@ export default function MembershipPaymentPage() {
 
         </>
       )}
+      {copied && <ConfirmDialog open title={language === "zh" ? "邮箱已复制" : "Email copied"} message={language === "zh" ? "用户邮箱已复制，请在支付订单的备注中粘贴邮箱。" : "Paste the copied email in the payment note."} confirmText={t.confirm} cancelText={t.cancel} onClose={() => setCopied(false)} onConfirm={() => setCopied(false)} />}
       <ConfirmDialog
         open={cancelCurrent}
         title={t.membership_page.cancel_and_choose_again}
@@ -712,18 +737,16 @@ const backRowStyle: CSSProperties = { marginBottom: 14 };
 const backLinkStyle: CSSProperties = { display: "inline-flex", alignItems: "center", gap: 5, color: "#63745e", fontSize: 14, fontWeight: 700, textDecoration: "none" };
 const heroStyle: CSSProperties = { marginBottom: 16 };
 const eyebrowStyle: CSSProperties = { color: "#5f7d4c", fontSize: 13, fontWeight: 800, marginBottom: 5 };
-const titleStyle: CSSProperties = { margin: 0, color: "#1f2a1f", fontSize: 27, lineHeight: 1.25 };
+const titleStyle: CSSProperties = { margin: 0, color: "#1f2a1f", fontSize: 24, lineHeight: 1.25 };
 const subtitleStyle: CSSProperties = { margin: "7px 0 0", color: "#687563", fontSize: 14, lineHeight: 1.6 };
-const cardStyle: CSSProperties = { display: "grid", gap: 12, marginBottom: 12, padding: 15, border: "1px solid #dfe8d8", borderRadius: 18, background: "#fff", color: "#596554" };
-const cardTitleStyle: CSSProperties = { margin: 0, color: "#243123", fontSize: 18, lineHeight: 1.45 };
-const summaryCardStyle: CSSProperties = { ...cardStyle, gridTemplateColumns: "minmax(0, 1fr) auto", alignItems: "start" };
-const summaryItemStyle: CSSProperties = { minWidth: 0, display: "grid", gap: 4, color: "#243123", fontSize: 14 };
+const cardStyle: CSSProperties = { display: "grid", gap: 10, marginBottom: 10, padding: 13, border: "1px solid #dfe8d8", borderRadius: 16, background: "#fff", color: "#596554" };
+const cardTitleStyle: CSSProperties = { margin: 0, color: "#243123", fontSize: 16, lineHeight: 1.4 };
 const summaryLabelStyle: CSSProperties = { color: "#7a8774", fontSize: 12 };
 const emailStyle: CSSProperties = { overflowWrap: "anywhere" };
 const paymentGridStyle: CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12, marginBottom: 12 };
 const paymentCardStyle: CSSProperties = { ...cardStyle, marginBottom: 0, alignContent: "start", background: "#fffdf7", borderColor: "#eadfbd" };
 const paymentLabelStyle: CSSProperties = { color: "#6f5b24", fontSize: 14, fontWeight: 800 };
-const priceStyle: CSSProperties = { color: "#243123", fontSize: 25, fontWeight: 900 };
+const priceStyle: CSSProperties = { color: "#243123", fontSize: 22, fontWeight: 850 };
 const bodyStyle: CSSProperties = { margin: 0, color: "#6f6655", fontSize: 14, lineHeight: 1.65, overflowWrap: "anywhere" };
 const primaryButtonStyle: CSSProperties = { minHeight: 44, display: "inline-flex", alignItems: "center", justifyContent: "center", border: 0, borderRadius: 999, background: "#3f7d3d", color: "#fff", fontSize: 14, fontWeight: 800, textAlign: "center", textDecoration: "none", padding: "8px 16px", cursor: "pointer" };
 const secondaryButtonStyle: CSSProperties = { ...primaryButtonStyle, width: "100%", border: "1px solid #d7e5d0", background: "#fff", color: "#355235" };
@@ -745,11 +768,8 @@ const cancelOrderButtonStyle: CSSProperties = { ...copyButtonStyle, color: "#9a4
 const expiryNoticeStyle: CSSProperties = { color: "#7a6b4f", fontSize: 12, lineHeight: 1.55 };
 const stepCardStyle: CSSProperties = { ...cardStyle, gridTemplateColumns: "32px minmax(0, 1fr)", alignItems: "start" };
 const stepNumberStyle: CSSProperties = { width: 30, height: 30, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: "50%", color: "#fff", background: "#547d4d", fontSize: 14, fontWeight: 900 };
-const stepTitleStyle: CSSProperties = { margin: "2px 0 7px", color: "#243123", fontSize: 18 };
-const paymentNoteStyle: CSSProperties = { display: "grid", gap: 5, marginTop: 10, padding: "10px 11px", border: "1px solid #dce6d7", borderRadius: 12, background: "#f8fbf6", color: "#556650", fontSize: 12 };
+const stepTitleStyle: CSSProperties = { margin: "2px 0 6px", color: "#243123", fontSize: 16 };
 const paypalAutoNoticeStyle: CSSProperties = { color: "#5f7059", fontSize: 12, lineHeight: 1.55 };
-const fieldLabelStyle: CSSProperties = { display: "block", margin: "13px 0 6px", color: "#4e5e49", fontSize: 13, fontWeight: 800 };
-const fileInputStyle: CSSProperties = { width: "100%", minHeight: 42, color: "#596554", fontSize: 14 };
 const fileNameStyle: CSSProperties = { margin: "-4px 0 10px", color: "#6c7867", fontSize: 12, overflowWrap: "anywhere" };
 const submittedCardStyle: CSSProperties = { ...cardStyle, background: "#f5faf2", borderColor: "#bfd8b5", color: "#355235" };
 const needsUpdateStyle: CSSProperties = { ...cardStyle, background: "#fff6ef", borderColor: "#edc7ad", color: "#8d4729", lineHeight: 1.55 };

@@ -3,6 +3,8 @@
 import Link from "@/components/navigation/InternalLink";
 import FlatCategoryRail from "@/components/archive-ui/FlatCategoryRail";
 import PersonalSpaceSectionNav from "@/components/archive-ui/PersonalSpaceSectionNav";
+import { personalVideoHead } from "@/lib/android-personal-previews";
+import { firstScreen } from "@/lib/android-first-screen";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -28,16 +30,18 @@ type ConfirmTarget =
   | { kind: "category"; id: string; label: string }
   | null;
 
-export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigation = false, embeddedSpace = false, spaceControls, searchQuery = "" }: { onRequireLogin: () => void; showSpaceNavigation?: boolean; embeddedSpace?: boolean; spaceControls?: ReactNode; searchQuery?: string }) {
+export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigation = false, embeddedSpace = false, mobileMode = false, spaceControls, searchQuery = "", cacheOwner, visible = true }: { onRequireLogin: () => void; showSpaceNavigation?: boolean; embeddedSpace?: boolean; mobileMode?: boolean; spaceControls?: ReactNode; visible?: boolean; cacheOwner?: string | null; searchQuery?: string }) {
   const { language } = useLanguage();
   const english = language === "en";
+  const cache = firstScreen(cacheOwner, language, "my-videos");
+  const [preview] = useState(() => cache.read<{cards: VideoCardRow[]; categories: VideoCardCategory[]}>());
   const [userId, setUserId] = useState<string | null>(null);
-  const [cards, setCards] = useState<VideoCardRow[]>([]);
-  const [categories, setCategories] = useState<VideoCardCategory[]>([]);
+  const [cards, setCards] = useState<VideoCardRow[]>(preview?.cards ?? []);
+  const [categories, setCategories] = useState<VideoCardCategory[]>(preview?.categories ?? []);
   const [categoryFilter, setCategoryFilter] = useState<"all" | string>("all");
   const [isPlus, setIsPlus] = useState(false);
   const [membershipReady, setMembershipReady] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!preview);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState(false);
   const [busyCardId, setBusyCardId] = useState<string | null>(null);
@@ -50,6 +54,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
       loadMyVideoCards(ownerId),
       loadVideoCardCategories(ownerId),
     ]);
+    if (cacheOwner === ownerId) cache.save({cards: nextCards.slice(0,24), categories: nextCategories});
     setCards(nextCards);
     setCategories(nextCategories);
     if (categoryFilter !== "all" && !nextCategories.some((category) => category.id === categoryFilter)) {
@@ -60,7 +65,8 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
   useEffect(() => {
     let active = true;
     async function load() {
-      setLoading(true);
+      if (!visible) return;
+      setLoading(!preview && !cache.read());
       setErrorText("");
       const { data: authData, error: authError } = await supabase.auth.getUser();
       if (authError || !authData.user) {
@@ -71,6 +77,22 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
       if (!active) return;
       setUserId(ownerId);
 
+      if (cacheOwner === ownerId) {
+        try {
+          const [head, membership] = await Promise.all([personalVideoHead(ownerId,language),supabase.rpc("get_my_membership")]);
+          if (!active || !head) return;
+          const value = normalizeMembershipRpcResult(membership.data);
+          setIsPlus(!membership.error && value?.user_id === ownerId && hasActivePlus(value));
+          setMembershipReady(!membership.error && Boolean(value));
+          setCards(head.cards); setCategories(head.categories); setLoading(false);
+          if (head.cards.length === 8) {
+            const tail = await loadMyVideoCards(ownerId,8);
+            if (active) setCards([...head.cards,...tail.filter(card=>!head.cards.some(row=>row.id===card.id))]);
+          }
+        } catch (error) { if (active) setErrorText(getVideoCardErrorText(error,english ? "en" : "zh")); }
+        finally { if (active) setLoading(false); }
+        return;
+      }
       const [nextCardsResult, nextCategoriesResult, membershipResult] = await Promise.all([
         loadMyVideoCards(ownerId).then((data) => ({ data, error: null })).catch((error) => ({ data: [], error })),
         loadVideoCardCategories(ownerId).then((data) => ({ data, error: null })).catch((error) => ({ data: [], error })),
@@ -80,8 +102,9 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
       if (nextCardsResult.error || nextCategoriesResult.error) {
         setErrorText(getVideoCardErrorText(nextCardsResult.error || nextCategoriesResult.error, english ? "en" : "zh"));
       }
-      setCards(nextCardsResult.data);
-      setCategories(nextCategoriesResult.data);
+      if (cacheOwner === ownerId && !nextCardsResult.error && !nextCategoriesResult.error) cache.save({cards: nextCardsResult.data.slice(0,24), categories: nextCategoriesResult.data});
+      if (!cacheOwner || !nextCardsResult.error) setCards(nextCardsResult.data);
+      if (!cacheOwner || !nextCategoriesResult.error) setCategories(nextCategoriesResult.data);
       const membership = normalizeMembershipRpcResult(membershipResult.data);
       setIsPlus(!membershipResult.error && membership?.user_id === ownerId && hasActivePlus(membership));
       setMembershipReady(!membershipResult.error && Boolean(membership));
@@ -89,7 +112,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
     }
     void load();
     return () => { active = false; };
-  }, [english, onRequireLogin]);
+  }, [english, onRequireLogin, visible]);
 
   const query = searchQuery.trim().toLocaleLowerCase();
   const filteredCards = useMemo(
@@ -193,12 +216,12 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
         const { error } = await supabase.from("video_cards").delete()
           .eq("id", confirmTarget.id).eq("user_id", userId);
         if (error) throw error;
-        showToast(english ? "Video card deleted." : "视频卡已删除。");
+        showToast(english ? "Media item deleted." : "媒体条目已删除。");
       } else {
         const { error } = await supabase.from("video_card_categories").delete()
           .eq("id", confirmTarget.id).eq("user_id", userId);
         if (error) throw error;
-        showToast(english ? "Category deleted; its cards remain in All." : "分类已删除，视频卡保留在“全部”中。");
+        showToast(english ? "Category deleted; its cards remain in All." : "分类已删除，媒体条目保留在“全部”中。");
         if (categoryFilter === confirmTarget.id) setCategoryFilter("all");
       }
       setConfirmTarget(null);
@@ -211,10 +234,10 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
   }
 
   const copy = {
-    title: english ? "My video cards" : "我的视频卡",
+    title: english ? "My media library" : "我的媒体库",
     back: english ? "My projects" : "我的项目",
-    create: english ? "New video card" : "新建视频卡",
-    plusOnly: english ? "Only Plus members can create video cards." : "视频卡仅限 Plus 会员创建。",
+    create: english ? "Add media" : "添加媒体",
+    plusOnly: english ? "Only Plus members can create media items." : "媒体条目仅限 Plus 会员创建。",
     upgrade: english ? "View Plus" : "查看 Plus 会员",
     all: english ? "All" : "全部",
     manage: english ? "Manage categories" : "管理分类",
@@ -235,15 +258,15 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
     public: english ? "Public" : "公开",
     original: english ? "Original" : "原创",
     quoted: english ? "Quoted" : "引用",
-    empty: english ? "No video cards yet." : "还没有视频卡。",
-    emptyFilter: english ? "No cards in this category." : "这个分类下还没有视频卡。",
+    empty: english ? "No media items yet." : "还没有媒体条目。",
+    emptyFilter: english ? "No cards in this category." : "这个分类下还没有媒体条目。",
     externalOnly: english
       ? "External links only. LifeSpace does not upload, host, download, or play videos inside the app."
       : "仅保存 YouTube／哔哩哔哩外链，不上传、不托管、不下载，也不在站内播放。",
-    deleteCardTitle: english ? "Delete this video card?" : "删除这张视频卡？",
+    deleteCardTitle: english ? "Delete this media item?" : "删除这条媒体？",
     deleteCategoryTitle: english ? "Delete this category?" : "删除这个分类？",
     deleteCardMessage: english ? "This cannot be undone." : "删除后无法恢复。",
-    deleteCategoryMessage: english ? "The cards will remain and become unclassified." : "删除分类不会删除视频卡；视频卡将保留在“全部”中。",
+    deleteCategoryMessage: english ? "The cards will remain and become unclassified." : "删除分类不会删除媒体条目；媒体条目将保留在“全部”中。",
   };
 
   const ContentRoot = embeddedSpace ? "div" : "main";
@@ -267,7 +290,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
           <h1 style={titleStyle}>{copy.title}</h1>
         </div>}
         {membershipReady && (isPlus ? (
-          <Link href="/video-cards/new" style={{ ...openLinkStyle, padding: "8px 12px", border: "1px solid #b8cbb7", borderRadius: 18, background: "#f4f8f1", marginLeft: "auto" }}>{copy.create}</Link>
+          <Link href="/video-cards/new" style={{ ...openLinkStyle, padding: "8px 12px", border: "1px solid #b8cbb7", borderRadius: 18, background: "#f4f8f1", marginRight: "auto" }}>{copy.create}</Link>
         ) : (
           <Link href="/membership" className="secondary-button">{copy.upgrade}</Link>
         ))}
@@ -277,11 +300,11 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
       {errorText ? <p role="alert" style={errorStyle}>{errorText}</p> : null}
 
       {loading ? <p role="status">{english ? "Loading…" : "加载中…"}</p> : filteredCards.length === 0 ? (
-        <section style={emptyStyle}>{query ? (english ? "No matching video cards." : "没有匹配的视频卡。") : cards.length === 0 ? copy.empty : copy.emptyFilter}</section>
+        <section style={emptyStyle}>{query ? (english ? "No matching media items." : "没有匹配的媒体条目。") : cards.length === 0 ? copy.empty : copy.emptyFilter}</section>
       ) : (
         <section style={cardsStyle}>
           {filteredCards.map((card) => (
-            <article key={card.id} style={cardStyle}>
+            <article key={card.id} style={embeddedSpace ? {...cardStyle, gap: 3, padding: "7px 10px", alignContent:"start"} : cardStyle}>
               <div style={cardMetaStyle}>
                 <span style={platformStyle}>{getVideoPlatformLabel(card.video_url, english ? "en" : "zh")}</span>
                 <span style={mutedStyle}>{card.visibility === "private" ? copy.private : copy.public}</span>
@@ -297,15 +320,15 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
                 <a href={card.video_url} target="_blank" rel="noopener noreferrer" style={openLinkStyle}>
                   {copy.open} <UiIcon name="arrow-right" size={14} />
                 </a>
-                <div style={{ position: "relative" }}>
-                  <button type="button" style={{ minWidth: 44, minHeight: 44, borderRadius: 12, border: "1px solid #b9c9b6", background: "#f4f8f1", color: "#304c30" }} aria-label={english ? "More actions" : "更多操作"}
+                <div style={mobileMode ? { position: "relative", zIndex: openMenuId === card.id ? 20 : 1 } : { display: "contents" }}>
+                  <button type="button" style={{ minWidth: 44, minHeight: 44, borderRadius: 12, border: "1px solid #b9c9b6", background: "#f4f8f1", color: "#253e24", position:"relative", zIndex:1, display:"grid", placeItems:"center" }} aria-label={english ? "More actions" : "更多操作"}
                     aria-haspopup="menu" aria-expanded={openMenuId === card.id}
                     disabled={busyCardId === card.id}
                     onClick={() => setOpenMenuId((current) => current === card.id ? null : card.id)}><UiIcon name="more" size={21} strokeWidth={2.4} /></button>
-                  {openMenuId === card.id ? (
-                    <div role="menu" style={menuStyle}>
+                  {mobileMode && openMenuId === card.id ? (
+                    <div role="menu" style={mobileMenuStyle}>
                       {membershipReady && isPlus ? <>
-                      <p style={menuHeadingStyle}>{copy.assign}</p>
+                      <details><summary style={menuItemStyle}>{copy.assign}</summary>
                       <button type="button" role="menuitemradio" aria-checked={!card.category_id}
                         style={menuItemStyle} onClick={() => void assignCategory(card.id, null)}>{copy.unclassified}</button>
                       {categories.map((category) => (
@@ -313,7 +336,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
                           aria-checked={card.category_id === category.id} style={menuItemStyle}
                           onClick={() => void assignCategory(card.id, category.id)}>{category.name}</button>
                       ))}
-                      <div style={menuDividerStyle} />
+                      </details><div style={menuDividerStyle} />
                       <Link role="menuitem" href={`/video-cards/${card.id}/edit`} style={menuLinkStyle}>{copy.edit}</Link>
                       </> : null}
                       <button type="button" role="menuitem" style={menuItemStyle} onClick={() => void toggleVisibility(card)}>{card.visibility === "public" ? copy.makePrivate : copy.makePublic}</button>
@@ -321,8 +344,27 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
                         onClick={() => { setOpenMenuId(null); setConfirmTarget({ kind: "card", id: card.id, label: card.title }); }}>{copy.remove}</button>
                     </div>
                   ) : null}
-                </div>
+                  </div>
               </div>
+              {!mobileMode && openMenuId === card.id ? (
+                <div role="menu" style={desktopMenuStyle}>
+                  {membershipReady && isPlus ? <>
+                  <details><summary style={menuItemStyle}>{copy.assign}</summary>
+                  <button type="button" role="menuitemradio" aria-checked={!card.category_id}
+                    style={menuItemStyle} onClick={() => void assignCategory(card.id, null)}>{copy.unclassified}</button>
+                  {categories.map((category) => (
+                    <button key={category.id} type="button" role="menuitemradio"
+                      aria-checked={card.category_id === category.id} style={menuItemStyle}
+                      onClick={() => void assignCategory(card.id, category.id)}>{category.name}</button>
+                  ))}
+                  </details><div style={menuDividerStyle} />
+                  <Link role="menuitem" href={"/video-cards/" + card.id + "/edit"} style={menuLinkStyle}>{copy.edit}</Link>
+                  </> : null}
+                  <button type="button" role="menuitem" style={menuItemStyle} onClick={() => void toggleVisibility(card)}>{card.visibility === "public" ? copy.makePrivate : copy.makePublic}</button>
+                  <button type="button" role="menuitem" style={menuDeleteStyle}
+                    onClick={() => { setOpenMenuId(null); setConfirmTarget({ kind: "card", id: card.id, label: card.title }); }}>{copy.remove}</button>
+                </div>
+              ) : null}
             </article>
           ))}
         </section>
@@ -363,13 +405,14 @@ const cardStyle = { display: "grid", gap: 8, padding: 14, border: "1px solid #d8
 const cardMetaStyle = { display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 } as const;
 const platformStyle = { padding: "4px 8px", borderRadius: 999, background: "var(--surface-muted)", color: "var(--accent-strong)", fontSize: 11, fontWeight: 750 } as const;
 const categoryBadgeStyle = { padding: "4px 8px", borderRadius: 999, background: "var(--surface-muted)", color: "#485546", fontSize: 11 } as const;
-const cardTitleStyle = { margin: 0, fontSize: 17, lineHeight: 1.45, color: "var(--foreground)" } as const;
-const cardDescriptionStyle = { margin: 0, color: "#485546", fontSize: 13, lineHeight: 1.65, whiteSpace: "pre-wrap" as const } as const;
+const clamp = { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflow: "hidden", overflowWrap: "anywhere" } as const;
+const cardTitleStyle = { ...clamp, margin: 0, fontSize: 17, lineHeight: 1.45, color: "var(--foreground)" } as const;
+const cardDescriptionStyle = { ...clamp, margin: 0, color: "#485546", fontSize: 13, lineHeight: 1.65, whiteSpace: "pre-wrap" as const } as const;
 const creditStyle = { margin: 0, color: "#485546", fontSize: 12 } as const;
 const cardFooterStyle = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 } as const;
 const openLinkStyle = { color: "var(--accent-strong)", fontSize: 13, fontWeight: 700, textDecoration: "none" } as const;
-const menuStyle = { position: "absolute" as const, zIndex: 20, right: 0, bottom: "calc(100% + 6px)", width: 190, display: "grid", gap: 2, padding: 8, border: "1px solid var(--border)", borderRadius: 12, background: "var(--surface)", boxShadow: "0 8px 24px rgba(0,0,0,.12)" } as const;
-const menuHeadingStyle = { margin: "2px 8px 5px", color: "var(--muted)", fontSize: 11, fontWeight: 700 } as const;
+const mobileMenuStyle = { position: "absolute" as const, top: "calc(100% + 4px)", right: 0, zIndex: 30, width: "min(190px, calc(100vw - 48px))", display: "grid", gap: 2, padding: 8, border: "1px solid var(--border)", borderRadius: 12, background: "#fff", color:"#253725", boxSizing:"border-box", boxShadow: "0 8px 22px #0002" } as const;
+const desktopMenuStyle = { position: "relative" as const, justifySelf: "end", width: "min(100%, 190px)", display: "grid", gap: 2, padding: 8, border: "1px solid var(--border)", borderRadius: 12, background: "#fff", color:"#253725", boxSizing:"border-box" } as const;
 const menuItemStyle = { padding: "8px", border: 0, borderRadius: 7, background: "transparent", color: "var(--foreground)", textAlign: "left" as const, fontSize: 13 } as const;
 const menuDividerStyle = { height: 1, margin: "4px 0", background: "var(--border)" } as const;
 const menuLinkStyle = { padding: "8px", color: "var(--foreground)", fontSize: 13, textDecoration: "none" } as const;

@@ -6,6 +6,34 @@ import { build } from "esbuild";
 
 const root = path.resolve(import.meta.dirname, "..");
 
+test("entering a page joins slow startup work and only consumes the completed result once", async () => {
+  const bundle = await build({
+    entryPoints: [path.join(root, "lib/android-first-screen.ts")], bundle: true,
+    platform: "node", format: "esm", write: false,
+    plugins: [{name: "session", setup(b) {
+      b.onResolve({filter: /^\.\/android-auth-state$/}, () => ({path: "auth", namespace: "mock"}));
+      b.onLoad({filter: /.*/, namespace: "mock"}, () => ({contents: "export const getAndroidAuthSnapshot = () => ({})"}));
+    }}],
+  });
+  const {requestList} = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].text).toString("base64"));
+  let calls = 0;
+  let finish;
+  const load = () => { calls++; return new Promise(resolve => { finish = resolve; }); };
+  const now = Date.now;
+  try {
+    const start = now();
+    const preload = requestList("slow", load, true);
+    await Promise.resolve();
+    Date.now = () => start + 600_000;
+    const opened = requestList("slow", load);
+    assert.equal(opened, preload);
+    finish(7);
+    assert.equal(await opened, 7);
+    assert.equal(calls, 1);
+    assert.equal(await requestList("slow", async () => 8), 8);
+  } finally { Date.now = now; }
+});
+
 test("unchanged guide data cannot retrigger the Android directory reload loop", async () => {
   const bundle = await build({
     entryPoints: [path.join(root, "lib/offline-guide-directory.ts")],

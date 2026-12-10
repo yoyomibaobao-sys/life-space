@@ -59,7 +59,7 @@ test("plant navigation and visible plant links consistently use guidance wording
   }
 
   assert.match(files[0], /\{t\.nav\.guide\}/);
-  assert.match(files[1], /t\.plant\.title/);
+  assert.match(files[1], /<GuideCategoryTabs value=\{guideSection\}/);
   assert.match(zhCopy, /guide: "指引"/);
   assert.match(zhCopy, /title: "植物指引"/);
 });
