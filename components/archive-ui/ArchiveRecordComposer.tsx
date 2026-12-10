@@ -34,7 +34,7 @@ export default function ArchiveRecordComposer({
             </button>
           ) : <span />}
           <div style={mobileTitleStyle}>{resolvedTitle}</div>
-          <span />
+          {title ? <small style={{ textAlign: "right", color: "#657263", fontSize: 11 }}>{t.record.add_record}</small> : <span />}
         </header>
         <section id="add-record" style={mobileContentStyle} aria-label={resolvedTitle}>
           {children}

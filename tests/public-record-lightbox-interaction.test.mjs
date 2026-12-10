@@ -69,6 +69,7 @@ test("a visitor clicks a public record image, navigates two images, and closes t
     "@/lib/supabase": { supabase: { from: table } },
     "@/lib/i18n/useLanguage": { useLanguage: () => ({ language: "zh", t: copy }) },
     "@/lib/media-urls": { attachMediaDisplayUrls: async (_client, rows) => rows },
+    "@/lib/offline-guide-directory": { loadOfflineGuideDirectory: () => [], findOfflineGuideEntry: () => undefined },
     "@/lib/recent-browse": { saveRecentArchiveBrowse() {} },
     "@/lib/use-android-same-tag-links": { useAndroidSameTagLinks: () => () => [] },
     "@/lib/archive-categories": { getArchiveCategoryLabel: () => "种植" },
@@ -115,6 +116,8 @@ test("a visitor clicks a public record image, navigates two images, and closes t
   for (const effect of effects.splice(0)) effect();
   await new Promise((resolve) => setImmediate(resolve));
   const detail = render(PublicDetail, { item, language: "zh", onBack() {} }, "public");
+  assert.equal(detail.props.experienceContent.props.archiveId, archive.id);
+  assert.equal(detail.props.experienceContent.props.isOwner, false);
   assert.equal(detail.props.records.length, 1);
   assert.equal(detail.props.mode, "viewer");
   const recordElement = detail.props.renderRecord(detail.props.records[0], 0);

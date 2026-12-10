@@ -3,9 +3,12 @@
 import AddRecord from "@/app/archive/[id]/AddRecord";
 import ArchiveRecordComposer from "@/components/archive-ui/ArchiveRecordComposer";
 import type { ArchiveCycle } from "@/lib/archive-detail-types";
+import type { PhotoQuality } from "@/lib/record-photo-quality";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
 export default function ArchiveAddRecordSection({
+  projectTitle,
+  cycleEnabled,
   archiveId,
   archiveCategory,
   archiveIsPublic,
@@ -17,8 +20,19 @@ export default function ArchiveAddRecordSection({
   initialFiles,
   initialCapturedAt,
   initialNote,
+  initialTimeMode,
+  initialRecordTime,
+  initialCustomTime,
+  initialVisibility,
+  initialSplitByDate,
+  initialQualities,
+  autoSubmit = false,
+  hideCycleSelection = false,
+  forceUnassignedCycle = false,
   publicationAccess,
 }: {
+  projectTitle?: string;
+  cycleEnabled?: boolean;
   archiveId: string;
   archiveCategory?: string | null;
   archiveIsPublic: boolean;
@@ -30,6 +44,15 @@ export default function ArchiveAddRecordSection({
   initialFiles?: File[];
   initialCapturedAt?: (string | null)[];
   initialNote?: string;
+  initialTimeMode?: "exif" | "custom";
+  initialRecordTime?: string;
+  initialCustomTime?: string;
+  initialVisibility?: "public" | "private";
+  initialSplitByDate?: boolean;
+  initialQualities?: Map<File, PhotoQuality>;
+  autoSubmit?: boolean;
+  hideCycleSelection?: boolean;
+  forceUnassignedCycle?: boolean;
   publicationAccess?: Parameters<typeof AddRecord>[0]["publicationAccess"];
 }) {
   const { t } = useLanguage();
@@ -37,12 +60,12 @@ export default function ArchiveAddRecordSection({
   if (mobileMode && !open) return null;
 
   return (
-    <ArchiveRecordComposer
+    <ArchiveRecordComposer title={projectTitle}
       mobileMode={mobileMode}
       open={open}
       onClose={onClose}
     >
-      <AddRecord
+      <AddRecord onCancel={projectTitle ? onClose : undefined} cycleEnabled={cycleEnabled}
         archiveId={archiveId}
         archiveCategory={archiveCategory}
         archiveIsPublic={archiveIsPublic}
@@ -53,6 +76,15 @@ export default function ArchiveAddRecordSection({
         initialFiles={initialFiles}
         initialCapturedAt={initialCapturedAt}
         initialNote={initialNote}
+        initialTimeMode={initialTimeMode}
+        initialRecordTime={initialRecordTime}
+        initialCustomTime={initialCustomTime}
+        initialVisibility={initialVisibility}
+        initialSplitByDate={initialSplitByDate}
+        initialQualities={initialQualities}
+        autoSubmit={autoSubmit}
+        hideCycleSelection={hideCycleSelection}
+        forceUnassignedCycle={forceUnassignedCycle}
         publicationAccess={publicationAccess}
       />
     </ArchiveRecordComposer>

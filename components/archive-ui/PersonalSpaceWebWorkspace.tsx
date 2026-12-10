@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import PersonalSpaceMobileIdentity, { PersonalSpaceDesktopIdentity, personalSpaceCreateProjectStyle } from "@/components/archive-ui/PersonalSpaceMobileIdentity";
+import PersonalSpaceMobileIdentity, { personalSpaceCreateProjectStyle } from "@/components/archive-ui/PersonalSpaceMobileIdentity";
 import PersonalSpaceSectionNav from "@/components/archive-ui/PersonalSpaceSectionNav";
 import PersonalSpaceSearchInput from "@/components/archive-ui/PersonalSpaceSearchInput";
 import MobileNotificationLink from "@/components/mobile/MobileNotificationLink";
@@ -85,7 +85,6 @@ export default function PersonalSpaceWebWorkspace({active, children}: {
     onSearch={() => { setSearchOpen(!searchOpen); if (searchOpen) setQuery(""); }} searchExpanded={searchOpen}
     />{searchOpen && <PersonalSpaceSearchInput section={active} language={language} value={query} onChange={setQuery} />}</>;
   return <main style={{padding: mobile ? "8px 8px 24px" : "22px 18px 42px", maxWidth:1080, margin:"0 auto"}}>
-    {!mobile && <PersonalSpaceDesktopIdentity avatarUrl={snapshot?.profile?.avatar_url} username={username} title={t.archive_workspace.my_space} />}
     {children(controls, query)}
   </main>;
 }

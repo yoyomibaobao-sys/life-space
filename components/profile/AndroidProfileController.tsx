@@ -7,8 +7,8 @@ import RecordPhotoQualityPreference from "@/components/profile/RecordPhotoQualit
 import {
   androidProfileIdentityAvatarFallbackStyle,
   androidProfileIdentityAvatarStyle,
-  androidProfileIdentityEmailStyle,
   androidProfileIdentityUsernameStyle,
+  androidProfileIdentityEmailStyle,
   mobileProfileNavigation,
   profileIdentityAvatarColumnStyle,
   profileIdentityDetailsStyle,
@@ -19,6 +19,7 @@ import {
   profileIdentityMembershipStyle,
 } from "@/components/profile/MobileProfilePresentation";
 import type { MobileProfileModule } from "@/components/profile/MobileProfilePresentation";
+import InternalLink from "@/components/navigation/InternalLink";
 import UiIcon from "@/components/ui/UiIcon";
 import { buildLocationTextFromFields, buildRegionDisplay, getCountryName, getLocalizedCountryOptions, getRegionOptions, hasPresetRegions } from "@/lib/region-shared";
 import { loadAndroidProfileLive } from "@/lib/android-profile-controller";
@@ -312,8 +313,8 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
             {profile?.username || snapshot.username || t.profile.unset_username}
           </button>
         )}
-        {snapshot.email ? <div style={androidProfileIdentityEmailStyle} title={snapshot.email}>{snapshot.email}</div> : null}
-        <div style={profileIdentityMembershipStyle}>{membershipLine}</div>
+        {signedIn && membership && !hasActivePlus(membership) && !live?.isAdmin ? <InternalLink href="/membership/payment" style={{color:"#416c3a",fontSize:14,fontWeight:650}}>{language === "zh" ? "升级 Plus" : "Upgrade to Plus"}</InternalLink> : null}
+        {snapshot.email ? <div style={androidProfileIdentityEmailStyle} title={snapshot.email}>{snapshot.email}</div> : null}<div style={profileIdentityMembershipStyle}>{membershipLine}</div>
       </div>
     </>}
     identityAfterStats={(

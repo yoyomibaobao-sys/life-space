@@ -20,7 +20,8 @@ const migration = readFileSync(new URL("../supabase/migrations/20261128090000_ad
 const videoCardsLibrary = readFileSync(new URL("../lib/video-cards.ts", import.meta.url), "utf8");
 const editor = readFileSync(new URL("../components/video-card/VideoCardEditor.tsx", import.meta.url), "utf8");
 const myCardsPage = readFileSync(new URL("../app/video-cards/page.tsx", import.meta.url), "utf8") + readFileSync(new URL("../components/video-card/MyVideoCardsContent.tsx", import.meta.url), "utf8");
-const userPage = readFileSync(new URL("../app/user/[id]/page.tsx", import.meta.url), "utf8");
+const userRoute = readFileSync(new URL("../app/user/[id]/page.tsx", import.meta.url), "utf8");
+const userPage = readFileSync(new URL("../components/user-space/UserSpaceContent.tsx", import.meta.url), "utf8");
 const androidShell = readFileSync(new URL("../mobile-offline-src/main.tsx", import.meta.url), "utf8");
 const publicGallery = readFileSync(new URL("../components/video-card/PublicVideoCardGallery.tsx", import.meta.url), "utf8");
 const experiencePage = readFileSync(new URL("../app/experience/page.tsx", import.meta.url), "utf8");
@@ -83,7 +84,7 @@ test("video-card categories are flat, All is reserved, and deleting a category p
   assert.match(myCardsPage, /searchQuery/);
   assert.match(myCardsPage, /role="menuitemradio"/);
   assert.match(myCardsPage, /assignVideoCardCategory\(cardId, userId, categoryId\)/);
-  assert.match(myCardsPage, /删除分类不会删除视频卡/);
+  assert.match(myCardsPage, /删除分类不会删除媒体条目/);
 });
 
 test("personal video-card categories are private and never exposed in public galleries", () => {
@@ -110,6 +111,7 @@ test("video cards are external links only; no in-app player or upload control is
 });
 
 test("video cards have a My Space entry and an author-only public gallery, never a global feed", () => {
+  assert.match(userRoute, /<UserSpaceContent key=\{id\} userId=\{id\}/);
   assert.match(userPage, /loadPublicVideoCards\(userId\)/);
   assert.match(userPage, /publicVideos\?\.owner === userId/);
   assert.match(videoCardsLibrary, /loadPublicVideoCards\(authorId: string\)/);
@@ -118,7 +120,7 @@ test("video cards have a My Space entry and an author-only public gallery, never
   assert.match(archivePage, /<PersonalSpaceSectionNav active="projects"/);
   assert.match(androidShell, /<PersonalSpaceSectionNav/);
   assert.match(nav, /href: "\/archive"[\s\S]*href: "\/experience-cards"[\s\S]*href: "\/video-cards"[\s\S]*href="\/discover\/search"/);
-  assert.match(userPage, /\["projects","experience","videos"\]/);
+  assert.match(userPage, /\["info","projects","experience","videos"\]/);
   assert.match(userPage, /authorCards\?\.owner === userId && authorCards.viewer === viewerId/);
   assert.match(archivePage, /videoCardCount/);
   assert.match(androidShell, /applyShellPath\("\/video-cards"\)/);

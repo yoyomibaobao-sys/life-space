@@ -303,7 +303,7 @@ export default function SystemNameSelector({
             </button>
           ) : null}
 
-          {!trimmedValue ? (
+          {!trimmedValue && !visibleCandidates.length ? (
             <div style={{ ...defaultEmptyStyle, ...emptyStyle }}>{resolvedIdleText}</div>
           ) : null}
         </div>

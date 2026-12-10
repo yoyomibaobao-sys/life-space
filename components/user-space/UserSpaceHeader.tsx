@@ -1,9 +1,11 @@
-import Link from "next/link";
+import Link from "@/components/navigation/InternalLink";
+import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
 import UserAvatar from "@/components/social/UserAvatar";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import MobilePageHeader from "@/components/mobile/MobilePageHeader";
 
 type Props = {
+  onBack?: () => void;
   username: string;
   avatarUrl?: string | null;
   isSelf?: boolean;
@@ -14,28 +16,25 @@ type Props = {
 
 export default function UserSpaceHeader({
   username,
+  onBack,
   avatarUrl,
   isSelf = false,
   isFollowing = false,
   followBusy = false,
   onToggleFollow,
 }: Props) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const MobilePageHeaderForSpace = onBack ? MobilePageHeaderView : MobilePageHeader;
   return (
     <>
-    <MobilePageHeader
+    <MobilePageHeaderForSpace
       title={
         <span style={mobileTitleStyle}>
           <UserAvatar avatarUrl={avatarUrl || null} size={28} iconSize={14} />
           <span style={mobileTitleTextStyle}>
             {username || t.profile.space.user_space}
           </span>
-        </span>
-      }
-      titleText={username || t.profile.space.user_space}
-      fallbackHref="/discover"
-      ariaLabel={t.nav.back}
-      right={
+          {
         !isSelf && onToggleFollow ? (
           <button
             type="button"
@@ -46,20 +45,27 @@ export default function UserSpaceHeader({
             {followBusy
               ? t.profile.public_profile.processing
               : isFollowing
-                ? t.profile.public_profile.following
+                ? (language === "zh" ? "取消关注" : "Unfollow")
                 : t.profile.public_profile.follow}
           </button>
         ) : null
       }
+        </span>
+      }
+      titleText={username || t.profile.space.user_space}
+      onBack={onBack}
+      fallbackHref="/discover"
+      ariaLabel={t.nav.back}
+
     />
     <section
       className="mobile-app-desktop-only"
       style={{
         display: "flex",
-        justifyContent: "space-between",
+        justifyContent: "center",
         alignItems: "center",
-        gap: 16,
-        marginBottom: 18,
+        gap: 8,
+        marginBottom: 8,
         flexWrap: "nowrap",
         padding: "7px 2px 10px",
         borderBottom: "1px solid #edf1ea",
@@ -98,7 +104,7 @@ export default function UserSpaceHeader({
           {followBusy
             ? t.profile.public_profile.processing
             : isFollowing
-              ? t.profile.public_profile.following
+              ? (language === "zh" ? "取消关注" : "Unfollow")
               : t.profile.public_profile.follow}
         </button>
       ) : null}

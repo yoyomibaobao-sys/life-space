@@ -381,7 +381,7 @@ function PlanCard({
 const pageStyle: CSSProperties = {
   maxWidth: 1040,
   margin: "0 auto",
-  padding: "40px 18px 72px",
+  padding: "24px 18px 48px",
 };
 
 const mobilePageStyle: CSSProperties = {
@@ -391,7 +391,7 @@ const mobilePageStyle: CSSProperties = {
 };
 
 const heroStyle: CSSProperties = {
-  marginBottom: 22,
+  marginBottom: 14,
 };
 
 const mobileHeroStyle: CSSProperties = {
@@ -409,7 +409,7 @@ const eyebrowStyle: CSSProperties = {
 const titleStyle: CSSProperties = {
   margin: 0,
   color: "#1f2a1f",
-  fontSize: 32,
+  fontSize: 26,
   lineHeight: 1.2,
 };
 
@@ -420,10 +420,10 @@ const mobileTitleStyle: CSSProperties = {
 
 const subtitleStyle: CSSProperties = {
   maxWidth: 760,
-  margin: "12px 0 0",
+  margin: "8px 0 0",
   color: "#5d6b57",
-  fontSize: 15,
-  lineHeight: 1.8,
+  fontSize: 14,
+  lineHeight: 1.6,
 };
 
 const mobileSubtitleStyle: CSSProperties = {
@@ -435,9 +435,9 @@ const mobileSubtitleStyle: CSSProperties = {
 
 const cardStyle: CSSProperties = {
   border: "1px solid #dfe8d8",
-  borderRadius: 20,
+  borderRadius: 16,
   background: "#fff",
-  padding: 20,
+  padding: 16,
   color: "#5d6b57",
 };
 
@@ -450,8 +450,8 @@ const mobileCardStyle: CSSProperties = {
 const statusCardStyle: CSSProperties = {
   ...cardStyle,
   display: "grid",
-  gap: 18,
-  marginBottom: 20,
+  gap: 14,
+  marginBottom: 14,
 };
 
 const mobileStatusCardStyle: CSSProperties = {
@@ -507,7 +507,7 @@ const sectionLabelStyle: CSSProperties = {
 
 const sectionTitleStyle: CSSProperties = {
   margin: 0,
-  fontSize: 22,
+  fontSize: 18,
   color: "#1f2a1f",
 };
 
@@ -519,10 +519,10 @@ const mobileSectionTitleStyle: CSSProperties = {
 };
 
 const mutedTextStyle: CSSProperties = {
-  margin: "8px 0 0",
+  margin: "6px 0 0",
   color: "#6f7b69",
-  fontSize: 14,
-  lineHeight: 1.7,
+  fontSize: 13,
+  lineHeight: 1.55,
 };
 
 const statusGridStyle: CSSProperties = {

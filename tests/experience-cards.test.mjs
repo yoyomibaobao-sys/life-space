@@ -648,7 +648,8 @@ test("public Experience opens compact previews into live full-screen playback wi
   assert.match(player, /buildExperienceCardVideoScenes/);
   assert.match(player, /detail\.card\.playback_media_ids/);
   assert.doesNotMatch(player, /<video|Blob|\.mp4/);
-  assert.match(player, /!fullscreen \? <div[\s\S]*?href=\{`\/experience-cards\/\$\{detail\.card\.id\}`\}/);
+  assert.match(player, /showMeta = true/);
+  assert.match(player, /!fullscreen && showMeta \? <div[\s\S]*?href=\{`\/experience-cards\/\$\{detail\.card\.id\}`\}/);
   assert.match(gallery, /item\.coverUrl/);
   assert.match(gallery, /loading="lazy"/);
   assert.match(gallery, /loadExperienceCard\(item\.id\)/);

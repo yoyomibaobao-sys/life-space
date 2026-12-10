@@ -55,7 +55,7 @@ test("local transfer and cloud pending use different explicit engines and preser
 
 test("Follow and Profile stay bundled with shared presentations", () => {
   const shell = read("mobile-offline-src/main.tsx");
-  assert.match(shell, /screen\.kind === "following"[\s\S]*<FollowPage \/>/);
+  assert.match(shell, /screen\.kind === "following"[\s\S]*<FollowPage\b[^>]*cacheOwner=\{previewOwner\}/);
   assert.doesNotMatch(shell, /screen\.kind === "following" \? \([\s\S]{0,250}<CloudLogin/);
   assert.match(shell, /screen\.kind === "profile"[\s\S]*<AndroidProfileController/);
   const profile = read("components/profile/AndroidProfileController.tsx");

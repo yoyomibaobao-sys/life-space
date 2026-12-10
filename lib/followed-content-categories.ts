@@ -1,6 +1,6 @@
 import { supabase } from "@/lib/supabase";
 
-export type FollowedContentCategoryScope = "records" | "experience_cards";
+export type FollowedContentCategoryScope = "records" | "experience_cards" | "video_cards";
 
 export type FollowedContentCategory = {
   id: string;
@@ -40,7 +40,7 @@ export async function loadFollowedContentCategories(userId: string) {
       .from("followed_content_category_assignments")
       .select("scope, item_id, category_id")
       .eq("user_id", userId)
-      .in("scope", ["records", "experience_cards"]),
+      .in("scope", ["records", "experience_cards", "video_cards"]),
   ]);
 
   if (categoriesResult.error) throw categoriesResult.error;

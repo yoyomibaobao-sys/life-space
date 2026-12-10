@@ -139,12 +139,12 @@ test("public-detail and network feeds show unavailable after going offline", () 
   assert.ok(followingStart >= 0);
   const followingBlock = shell.slice(followingStart, followingStart + 700);
   assert.match(followingBlock, /<FollowPage/);
-  assert.doesNotMatch(followingBlock, /!online \?[\s\S]*<MobileNetworkUnavailableState/);
+  assert.match(followingBlock, /!online \? <MobileNetworkUnavailableState/);
   const marketStart = shell.indexOf(`{screen.kind === "market"`);
   assert.ok(marketStart >= 0);
   const marketBlock = shell.slice(marketStart, marketStart + 700);
   assert.match(marketBlock, /<MarketPage/);
-  assert.doesNotMatch(marketBlock, /!online \?[\s\S]*<MobileNetworkUnavailableState/);
+  assert.match(marketBlock, /online \? <MarketPage[^\n]+ : <MobileNetworkUnavailableState/);
   assert.match(follow, /useAndroidConnectivity/);
   assert.match(follow, /<MobileNetworkUnavailableState/);
   assert.match(market, /useAndroidConnectivity/);

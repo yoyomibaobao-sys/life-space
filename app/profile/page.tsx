@@ -743,7 +743,7 @@ export default function ProfilePage() {
   async function handleProfileLogout() {
     await clearCloudOfflineCacheOnExplicitLogout(user);
     await supabase.auth.signOut({ scope: "local" });
-    router.replace("/login");
+    router.replace(isNativeApp === true ? "/archive" : "/login");
   }
 
   function openDeleteDialog() {
@@ -874,9 +874,8 @@ export default function ProfilePage() {
       <section id="profile-module-membership" style={isMobileViewport ? { ...membershipSectionStyle, ...sectionCompactStyle } : membershipSectionStyle}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 16, alignItems: "flex-start", flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 13, color: "#6b7b66" }}>{t.profile.account_plan}</div>
-            <h2 style={{ margin: "4px 0 0", fontSize: 20, color: "#1f2a1f" }}>{t.profile.membership_info}</h2>
-            <p style={{ margin: "8px 0 0", color: "#6f7b69", fontSize: 13, lineHeight: 1.6 }}>
+            <h2 style={{ margin: 0, fontSize: 18, lineHeight: 1.3, color: "#1f2a1f" }}>{t.profile.membership_info}</h2>
+            <p style={{ margin: "5px 0 0", color: "#6f7b69", fontSize: 13, lineHeight: 1.5 }}>
               {membershipStatusText}
             </p>
           </div>
@@ -1119,6 +1118,8 @@ export default function ProfilePage() {
           onModuleChange={(value) => {
             setMobileProfileModule((current) => current === value ? null : value);
           }}
+          canUpgrade={Boolean(membership && !hasActivePlus(membership) && !isAdmin)}
+          androidIdentityLayout={isNativeApp === true}
           onLogout={() => void handleProfileLogout()}
           logoutLabel={t.nav.logout_full}
           showAndroidVersion={isNativeApp === true}
@@ -1210,6 +1211,7 @@ export default function ProfilePage() {
                     aria-label={t.profile.username}
                     style={{ ...savedUsernameStyle, padding: 0, border: 0, background: "transparent", textAlign: "left", cursor: "text" }}>
                     {username || t.profile.unset_username}
+                  {membership && !hasActivePlus(membership) && !isAdmin ? <Link href="/membership/payment" style={{...paymentUpdateLinkStyle, marginInlineStart:8}}>{language === "zh" ? "升级 Plus" : "Upgrade to Plus"}</Link> : null}
                   </button>
                 )}
 
@@ -1248,7 +1250,7 @@ export default function ProfilePage() {
     <main style={pageStyle}>
       <section style={shellStyle} onClickCapture={rememberProfileReturnPosition}>
         {!isMobileViewport ? (
-          <h1 style={{ margin: 0, fontSize: 24, color: "#1f2a1f" }}>{t.profile.title}</h1>
+          <h1 style={{ margin: 0, fontSize: 24, color: "#1f2a1f" }}>{language === "zh" ? "账户信息" : "Account information"}</h1>
         ) : null}
 
         {errorMsg ? (
@@ -1304,6 +1306,7 @@ export default function ProfilePage() {
               ) : (
                 <div style={savedUsernameStyle}>
                   {username || t.profile.unset_username}
+                  {membership && !hasActivePlus(membership) && !isAdmin ? <Link href="/membership/payment" style={{...paymentUpdateLinkStyle, marginInlineStart:8}}>{language === "zh" ? "升级 Plus" : "Upgrade to Plus"}</Link> : null}
                 </div>
               )}
             </div>
@@ -1598,9 +1601,9 @@ const membershipNoticeStyle: CSSProperties = {
 
 const membershipRightsStyle: CSSProperties = {
   display: "grid",
-  gap: 8,
-  marginTop: 12,
-  padding: "11px 12px",
+  gap: 6,
+  marginTop: 10,
+  padding: "9px 11px",
   border: "1px solid #dce9d5",
   borderRadius: 14,
   background: "#fff",
@@ -1608,8 +1611,8 @@ const membershipRightsStyle: CSSProperties = {
 
 const membershipRightsTitleStyle: CSSProperties = {
   color: "#274126",
-  fontSize: 14,
-  fontWeight: 900,
+  fontSize: 13,
+  fontWeight: 800,
 };
 
 const membershipRightRowStyle: CSSProperties = {
@@ -1617,8 +1620,8 @@ const membershipRightRowStyle: CSSProperties = {
   gridTemplateColumns: "90px minmax(0, 1fr)",
   gap: 8,
   color: "#667361",
-  fontSize: 13,
-  lineHeight: 1.5,
+  fontSize: 12.5,
+  lineHeight: 1.4,
 };
 
 const membershipRightsLinkStyle: CSSProperties = {
@@ -1633,11 +1636,11 @@ const membershipRightsLinkStyle: CSSProperties = {
 };
 
 const membershipSectionStyle: CSSProperties = {
-  marginTop: 14,
+  marginTop: 10,
   background: "#f8fbf3",
   border: "1px solid #e1ecd9",
-  borderRadius: 18,
-  padding: 14,
+  borderRadius: 16,
+  padding: 12,
 };
 
 const mobileProfileSectionStyle: CSSProperties = {

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import ArchiveProjectDetailView from "@/components/archive-ui/ArchiveProjectDetailView";
+import InternalLink from "@/components/navigation/InternalLink";
 import ArchiveExperienceCards from "@/components/archive-detail/ArchiveExperienceCards";
 import ArchiveOwnerSettingsFields from "@/components/archive-detail/ArchiveOwnerSettingsFields";
 import ArchiveCycleSettings from "@/components/archive-detail/ArchiveCycleSettings";
@@ -18,8 +19,10 @@ import {
   type ArchiveProjectDetailTabId,
 } from "@/components/archive-ui/archiveProjectDetailLayout";
 import type { ArchiveCycle, ArchiveDetailArchive, LightboxImage, RecordItem } from "@/lib/archive-detail-types";
+import type { PhotoQuality } from "@/lib/record-photo-quality";
 import type { ArchiveCategory } from "@/lib/archive-categories";
 import { getArchiveCategoryLabel } from "@/lib/archive-categories";
+import { findOfflineGuideEntry, loadOfflineGuideDirectory } from "@/lib/offline-guide-directory";
 import type { MediaItem } from "@/lib/domain-types";
 import { loadCloudArchiveDetail } from "@/lib/cloud-archive-detail";
 import { requestCloudTrash } from "@/lib/cloud-trash";
@@ -43,7 +46,7 @@ type Detail = NonNullable<Awaited<ReturnType<typeof loadCloudArchiveDetail>>>;
 
 // Android's live owner controller shares the website timeline loader and the
 // single detail presentation. Offline cache is rendered by DeviceOwnedProjectDetail.
-export default function CloudArchiveDetailController({ archiveId, userId, onBack, onCacheChanged, initialFiles, initialCapturedAt, initialNote, onRecordCreated, onRecordCancelled, addRecordRequest = 0, showFloatingAdd = true, suspended = false, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, onCancelPendingRecord }: {
+export default function CloudArchiveDetailController({ archiveId, userId, onBack, onCacheChanged, initialFiles, initialCapturedAt, initialNote, initialTimeMode, initialRecordTime, initialCustomTime, initialVisibility, initialSplitByDate, initialQualities, autoSubmit = false, hideCycleSelection = false, forceUnassignedCycle = false, onRecordCreated, onRecordCancelled, addRecordRequest = 0, showFloatingAdd = true, suspended = false, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, onCancelPendingRecord }: {
   archiveId: string;
   userId: string;
   onBack: () => void;
@@ -51,6 +54,15 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
   initialFiles?: File[];
   initialCapturedAt?: (string | null)[];
   initialNote?: string;
+  initialTimeMode?: "exif" | "custom";
+  initialRecordTime?: string;
+  initialCustomTime?: string;
+  initialVisibility?: "public" | "private";
+  initialSplitByDate?: boolean;
+  initialQualities?: Map<File, PhotoQuality>;
+  autoSubmit?: boolean;
+  hideCycleSelection?: boolean;
+  forceUnassignedCycle?: boolean;
   onRecordCreated?: () => void;
   onRecordCancelled?: () => void;
   addRecordRequest?: number;
@@ -351,9 +363,12 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
   const groupTag = groupTags.find((item) => item.id === archive.group_tag_id);
   const term = getArchiveCycleTerminology(archive.category, language);
   const activeCycles = cycles.filter((cycle) => cycle.status === "active");
+  const relatedGuideName = archive.system_name || archive.species_name_snapshot || "";
+  const relatedPlant = category === "plant" && relatedGuideName ? findOfflineGuideEntry(loadOfflineGuideDirectory().filter(item => item.category === "plant"), encodeURIComponent(relatedGuideName)) : undefined;
   const encyclopediaHref = category === "plant" && archive.species_id
     ? `/plant/${encodeURIComponent(archive.species_id)}`
-    : null;
+    : relatedPlant ? `/plant/${encodeURIComponent(relatedPlant.plantId || relatedPlant.plantSlug || relatedPlant.label)}`
+    : relatedGuideName.trim() ? `/plant?section=${encodeURIComponent(category)}&q=${encodeURIComponent(relatedGuideName.trim())}` : null;
 
   const decisionScope = () => ({
     archiveId, userId, epoch: access.current.epoch, authority: getAndroidAuthSnapshot(), readRevision: latestRead.current,
@@ -467,6 +482,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       archive={archive} records={timeline.records} cycles={cycles} cycleEnabled={Boolean(archive.cycle_enabled)}
       mode="owner" capabilities={{ canWriteArchive: canWrite, canAddRecord: canWrite, retainRecordComposer: addOpen && editorAuthorized.current && membershipState !== "denied", canManageCycle: canWrite && Boolean(archive.cycle_enabled), canDeleteArchive: true, canToggleVisibility: true }}
       isMobileViewport language={language} copy={copy} username={detail.username || ""}
+      profileExtra={archive.user_id && detail.username ? <InternalLink href={`/user/${archive.user_id}`}>{detail.username}</InternalLink> : undefined}
       archiveDisplayName={archive.system_name || archive.species_name_snapshot || ""}
       archiveCategoryLabel={getArchiveCategoryLabel(category, language)}
       archiveSubcategoryLabel={depths[category] >= 2 ? subTag?.name : null}
@@ -519,8 +535,11 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
           onSave={({ enabled }) => patchArchive({ cycle_enabled: enabled, next_cycle_name: null })} />
       </>}
       recordComposer={<ArchiveAddRecordSection archiveId={archiveId} archiveCategory={archive.category}
-        archiveIsPublic={archive.is_public} activeCycles={activeCycles} mobileMode open={addOpen}
+        projectTitle={archive.title} archiveIsPublic={archive.is_public} activeCycles={archive.cycle_enabled ? activeCycles : []} cycleEnabled={Boolean(archive.cycle_enabled)} mobileMode open={addOpen}
         initialFiles={initialFiles} initialCapturedAt={initialCapturedAt} initialNote={initialNote}
+        initialTimeMode={initialTimeMode} initialRecordTime={initialRecordTime} initialCustomTime={initialCustomTime} initialVisibility={initialVisibility}
+        initialSplitByDate={initialSplitByDate} initialQualities={initialQualities}
+        autoSubmit={autoSubmit} hideCycleSelection={hideCycleSelection} forceUnassignedCycle={forceUnassignedCycle}
         publicationAccess={{ ownerId: userId, scope: access.current, state: quarantined ? "checking" : membershipState,
           isCurrent: hasPublicationAccess, revalidate: revalidateRecordPublication }}
         onClose={requestEditorClose} onRecordCreated={async () => { if (!hasLiveAccess()) return; setAddOpen(false); onRecordCreated?.(); await Promise.allSettled([reload(), onCacheChanged()]); }} />}

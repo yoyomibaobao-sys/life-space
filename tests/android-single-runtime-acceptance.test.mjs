@@ -141,6 +141,71 @@ test("acceptance build fails fast without NEXT_PUBLIC_TURNSTILE_SITE_KEY", () =>
   fs.rmSync(outputRoot, { recursive: true, force: true });
 });
 
+const PR95_QA_SITE_KEY = "0x4AAAAAAFTk0zZWNyOyOgVd";
+const OTHER_QA_SITE_KEY = "0x4AAAAAAFqJ3d2IV5Ai0cS6";
+const PR95_QA_BUILD_ENV = Object.freeze({
+  ANDROID_SINGLE_RUNTIME: "1",
+  ANDROID_REQUIRE_QA_SUPABASE: "1",
+  ANDROID_QA_SUPABASE_URL: "https://mablwxlipcgbmbnfdbkc.supabase.co",
+  ANDROID_QA_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
+  ANDROID_AUTH_REDIRECT_ORIGIN: "https://qa-pr95.life-space.uk",
+  ANDROID_QA_R2_MIRROR_ENABLED: "0",
+  CAPACITOR_SERVER_URL: "https://qa-pr95.life-space.uk",
+});
+
+test("PR95 QA build rejects another QA environment's Turnstile key", () => {
+  const outputRoot = fs.mkdtempSync(path.join(os.tmpdir(), "lifespace-pr95-wrong-key-"));
+  const result = runMobileShellBuild(
+    {
+      ...PR95_QA_BUILD_ENV,
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: OTHER_QA_SITE_KEY,
+    },
+    outputRoot,
+  );
+  assert.notEqual(result.status, 0);
+  assert.match(
+    result.stderr + "\n" + result.stdout,
+    /PR95 QA Android build requires its dedicated Turnstile site key/,
+  );
+  fs.rmSync(outputRoot, { recursive: true, force: true });
+});
+
+test("PR95 QA build requires isolated Supabase and embeds only the PR95 Turnstile key", () => {
+  const wrongScopeOutput = fs.mkdtempSync(path.join(os.tmpdir(), "lifespace-pr95-wrong-scope-"));
+  const wrongScope = runMobileShellBuild(
+    {
+      ANDROID_SINGLE_RUNTIME: "1",
+      ANDROID_REQUIRE_QA_SUPABASE: "0",
+      CAPACITOR_SERVER_URL: "https://qa-pr95.life-space.uk",
+      NEXT_PUBLIC_SUPABASE_URL: "https://eidltoikfpnrzxruvawf.supabase.co",
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: PR95_QA_SITE_KEY,
+    },
+    wrongScopeOutput,
+  );
+  assert.notEqual(wrongScope.status, 0);
+  assert.match(
+    wrongScope.stderr + "\n" + wrongScope.stdout,
+    /PR95 QA Android build requires ANDROID_REQUIRE_QA_SUPABASE=1/,
+  );
+  fs.rmSync(wrongScopeOutput, { recursive: true, force: true });
+
+  const outputRoot = fs.mkdtempSync(path.join(os.tmpdir(), "lifespace-pr95-correct-key-"));
+  const result = runMobileShellBuild(
+    {
+      ...PR95_QA_BUILD_ENV,
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: PR95_QA_SITE_KEY,
+    },
+    outputRoot,
+  );
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const index = fs.readFileSync(path.join(outputRoot, "index.html"), "utf8");
+  assert.ok(index.includes(PR95_QA_SITE_KEY));
+  assert.ok(!index.includes(OTHER_QA_SITE_KEY));
+  assert.ok(index.includes("https://mablwxlipcgbmbnfdbkc.supabase.co"));
+  fs.rmSync(outputRoot, { recursive: true, force: true });
+});
+
 test("workflow can dispatch single-runtime acceptance without publishing website APK", () => {
   const workflow = read(".github/workflows/android-apk.yml");
   assert.match(workflow, /single_runtime_acceptance:/);

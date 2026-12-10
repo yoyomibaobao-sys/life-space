@@ -192,11 +192,12 @@ function NewArchiveContent() {
   const archiveIsPublic = resolveCloudProjectVisibility(visibilityChoice, publicAllowed);
   const guideSearch = category === "plant" ? speciesSearch : systemSearch;
   const categoryCandidates = systemCandidates.filter((candidate) => candidate.category === category);
-  const systemOptions = guideSearch.trim() ? filterSystemNameCandidates(categoryCandidates, guideSearch, category) : [];
+  const suggestionQuery = guideEditedRef.current ? guideSearch : title.trim();
+  const systemOptions = suggestionQuery ? filterSystemNameCandidates(categoryCandidates, suggestionQuery, category) : [];
   useEffect(() => {
     if (guideEditedRef.current || !category || (preselectedSpeciesId && candidatesLoading)) return;
     const inferred = inferProjectGuide(systemCandidates, title, category);
-    const name = inferred?.label || title.trim();
+    const name = inferred?.label || "";
     setSpeciesSearch(name);
     setSystemSearch(name);
     setSystemName(name);
@@ -208,7 +209,7 @@ function NewArchiveContent() {
     guideEditedRef.current = false;
     setCategory(nextCategory);
     const inferred = inferProjectGuide(systemCandidates, title, nextCategory);
-    const name = inferred?.label || title.trim();
+    const name = inferred?.label || "";
     setSpeciesSearch(name);
     setSystemSearch(name);
     setSystemName(name);
@@ -422,7 +423,7 @@ function NewArchiveContent() {
             candidates={systemOptions}
             resolutionCandidates={categoryCandidates}
             selectedValue={systemName}
-            suggestionsOpen={plantSuggestionsOpen || systemSuggestionsOpen}
+            suggestionsOpen={plantSuggestionsOpen || systemSuggestionsOpen || (!guideEditedRef.current && Boolean(suggestionQuery) && !systemName && systemOptions.length > 0)}
             onSuggestionsOpenChange={(open) => {
               setPlantSuggestionsOpen(open);
               setSystemSuggestionsOpen(open);

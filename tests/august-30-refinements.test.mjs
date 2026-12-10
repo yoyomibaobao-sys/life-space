@@ -160,14 +160,15 @@ test("guide autocomplete searches food and water plants even when planting is se
   assert.ok(!client.requests.some((request) => request.table === "archives"), "public suggestions do not read private project names");
 });
 
-test("guide lookup filters the full catalog before limiting visible suggestions", async () => {
+test("guide lookup returns every matching candidate from the full catalog", async () => {
   const names = load("lib/system-name-candidates.ts");
   const species = Array.from({ length: 360 }, (_, i) => ({ id: `plant-${i}`, common_name: `植物候选${String(i).padStart(3, "0")}` }));
   const candidates = await names.getSystemNameCandidates({ category: "plant", plantSpeciesRows: species, limit: null });
   assert.equal(candidates.length, 360);
   const matches = names.filterSystemNameCandidates(candidates, "植物候选359", "plant");
   assert.deepEqual(matches.map((candidate) => candidate.plantId), ["plant-359"]);
-  assert.equal(names.filterSystemNameCandidates(candidates, "", "plant").length, 10);
+  assert.equal(names.filterSystemNameCandidates(candidates, "植物候选", "plant").length, 360);
+  assert.equal(names.filterSystemNameCandidates(candidates, "", "plant").length, 360);
 });
 
 test("exact guide inference rejects ambiguous names, partial names, and private custom names", () => {

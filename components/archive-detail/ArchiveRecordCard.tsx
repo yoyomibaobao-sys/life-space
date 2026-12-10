@@ -507,11 +507,12 @@ export default function ArchiveRecordCard({
                   showStatusHint={false}
                   compactMobile
                   trailingAction={androidAppMode ? (<>
-                    <span style={mobileRecordVisibilityTextStyle}>{!archive.is_public ? copy.project_private_short : item.visibility === "private" ? copy.private_only : copy.public_discover}</span>
+                    {mode === "owner" && (!archive.is_public || item.visibility === "private") && <span style={mobileRecordVisibilityTextStyle}>{!archive.is_public ? copy.project_private_short : copy.private_only}</span>}
                     {statusBadge && (
                     <span style={mobileRecordInlineStatusStyle(statusBadge.kind)}>
                       {statusBadge.label}
                     </span>)}
+                    {mode === "viewer" && archive.status === "ended" && <span style={mobileRecordVisibilityTextStyle}>{language === "zh" ? "已结束" : "Ended"}</span>}
                   </>) : undefined}
                   onCommentCountChange={(count) =>
                     onCommentCountChange?.(item.id, count)
@@ -1226,7 +1227,7 @@ function MobileRecordMoreMenu({
     <div style={mobileRecordMenuStyle}>
       {!readOnly ? (
         <>
-          {archive.is_public && <button type="button" style={mobileRecordMenuItemStyle} onClick={() => void onSetVisibility(item.visibility === "private" ? "public" : "private")}>{item.visibility === "private" ? copy.public_discover : copy.private_only}</button>}
+          {archive.is_public && <button type="button" style={mobileRecordMenuItemStyle} onClick={() => void onSetVisibility(item.visibility === "private" ? "public" : "private")}>{item.visibility === "private" ? copy.set_public : copy.set_private}</button>}
           <button type="button" onClick={onEdit} style={mobileRecordMenuItemStyle}>
             {copy.edit}
           </button>

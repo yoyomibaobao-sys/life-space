@@ -18,3 +18,12 @@
 .mobile-app-flex-only { display: flex !important; }
 .mobile-app-grid-only { display: grid !important; }
 .mobile-app-block-only { display: block !important; }
+
+.capture-tabs { display:flex; align-items:stretch; gap:3px; max-width:100%; }
+.capture-tabs button { min-width:0; font:inherit; font-size:14px; padding:7px 9px; border:1px solid #b7cbb5; border-radius:8px 8px 2px 2px; background:#f1f6ef; color:#365535; }
+.capture-tabs button[aria-current="page"] { background:#426e40; color:white; border-color:#426e40; }
+.capture-tabs button[aria-current="page"]::after { background:#426e40; }
+.capture-filters { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:8px; margin-bottom:10px; }
+.choose-project-panel .capture-filters { grid-template-columns:minmax(0,2fr) minmax(0,3fr) auto; align-items:center; gap:6px; }
+.capture-filters :is(input,select) { min-width:0; width:100%; box-sizing:border-box; border:1px solid #c5d2c2; border-radius:10px; padding:8px; background:white; color:#30492f; }
+.quick-add:disabled,.market-add:disabled { opacity:.55; }

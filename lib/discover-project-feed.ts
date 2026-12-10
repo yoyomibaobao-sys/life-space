@@ -209,12 +209,7 @@ export async function enrichDiscoveryProjectMedia(
 
   const sources = items.map((item) => {
     const recordRows = rowsByRecord.get(item.latest_public_record_id) || [];
-    const selectedRow =
-      recordRows.find(
-        (row) =>
-          Boolean(item.latest_public_primary_image_url) &&
-          row.url === item.latest_public_primary_image_url
-      ) || recordRows[0];
+    const selectedRow = recordRows[0];
 
     return (
       selectedRow || {
@@ -233,6 +228,7 @@ export async function enrichDiscoveryProjectMedia(
 
   return items.map((item, index) => ({
     ...item,
+    thumbnail_url: displayPairs[index]?.display_thumb_url !== displayPairs[index]?.display_url ? displayPairs[index]?.display_thumb_url : null,
     display_image_url:
       displayPairs[index]?.display_thumb_url ||
       displayPairs[index]?.display_url ||

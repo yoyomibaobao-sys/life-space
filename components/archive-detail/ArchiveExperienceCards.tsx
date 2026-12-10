@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/navigation/InternalLink";
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ExperienceCardListCard from "@/components/experience-card/ExperienceCardListCard";

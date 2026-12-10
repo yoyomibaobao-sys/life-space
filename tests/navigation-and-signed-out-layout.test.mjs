@@ -713,7 +713,10 @@ test("legacy user profile routes merge into the canonical user space", async () 
     source("app/archive/[id]/page.tsx"),
   ]);
 
-  assert.match(userSpace, /<UserSpaceHeader/);
+  assert.match(userSpace, /<UserSpaceContent key=\{id\} userId=\{id\}/);
+  const content = await source("components/user-space/UserSpaceContent.tsx");
+  assert.match(content, /<UserSpaceHeader/);
+  assert.doesNotMatch(content, /名片|showCard|UserProfileCard/);
   assert.match(publicProfile, /redirect\(`\/user\/\$\{encodeURIComponent\(id\)\}`\)/);
   assert.doesNotMatch(userSpace, /名片|showCard|UserProfileCard/);
 

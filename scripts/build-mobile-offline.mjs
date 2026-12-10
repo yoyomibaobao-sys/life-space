@@ -27,7 +27,12 @@ function resolveCloudOrigin() {
 }
 
 const cloudOrigin = resolveCloudOrigin();
+const isPr95QaBuild = new URL(cloudOrigin).hostname === "qa-pr95.life-space.uk";
 const qaBuild = process.env.ANDROID_REQUIRE_QA_SUPABASE === "1";
+
+if (isPr95QaBuild && !qaBuild) {
+  throw new Error("PR95 QA Android build requires ANDROID_REQUIRE_QA_SUPABASE=1.");
+}
 
 // A QA build reads only the explicit QA variables. A production value already
 // present in the process or .env.local must not replace them.
@@ -63,6 +68,12 @@ const supabasePublishableKey = (qaBuild
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)?.trim();
 const turnstileSiteKey =
   process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || "";
+
+// PR95 uses its own Turnstile component. Never let another QA worker's
+// environment key silently enter an APK whose WebView origin is qa-pr95.
+if (isPr95QaBuild && turnstileSiteKey !== "0x4AAAAAAFTk0zZWNyOyOgVd") {
+  throw new Error("PR95 QA Android build requires its dedicated Turnstile site key.");
+}
 const alipayPaymentQrUrl = process.env.NEXT_PUBLIC_ALIPAY_PAYMENT_QR_URL?.trim() || "";
 const alipayPayeeName = process.env.NEXT_PUBLIC_ALIPAY_PAYEE_NAME?.trim() || "";
 
@@ -199,6 +210,7 @@ const bridgeHtml = bridgeTemplate.replace(
 await fs.mkdir(outputRoot, { recursive: true });
 await fs.mkdir(path.join(outputRoot, "payments"), { recursive: true });
 await fs.copyFile(path.join(root, "public/payments/alipay-cloud-membership-64.jpg"), path.join(outputRoot, "payments/alipay-cloud-membership-64.jpg"));
+await fs.copyFile(path.join(root, "public/payments/proof-example.svg"), path.join(outputRoot, "payments/proof-example.svg"));
 await fs.mkdir(path.join(outputRoot, "brand"), { recursive: true });
 await fs.copyFile(path.join(root, "public/brand/youshi-space-icon-192.png"), path.join(outputRoot, "brand/youshi-space-icon-192.png"));
 if (singleRuntimeAcceptance) {

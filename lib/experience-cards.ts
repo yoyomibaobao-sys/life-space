@@ -213,6 +213,8 @@ export async function hydrateExperienceCardListItems(
       thumb_path: archive.cover_thumb_path,
     }))
   );
+  const archiveThumbById = new Map(archiveCoverRows.map(row => [row.id,
+    row.display_thumb_url !== row.display_url ? row.display_thumb_url : null]));
   const archiveCoverById = new Map(
     archiveCoverRows.map((archive) => [
       archive.id,
@@ -288,6 +290,7 @@ export async function hydrateExperienceCardListItems(
         archive?.system_name?.trim() ||
         archive?.species_name_snapshot?.trim() ||
         null,
+      thumbnailUrl: (cover?.display_thumb_url !== cover?.display_url ? cover?.display_thumb_url : null) || archiveThumbById.get(row.archive_id) || null,
       coverUrl:
         cover?.display_thumb_url ||
         cover?.display_url ||

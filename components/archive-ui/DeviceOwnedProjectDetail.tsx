@@ -43,6 +43,7 @@ import {
   type LocalRecordWithImages,
 } from "@/lib/local-offline-db";
 import { getLocalArchiveCategoryDepths } from "@/lib/archive-category-settings";
+import { findOfflineGuideEntry, loadOfflineGuideDirectory } from "@/lib/offline-guide-directory";
 
 function getOngoingDays(createdAt?: string | null, endedAt?: string | null) {
   if (!createdAt) return null;
@@ -91,11 +92,13 @@ export default function DeviceOwnedProjectDetail({
   const workspaceCopy = t.archive_workspace;
   const recordCopy = t.record;
   const archive = detail.archive;
+  const relatedName = archive.system_name || archive.species_name || "";
+  const relatedPlant = archive.category === "plant" && relatedName ? findOfflineGuideEntry(loadOfflineGuideDirectory().filter(item => item.category === "plant"), encodeURIComponent(relatedName)) : undefined;
   const encyclopediaHref = archive.plant_id
     ? `/plant/${encodeURIComponent(archive.plant_id)}`
     : archive.plant_slug
       ? `/plant/${encodeURIComponent(archive.plant_slug)}`
-      : null;
+      : relatedPlant ? `/plant/${encodeURIComponent(relatedPlant.plantId || relatedPlant.plantSlug || relatedPlant.label)}` : null;
   const isCloudCache = isCloudOfflineCacheArchive(archive);
   const pendingCreate = archive.sync?.operation_kind === "create-archive" && !archive.source_cloud_archive_id;
   const projectBadge = pendingCreate ? (language === "zh" ? "待上传" : "Pending upload")

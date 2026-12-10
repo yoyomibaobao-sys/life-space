@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 
 type Language = "zh" | "en";
 
-export default function AndroidBrandIntroduction({ language, onLanguageChange, onRegister, onLogin, onLocalUse, onBrowseHome, onBack }: {
+export default function AndroidBrandIntroduction({ language, onLanguageChange, onRegister, onLogin, onLocalUse, onBrowseHome, onBack, onMembership }: {
   language: Language;
   onLanguageChange: (language: Language) => void;
   onRegister?: () => void;
@@ -12,15 +12,15 @@ export default function AndroidBrandIntroduction({ language, onLanguageChange, o
   onLocalUse?: () => void;
   onBrowseHome?: () => void;
   onBack?: () => void;
+  onMembership?: () => void;
 }) {
   const zh = language === "zh";
-  return <section data-android-shell-page={onBack ? "about" : "welcome"} style={pageStyle}>
+  return <section data-android-shell-page={onMembership ? "guest-space" : onBack ? "about" : "welcome"} style={pageStyle}>
     <header style={headerStyle}>
       {onBack ? <button type="button" className="secondary-button" onClick={onBack} aria-label={zh ? "返回" : "Back"}>{zh ? "返回" : "Back"}</button> : <span />}
       <div role="group" aria-label={zh ? "语言" : "Language"} style={languageStyle}>
-        <button type="button" aria-pressed={zh} onClick={() => onLanguageChange("zh")}>中文</button>
-        <span aria-hidden="true">/</span>
-        <button type="button" aria-pressed={!zh} onClick={() => onLanguageChange("en")}>EN</button>
+        <button type="button" style={languageButton(zh)} aria-pressed={zh} onClick={() => onLanguageChange("zh")}>中文</button>
+        <button type="button" style={languageButton(!zh)} aria-pressed={!zh} onClick={() => onLanguageChange("en")}>EN</button>
       </div>
     </header>
     <div style={introductionStyle}>
@@ -38,7 +38,14 @@ export default function AndroidBrandIntroduction({ language, onLanguageChange, o
           <p style={mottoStyle}>Stay with it.<br />Keep its rhythm.<br />Follow its season.<br />Grow together.</p>
         </>}
       </div>
-      {onBack && onBrowseHome ? <div style={actionsStyle}>
+      {onMembership ? <div style={actionsStyle}>
+        <button type="button" className="secondary-button" onClick={onBrowseHome}>{zh ? "浏览首页" : "Browse home"}</button>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <button type="button" className="secondary-button" onClick={onRegister}>{zh ? "注册" : "Register"}</button>
+          <button type="button" className="primary-button" onClick={onLogin}>{zh ? "登录" : "Sign in"}</button>
+        </div>
+        <button type="button" onClick={onMembership} style={{ justifySelf: "center", border: 0, background: "transparent", padding: 10, color: "#50694b", fontSize: 13 }}>{zh ? "会员类别说明" : "Membership benefits"}</button>
+      </div> : onBack && onBrowseHome ? <div style={actionsStyle}>
         {onRegister ? <button type="button" className="primary-button" onClick={onRegister}>{zh ? "注册账号" : "Create account"}</button> : null}
         {onLogin ? <button type="button" className="secondary-button" onClick={onLogin}>{zh ? "登录" : "Sign in"}</button> : null}
         <button type="button" className="secondary-button" onClick={onBrowseHome}>{zh ? "浏览首页" : "Browse home"}</button>
@@ -53,7 +60,10 @@ export default function AndroidBrandIntroduction({ language, onLanguageChange, o
 
 const pageStyle: CSSProperties = { maxWidth: 520, margin: "0 auto", padding: "12px 16px 56px" };
 const headerStyle: CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center", minHeight: 44 };
-const languageStyle: CSSProperties = { display: "flex", alignItems: "center", gap: 5, color: "#61735d", fontSize: 13 };
+const languageStyle: CSSProperties = { display: "flex", alignItems: "center", padding: 3, border: "1px solid #d8e2d3", borderRadius: 999, background: "#edf2e9" };
+function languageButton(active: boolean): CSSProperties {
+  return { minWidth: 46, minHeight: 32, border: 0, borderRadius: 999, background: active ? "#52794a" : "transparent", color: active ? "#fff" : "#43513f", fontSize: 14, fontWeight: 650 };
+}
 const introductionStyle: CSSProperties = { textAlign: "center", paddingTop: 28 };
 const mottoStyle: CSSProperties = { fontWeight: 650, color: "#334b31" };
 const actionsStyle: CSSProperties = { display: "grid", gap: 10, margin: "28px auto 0", maxWidth: 330 };

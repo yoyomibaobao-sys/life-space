@@ -12,6 +12,17 @@ const types=await load("lib/market-types.ts");
 const region=await load("lib/market-region.ts");
 const routes=await load("lib/android-shell-app-routes.ts");
 const marketMigration=fs.readFileSync(path.join(root,"supabase/migrations/20261201033058_market_listing_fields_20261201.sql"),"utf8");
+test("delivery methods close on external pointer or Escape without clearing selections",()=>{
+  const fields=fs.readFileSync(path.join(root,"components/market/MarketListingFields.tsx"),"utf8");
+  assert.match(fields,/!menuRef\.current\?\.contains\(event.target\)\) setOpen\(false\)/);
+  assert.match(fields,/document\.addEventListener\("pointerdown", closeOutside, true\)/);
+  assert.match(fields,/event\.key === "Escape"/);
+  assert.match(fields,/<details ref=\{menuRef\} open=\{open\}/);
+  assert.match(fs.readFileSync(path.join(root,"lib/i18n/zh.ts"),"utf8"),/transaction_method: "交货方式"/);
+  assert.match(fs.readFileSync(path.join(root,"lib/i18n/en.ts"),"utf8"),/transaction_method: "Delivery method"/);
+  assert.match(fields,/选择交货方式/);
+  assert.match(fields,/Select delivery method/);
+});
 test("market publication timestamp has a schema column, legacy backfill and server-owned lifecycle trigger",()=>{
   assert.match(marketMigration,/add column if not exists published_at timestamptz/);
   assert.match(marketMigration,/update public\.market_posts\s+set published_at = created_at\s+where published_at is null/i);

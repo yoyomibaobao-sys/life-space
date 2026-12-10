@@ -24,10 +24,10 @@ test("offline profile does not use the network-only ProfilePage render path", ()
   assert.match(shell, /buildOfflineProfileSnapshot/);
   assert.match(offlineProfile, /snapshot\.membership/);
   assert.match(offlineProfile, /<MobileProfileView/);
-  assert.match(read("components/profile/MobileProfileView.tsx"), /t\.profile\.settings_title/);
+  assert.match(read("components/profile/MobileProfileView.tsx"), /账户信息|Account information/);
   assert.match(read("components/profile/MobileProfileView.tsx"), /<MobileProfileModuleTabs/);
   assert.match(offlineProfile, /备份与导出|Backup & export/);
-  assert.match(offlineProfile, /开通云会员|Cloud Membership/);
+  assert.match(offlineProfile, /开通 Plus 会员|Open Plus membership/);
   assert.match(offlineProfile, /订单进度查询|Order progress/);
   assert.match(offlineProfile, /live\?\.isAdmin/);
   assert.match(read("components/profile/MobileProfilePresentation.tsx"), /export function MobileProfileModuleTabs/);
@@ -181,4 +181,18 @@ test("profile child-page back restores the prior shell scroll position", () => {
   assert.match(shell, /function goBackInShell/);
   assert.match(shell, /window\.history\.back\(\)/);
   assert.match(shell, /onBack=\{\(\) => goBackInShell\(\{ kind: "list" \}\)\}/);
+});
+
+test("guest Android profile route uses the welcome page until a verified identity exists", () => {
+  const shell = read("mobile-offline-src/main.tsx");
+  assert.match(shell, /const showGuestProfileWelcome = screen\.kind === "profile" && !hasAuthenticatedIdentity;/);
+  const start = shell.indexOf('{screen.kind === "profile" && !hasAuthenticatedIdentity ? (');
+  const end = shell.indexOf('{screen.kind === "adoption-sources"', start);
+  assert.ok(start >= 0 && end > start);
+  const profileRoute = shell.slice(start, end);
+  assert.ok(profileRoute.includes("<AndroidBrandIntroduction"));
+  assert.ok(profileRoute.indexOf("<AndroidProfileController") > profileRoute.indexOf("<AndroidBrandIntroduction"));
+  assert.match(profileRoute, /onRegister=\{auth\.status === "signed-out" && online \?/);
+  assert.match(profileRoute, /onLogin=\{auth\.status === "signed-out" && online \?/);
+  assert.match(shell, /\{!\["welcome", "register", "check-email"\]\.includes\(screen\.kind\) && !showGuestProfileWelcome \?/);
 });

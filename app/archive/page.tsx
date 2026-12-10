@@ -11,7 +11,7 @@ import UiIcon from "@/components/ui/UiIcon";
 import CategorySortControl from "@/components/ui/CategorySortControl";
 import ArchiveWorkspaceTemplate from "@/components/archive-ui/ArchiveWorkspaceTemplate";
 import PersonalSpaceSectionNav from "@/components/archive-ui/PersonalSpaceSectionNav";
-import PersonalSpaceMobileIdentity, { PersonalSpaceDesktopIdentity, personalSpaceCreateProjectStyle } from "@/components/archive-ui/PersonalSpaceMobileIdentity";
+import PersonalSpaceMobileIdentity, { personalSpaceCreateProjectStyle } from "@/components/archive-ui/PersonalSpaceMobileIdentity";
 import { readCompleteOwnerCloudCatalog, rememberConfirmedCloudCatalog, readConfirmedCloudArchiveIds } from "@/lib/confirmed-cloud-catalog";
 import PersonalSpaceSearchInput from "@/components/archive-ui/PersonalSpaceSearchInput";
 import { localArchiveToArchiveItem } from "@/components/archive-ui/localArchiveProjectView";
@@ -2496,20 +2496,21 @@ export default function ArchivePage() {
     );
   }
 
-  if (!ready) return null;
+  if (!ready) return <main aria-busy="true" aria-label={language === "zh" ? "正在打开我的空间" : "Opening My Space"}
+    style={{ display: "grid", justifyItems: "center", paddingTop: 48 }}>
+    <img src="/brand/youshi-space-icon-192.png" alt="" width={54} height={54} style={{borderRadius:12}} />
+  </main>;
 
   return (
     <>
     <main
       style={{
-        padding: isMobileViewport ? "8px 8px 24px" : "22px 18px 42px",
+        padding: isMobileViewport ? "8px 8px 24px" : "10px 16px 32px",
         maxWidth: 1080,
         margin: "0 auto",
       }}
     >
-      {isMobileViewport ? null : <PersonalSpaceDesktopIdentity
-        avatarUrl={spaceProfile?.avatar_url} username={spaceProfile?.username || t.nav.username_unset}
-        title={t.archive_workspace.my_space} />}
+
 
 
 
@@ -2913,17 +2914,17 @@ const personalInfoLinksStyle: CSSProperties = {
 };
 
 const workspaceFilterPanelStyle: CSSProperties = {
-  marginBottom: 12,
-  padding: "12px 14px",
+  marginBottom: 8,
+  padding: "8px 10px",
   border: "1px solid #edf0e8",
-  borderRadius: 16,
+  borderRadius: 12,
   background: "#fff",
 };
 
 const workspaceChipRowStyle: CSSProperties = {
   display: "flex",
   alignItems: "center",
-  gap: 8,
+  gap: 6,
   flexWrap: "wrap",
 };
 
@@ -2940,11 +2941,11 @@ function workspacePillStyle(active: boolean, compactEnglish = false): CSSPropert
     background: active ? "#3f7d3d" : "#f8fbf5",
     color: active ? "#fff" : "#335033",
     borderRadius: 999,
-    padding: compactEnglish ? "7px 8px" : "7px 14px",
-    fontSize: compactEnglish ? 12 : 15,
+    padding: compactEnglish ? "5px 7px" : "5px 10px",
+    fontSize: compactEnglish ? 11 : 13,
     fontWeight: 700,
     cursor: "pointer",
-    lineHeight: compactEnglish ? 1.1 : 1.3,
+    lineHeight: 1.2,
     overflowWrap: compactEnglish ? "anywhere" : undefined,
   };
 }

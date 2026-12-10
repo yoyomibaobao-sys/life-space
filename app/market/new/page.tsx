@@ -395,9 +395,11 @@ export function NewMarketPostContent({
 
     const firstSourceMedia = selectedSourceMediaRows[0] || null;
 
-    const { data, error } = await supabase
+    const postId = crypto.randomUUID();
+    const { error } = await supabase
       .from("market_posts")
       .insert({
+        id: postId,
         user_id: user.id,
         archive_id: archiveId || null,
         source_record_id: sourceRecordId || null,
@@ -415,18 +417,15 @@ export function NewMarketPostContent({
         cover_thumb_url: null,
         cover_thumb_path: null,
         status: "active",
-      })
-      .select("id")
-      .single();
+      });
 
-    if (error || !data?.id) {
+    if (error) {
       console.error("create market post error:", error);
       setSaving(false);
       setErrorMsg(t.market.publish_failed);
       return;
     }
 
-    const postId = data.id as string;
 
     if (selectedSourceMediaRows.length > 0) {
       const mediaInsertRows = selectedSourceMediaRows.map((item, index) => ({

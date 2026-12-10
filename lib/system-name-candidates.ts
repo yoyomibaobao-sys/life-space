@@ -369,7 +369,6 @@ export function filterSystemNameCandidates<T extends SearchableSystemNameCandida
   candidates: readonly T[],
   query: string,
   category?: ArchiveCategory | null,
-  limit = 10,
 ): T[] {
   const key = getCandidateKey(query);
   const rank = (candidate: T) => getCandidateKey(candidate.label) === key ? 0
@@ -379,8 +378,7 @@ export function filterSystemNameCandidates<T extends SearchableSystemNameCandida
       (key || !category || !candidate.category || candidate.category === category))
     .sort((left, right) => rank(left) - rank(right) ||
       Number(right.category === category) - Number(left.category === category) ||
-      Number(left.source === "current") - Number(right.source === "current"))
-    .slice(0, limit);
+      Number(left.source === "current") - Number(right.source === "current"));
 }
 
 export type SystemNameSelection = {

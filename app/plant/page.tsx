@@ -1,9 +1,10 @@
 "use client";
 
+import MobileNetworkUnavailableState from "@/components/mobile/MobileNetworkUnavailableState";
 import Link, { useInternalNavigate } from "@/components/navigation/InternalLink";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
-import { readMemberGuideLibrary } from "@/lib/member-guide-cache";
+import { readMemberGuideLibrary, refreshMemberGuideLibrary } from "@/lib/member-guide-cache";
 import {
   type EnvironmentFilters,
   type PlantParameterLite,
@@ -29,6 +30,7 @@ import {
 import UiIcon from "@/components/ui/UiIcon";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import GuideCategoryTabs from "@/components/plant/GuideCategoryTabs";
+import { findBundledPlantCategory } from "@/lib/offline-plant-category-snapshot";
 import MobileSearchField from "@/components/search/MobileSearchField";
 import GuideSearchResults from "@/components/plant/GuideSearchResults";
 import GuideResultsBar from "@/components/plant/GuideResultsBar";
@@ -148,6 +150,7 @@ function categoryLabel(
   uncategorized: string
 ) {
   if (!value) return uncategorized;
+  if (value === "all") return labels.all;
   const key = normalizePlantCategoryKey(value);
   return labels[key] || key || uncategorized;
 }
@@ -253,12 +256,22 @@ function FilterSelect({
 
 const EMPTY_OFFLINE_GUIDE_DIRECTORY: OfflineGuideDirectoryEntry[] = [];
 
-export default function PlantIndexPage({ offline = false, offlineDirectory = EMPTY_OFFLINE_GUIDE_DIRECTORY, offlineSignedIn = false, cacheOwnerId }: {
+type PlantIndexProps = {
   offline?: boolean;
   offlineDirectory?: OfflineGuideDirectoryEntry[];
   offlineSignedIn?: boolean;
   cacheOwnerId?: string | null;
-} = {}) {
+};
+
+export default function PlantIndexPage(props: PlantIndexProps = {}) {
+  const navigate = useInternalNavigate();
+  const directory = navigate && !props.offline && !props.offlineSignedIn
+    ? EMPTY_OFFLINE_GUIDE_DIRECTORY
+    : props.offlineDirectory;
+  return <PlantDirectoryPage {...props} offlineDirectory={directory} />;
+}
+
+function PlantDirectoryPage({ offline = false, offlineDirectory = EMPTY_OFFLINE_GUIDE_DIRECTORY, offlineSignedIn = false, cacheOwnerId }: PlantIndexProps) {
   const shellNavigate = useInternalNavigate();
   const { language, t } = useLanguage();
   const categoryLabels = t.plant.categories as Record<string, string>;
@@ -298,8 +311,12 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
   const [visiblePlantCount, setVisiblePlantCount] = useState(
     INITIAL_VISIBLE_PLANT_COUNT,
   );
-  const [loading, setLoading] = useState(true);
-  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [loading, setLoading] = useState(() => !offline && !offlineDirectory.some(entry => entry.category === "plant"));
+  const waitForPlantSnapshot = Boolean(shellNavigate && !offline && offlineSignedIn && cacheOwnerId);
+  const [plantSnapshotOwner, setPlantSnapshotOwner] = useState<string | null>(null);
+  const pendingPlantSnapshot = waitForPlantSnapshot && plantSnapshotOwner !== cacheOwnerId;
+  const plantListLoading = loading || pendingPlantSnapshot;
+  const [isMobileViewport, setIsMobileViewport] = useState(() => Boolean(shellNavigate && typeof window !== "undefined" && window.innerWidth < 760));
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const desktopSearchWrapRef = useRef<HTMLDivElement>(null);
   const resultsSectionRef = useRef<HTMLElement>(null);
@@ -466,41 +483,67 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
     })) as BasicOverview[];
     // The bundled directory is the display baseline in both online and offline
     // modes. Remote data enriches it later and must never block the screen.
-    setPlants(fallbackPlants);
-    setAliases(fallbackAliases);
-    setBasicOverviews(fallbackOverviews);
-    setBasicOverviewsEn(fallbackOverviewsEn);
-    setParameters([]);
-    setLoading(!offline && fallbackPlants.length === 0);
+    {
+      setPlantSnapshotOwner(null);
+      setPlants(fallbackPlants);
+      setAliases(fallbackAliases);
+      setBasicOverviews(fallbackOverviews);
+      setBasicOverviewsEn(fallbackOverviewsEn);
+      setParameters([]);
+      setLoading(!offline && fallbackPlants.length === 0);
+    }
     setPlantCatalogError(false);
 
-    if (offline) {
+    // Fill only missing public categories on the rows returned by the catalog.
+    const recoverCategories = <T extends PlantItem,>(rows: T[]): T[] => {
+      const priorById = new Map(fallbackPlants.map(row => [row.id, row.category]));
+      const priorByName = new Map(fallbackPlants.map(row => [row.common_name, row.category]));
+      return rows.map(row => {
+        const key = normalizePlantCategoryKey(row.category);
+        if (key && key !== "all") return row;
+        const candidates = [priorById.get(row.id), priorByName.get(row.common_name), findBundledPlantCategory(row.common_name || "")];
+        const recovered = candidates.find(category => { const normalized = normalizePlantCategoryKey(category); return normalized && normalized !== "all"; });
+        return recovered ? { ...row, category: recovered } : row;
+      });
+    };
+    let cancelled = false;
+    if (offline || (shellNavigate && offlineSignedIn && cacheOwnerId)) {
       setIsSignedIn(offlineSignedIn);
       // An offline view may keep the public basics but never inherit
       // an earlier online membership entitlement after connectivity changes.
       setHasCloudAccess(false);
-      let cancelled = false;
-      if (offlineSignedIn && cacheOwnerId) void readMemberGuideLibrary(cacheOwnerId,"plant",language).then(rows => {
+      const showCached = async (rows: Awaited<ReturnType<typeof readMemberGuideLibrary>>) => {
+        if (!cacheOwnerId) return;
+        if (!rows && !offline && !cancelled) {
+          await refreshMemberGuideLibrary(cacheOwnerId, "plant", language, () => !cancelled);
+          rows = await readMemberGuideLibrary(cacheOwnerId,"plant",language);
+        }
+        if (!rows && !offline && !cancelled) { void load(); return; }
         if (cancelled || !rows) return;
         const catalog = rows.map(row => row.catalog as unknown as PublicPlantCatalogRow);
-        setPlants(catalog);
+        setPlants(recoverCategories(catalog));
         setAliases(catalog.flatMap(row => row.aliases || []));
         const savedOverviewById = new Map(fallbackEntries.map(row => [row.plantId || row.id || row.label, row]));
         setBasicOverviews(catalog.map(row => ({species_id:row.id,summary:savedOverviewById.get(row.id)?.overviewZh ?? row.summary_zh})));
         setBasicOverviewsEn(catalog.map(row => ({species_id:row.id,summary:savedOverviewById.get(row.id)?.overviewEn ?? row.summary_en})));
         setParameters(rows.flatMap(row => row.detail.parameters ? [row.detail.parameters as PlantParameterLite] : []));
         setHasCloudAccess(true);
-      });
+        setPlantSnapshotOwner(cacheOwnerId);
+        setLoading(false);
+      };
+      if (offlineSignedIn && cacheOwnerId) void readMemberGuideLibrary(cacheOwnerId,"plant",language).then(showCached).catch(() => { if (!cancelled) {setLoading(false); setPlantSnapshotOwner(cacheOwnerId);} });
+      if (offline) return () => { cancelled = true; };
+      const count = () => cacheOwnerId && void getGuideInterestCount(cacheOwnerId).then(value => {if (!cancelled) setInterestCount(value);}).catch(() => {});
+      count();
       return () => { cancelled = true; };
     }
-    let cancelled = false;
     async function load() {
       const catalogRequest = withGuideRemoteTimeout(
         loadGuideDirectoryRows<PublicPlantCatalogRow>(loadPublicPlantCatalogPage),
       ).then((result) => {
         if (!cancelled && !result?.error && result?.data?.length) {
           // The catalog supplies names, categories, aliases and public summaries together.
-          setPlants(result.data);
+          setPlants(recoverCategories(result.data));
           setAliases(result.data.flatMap(row => row.aliases || []));
           setBasicOverviews(result.data.map(row => ({species_id: row.id, summary: row.summary_zh})));
           setBasicOverviewsEn(result.data.map(row => ({species_id: row.id, summary: row.summary_en})));
@@ -513,6 +556,11 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
       if (cancelled) return;
 
       setIsSignedIn(Boolean(user));
+      if (!user || (cacheOwnerId && user.id !== cacheOwnerId)) {
+        setHasCloudAccess(false);
+        setParameters([]);
+        setInterestCount(null);
+      }
 
       const canReadFullGuide = Boolean(user);
       // Enable environment filters only after the corresponding parameter snapshot is ready.
@@ -580,7 +628,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
       const plantError = (!legacyCatalog && (catalogResult?.error || (!catalogResult ? Error("plant_directory_timeout") : null)))
         || plantResult?.error || (!plantResult ? Error("plant_directory_timeout") : null);
       const aliasError = aliasResult?.error || (!aliasResult ? Error("plant_alias_timeout") : null);
-      setPlants((plantData || []).length ? plantData || [] : fallbackPlants);
+      setPlants(recoverCategories((plantData || []).length ? plantData || [] : fallbackPlants));
       setAliases((aliasData || []).length ? aliasData || [] : fallbackAliases);
       setPlantCatalogError(Boolean(plantError || aliasError));
       setBasicOverviews((overviewData || []).length ? (overviewData || []) as BasicOverview[] : fallbackOverviews);
@@ -588,6 +636,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
       setParameters(parameterData || []);
       setHasCloudAccess(canReadFullGuide && Boolean(parameterResult && !parameterResult.error && parameterResult.data));
       setInterestCount(interestCountResult);
+      setPlantSnapshotOwner(cacheOwnerId ?? null);
       setLoading(false);
     }
 
@@ -595,6 +644,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
       if (cancelled) return;
       setLoading(false);
       setPlantCatalogError(true);
+      setPlantSnapshotOwner(cacheOwnerId ?? null);
     });
     return () => { cancelled = true; };
   }, [offline, offline ? offlineDirectory : null, offlineSignedIn, cacheOwnerId, language]);
@@ -696,7 +746,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
     return () => {
       cancelled = true;
     };
-  }, [offlinePublicDirectory, offlineSignedIn, cacheOwnerId, language]);
+  }, [offlinePublicDirectory, offlineSignedIn, cacheOwnerId, language, isSignedIn]);
 
   useEffect(() => {
     if (loading || (query && publicGuidesLoading) || !searchStateRestored || pendingScrollYRef.current === null) return;
@@ -864,10 +914,10 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
 
     return [
       "all",
-      ...preferred.filter((item) => existing.includes(item)),
+      ...(offline ? preferred.filter((item) => existing.includes(item)) : preferred),
       ...existing.filter((item) => !preferred.includes(item)),
     ];
-  }, [plants]);
+  }, [plants, offline]);
 
   // A saved online subcategory may not exist in the reduced offline index.
   // Preserve the preference, but display all bundled plants until that category
@@ -1269,49 +1319,27 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
         searchEnabled={false}
         showGuestLanguageSwitcher={!shellNavigate}
       />
-      <main style={{ padding: isMobileViewport ? "6px 10px 10px" : "16px", maxWidth: 1080, margin: "0 auto" }}>
+      <main style={{ padding: isMobileViewport ? "6px 10px 10px" : "10px 12px 24px", maxWidth: 1080, margin: "0 auto" }}>
       <GuideCategoryTabs value={guideSection} onChange={changeGuideSection} />
       {guideSection === "plant" ? (
       <>
       <section
         style={{
-          padding: isMobileViewport ? "6px 10px 8px" : 22,
+          padding: isMobileViewport ? "6px 10px 8px" : 14,
           border: "1px solid #eee",
-          borderRadius: isMobileViewport ? 16 : 20,
+          borderRadius: 16,
           background: "#fff",
           boxShadow: "0 8px 24px rgba(0,0,0,0.04)",
         }}
       >
         {!isMobileViewport ? <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-          }}
-        >
-          <h1
-            style={{
-              margin: 0,
-              color: "#1f2d1f",
-              fontSize: isMobileViewport ? 20 : 28,
-              fontWeight: 800,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {t.plant.title}
-          </h1>
-          <PlantMenu signedIn={isSignedIn} interestCount={interestCount} />
-        </div> : null}
-
-        {!isMobileViewport ? <div
           ref={desktopSearchWrapRef}
           style={{
             position: "relative",
-            display: "flex",
+            display: "grid",
+            gridTemplateColumns: hasCloudAccess && !query ? `minmax(110px, 1.6fr) repeat(6, minmax(0, 1fr))${hasActiveEnvironmentFilters ? " auto" : ""}` : "minmax(0, 1fr) minmax(130px, 200px)",
             alignItems: "center",
             gap: 7,
-            marginTop: isMobileViewport ? 0 : 16,
           }}
         >
           <form
@@ -1335,41 +1363,41 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
               style={{
                 width: "100%",
                 minWidth: 0,
-                height: isMobileViewport ? 38 : 44,
+                height: 38,
                 borderRadius: 12,
                 border: "1px solid #dfe5dc",
-                padding: isMobileViewport ? "0 11px" : "0 14px",
+                padding: isMobileViewport ? "0 11px" : "0 12px",
                 background: "#fff",
                 fontSize: isMobileViewport ? 13 : 14,
                 boxSizing: "border-box",
                 outlineColor: "#89ad82",
               }}
             />
-            {!isMobileViewport ? <button
-              type="submit"
-              aria-label={t.plant.search}
-              style={{
-                minWidth: isMobileViewport ? 38 : 72,
-                height: isMobileViewport ? 38 : 44,
-                border: "1px solid #477a43",
-                borderRadius: 12,
-                padding: isMobileViewport ? 0 : "0 18px",
-                background: "#4f824b",
-                color: "#fff",
-                cursor: "pointer",
-                fontSize: isMobileViewport ? 13 : 14,
-                fontWeight: 700,
-              }}
-            >
-              {t.plant.search}
-            </button> : null}
           </form>
+          <FilterSelect
+            label={t.plant.category}
+            value={query ? "__global" : visibleActiveCategory}
+            onChange={changeCategory}
+            disabled={Boolean(query)}
+            title={query ? t.plant.global_search_filter_hint : undefined}
+            options={query ? [{ value: "__global", label: t.plant.global_scope }] : categoryFilterOptions}
+            hideLabel fill toolbar
+          />
+
+          {hasCloudAccess && !query ? <>
+            <FilterSelect label={t.plant.light} value={filters.light} onChange={(value) => updateFilter("light", value)} options={lightOptions} compact hideLabel fill toolbar />
+            <FilterSelect label={t.plant.water} value={filters.water} onChange={(value) => updateFilter("water", value)} options={waterOptions} compact hideLabel fill toolbar />
+            <FilterSelect label={t.plant.temperature} value={filters.temperature} onChange={(value) => updateFilter("temperature", value)} options={temperatureOptions} compact hideLabel fill toolbar />
+            <FilterSelect label={t.plant.scene} value={filters.scene} onChange={(value) => updateFilter("scene", value)} options={sceneOptions} compact hideLabel fill toolbar />
+            <FilterSelect label={t.plant.indoor_reference} value={filters.indoor} onChange={(value) => updateFilter("indoor", value)} options={indoorOptions} compact hideLabel fill toolbar />
+            {hasActiveEnvironmentFilters ? <button type="button" onClick={resetFilters} style={desktopFilterClearStyle}>{t.plant.clear_environment_filters}</button> : null}
+          </> : null}
 
           {!isMobileViewport && searchPanelOpen ? (
             <div
               style={{
                 position: "absolute",
-                top: 52,
+                top: 46,
                 left: 0,
                 right: 80,
                 zIndex: 20,
@@ -1385,51 +1413,14 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
           ) : null}
         </div> : null}
 
-        {!isMobileViewport && !query ? (
-          <div
-            style={{
-              display: "flex",
-              gap: 8,
-              flexWrap: "wrap",
-              overflowX: "visible",
-              marginTop: 14,
-              paddingBottom: 0,
-            }}
-          >
-            {categories.map((category) => (
-              <button
-                key={category}
-                type="button"
-                onClick={() => changeCategory(category)}
-                style={{
-                  border:
-                    activeCategory === category
-                      ? "1px solid #4CAF50"
-                      : "1px solid #eee",
-                  background:
-                    activeCategory === category ? "#f0fff4" : "#fafafa",
-                  color: activeCategory === category ? "#2e7d32" : "#333",
-                  borderRadius: 999,
-                  padding: "7px 12px",
-                  cursor: "pointer",
-                  fontSize: 13,
-                  lineHeight: 1.2,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {categoryLabel(category, categoryLabels, t.plant.uncategorized)}
-              </button>
-            ))}
-          </div>
-        ) : null}
-
         <div
+          hidden={!isMobileViewport}
           style={{
-            marginTop: isMobileViewport ? 2 : 16,
-            paddingTop: isMobileViewport ? 4 : 16,
+            marginTop: isMobileViewport ? 2 : 8,
+            paddingTop: isMobileViewport ? 4 : 8,
             borderTop: "1px solid #f0f0f0",
-            display: "grid",
-            gap: isMobileViewport ? 6 : 12,
+            display: isMobileViewport ? "grid" : "none",
+            gap: isMobileViewport ? 6 : 8,
           }}
         >
           {isMobileViewport ? (
@@ -1437,7 +1428,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: hasCloudAccess
+                  gridTemplateColumns: hasCloudAccess || pendingPlantSnapshot
                     ? "minmax(0, 1fr) 100px auto"
                     : "minmax(0, 1fr) 100px",
                   alignItems: "center",
@@ -1465,11 +1456,11 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
                   fill
                   toolbar
                 />
-                {hasCloudAccess ? (
+                {hasCloudAccess || pendingPlantSnapshot ? (
                   <button
                     type="button"
                     onClick={toggleMobileFilters}
-                    disabled={Boolean(query)}
+                    disabled={pendingPlantSnapshot || Boolean(query)}
                     title={query ? t.plant.global_search_filter_hint : undefined}
                     aria-expanded={!query && mobileFiltersOpen}
                     aria-label={!query && mobileFiltersOpen ? t.plant.hide_filters : t.plant.show_filters}
@@ -1491,44 +1482,18 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
                 </div>
               ) : null}
             </>
-          ) : !query ? (
-            <>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                <div style={{ fontSize: 14, fontWeight: 600 }}>
-                  {hasCloudAccess ? t.plant.category_environment_filters : t.plant.category_filter}
-                </div>
-                {hasActiveEnvironmentFilters ? (
-                  <button type="button" onClick={resetFilters} style={desktopFilterClearStyle}>
-                    {t.plant.clear_environment_filters}
-                  </button>
-                ) : null}
-              </div>
-              <div style={desktopFiltersStyle}>
-                <FilterSelect label={t.plant.category} value={visibleActiveCategory} onChange={changeCategory} options={categoryFilterOptions} />
-                {hasCloudAccess ? (
-                  <>
-                    <FilterSelect label={t.plant.light} value={filters.light} onChange={(value) => updateFilter("light", value)} options={lightOptions} />
-                    <FilterSelect label={t.plant.water} value={filters.water} onChange={(value) => updateFilter("water", value)} options={waterOptions} />
-                    <FilterSelect label={t.plant.temperature} value={filters.temperature} onChange={(value) => updateFilter("temperature", value)} options={temperatureOptions} />
-                    <FilterSelect label={t.plant.scene} value={filters.scene} onChange={(value) => updateFilter("scene", value)} options={sceneOptions} />
-                    <FilterSelect label={t.plant.indoor_reference} value={filters.indoor} onChange={(value) => updateFilter("indoor", value)} options={indoorOptions} />
-                  </>
-                ) : null}
-              </div>
-            </>
           ) : null}
         </div>
       </section>
 
       {globalResults || <section
         ref={resultsSectionRef}
-        style={{ marginTop: isMobileViewport ? 10 : 18, scrollMarginTop: 12 }}
+        style={{ marginTop: isMobileViewport ? 10 : 8, scrollMarginTop: 12 }}
       >
-        {!isMobileViewport ? <h2 style={{ margin: "0 0 8px", fontSize: 18 }}>{t.plant.all_plants}</h2> : null}
-        <GuideResultsBar count={filteredPlants.length} loading={loading} savedLink={isMobileViewport ? <PlantMenu signedIn={isSignedIn} interestCount={interestCount} compact /> : null} />
+        <GuideResultsBar count={filteredPlants.length} loading={plantListLoading} savedLink={<PlantMenu signedIn={isSignedIn} interestCount={interestCount} compact={isMobileViewport} />} />
         {plantCatalogError ? <p role="alert" style={{ color: "#71806d", fontSize: 13 }}>{t.plant.search_load_error}</p> : null}
 
-        {loading ? (
+        {plantListLoading ? (
           <div
             style={{
               padding: 20,
@@ -1554,13 +1519,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
             {plantCatalogError ? t.plant.search_retry : t.plant.no_results}
           </div>
         ) : (
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-              gap: isMobileViewport ? 8 : 12,
-            }}
-          >
+          <div style={publicGuideGridStyle(isMobileViewport)}>
             {visiblePlants.map((plant) => {
               const plantAliases = uniqueTextList(aliasMap[plant.id] || []);
               const summary = (language === "en" ? guideMapEn : guideMap)[plant.id]?.summary;
@@ -1577,17 +1536,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
                   key={plant.id}
                   href={`/plant/${plant.id}`}
                   onClick={() => persistSearchState()}
-                  style={{
-                    display: "block",
-                    border: "1px solid #eee",
-                    borderRadius: isMobileViewport ? 14 : 18,
-                    background: "#fff",
-                    padding: isMobileViewport ? 10 : 16,
-                    color: "inherit",
-                    textDecoration: "none",
-                    minHeight: isMobileViewport ? 112 : 196,
-                    boxShadow: "0 4px 14px rgba(0,0,0,0.03)",
-                  }}
+                  style={publicGuideCardStyle(isMobileViewport)}
                 >
                   <div
                     style={{
@@ -1736,7 +1685,7 @@ export default function PlantIndexPage({ offline = false, offlineDirectory = EMP
         ) : null}
       </section>}
       </>
-      ) : (
+      ) : offline && !publicGuidesLoading && !publicGuides.some(entry => entry.category === guideSection) ? <MobileNetworkUnavailableState /> : (
         <PublicGuideLibrary
           category={guideSection}
           entries={selectActivePublicGuideEntries(publicGuides, guideSection)}
@@ -1908,10 +1857,59 @@ function PublicGuideLibrary({
     );
   }
 
+  const habitatFields = <>
+            {(waterAnimals ? (["temperature", "waterType"] as const) : (["temperature", "waterType", "light"] as const)).map((key) => {
+              const value = waterFilters[key];
+              const selected = typeof value === "string" ? value === "all" ? [] : [value] : value ?? [];
+              const choices = (
+                <fieldset key={key} style={{ margin: 0, padding: 0, border: 0, minWidth: 0, gridColumn: isMobile ? "1 / -1" : undefined }}>
+                  <legend hidden={!isMobile} style={{ padding: 0, marginBottom: 6, fontSize: 13, fontWeight: 700 }}>{copy[key]} · {copy.multiSelect}</legend>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {publicGuideWaterFilterOptions[language][key].map((option) => {
+                      const checked = option.value === "all" ? selected.length === 0 : selected.includes(option.value);
+                      return (
+                        <label key={option.value} style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "7px 9px", border: `1px solid ${checked ? "#96b78b" : "#dce5d8"}`, borderRadius: 10, background: checked ? "#eef6e9" : "#fff", fontSize: 13, cursor: "pointer" }}>
+                          <input type="checkbox" checked={checked} onChange={() => setWaterFilters((current) => {
+                            const currentValue = current[key];
+                            const choices = typeof currentValue === "string" ? currentValue === "all" ? [] : [currentValue] : currentValue ?? [];
+                            return { ...current, [key]: option.value === "all" ? [] : choices.includes(option.value) ? choices.filter((choice) => choice !== option.value) : [...choices, option.value] };
+                          })} />
+                          {option.label}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              );
+              if (isMobile) return choices;
+              return (
+                <details key={key} name="guide-habitat" style={{ position: "relative", minWidth: 0 }}>
+                  <summary style={habitatSummaryStyle} title={copy[key]}>
+                    {copy[key]}{selected.length ? ` (${selected.length})` : ""}
+                  </summary>
+                  <div style={habitatChoicesStyle}>{choices}</div>
+                </details>
+              );
+            })}
+            {waterPlants && (["growthForm", "difficulty"] as const).map((key) => (
+                <FilterSelect
+                  key={key}
+                  label={copy[key]}
+                  value={typeof waterFilters[key] === "string" ? waterFilters[key] : "all"}
+                  onChange={(value) =>
+                    setWaterFilters((current) => ({ ...current, [key]: value }))
+                  }
+                  options={[...publicGuideWaterFilterOptions[language][key]]}
+                  compact hideLabel={!isMobile} toolbar={!isMobile}
+                  fill
+                />
+              ))}
+  </>;
+
   return (
     <section>
       <div style={publicGuidePanelStyle(isMobile)}>
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? showWaterFilters ? "minmax(0, 1fr) 100px auto" : "minmax(0, 1fr) 100px" : showWaterFilters ? "minmax(0, 1fr) minmax(90px, .8fr) auto" : "minmax(0, 1fr) minmax(90px, .8fr)", alignItems: "center", gap: 6 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? showWaterFilters ? "minmax(0, 1fr) 100px auto" : "minmax(0, 1fr) 100px" : showWaterFilters && !globalSearchActive ? `minmax(100px, 1.5fr) repeat(${waterAnimals ? 3 : 6}, minmax(0, 1fr))${activeWaterFilterCount ? " auto" : ""}` : "minmax(0, 1fr) minmax(90px, .8fr)", alignItems: "center", gap: 6 }}>
         <MobileSearchField
           value={searchInput}
           onChange={onSearchInputChange}
@@ -1935,7 +1933,11 @@ function PublicGuideLibrary({
           fill
           toolbar
         />
-        {showWaterFilters ? (
+        {!isMobile && showWaterFilters && !globalSearchActive ? <>
+          {habitatFields}
+          {activeWaterFilterCount > 0 ? <button type="button" style={publicGuideFilterTextButtonStyle} onClick={resetWaterFilters}>{copy.clearFilters}</button> : null}
+        </> : null}
+        {isMobile && showWaterFilters ? (
           <button type="button" onClick={() => setWaterFiltersOpen((open) => !open)} disabled={globalSearchActive} title={globalSearchActive ? t.plant.global_search_filter_hint : undefined} aria-expanded={!globalSearchActive && waterFiltersOpen} style={globalSearchActive ? { ...mobileFilterToggleStyle, opacity: 0.5, cursor: "default" } : mobileFilterToggleStyle}>
             {!globalSearchActive && waterFiltersOpen ? t.plant.hide_filters_short : t.plant.show_filters}
             {!globalSearchActive && activeWaterFilterCount > 0 ? ` (${activeWaterFilterCount})` : ""}
@@ -1943,7 +1945,7 @@ function PublicGuideLibrary({
         ) : null}
       </div>
 
-      {!globalSearchActive && showWaterFilters && waterFiltersOpen ? (
+      {isMobile && !globalSearchActive && showWaterFilters && waterFiltersOpen ? (
         <div style={publicGuideWaterFilterPanelStyle}>
           <div style={publicGuideWaterFilterHeadingStyle}>
             <strong>{waterAnimals ? copy.aquaticAnimalFilters : copy.waterPlantFilters}</strong>
@@ -1961,43 +1963,7 @@ function PublicGuideLibrary({
           </div>
           <p style={{ margin: "8px 0", fontSize: 12, color: "#647360", lineHeight: 1.55 }}>{copy.waterFilterHint}</p>
           <div style={publicGuideWaterFilterGridStyle(isMobile)}>
-            {(waterAnimals ? (["temperature", "waterType"] as const) : (["temperature", "waterType", "light"] as const)).map((key) => {
-              const value = waterFilters[key];
-              const selected = typeof value === "string" ? value === "all" ? [] : [value] : value ?? [];
-              return (
-                <fieldset key={key} style={{ margin: 0, padding: 0, border: 0, minWidth: 0, gridColumn: "1 / -1" }}>
-                  <legend style={{ padding: 0, marginBottom: 6, fontSize: 13, fontWeight: 700 }}>{copy[key]} · {copy.multiSelect}</legend>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                    {publicGuideWaterFilterOptions[language][key].map((option) => {
-                      const checked = option.value === "all" ? selected.length === 0 : selected.includes(option.value);
-                      return (
-                        <label key={option.value} style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "7px 9px", border: `1px solid ${checked ? "#96b78b" : "#dce5d8"}`, borderRadius: 10, background: checked ? "#eef6e9" : "#fff", fontSize: 13, cursor: "pointer" }}>
-                          <input type="checkbox" checked={checked} onChange={() => setWaterFilters((current) => {
-                            const currentValue = current[key];
-                            const choices = typeof currentValue === "string" ? currentValue === "all" ? [] : [currentValue] : currentValue ?? [];
-                            return { ...current, [key]: option.value === "all" ? [] : choices.includes(option.value) ? choices.filter((choice) => choice !== option.value) : [...choices, option.value] };
-                          })} />
-                          {option.label}
-                        </label>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              );
-            })}
-            {waterPlants && (["growthForm", "difficulty"] as const).map((key) => (
-                <FilterSelect
-                  key={key}
-                  label={copy[key]}
-                  value={typeof waterFilters[key] === "string" ? waterFilters[key] : "all"}
-                  onChange={(value) =>
-                    setWaterFilters((current) => ({ ...current, [key]: value }))
-                  }
-                  options={[...publicGuideWaterFilterOptions[language][key]]}
-                  compact={isMobile}
-                  fill
-                />
-              ))}
+            {habitatFields}
           </div>
         </div>
       ) : null}
@@ -2098,12 +2064,6 @@ const desktopFilterClearStyle: CSSProperties = {
   cursor: "pointer",
 };
 
-const desktopFiltersStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-  gap: 12,
-};
-
 const mobilePlantSecondaryNameStyle: CSSProperties = {
   marginTop: 3,
   overflow: "hidden",
@@ -2117,9 +2077,9 @@ const mobilePlantSecondaryNameStyle: CSSProperties = {
 
 function publicGuidePanelStyle(isMobile: boolean): CSSProperties {
   return {
-    padding: isMobile ? "6px 10px 8px" : 22,
+    padding: isMobile ? "6px 10px 8px" : 14,
     border: "1px solid #e0e8dc",
-    borderRadius: isMobile ? 16 : 20,
+    borderRadius: 16,
     background: "#fff",
     boxShadow: "0 8px 24px rgba(36, 58, 34, 0.04)",
   };
@@ -2226,6 +2186,17 @@ function publicGuideSummaryStyle(
     WebkitLineClamp: isMobile ? 2 : 4,
   };
 }
+
+const habitatSummaryStyle: CSSProperties = {
+  padding: "8px", border: "1px solid #dce5d8", borderRadius: 10,
+  background: "#fff", color: "#354932", fontSize: 13, cursor: "pointer",
+  whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+};
+const habitatChoicesStyle: CSSProperties = {
+  position: "absolute", top: "calc(100% + 4px)", right: 0, zIndex: 5,
+  width: 210, padding: 8, background: "#fff", border: "1px solid #dce5d8",
+  borderRadius: 10, boxShadow: "0 4px 12px rgba(35,55,35,.12)",
+};
 
 const publicGuideWaterFilterPanelStyle: CSSProperties = {
   marginTop: 10,

@@ -129,7 +129,7 @@ export default function ArchiveDetailHeaderView({
   const systemNameMode = profileEditor?.systemNameMode || "candidate";
   const systemCandidates = useMemo(() => profileEditor?.systemNameCandidates || [], [profileEditor?.systemNameCandidates]);
   const filteredSystemCandidates = useMemo(() =>
-    filterSystemNameCandidates(systemCandidates, textDraft, project.category, 10),
+    filterSystemNameCandidates(systemCandidates, textDraft, project.category),
   [systemCandidates, textDraft, project.category]);
   const hasExactSystemCandidate = systemCandidates.some(
     (candidate) => candidate.label.trim().toLowerCase() === textDraft.trim().toLowerCase()
@@ -512,7 +512,9 @@ export default function ArchiveDetailHeaderView({
                         ...(meta ? profileMetaValueStyle : {}),
                       }}
                     >
-                      {row.value || copy.not_filled}
+                      {row.field === "systemName" && encyclopediaHref && row.value ? (
+                        <a href={encyclopediaHref} style={systemNameLinkStyle} onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>{row.value}</a>
+                      ) : row.value || copy.not_filled}
                     </span>
                   )}
                   {editing && fieldError ? <span style={profileErrorStyle}>{fieldError}</span> : null}

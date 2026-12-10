@@ -24,6 +24,7 @@ function actualShellNavigation(initial) {
   let screen = initial;
   const screenRef = { current: screen };
   const auth = { status: "signed-in" };
+  const online = true;
   const setScreen = (next) => { screen = next; screenRef.current = next; };
   ${js}
   return { navigate: applyShellPath, current: () => screen, setScreen, screenRef };
@@ -31,11 +32,11 @@ function actualShellNavigation(initial) {
 }
 
 function renderedExperienceDetail(screen, onBack) {
-  const start = shell.indexOf('{screen.kind === "experience-detail" ? screen.returnTo');
+  const start = shell.indexOf('{screen.kind === "experience-detail" ?');
   const end = shell.indexOf('{screen.kind === "guides" ?', start);
   assert.ok(start > 0 && end > start);
   const fragment = shell.slice(start, end);
-  const transformed = transformSync(`function render(screen, setScreen) { const goBackInShell = setScreen; return (<React.Fragment>${fragment}</React.Fragment>); }`, {
+  const transformed = transformSync(`function render(screen, setScreen) { const goBackInShell = setScreen; const online = true; return (<React.Fragment>${fragment}</React.Fragment>); }`, {
     loader: "tsx", format: "cjs", jsx: "transform", jsxFactory: "React.createElement", jsxFragment: "React.Fragment",
   }).code;
   const ExperienceCardContent = function ExperienceCardContent() {};

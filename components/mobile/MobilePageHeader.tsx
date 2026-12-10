@@ -13,6 +13,7 @@ export default function MobilePageHeader({
   title,
   titleText,
   fallbackHref,
+  onBack,
   right,
   showBack = true,
   compact = false,
@@ -21,6 +22,7 @@ export default function MobilePageHeader({
   title: ReactNode;
   titleText?: string;
   fallbackHref: string;
+  onBack?: () => void;
   right?: ReactNode;
   showBack?: boolean;
   compact?: boolean;
@@ -44,7 +46,7 @@ export default function MobilePageHeader({
       showBack={showBack}
       compact={compact}
       ariaLabel={ariaLabel}
-      onBack={goBack}
+      onBack={onBack || goBack}
     />
   );
 }
