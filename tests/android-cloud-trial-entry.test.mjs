@@ -30,7 +30,8 @@ test("Android My Space offers Free 30MB and paid Plus without exposing retired t
   assert.match(shell, /language === "zh" \? "会员类别说明" : "Membership benefits"/);
   assert.doesNotMatch(shell, /联网后可开通 Plus 云会员/);
   assert.match(shell, /data-android-cloud-access-options="true"/);
-  assert.match(shell, /sourceFilter === "cloud" && !offlineOwnerRead && auth\.status !== "checking"/);
+  assert.match(shell, /screen\.kind === "list" && auth\.status === "signed-out" && !hasAuthenticatedIdentity \? \(\s*<AndroidBrandIntroduction/);
+  assert.match(shell, /sourceFilter === "cloud" && auth\.status === "signed-in" && online && !cloudReadable/);
   assert.match(shell, /renderCloudAccessOptions\(\)/);
   assert.match(shell, /setScreen\(\{ kind: "membership-payment" \}\)/);
   assert.match(shell, /!canCreateMembershipContent\(membership\)/);

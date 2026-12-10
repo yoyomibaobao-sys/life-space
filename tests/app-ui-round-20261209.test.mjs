@@ -137,7 +137,7 @@ test("desktop Follow removes the duplicate title and oversized summary cards", (
   const page = read("app/follow/page.tsx");
   assert.doesNotMatch(page, /<h1 style=\{titleStyle\}>\{followT\.title\}/);
   assert.doesNotMatch(page, /\bSummaryCard\b|summaryWrapStyle|summaryCardStyle/);
-  assert.ok(page.includes('padding: "12px 16px 40px"'));
+  assert.ok(page.includes('padding: "6px 16px 32px"'));
 });
 
 test("desktop My Space and Guide use compact headers, category cards, and filters", () => {
@@ -150,11 +150,14 @@ test("desktop My Space and Guide use compact headers, category cards, and filter
   assert.ok(archive.includes('"10px 16px 32px"'));
   assert.ok(identity.includes('<h1 style={personalSpaceUsernameStyle}>{username}</h1>'));
   assert.doesNotMatch(identity, /personalSpaceTitleStyle/);
-  assert.ok(toolbar.includes("minHeight: 56"));
-  assert.ok(toolbar.includes('padding: "8px 10px"'));
+  assert.ok(toolbar.includes("const [expanded, setExpanded] = useState(false)"));
+  assert.ok(toolbar.includes("aria-expanded={expanded}"));
+  assert.ok(toolbar.includes("{expanded && <div"));
+  assert.ok(!archive.includes("<PersonalSpaceDesktopIdentity"));
   assert.ok(nav.includes('padding: "7px 2px"'));
-  assert.ok(plant.includes('fontSize: isMobileViewport ? 20 : 22'));
-  assert.ok(plant.includes('gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))"'));
+  assert.ok(!plant.includes("{t.plant.title}"));
+  assert.ok(plant.includes("repeat(6, minmax(0, 1fr))"));
+  assert.ok(plant.includes("publicGuideGridStyle(isMobileViewport)"));
   assert.ok(guideTabs.includes("min-height: 34px"));
 });
 

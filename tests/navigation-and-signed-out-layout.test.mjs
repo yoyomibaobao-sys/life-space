@@ -20,7 +20,7 @@ test("profile uses an editable identity card and explicit account entries", asyn
   assert.match(profile, /会员编号/);
   assert.match(profile, /被采纳的次数/);
   assert.match(profile, /空间用量/);
-  assert.match(profileSurface, /开通云会员/);
+  assert.match(profileSurface, /开通 Plus 会员/);
   assert.match(profileSurface, /订单进度查询/);
   assert.match(profileSurface, /会员类别说明/);
   assert.match(profileSurface, /浏览历史/);
@@ -39,9 +39,9 @@ test("profile uses an editable identity card and explicit account entries", asyn
   assert.doesNotMatch(profile, /href="\/archive"/);
   assert.match(zhCopy, /membership: "会员类信息"/);
   assert.match(zhCopy, /payment: "支付类信息"/);
-  assert.match(zhCopy, /registered_user_rights: "仅浏览公开内容"/);
+  assert.match(zhCopy, /registered_user_rights: "可浏览公开内容"/);
   assert.match(zhCopy, /cloud_member_rights: "可发布公开记录"/);
-  assert.match(enCopy, /registered_user_rights: "Browse public content only"/);
+  assert.match(enCopy, /registered_user_rights: "Can browse public content"/);
   assert.match(enCopy, /cloud_member_rights: "Can publish public records"/);
 });
 
@@ -278,7 +278,7 @@ test("account navigation exposes the confirmed independent menu entries", async 
 
   assert.match(profile, /id="language-settings"/);
   assert.match(profileSurface, /role="switch"/);
-  assert.match(profileSurface, /"Cloud Membership" : "开通云会员"/);
+  assert.match(profileSurface, /"Open Plus membership" : "开通 Plus 会员"/);
   assert.match(profileSurface, /"Order progress" : "订单进度查询"/);
   assert.match(profileSurface, /"Membership types" : "会员类别说明"/);
   assert.match(profileSurface, /"Browsing history" : "浏览历史"/);

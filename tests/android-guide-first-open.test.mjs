@@ -50,5 +50,5 @@ test("online first visit shows public catalog rows before awaiting membership en
   const auth = page.indexOf("const authResult =", request);
   assert.ok(request >= 0 && auth > request);
   assert.match(page.slice(request, auth), /!cancelled && !result\?\.error && result\?\.data\?\.length/);
-  assert.match(page.slice(request, auth), /setPlants\(result\.data\);[\s\S]*?setBasicOverviews\(result\.data\.map[\s\S]*?setLoading\(false\)/);
+  assert.match(page.slice(request, auth), /setPlants\(recoverCategories\(result\.data\)\);[\s\S]*?setBasicOverviews\(result\.data\.map[\s\S]*?setLoading\(false\)/);
 });

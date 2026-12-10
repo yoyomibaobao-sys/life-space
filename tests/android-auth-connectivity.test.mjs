@@ -803,7 +803,8 @@ test("health endpoint is public, side-effect free and non-cacheable", async () =
 
 test("CloudLogin eligibility and screen stability follow auth and connectivity states", () => {
   const shell = read("mobile-offline-src/main.tsx");
-  assert.match(shell, /sourceFilter === "cloud" && !offlineOwnerRead && auth\.status !== "checking"/);
+  assert.match(shell, /screen\.kind === "list" && auth\.status === "signed-out" && !hasAuthenticatedIdentity \? \(\s*<AndroidBrandIntroduction/);
+  assert.match(shell, /sourceFilter === "cloud" && auth\.status === "signed-in" && online && !cloudReadable/);
   assert.match(shell, /Free 云空间（30 MB）/);
   assert.match(shell, /routed\.kind === "membership-payment"[\s\S]{0,250}openCloudLogin\(routed\.kind\)/);
   assert.match(shell, /setScreen\(\{ kind: "membership-benefits" \}\)\}>\{language === "zh" \? "会员类别说明"/);
@@ -894,6 +895,7 @@ test("My Space taxonomy editing follows local, authenticated cloud, and All capa
     assert.match(shell, new RegExp(`${prop}=\\{canEditLocalTaxonomy \\|\\| canEditCloudTaxonomy`));
   }
   assert.match(shell, /sourceFilter === "local"[\s\S]*createLocalTaxonomyItem[\s\S]*renameLocalTaxonomyItem[\s\S]*deleteLocalTaxonomyItem/);
+  assert.match(shell, /screen\.kind === "list" && auth\.status === "signed-out" && !hasAuthenticatedIdentity \? \(\s*<AndroidBrandIntroduction/);
   assert.match(shell, /sourceFilter === "cloud" && online && authenticatedOwnerContext\?\.userId[\s\S]*createCloudProjectTaxonomy[\s\S]*renameCloudProjectTaxonomy[\s\S]*deleteCloudProjectTaxonomy/);
   assert.match(shell, /setCloudTaxonomy\(await loadCloudProjectTaxonomy\(userId\)\)/);
   assert.match(shell, /await loadCloudList\(userId\)/);

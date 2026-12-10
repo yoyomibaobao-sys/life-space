@@ -487,8 +487,8 @@ export default function MembershipPaymentPage() {
 
       <header style={heroStyle}>
         <div className="mobile-app-desktop-only" style={eyebrowStyle}>{t.membership_page.payment_label}</div>
-        <h1 className="mobile-app-desktop-only" style={titleStyle}>{language === "zh" ? "开通 Plus 会员" : "Plus membership"}</h1>
-        <h2 className="mobile-app-block-only" style={{ ...cardTitleStyle, fontSize: 20 }}>{language === "zh" ? "开通 Plus 会员" : "Plus membership"}</h2>
+        <h1 className="mobile-app-desktop-only" style={titleStyle}>{t.membership_page.payment_page_title}</h1>
+        <h2 className="mobile-app-block-only" style={{ ...cardTitleStyle, fontSize: 20 }}>{t.membership_page.payment_page_title}</h2>
         <p style={subtitleStyle}>{paypalCopy.payment_intro}</p>
       </header>
 

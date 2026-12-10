@@ -90,7 +90,7 @@ test("profile page remains available offline in the Android shell", () => {
   assert.match(androidProfile, /<MobileProfileView/);
   assert.match(read("components/profile/MobileProfileView.tsx"), /<MobileProfileModuleTabs/);
   assert.match(read("components/profile/MobileProfileView.tsx"), /IdentityStat/);
-  assert.match(androidProfile, /开通云会员|Cloud Membership/);
+  assert.match(androidProfile, /开通 Plus 会员|Open Plus membership/);
   assert.match(androidProfile, /订单进度查询|Order progress/);
   assert.match(androidProfile, /备份与导出|Backup & export/);
   assert.match(identity, /profileHref/);

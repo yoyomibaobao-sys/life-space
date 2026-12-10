@@ -16,7 +16,7 @@ test("online website and Android project-category settings hide the local-space 
   assert.doesNotMatch(categoryRoute, /isOnlineAndroid|useIsNativeApp|isAndroidSafAvailable/);
   assert.match(categoryView, /hideLocalSpace = true/);
   assert.match(categoryView, /\{!hideLocalSpace \?/);
-  assert.match(categoryView, /此处仅设置云空间分组/);
+  assert.match(categoryView, /在此启用或关闭分组/);
 });
 
 test("hiding online local grouping controls preserves saved local grouping data", () => {
