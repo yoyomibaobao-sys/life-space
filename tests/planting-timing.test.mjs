@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { assessPlantingTiming, temperatureBands } from '../lib/planting-timing.ts';
+const fixture={reviewed:true,mode:'seasonal',method:'seed',growth:{min:8,max:22},stopLow:3,stopHigh:25,firstHarvestDays:{min:35,max:60}};
+test('nine five-degree bands and open-ended edges',()=>assert.equal(temperatureBands.length,9));
+test('three favorable ranges are preliminary, not a germination guarantee',()=>{const r=assessPlantingTiming(fixture,['10_15','10_15','15_20']);assert.equal(r.status,'preliminary_favorable');assert.deepEqual(r.midpointDays,{min:18,max:30});assert.ok(r.cautions.includes('confirm_seedbed_soil_temperature'));});
+test('later sustained cooling can defer a planting even when today is suitable',()=>{const r=assessPlantingTiming(fixture,['10_15','5_10','below_0']);assert.equal(r.status,'defer');assert.equal(r.phases[2],'growth_limited');});
+test('overlapping boundary is conditional rather than an automatic rejection',()=>assert.equal(assessPlantingTiming(fixture,['10_15','15_20','25_30']).status,'conditional'));
+test('missing or unreviewed data is not a confident recommendation',()=>{assert.equal(assessPlantingTiming({...fixture,reviewed:false},['10_15','10_15','15_20']).status,'insufficient');assert.equal(assessPlantingTiming({...fixture,firstHarvestDays:undefined},['10_15','10_15','15_20']).status,'insufficient');});
+test('perennial late cooling does not imply crown death or annual harvest',()=>{const r=assessPlantingTiming({...fixture,mode:'perennial_establishment',method:'vegetative',establishmentDays:{min:30,max:60}},['10_15','10_15','below_0']);assert.equal(r.status,'conditional');assert.ok(r.cautions.includes('dormancy_does_not_establish_survival'));});
+test('invalid temperature thresholds do not yield a result',()=>assert.equal(assessPlantingTiming({...fixture,stopLow:12},['10_15','10_15','15_20']).status,'insufficient'));
