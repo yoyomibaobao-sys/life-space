@@ -877,9 +877,9 @@ const zh = {
       photoperiod_types: {
         long_day: "长日照",
         short_day: "短日照",
-        day_neutral: "日中性",
+        day_neutral: "日长不敏感",
         intermediate_day: "中日照",
-        cultivar_dependent: "品种相关",
+        cultivar_dependent: "因品种而异",
       },
       photoperiod_stages: {
         flowering: "开花",
@@ -977,8 +977,8 @@ const zh = {
       photoperiod_labels: {
         type: "类型",
         sensitivity: "敏感度",
-        critical_day_length: "临界日长",
-        trigger_stage: "触发阶段",
+        critical_day_length: "参考临界日长",
+        trigger_stage: "主要影响阶段",
       },
       hour_unit: " 小时",
       login_before_interest: "请先登录，再加入感兴趣的植物。",

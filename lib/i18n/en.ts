@@ -977,8 +977,8 @@ const en = {
       photoperiod_labels: {
         type: "Type",
         sensitivity: "Sensitivity",
-        critical_day_length: "Critical day length",
-        trigger_stage: "Trigger stage",
+        critical_day_length: "Reference critical day length",
+        trigger_stage: "Main affected stages",
       },
       hour_unit: " hours",
       login_before_interest: "Log in before saving a plant.",
