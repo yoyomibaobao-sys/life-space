@@ -76,9 +76,19 @@ test("acceptance Capacitor config has no remote server.url and is not a second e
   assert.equal(config.server.cleartext, false);
 });
 
-test("offline-owner proof origin follows the exact installed QA package", () => {
+test("offline-owner proof origins match isolated QA and production configurations", async () => {
   const plugin = read("android/app/src/main/java/com/youshi/cultivation/OfflineOwnerKeystorePlugin.java");
-  const androidConfig = JSON.parse(read("android/app/src/main/assets/capacitor.config.json"));
+  // Generated Android assets belong to each build and are absent in a clean checkout.
+  const androidConfig = await loadCapacitorConfig({
+    ANDROID_SINGLE_RUNTIME: "1", CAPACITOR_SERVER_URL: "https://qa-pr95.life-space.uk",
+  });
+  const production = await loadCapacitorConfig({
+    ANDROID_SINGLE_RUNTIME: "1", CAPACITOR_SERVER_URL: null,
+  });
+  assert.equal(production.server.hostname, "life-space.uk");
+  assert.equal(production.appId, "com.youshi.cultivation");
+  assert.equal(production.server.url, undefined);
+  assert.match(plugin, /PROD_WEB = "https:\/\/life-space\.uk"/);
   assert.equal(androidConfig.server.hostname, "qa-pr95.life-space.uk");
   assert.match(plugin, /QA_PR95_WEB = "https:\/\/qa-pr95\.life-space\.uk"/);
   assert.match(plugin, /QA_R18_WEB = "https:\/\/lifespace-site-media-qa-20261028\.lifespace-assets-isolated-lab\.workers\.dev"/);
