@@ -39,7 +39,8 @@ public class OfflineOwnerKeystorePlugin extends Plugin {
     private static final String QA_R18_PACKAGE = "com.youshi.cultivation.w5qa20261109r18";
     private static final String PROD_PACKAGE = "com.youshi.cultivation";
     private static final String PROD_WEB = "https://life-space.uk";
-    private static final String QA_WEB = "https://lifespace-site-media-qa-20261028.lifespace-assets-isolated-lab.workers.dev";
+    private static final String QA_PR95_WEB = "https://qa-pr95.life-space.uk";
+    private static final String QA_R18_WEB = "https://lifespace-site-media-qa-20261028.lifespace-assets-isolated-lab.workers.dev";
     private static final Object LOCK = new Object();
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
@@ -50,6 +51,13 @@ public class OfflineOwnerKeystorePlugin extends Plugin {
     static String environmentForPackage(String packageName) {
         if (QA_PACKAGE.equals(packageName) || QA_R18_PACKAGE.equals(packageName)) return QA;
         if (PROD_PACKAGE.equals(packageName)) return PROD;
+        throw new SecurityException("OFFLINE_OWNER_UNSUPPORTED_INSTALL");
+    }
+
+    static String expectedWebOriginForPackage(String packageName) {
+        if (QA_PACKAGE.equals(packageName)) return QA_PR95_WEB;
+        if (QA_R18_PACKAGE.equals(packageName)) return QA_R18_WEB;
+        if (PROD_PACKAGE.equals(packageName)) return PROD_WEB;
         throw new SecurityException("OFFLINE_OWNER_UNSUPPORTED_INSTALL");
     }
 
@@ -72,8 +80,7 @@ public class OfflineOwnerKeystorePlugin extends Plugin {
             ? httpsOrigin(getBridge().getConfig().getAndroidScheme() + "://" +
                 getBridge().getConfig().getHostname())
             : httpsOrigin(server);
-        String expected = PROD.equals(environmentForPackage(getContext().getPackageName()))
-            ? PROD_WEB : QA_WEB;
+        String expected = expectedWebOriginForPackage(getContext().getPackageName());
         if (!current.equals(configured) || !current.equals(expected)) {
             throw new SecurityException("OFFLINE_OWNER_ORIGIN_REJECTED");
         }

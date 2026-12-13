@@ -12,6 +12,7 @@ import type { ArchiveStat, UserSpaceArchive, UserSpaceTag } from "@/lib/user-spa
 import { getGroupTagName, getSubTagName } from "@/lib/user-space-utils";
 import { getArchiveDisplayName } from "@/lib/social-space-shared";
 import { useLanguage } from "@/lib/i18n/useLanguage";
+import { formatPlantingRegion } from "@/lib/planting-region";
 import {
   getArchiveCategoryDepth,
   type ArchiveCategoryDepths,
@@ -43,7 +44,7 @@ export default function UserSpaceArchiveList({
   }
 
   return (
-    <section>
+    <section className="ls-project-grid">
       {archives.map((archive) => {
         const stat = statsMap[archive.id];
         const latest = stat?.latest;
@@ -60,6 +61,7 @@ export default function UserSpaceArchiveList({
             archive.system_name ||
             archive.species_name_snapshot ||
             t.profile.public_profile.not_provided,
+          locationText: formatPlantingRegion(archive.planting_region, language) || null,
           category,
           categoryLabel: getArchiveCategoryLabel(category, language),
           categoryIcon: getArchiveCategoryIcon(category),

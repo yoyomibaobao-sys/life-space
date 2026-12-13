@@ -25,7 +25,7 @@ export default function OfflineAndroidProfilePage({
   const storageText =
     snapshot.storageLimit != null
       ? `${formatStorage(snapshot.storageUsed || 0)} / ${formatStorage(snapshot.storageLimit)}`
-      : language === "zh" ? "本机可用" : "Available on this device";
+      : "—";
   const userType = getUserTypeLabel(
     {
       signedIn: Boolean(snapshot.userId),
@@ -78,10 +78,11 @@ export default function OfflineAndroidProfilePage({
         avatarUrl={snapshot.avatarUrl}
         username={displayName}
         accountNumber={accountNumber}
-        helpfulCount="0"
+        helpfulCount="—"
         userType={userType}
         membershipLine={membershipLine}
         androidIdentityLayout
+        offlineStatus
         storageText={storageText}
         locationText={locationText}
         modules={modules}

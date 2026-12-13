@@ -18,6 +18,7 @@ export type AndroidShellRouteKind =
   | "market-new"
   | "market-edit"
   | "market-detail"
+  | "planting-timing"
   | "guides"
   | "interests"
   | "plant-detail"
@@ -69,6 +70,7 @@ export function getAndroidRouteCapability(pathname: string): AndroidRouteCapabil
       path === "/archive" || path === "/local/archive" || path === "/archive/interests" || path === "/profile/project-categories" ||
       path === "/feedback" || path === "/app-update" || path === "/membership/payment" || path === "/membership/refund" ||
       /^\/local\/archive\//.test(path) || /^\/plant\//.test(path)) return "hybrid";
+  if (path === "/planting-timing") return "online-controller";
   if (path === "/profile/helpful" || path === "/profile/flowers") return "online-controller";
   if (path === "/login" || path === "/register" || path === "/admin/memberships" ||
       path === "/admin/guides" || path === "/admin/support" || path === "/report") return "online-controller";
@@ -240,6 +242,7 @@ export function parseAndroidShellPath(
   if (marketEdit) return { kind: "market-edit", id: decodeURIComponent(marketEdit[1]) };
   const marketDetail = path.match(/^\/market\/([^/]+)$/);
   if (marketDetail) return { kind: "market-detail", id: decodeURIComponent(marketDetail[1]) };
+  if (path === "/planting-timing") return { kind: "planting-timing" };
   if (path === "/plant") return { kind: "guides" };
   if (path === "/archive/interests") return { kind: "interests", id: params.get("section") || "plant" };
 

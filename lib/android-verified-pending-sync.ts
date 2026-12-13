@@ -111,6 +111,7 @@ type One = {
   localArchiveId: string;
   ownerContext: LocalArchiveOwnerContext;
   targetRecordId?: string;
+  projectOnly?: boolean;
   onProgress?: (progress: PendingCloudSyncProgress) => void;
 };
 
@@ -133,6 +134,9 @@ async function runOne(params: One, alreadyOwnsFullQueue: boolean) {
 
 export function syncAndroidPendingCloudArchive(params: One) {
   return runOne(params, false);
+}
+export function syncAndroidPendingCloudProject(params: Omit<One, "targetRecordId" | "projectOnly">) {
+  return runOne({ ...params, projectOnly: true }, false);
 }
 
 export async function syncAndroidAllPendingCloudArchives(params: {

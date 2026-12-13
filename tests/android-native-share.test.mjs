@@ -8,7 +8,7 @@ const activity = fs.readFileSync("android/app/src/main/java/com/youshi/cultivati
 const manifest = fs.readFileSync("android/app/src/main/AndroidManifest.xml", "utf8");
 const paths = fs.readFileSync("android/app/src/main/res/xml/file_paths.xml", "utf8");
 const detail = fs.readFileSync("app/experience-cards/[id]/page.tsx", "utf8");
-const list = fs.readFileSync("app/experience-cards/page.tsx", "utf8");
+const list = fs.readFileSync("components/experience-card/MyExperienceCardsContent.tsx", "utf8");
 
 function mp4Header() {
   const bytes = new Uint8Array(12);

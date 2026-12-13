@@ -44,26 +44,27 @@ export default function ArchiveRecordComposer({
   }
 
   return (
-    <section id="add-record" style={desktopPanelStyle}>
-      <div style={desktopTitleStyle}>{resolvedTitle}</div>
-      {children}
-    </section>
+    <details id="add-record" style={desktopPanelStyle}
+      ref={element => { if (element && window.location.hash === "#add-record") element.open = true; }}>
+      <summary style={desktopTitleStyle}>{resolvedTitle}</summary>
+      <div style={{marginTop:8}}>{children}</div>
+    </details>
   );
 }
 
 const desktopPanelStyle: CSSProperties = {
   border: "1px solid #e9ede5",
-  borderRadius: 22,
+  borderRadius: 12,
   background: "#fff",
-  padding: 16,
-  marginBottom: 16,
+  padding: "9px 12px",
+  marginBottom: 8,
 };
 
 const desktopTitleStyle: CSSProperties = {
   fontSize: 15,
   fontWeight: 650,
-  color: "#233223",
-  marginBottom: 10,
+  color: "#386239",
+  cursor: "pointer",
 };
 
 const mobilePageStyle: CSSProperties = {

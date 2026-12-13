@@ -3,7 +3,7 @@
 import { useState } from "react";
 import FlatCategoryRail from "@/components/archive-ui/FlatCategoryRail";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import UiIcon from "@/components/ui/UiIcon";
+import CardActions from "@/components/experience-card/CardActions";
 import { showToast } from "@/components/Toast";
 import {
   createFollowedContentCategory,
@@ -144,14 +144,15 @@ export function FollowedCategoryAssignmentMenu({
   selectedCategoryId,
   language,
   onAssign,
+  extra,
 }: {
+  extra?: React.ReactNode;
   categories: FollowedContentCategory[];
   selectedCategoryId: string | null;
   language: string;
   onAssign: (categoryId: string | null) => Promise<void>;
 }) {
   const english = language === "en";
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function choose(categoryId: string | null) {
@@ -159,7 +160,6 @@ export function FollowedCategoryAssignmentMenu({
     setBusy(true);
     try {
       await onAssign(categoryId);
-      setOpen(false);
     } catch {
       showToast(english ? "Category assignment failed." : "分类保存失败，请重试。");
     } finally {
@@ -168,24 +168,18 @@ export function FollowedCategoryAssignmentMenu({
   }
 
   return (
-    <span style={menuRootStyle} data-no-card-nav="true">
-      <button type="button" aria-label={english ? "Assign category" : "归入分类"}
-        title={english ? "Assign category" : "归入分类"} aria-haspopup="menu" aria-expanded={open}
-        disabled={busy} style={menuTriggerStyle}
-        onClick={(event) => { event.preventDefault(); event.stopPropagation(); setOpen((value) => !value); }}><UiIcon name="more" size={18} /></button>
-      {open ? (
-        <span role="menu" style={menuStyle} onClick={(event) => event.stopPropagation()}>
-          <span style={menuHeadingStyle}>{english ? "Category" : "归入分类"}</span>
-          <button type="button" role="menuitemradio" aria-checked={!selectedCategoryId}
-            disabled={busy} style={menuItemStyle} onClick={() => void choose(null)}>{english ? "Unclassified" : "未分类"}</button>
-          {categories.map((category) => (
-            <button key={category.id} type="button" role="menuitemradio"
-              aria-checked={selectedCategoryId === category.id} disabled={busy} style={menuItemStyle}
-              onClick={() => void choose(category.id)}>{category.name}</button>
-          ))}
-        </span>
-      ) : null}
-    </span>
+    <CardActions label={english ? "Assign category" : "归入分类"}>
+      {extra}
+      <span style={menuHeadingStyle}>{english ? "Category" : "归入分类"}</span>
+      <div role="radiogroup" aria-label={english ? "Category" : "归入分类"} style={{display:"grid",gap:3}}>
+        <button type="button" role="radio" aria-checked={!selectedCategoryId} disabled={busy}
+          style={menuItemStyle} onClick={() => void choose(null)}>{english ? "Unclassified" : "未分类"}</button>
+        {categories.map(category => (
+          <button key={category.id} type="button" role="radio" aria-checked={category.id === selectedCategoryId}
+            disabled={busy} style={menuItemStyle} onClick={() => void choose(category.id)}>{category.name}</button>
+        ))}
+      </div>
+    </CardActions>
   );
 }
 
@@ -199,8 +193,5 @@ const hintStyle: React.CSSProperties = { margin: 0, color: "#71806e", fontSize: 
 const categoryRowStyle: React.CSSProperties = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingTop: 8, borderTop: "1px solid #edf1ea", fontSize: 13 };
 const managerActionsStyle: React.CSSProperties = { display: "inline-flex", alignItems: "center", gap: 10 };
 const errorStyle: React.CSSProperties = { margin: 0, color: "#a63d32", fontSize: 12 };
-const menuRootStyle: React.CSSProperties = { position: "relative", display: "inline-flex", alignItems: "center" };
-const menuTriggerStyle: React.CSSProperties = { border: "1px solid #dfe8d8", borderRadius: 9, background: "#fff", color: "#495748", padding: "4px 9px", fontSize: 18, lineHeight: 1, cursor: "pointer" };
-const menuStyle: React.CSSProperties = { position: "absolute", zIndex: 30, right: 0, bottom: "calc(100% + 6px)", width: 190, display: "grid", gap: 2, padding: 8, border: "1px solid #dfe8d8", borderRadius: 12, background: "#fff", boxShadow: "0 8px 24px rgba(0,0,0,.12)" };
 const menuHeadingStyle: React.CSSProperties = { margin: "2px 8px 5px", color: "#71806e", fontSize: 11, fontWeight: 700 };
 const menuItemStyle: React.CSSProperties = { padding: "8px", border: 0, borderRadius: 7, background: "transparent", color: "#2e392d", textAlign: "left", fontSize: 13, cursor: "pointer" };

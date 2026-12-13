@@ -76,6 +76,18 @@ test("acceptance Capacitor config has no remote server.url and is not a second e
   assert.equal(config.server.cleartext, false);
 });
 
+test("offline-owner proof origin follows the exact installed QA package", () => {
+  const plugin = read("android/app/src/main/java/com/youshi/cultivation/OfflineOwnerKeystorePlugin.java");
+  const androidConfig = JSON.parse(read("android/app/src/main/assets/capacitor.config.json"));
+  assert.equal(androidConfig.server.hostname, "qa-pr95.life-space.uk");
+  assert.match(plugin, /QA_PR95_WEB = "https:\/\/qa-pr95\.life-space\.uk"/);
+  assert.match(plugin, /QA_R18_WEB = "https:\/\/lifespace-site-media-qa-20261028\.lifespace-assets-isolated-lab\.workers\.dev"/);
+  assert.match(plugin, /QA_PACKAGE\.equals\(packageName\)\) return QA_PR95_WEB/);
+  assert.match(plugin, /QA_R18_PACKAGE\.equals\(packageName\)\) return QA_R18_WEB/);
+  assert.match(plugin, /PROD_PACKAGE\.equals\(packageName\)\) return PROD_WEB/);
+  assert.match(plugin, /String expected = expectedWebOriginForPackage\(getContext\(\)\.getPackageName\(\)\)/);
+});
+
 test("acceptance index.html is the React runtime and does not depend on offline.html", () => {
   const outputRoot = fs.mkdtempSync(path.join(os.tmpdir(), "lifespace-android-runtime-"));
   const result = runMobileShellBuild(

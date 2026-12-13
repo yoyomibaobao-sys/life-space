@@ -39,7 +39,7 @@ test("Android account page places logout beside the account title and removes it
   assert.doesNotMatch(androidIdentity, /profileIdentityEmailStyle|email\}/);
 });
 
-test("public user market cards are shown at the bottom of the app profile only", () => {
+test("public user market cards load in both web and app user spaces", () => {
   const page = read("components/user-space/UserSpaceContent.tsx");
   const feed = read("lib/market-feed.ts");
   const shell = read("mobile-offline-src/main.tsx");
@@ -47,8 +47,9 @@ test("public user market cards are shown at the bottom of the app profile only",
   assert.ok(feed.includes("userId?: string"));
   assert.ok(feed.includes('if (userId) query = query.eq("user_id", userId)'));
   assert.ok(page.includes("mobileMode = false"));
-  assert.ok(page.includes("if (!mobileMode) return;"));
-  assert.ok(page.includes("mobileMode && publicMarket?.owner === userId"));
+  assert.ok(!page.includes("if (!mobileMode) return;"));
+  assert.ok(page.includes("void fetchMarketFeed({ userId, limit: 40 })"));
+  assert.ok(page.includes("publicMarket?.owner === userId && publicMarket.items.length > 0"));
   assert.match(page, /MobileMarketFeedCard/);
   assert.match(page, /mobileMarketListStyle/);
   assert.ok(page.indexOf("<details>") < page.indexOf("集市发布"));
@@ -56,7 +57,21 @@ test("public user market cards are shown at the bottom of the app profile only",
   assert.ok(webPage.includes("<UserSpaceContent key={id} userId={id}"));
 });
 
-test("Android record form places the clarity circle after photos and labels the time row", () => {
+test("Android record form places the clarity circle after photos and labels the time row", () => {test("mobile public user info keeps an empty region visible and prioritizes the full username", () => {
+  const page = read("components/user-space/UserSpaceContent.tsx");
+  const header = read("components/user-space/UserSpaceHeader.tsx");
+  assert.ok(page.includes('{region || (language === "zh" ? "地区未填写" : "Location not provided")}'));
+  assert.ok(page.includes('{username || "—"}'));
+  assert.ok(page.includes('visibleCards ? adoptedCards.length'));
+  assert.ok(page.includes('<details className={info.group}>'));
+  assert.ok(page.includes('href={`/experience-cards/${card.id}`}'));
+  assert.ok(header.includes('if (!avatarUrl) return image'));
+  assert.ok(header.includes('images={[{ url: avatarUrl, alt: username }]}'));
+  assert.ok(header.includes('size={24} iconSize={13}'));
+  assert.ok(header.includes('fontSize: 13'));
+});
+
+
   const page = read("mobile-offline-src/main.tsx");
   const photoHeading = page.indexOf("照片（选填）");
   const clarity = page.indexOf("修改清晰度");

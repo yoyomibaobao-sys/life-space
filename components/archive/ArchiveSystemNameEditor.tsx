@@ -1,5 +1,6 @@
 "use client";
 
+import ConfirmDialog from "@/components/ConfirmDialog";
 import SystemNameSelector from "@/components/archive/SystemNameSelector";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
@@ -26,20 +27,13 @@ export default function ArchiveSystemNameEditor({
   onSave,
   onCancel,
 }: Props) {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
 
   return (
-    <span
-      onClick={(e) => e.stopPropagation()}
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 6,
-        position: "relative",
-        flexWrap: "wrap",
-      }}
-    >
-      <SystemNameSelector
+    <ConfirmDialog open title={language === "zh" ? "修改关联指引" : "Change linked guide"}
+      message="" onClose={onCancel} onConfirm={onSave}>
+      <div className="guide-name-editor">
+      <SystemNameSelector autoFocus
         value={value}
         selectedValue={selectedValue}
         candidates={options.map((label) => ({ label }))}
@@ -54,13 +48,7 @@ export default function ArchiveSystemNameEditor({
         }
       />
 
-      <button type="button" onClick={onSave} style={{ fontSize: 12 }}>
-        {t.archive_workspace.save}
-      </button>
-
-      <button type="button" onClick={onCancel} style={{ fontSize: 12 }}>
-        {t.archive_workspace.cancel}
-      </button>
-    </span>
+      </div>
+    </ConfirmDialog>
   );
 }

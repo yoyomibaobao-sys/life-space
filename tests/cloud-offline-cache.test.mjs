@@ -226,7 +226,7 @@ test("successful cloud upload replaces synced originals with offline cache rows 
   const syncEnd = pending.indexOf("export async function syncAllPendingCloudArchives", syncStart);
   const syncBlock = pending.slice(syncStart, syncEnd);
   const refreshAt = syncBlock.indexOf("await refreshCloudOfflineCacheForArchive");
-  const promptAt = syncBlock.indexOf("await clearPendingCloudSyncPromptIfComplete");
+  const promptAt = syncBlock.lastIndexOf("await clearPendingCloudSyncPromptIfComplete");
   assert.ok(refreshAt > syncBlock.indexOf("for (const record of (refreshed?.records || [])"));
   assert.ok(refreshAt > 0 && refreshAt < promptAt);
   assert.match(syncBlock, /recordCount > 0 \|\| imageCount > 0 \|\| hasSyncedLocalOriginals/);

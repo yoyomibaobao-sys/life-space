@@ -51,7 +51,7 @@ export default function PublicVideoCardGallery({
   }
 
   return (
-    <section style={listStyle} aria-label={english ? "Public media items" : "公开媒体条目"}>
+    <section className="ls-resource-grid" style={listStyle} aria-label={english ? "Public media items" : "公开媒体条目"}>
       {items.map((item) => (
         <article key={item.id} style={cardStyle}>
           <div style={metaStyle}>
@@ -62,10 +62,10 @@ export default function PublicVideoCardGallery({
                 : (english ? "Original" : "原创")}
             </span>
           </div>
-          <h2 style={titleStyle}>{item.title}</h2>
-          {item.description ? <p style={descriptionStyle}>{item.description}</p> : null}
+          <h2 title={item.title} style={titleStyle}>{item.title}</h2>
+          {item.description ? <p title={item.description} style={descriptionStyle}>{item.description}</p> : null}
           {item.source_type === "quoted" && item.source_credit ? (
-            <p style={creditStyle}>{english ? "Source: " : "引用来源："}{item.source_credit}</p>
+            <p title={item.source_credit} style={creditStyle}>{english ? "Source: " : "引用来源："}{item.source_credit}</p>
           ) : null}
           <div style={footerStyle}>
             <span style={authorStyle}>
@@ -74,7 +74,7 @@ export default function PublicVideoCardGallery({
               ) : (
                 <span aria-hidden="true" style={avatarFallbackStyle}>{item.authorName.slice(0, 1)}</span>
               )}
-              {item.authorName}
+              <span style={lineStyle}>{item.authorName}</span>
             </span>
             {viewerId && viewerId !== item.user_id && (followedList || marks?.user === viewerId) && <button type="button" style={followButtonStyle} aria-pressed={followedList || marks?.ids.has(item.id)} disabled={busy} onClick={() => void toggle(item.id, followedList || Boolean(marks?.ids.has(item.id)))}>{followedList || marks?.ids.has(item.id) ? (english ? "Following" : "已关注") : (english ? "Follow" : "关注")}</button>}
             {categoryAction?.(item)}
@@ -92,8 +92,13 @@ export default function PublicVideoCardGallery({
 const listStyle = { display: "grid", gap: 12 } as const;
 const cardStyle = {
   display: "grid",
-  gap: 10,
-  padding: 16,
+  boxSizing: "border-box",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  minHeight: 130,
+  minWidth: 0,
+  alignContent: "space-between",
+  gap: 2,
+  padding: "6px 10px",
   border: "1px solid #e4eae1",
   borderRadius: 16,
   background: "#fff",
@@ -109,14 +114,15 @@ const platformStyle = {
   fontWeight: 750,
 } as const;
 const sourceStyle = { color: "#485546", fontSize: 11 } as const;
-const titleStyle = { margin: 0, fontSize: 17, lineHeight: 1.45, fontWeight: 750 } as const;
-const descriptionStyle = { margin: 0, color: "#5e6a5c", fontSize: 13, lineHeight: 1.65, whiteSpace: "pre-wrap" } as const;
-const creditStyle = { margin: 0, color: "#485546", fontSize: 12, lineHeight: 1.5 } as const;
+const lineStyle = { overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" } as const;
+const titleStyle = { ...lineStyle, margin: 0, fontSize: 16, lineHeight: 1.25, fontWeight: 750 } as const;
+const descriptionStyle = { margin: 0, color: "#5e6a5c", fontSize: 13, lineHeight: 1.25, ...lineStyle } as const;
+const creditStyle = { ...lineStyle, margin: 0, color: "#485546", fontSize: 12, lineHeight: 1.5 } as const;
 const footerStyle = {
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
-  gap: 12,
+  gap: 6,
   marginTop: 2,
 } as const;
 const authorStyle = { display: "inline-flex", alignItems: "center", gap: 7, minWidth: 0, color: "#697568", fontSize: 12 } as const;

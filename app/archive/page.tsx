@@ -2503,10 +2503,10 @@ export default function ArchivePage() {
 
   return (
     <>
-    <main
+    <main data-desktop-collection=""
       style={{
         padding: isMobileViewport ? "8px 8px 24px" : "10px 16px 32px",
-        maxWidth: 1080,
+        maxWidth: 1240,
         margin: "0 auto",
       }}
     >
@@ -2563,7 +2563,7 @@ export default function ArchivePage() {
           ) : (
             isCapacitorAndroid() && !w5Online
               ? w5Workspace.normalCache.map((item) => renderLocalArchiveCard(item))
-              : activeArchives.map((item) => renderCloudArchiveCard(item, false))
+              : <div className="ls-owner-grid">{activeArchives.map((item) => renderCloudArchiveCard(item, false))}</div>
           )
         ) : null}
 
@@ -2579,7 +2579,7 @@ export default function ArchivePage() {
           ) : filteredLocalArchives.length === 0 ? (
             <div style={emptyPanelStyle}>{t.archive_workspace.no_local_matches}</div>
           ) : (
-            activeLocalArchives.map((archive) => renderLocalArchiveCard(archive))
+            <div className="ls-owner-grid">{activeLocalArchives.map((archive) => renderLocalArchiveCard(archive))}</div>
           )
         ) : null}
 
@@ -2590,10 +2590,10 @@ export default function ArchivePage() {
               <span style={endedSectionTextStyle}>{t.archive_workspace.ended_hint}</span>
             </div>
             {showCloudEndedList
-              ? endedArchives.map((item) => renderCloudArchiveCard(item, true))
+              ? <div className="ls-owner-grid">{endedArchives.map((item) => renderCloudArchiveCard(item, true))}</div>
               : null}
             {showLocalEndedList
-              ? endedLocalArchives.map((archive) => renderLocalArchiveCard(archive))
+              ? <div className="ls-owner-grid">{endedLocalArchives.map((archive) => renderLocalArchiveCard(archive))}</div>
               : null}
           </section>
         ) : null}

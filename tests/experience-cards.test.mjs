@@ -229,7 +229,7 @@ test("experience-card creation and editing share one inline full-record picker",
     source("app/experience-cards/[id]/page.tsx"),
     source("components/experience-card/ExperienceCardEditWorkspace.tsx"),
     source("app/experience-cards/[id]/edit/page.tsx"),
-    source("app/experience-cards/page.tsx"),
+    source("components/experience-card/MyExperienceCardsContent.tsx"),
     source("components/archive-detail/ArchiveDetailHeader.tsx"),
   ]);
 
@@ -377,7 +377,9 @@ test("experience-card creation and editing share one inline full-record picker",
     /href=\{isOwner \? "\/archive" : `\/user\/\$\{detail\.card\.user_id\}`\}/
   );
   assert.match(detail, /href=\{`\/archive\/\$\{detail\.archive\.id\}`\}/);
-  assert.match(detail, /<span style=\{sourceLabelStyle\}>\{t\.experience\.user\}<\/span>/);
+  assert.ok(detail.includes("label={t.experience.user}"));
+  assert.ok(detail.includes("value={authorName}"));
+  assert.ok(detail.includes("<WebReturnLink"));
   assert.doesNotMatch(detail, /<span style=\{sourceLabelStyle\}>项目<\/span>/);
   assert.doesNotMatch(detail, /<span style=\{sourceLabelStyle\}>系统名<\/span>/);
   assert.match(detail, /if \(category === "plant" && speciesId\) return `\/plant\/\$\{speciesId\}`/);
@@ -454,7 +456,7 @@ test("experience cards stay reachable from projects after profile space shortcut
   assert.doesNotMatch(archivePage, /!isMobileViewport && !isOwner/);
 });
 
-test("experience card lists use a shared cover with source and archive fallbacks", async () => {
+test("experience card lists use a portrait cover from selected source records only", async () => {
   const [listCard, listCardStyles, searchCardStyles, loader, timeline, plantDetail] = await Promise.all([
     source("components/experience-card/ExperienceCardListCard.tsx"),
     source("components/experience-card/ExperienceCardListCard.module.css"),
@@ -467,7 +469,7 @@ test("experience card lists use a shared cover with source and archive fallbacks
   assert.match(listCard, /item\.coverUrl/);
   assert.match(listCard, /alt=\{`\$\{item\.title\}\$\{t\.experience\.card_cover_suffix\}`\}/);
   assert.match(listCardStyles, /\.card \{[\s\S]*?padding: 10px;[\s\S]*?border-radius: 15px;/);
-  assert.match(listCardStyles, /\.card > a:first-child \{[\s\S]*?position: relative;[\s\S]*?width: 104px;[\s\S]*?height: 104px;[\s\S]*?border-radius: 11px;/);
+  assert.match(listCardStyles, /\.card > a:first-child \{[\s\S]*?position: relative;[\s\S]*?width: 100%;[\s\S]*?aspect-ratio: 720 \/ 1280;[\s\S]*?border-radius: 11px;/);
   assert.match(listCardStyles, /\.cover,[\s\S]*?position: absolute;[\s\S]*?inset: 0;[\s\S]*?height: 100%;/);
   assert.doesNotMatch(listCardStyles, /^\s*height: 124px;/m);
   assert.match(searchCardStyles, /\.card \{[\s\S]*?padding: 8px;[\s\S]*?border-radius: 14px;/);
@@ -476,10 +478,10 @@ test("experience card lists use a shared cover with source and archive fallbacks
   assert.match(loader, /row\.cover_media_id/);
   assert.match(loader, /cardMediaByRecord\.get\(recordId\)\?\.\[0\]/);
   assert.match(loader, /guest \? cardGuestMedia : mediaByRecord/);
-  assert.match(loader, /!guest \? archiveCoverById\.get\(row\.archive_id\) : null/);
+  assert.doesNotMatch(loader, /archiveCoverById|archiveThumbById/);
   assert.doesNotMatch(loader, /cover_thumb_url/);
-  assert.match(loader, /archive\.cover_thumb_path/);
-  assert.match(loader, /thumb_url: null/);
+  assert.doesNotMatch(loader, /archive\.cover_thumb_path/);
+  assert.match(loader, /const cover = preferredCover \|\| firstSourceCover/);
   assert.match(loader, /sourceState === "error"/);
   assert.match(loader, /来源读取失败，请稍后重试/);
   assert.match(loader, /来源项目已不可用/);
@@ -500,7 +502,7 @@ test("experience card interactions use private collections and restrained helpfu
     source("supabase/migrations/20260808120000_add_experience_card_interactions.sql"),
     source("app/experience-cards/[id]/page.tsx"),
     source("components/experience-card/ExperienceCardInteractions.tsx"),
-    source("app/experience-cards/page.tsx"),
+    source("components/experience-card/MyExperienceCardsContent.tsx"),
     source("app/experience-cards/[id]/edit/page.tsx"),
   ]);
 
@@ -594,10 +596,10 @@ test("experience cards generate and cache a local looping H.264 MP4 with burned 
   assert.match(renderer, /context\.fillText\(scene\.date, contentX, cursorY\)/);
   assert.match(renderer, /fitInlineCaptionText/);
   assert.match(renderer, /scene\.authorName, scene\.title/);
-  assert.match(renderer, /rgba\(15,30,17,0\.16\)/);
+  assert.doesNotMatch(renderer, /rgba\(15,30,17,0\.16\)/);
   assert.doesNotMatch(renderer, /rgba\(15,30,17,0\.46\)/);
-  assert.match(renderer, /setFont\(context, 23 \* scale, 800\)/);
-  assert.match(renderer, /setFont\(context, 27 \* scale, 800\)/);
+  assert.match(renderer, /setFont\(context, 23 \* scale, 400\)/);
+  assert.match(renderer, /setFont\(context, 26 \* scale, 400\)/);
   assert.match(renderer, /const dateFontSize = 27 \* scale/);
   assert.doesNotMatch(renderer, /rgba\(255,255,255,0\.88\)/);
   assert.doesNotMatch(renderer, /fillText\(scene\.date, width - 48/);
@@ -609,7 +611,7 @@ test("experience cards generate and cache a local looping H.264 MP4 with burned 
   assert.match(cache, /storagePath/);
   assert.doesNotMatch(cache, /displayUrl/);
   assert.match(cache, /MAX_CACHE_BYTES/);
-  assert.match(cache, /experience-card-video-20261201-v5/);
+  assert.match(cache, /experience-card-video-20261211-v6/);
   assert.match(packageJson, /"mediabunny"/);
 });
 
@@ -664,9 +666,9 @@ test("public Experience opens compact previews into live full-screen playback wi
   assert.match(feedPage, /PublicExperienceGallery/);
   assert.match(feedStyles, /scroll-snap-type: y mandatory/);
   assert.match(feedStyles, /@media \(min-width: 760px\) and \(pointer: fine\)[\s\S]*?\.fullscreenPhoto \{ object-fit: cover/);
-  assert.match(player, /!fullscreen \? <span style=\{sceneShadeStyle\}/);
+  assert.doesNotMatch(player, /sceneShadeStyle/);
   assert.match(player, /fullscreenHeadingStyle/);
-  assert.match(player, /const fullscreenRecordCaptionStyle[\s\S]*?background: "rgba\(15,25,15,\.1\)"[\s\S]*?textShadow: "0 1px 2px #101710/);
+  assert.match(player, /const recordCaptionStyle[\s\S]*?textShadow: subtitleShadow/);
   assert.match(player, /type="range"[\s\S]*valueAsNumber/);
   assert.match(feedStyles, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
   assert.match(feedStyles, /@media \(max-width: 759px\)[\s\S]*?repeat\(2, minmax\(0, 1fr\)\)/);
@@ -804,8 +806,9 @@ test("guidance counts and public navigation use compact non-duplicated entries",
   );
   assert.match(
     archiveDetail,
-    /archiveCopy\.enter_user_space_prefix\}\{displayUsername\}\{archiveCopy\.enter_user_space_suffix/
+    /<span>\{displayUsername\}<\/span>/
   );
+  assert.ok(archiveDetail.includes("headerBackLabel={t.nav.back}"));
   assert.match(archiveDetail, /style=\{attributeCreatorLinkStyle\}/);
   assert.doesNotMatch(archiveHeader, /进入\{username\}的空间/);
 
@@ -881,6 +884,8 @@ test("R03 owner editing is Plus-only while local MP4 and visibility remain owner
   assert.match(detail, /function generateVideo\(\) \{\s*if \(!isOwner \|\| !canManageExistingCard \|\| !requireSavedEditor\(\)\) return;/);
   assert.match(detail, /function requestVisibility\(nextPublished: boolean\) \{\s*if \(!detail \|\| !isOwner \|\| !canManageExistingCard/);
   assert.match(panel, /if \(readOnly\) \{\s*setCacheLoading\(false\);\s*return[\s\S]*?void getCachedExperienceCardVideo/);
+  assert.match(panel, /import PublicExperiencePlayer from/);
+  assert.match(panel, /readOnly \? \(\s*<PublicExperiencePlayer detail=\{detail\} active showMeta=\{false\} \/>/);
   assert.match(panel, /validCached && detail\.sourceIsComplete && validCached\.sourceSignature !== sourceSignature/);
   assert.match(panel, /else if \(detail\.sourceIsComplete\) \{\s*clearGeneratedVideo\(\);\s*void deleteCachedExperienceCardVideo/);
   assert.match(migration, /FUNCTION public\.save_experience_card_playback_selection[\s\S]*?if not public\.is_user_membership_active\(v_user_id\)/);

@@ -106,7 +106,10 @@ test("followed users use stable follow order with optional pinning and a long-pr
   assert.match(followPage, /followT\.pin_user/);
   assert.match(followPage, /followT\.enter_space/);
   assert.match(followPage, /setUserConfirmId\(userMenuTargetId\)/);
-  assert.match(followPage, /!isMobileViewport && selectedUserId !== "all"/);
+  assert.equal(followPage.split("{selectedUserActions}").length - 1, 2);
+  assert.ok(followPage.includes('href={`/user/${selectedUser.id}`}'));
+  assert.ok(followPage.includes("setUserConfirmId(selectedUser.id)"));
+  assert.ok(followPage.includes('overflowX: "auto"'));
   assert.match(followPage, /selectedUserProjects[\s\S]*?\.sort\(byRecentProject\)/);
   assert.doesNotMatch(zhCopy, /去别人的空间页点/);
   assert.match(zhCopy, /empty_users_intro: ""/);
@@ -213,8 +216,11 @@ test("mobile secondary and deeper pages share a source-aware left back arrow", a
     source("components/archive-ui/ArchiveProjectDetailView.tsx"),
   ]);
 
-  assert.match(headerView, /const sideWidth = right \? 80 : 44/);
-  assert.match(headerView, /gridTemplateColumns: `\$\{sideWidth\}px minmax\(0, 1fr\) \$\{sideWidth\}px`/);
+  assert.match(headerView, /const rightWidth = right \? "max-content" : "44px"/);
+  assert.match(headerView, /gridTemplateColumns: `44px minmax\(0, 1fr\) \$\{rightWidth\}`/);
+  assert.match(userSpace, /right=\{renderFollowButton\(\)\}/);
+  assert.ok(userSpace.includes('createPortal(desktopIdentity, navSlot)'));
+  assert.ok(navbar.includes('id="visited-space-nav"'));
   assert.match(headerView, /name="arrow-left"/);
   assert.match(sharedHeader, /getMobileSourceRoute/);
   assert.match(sharedHeader, /prepareMobileSourceReturn/);
@@ -233,6 +239,11 @@ test("mobile secondary and deeper pages share a source-aware left back arrow", a
   assert.match(projectDetailView, /archiveProjectDetailStatsStyle[\s\S]*?archiveProjectDetailGuideLinkStyle/);
   assert.match(projectDetailView, /order=\{\["view", "follow", "record", "duration"\]\}/);
   assert.match(projectDetail, /onToggleFollow=\{\(\) => void toggleProjectFollow\(\)\}/);
+  assert.match(projectDetail, /desktopFollow=\{!isMobileViewport && isOwner && canWriteCloud/);
+  assert.match(projectDetail, /desktopOwnerSettings=\{!isMobileViewport && isOwner && canWriteCloud/);
+  assert.match(projectDetailView, /desktopOwnerSettings\?: ReactNode/);
+  const detailLayout = await source("components/archive-ui/archiveProjectDetailLayout.ts");
+  assert.match(detailLayout, /maxWidth: isMobileViewport \? 760 : 1120/);
 });
 
 test("mobile discovery filters, search fields, cards, and project menus follow the compact layout", async () => {

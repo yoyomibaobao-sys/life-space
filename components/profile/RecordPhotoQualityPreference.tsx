@@ -13,14 +13,14 @@ function QualityRow({ ownerId, language, grouped }: { ownerId: string; language:
   const [failed, setFailed] = useState(false);
   const label = language === "zh" ? "记录照片的默认画质" : "Default upload quality for record photos";
   return <div style={{ ...languageInlineStyle, ...(grouped ? mobileGroupedRowStyle : {}), flexWrap: "wrap" }}>
-    <label style={{ fontSize: 14, fontWeight: 500, color: "#334c32", display: "flex", flex: "1 1 auto", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+    <label style={{ fontSize: 14, fontWeight: 500, color: "#334c32", display: "flex", flex: "1 1 100%", minWidth: 0, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
       <span>{label}</span>
       <select value={quality} onChange={event => {
         const value = event.target.value as PhotoQuality;
         if (!photoQualities.includes(value)) return;
         try { saveDefaultPhotoQuality(ownerId, value); setQuality(value); setFailed(false); }
         catch { setFailed(true); }
-      }} style={{ maxWidth: "100%", padding: "6px 10px", border: "1px solid #dfe8da", borderRadius: 8, color: "#334c32", background: "#f7f9f5", font: "inherit", fontWeight: 500 }}>
+      }} style={{ maxWidth: "100%", flexShrink: 0, padding: "6px 10px", border: "1px solid #dfe8da", borderRadius: 8, color: "#334c32", background: "#f7f9f5", font: "inherit", fontWeight: 500 }}>
         {photoQualities.map(q => <option key={q} value={q}>{photoQualityLabel(q, language)}</option>)}
       </select>
     </label>

@@ -47,11 +47,12 @@ test("Android project details share one presentation across cloud, local, and of
   assert.match(deviceDetail, /const editable = source \? canEditLocalArchiveRecord/);
   assert.match(deviceDetail, /mode=\{editable && !pending \? "owner" : "viewer"\}/);
   assert.doesNotMatch(deviceDetail, /archiveCopy\.cloud_read_only_notice/);
-  assert.doesNotMatch(read("components/archive-ui/CloudArchiveDetailController.tsx"), /copy\.cloud_read_only_notice|statusNotice=\{/);
+  assert.doesNotMatch(read("components/archive-ui/CloudArchiveDetailController.tsx"), /copy\.cloud_read_only_notice/);
+  assert.match(read("components/archive-ui/CloudArchiveDetailController.tsx"), /statusNotice=\{peekCloudPickerResume/);
   assert.doesNotMatch(cloudDetail, /archiveCopy\.cloud_(?:trial_|paid_)?read_only_notice|statusNotice=\{/);
   assert.doesNotMatch(read("app/archive/page.tsx"), /t\.archive\.cloud_(?:trial_|paid_)?read_only_notice|pending_sync_workspace_notice/);
   assert.doesNotMatch(offline, /此项目有内容等待上传/);
-  assert.match(offline, /onClick=\{\(\) => void uploadPending\(detail\.archive\.id\)\}/);
+  assert.doesNotMatch(offline, /onClick=\{\(\) => void uploadPending\(detail\.archive\.id\)\}/);
   assert.doesNotMatch(deviceDetail, /archiveCopy\.saved_on_this_device/);
   assert.match(deviceDetail, /isCloudCache \? workspaceCopy\.cloud_cache_copy/);
   assert.match(deviceDetail, /encyclopediaHref/);
@@ -62,6 +63,32 @@ test("Android project details share one presentation across cloud, local, and of
   assert.match(deviceDetail, /isPendingCloudSyncStatus\(record\.sync\.status\) \|\|\s*record\.images\.some/);
   assert.match(offline, /<DeviceOwnedProjectDetail\s+view=\{ArchiveProjectDetailView\}\s+showFloatingAdd=\{false\}/);
   assert.match(offline, /<DeviceOwnedProjectDetail\s+detail=\{cached\}[^\n]*showFloatingAdd=\{false\}/);
+});
+
+test("Android project detail pins its title, stats and tabs and shortens latest progress only in the app", () => {
+  const view = read("components/archive-ui/ArchiveProjectDetailView.tsx");
+  const device = read("components/archive-ui/DeviceOwnedProjectDetail.tsx");
+  const cloud = read("components/archive-ui/CloudArchiveDetailController.tsx");
+  const publicDetail = read("components/archive-ui/ReadonlyPublicProjectDetail.tsx");
+  const publicRoute = read("components/archive-ui/PublicCloudArchiveRouteController.tsx");
+  const card = read("components/archive-detail/ArchiveRecordCard.tsx");
+  const shell = read("mobile-offline-src/main.tsx");
+  assert.match(view, /stickyMobileChrome = false/);
+  assert.match(view, /data-android-sticky-project-chrome/);
+  assert.match(view, /position: "sticky"/);
+  assert.match(device, /stickyMobileChrome=\{androidCompactChrome\}/);
+  assert.match(cloud, /stickyMobileChrome=\{androidCompactChrome\}/);
+  assert.match(publicDetail, /stickyMobileChrome=\{androidCompactChrome\}/);
+  assert.match(publicRoute, /androidCompactChrome=\{androidCompactChrome\}/);
+  assert.match(shell, /<DeviceOwnedProjectDetail[\s\S]*?androidCompactChrome/);
+  assert.match(shell, /<CloudArchiveDetailController[\s\S]*?androidCompactChrome/);
+  assert.match(shell, /<PublicCloudArchiveRouteController[\s\S]*?androidCompactChrome/);
+  assert.match(card, /latestProgressLabel \?\? copy\.latest_progress/);
+  assert.match(device, /latestProgressLabel=\{androidCompactChrome \? \(language === "zh" \? "最新" : "Latest"\)/);
+  assert.match(cloud, /latestProgressLabel=\{androidCompactChrome \? \(language === "zh" \? "最新" : "Latest"\)/);
+  assert.doesNotMatch(read("app/local/archive/[id]/page.tsx"), /androidCompactChrome|stickyMobileChrome/);
+  assert.doesNotMatch(read("app/archive/[id]/page.tsx"), /androidCompactChrome|stickyMobileChrome/);
+  assert.doesNotMatch(shell, /onClick=\{\(\) => void uploadPending\(detail\.archive\.id\)\}/);
 });
 
 test("offline language toggle notifies the shared i18n hook", () => {

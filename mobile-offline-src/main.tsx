@@ -90,6 +90,7 @@ import UiIcon from "@/components/ui/UiIcon";
 import SegmentedChoice from "@/components/ui/SegmentedChoice";
 import ArchiveProjectCard from "@/components/archive-ui/ArchiveProjectCard";
 import MobileArchiveActions from "@/components/archive/MobileArchiveActions";
+import PlantingTiming from "@/components/plant/PlantingTiming";
 import GuideDetailView from "@/components/plant-detail/GuideDetailView";
 import ArchiveWorkspaceTemplate from "@/components/archive-ui/ArchiveWorkspaceTemplate";
 import DeviceOwnedProjectDetail from "@/components/archive-ui/DeviceOwnedProjectDetail";
@@ -119,8 +120,10 @@ import Toast, { showToast } from "@/components/Toast";
 import { getMobilePrimaryNavigationDescriptors } from "@/components/mobile/mobilePrimaryNavigation";
 import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
 import HomeSectionTabs, { type HomeSection } from "@/components/home/HomeSectionTabs";
-import DiscoverSearchPage from "@/app/discover/search/page";
-import PlantPage from "@/app/plant/page";
+import DiscoverSearchRoute from "@/app/discover/search/page";
+import { DiscoverSearchContext, type SearchNavigation } from "@/components/discover-search/DiscoverSearchContext";
+import PlantIndexPage from "@/app/plant/page";
+import { PlantDirectoryContext, type PlantIndexProps } from "@/components/plant/PlantDirectoryContext";
 import { refreshMemberGuideLibrary } from "@/lib/member-guide-cache";
 import { PlantDetailContent } from "@/app/plant/[id]/page";
 import { PlantInterestsContent } from "@/app/archive/interests/page";
@@ -162,6 +165,7 @@ import { refreshCloudOfflineCaches, type CloudOfflineCacheArchiveSource } from "
 import {
   syncAndroidAllPendingCloudArchives,
   syncAndroidPendingCloudArchive,
+  syncAndroidPendingCloudProject,
 } from "@/lib/android-verified-pending-sync";
 import { photoQualities, shortPhotoQualityLabel, defaultPhotoQuality, type PhotoQuality } from "@/lib/record-photo-quality";
 import { buildAndroidCloudWorkspace, canOfferLocalCloudTransfer, type PendingCloudProject } from "@/lib/android-cloud-workspace";
@@ -199,6 +203,7 @@ import MobileSearchField from "@/components/search/MobileSearchField";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import filterStyles from "@/components/ui/CategoryFilterRow.module.css";
 import ProfileFlowersContent from "@/components/profile/ProfileFlowersContent";
+import { ShellPageOptions } from "@/components/navigation/ShellPageOptions";
 import FollowPage from "@/app/follow/page";
 import MarketPage from "@/app/market/page";
 import { MyMarketPostsContent } from "@/app/market/mine/page";
@@ -208,7 +213,7 @@ import AndroidExperienceCardDetail from "@/components/experience-card/AndroidExp
 import MyVideoCardsContent from "@/components/video-card/MyVideoCardsContent";
 import { VideoCardEditorContent } from "@/components/video-card/VideoCardEditor";
 import CategorySortControl from "@/components/ui/CategorySortControl";
-import { MyExperienceCardsContent } from "@/app/experience-cards/page";
+import { MyExperienceCardsContent } from "@/components/experience-card/MyExperienceCardsContent";
 import { ExperienceCardContent } from "@/app/experience-cards/[id]/page";
 import ExperienceCardEditor from "@/components/experience-card/ExperienceCardEditor";
 import AndroidProfileController from "@/components/profile/AndroidProfileController";
@@ -245,6 +250,18 @@ import {
   marketDetailBackPopsToList,
   planCompletedShellFlow,
 } from "@/lib/android-shell-history";
+
+function DiscoverSearchPage(props: SearchNavigation) {
+  return (
+    <DiscoverSearchContext.Provider value={props}>
+      <DiscoverSearchRoute />
+    </DiscoverSearchContext.Provider>
+  );
+}
+
+function PlantPage(props: PlantIndexProps) {
+  return <PlantDirectoryContext.Provider value={props}><PlantIndexPage /></PlantDirectoryContext.Provider>;
+}
 
 const MAX_PHOTOS = 10;
 
@@ -341,6 +358,7 @@ type CloudArchiveSummary = {
   created_at?: string | null;
   updated_at?: string | null;
   last_record_time?: string | null;
+  latest_record_note?: string | null;
   record_count?: number | null;
   view_count?: number | null;
   cover_image_url?: string | null;
@@ -381,6 +399,7 @@ type Screen =
   | { kind: "market-new"; search?: string }
   | { kind: "market-edit"; id: string }
   | { kind: "market-detail"; id: string }
+  | { kind: "planting-timing" }
   | { kind: "guides" }
   | { kind: "interests"; section: string }
   | { kind: "plant-detail"; id: string }
@@ -725,6 +744,7 @@ function App() {
   const [detailAddRecordRequest, setDetailAddRecordRequest] = useState<{ archiveId: string; nonce: number } | null>(null);
   const [chooseCategory, setChooseCategory] = useState("");
   const [chooseName, setChooseName] = useState("");
+  const [chooseProjectSelection, setChooseProjectSelection] = useState<null | { source: "cloud" | "local"; id: string }>(null);
   const [chooseProjectExpanded, setChooseProjectExpanded] = useState<{ cloud: boolean; local: boolean }>({ cloud: false, local: false });
   const [trashMoveConfirm, setTrashMoveConfirm] = useState<null | { message: string; action: () => void }>(null);
   const [pendingCancelTarget, setPendingCancelTarget] = useState<null | { key: string; archiveId: string; ownerId: string; creating: boolean; screen: Screen }>(null);
@@ -972,7 +992,9 @@ function App() {
   const online = serviceConnectivity.status === "online";
   const auth = useAndroidAuthState();
   const cloudUserId = auth.status === "signed-in" ? auth.sessionUserId : null;
-  const previewOwner = online && auth.verification === "verified" ? cloudUserId : null;
+  const previewOwner = online && auth.verification === "verified"
+    ? cloudUserId
+    : resolveAndroidReadOwner(auth)?.userId ?? null;
   useEffect(() => { if (auth.explicitSignedOut) { clearFirstScreens(); recentScroll.current.clear(); } }, [auth.explicitSignedOut]);
   useEffect(removeRedundantPreviews, []);
   const listScope = online && cloudUserId && auth.verification === "verified" &&
@@ -1261,7 +1283,7 @@ function App() {
     try {
       const { data, error, count } = await readCompleteOwnerCloudCatalog(resolvedUserId, (from, to) => supabase
         .from("archives")
-        .select("*,records!records_archive_id_fkey(record_time,primary_image_url,media!media_record_id_fkey(url,storage_path,thumb_path))", { count: "exact" })
+        .select("*,records!records_archive_id_fkey(record_time,note,primary_image_url,media!media_record_id_fkey(url,storage_path,thumb_path))", { count: "exact" })
         .order("record_time", { referencedTable: "records", ascending: false, nullsFirst: false })
         .order("id", { referencedTable: "records", ascending: true })
         .limit(1, { referencedTable: "records" })
@@ -1282,7 +1304,7 @@ function App() {
       const cloudRows: CloudArchiveSummary[] = (data || []).map(({records, ...archive}) => {
         const latest = records?.[0];
         const photo = latest?.media?.[0];
-        return {...archive, last_record_time: latest?.record_time ?? null,
+        return {...archive, last_record_time: latest?.record_time ?? null, latest_record_note: latest?.note ?? null,
           cover_image_url: photo?.url ?? latest?.primary_image_url ?? null,
           cover_image_path: photo?.storage_path ?? null, cover_thumb_path: photo?.thumb_path ?? null};
       });
@@ -1789,7 +1811,17 @@ function App() {
   function applyShellPath(pathname: string, search = "") {
     const routed = parseAndroidShellPath(pathname, search);
     if (!routed) return false;
-    if (routed.kind === "user-space" && routed.id) { setScreen({kind:"user-space", id:routed.id}); return true; }
+    if (routed.kind === "user-space" && routed.id) {
+      const owner = auth.explicitSignedOut ? null : cloudUserId ?? readOwnerContext?.userId;
+      if (owner && owner === routed.id) {
+        setProjectSearchOpen(false);
+        setProjectQuery("");
+        setScreen({ kind: "list" });
+      } else {
+        setScreen({ kind: "user-space", id: routed.id });
+      }
+      return true;
+    }
     if (routed.kind === "network-required") {
       openOnlineWeb(pathname, search);
       return true;
@@ -1946,6 +1978,10 @@ function App() {
     }
     if (routed.kind === "market-detail" && routed.id) {
       setScreen({ kind: "market-detail", id: routed.id });
+      return true;
+    }
+    if (routed.kind === "planting-timing") {
+      setScreen({ kind: "planting-timing" });
       return true;
     }
     if (routed.kind === "guides") {
@@ -2184,6 +2220,44 @@ function App() {
     }
   }
 
+  async function uploadPendingProjectOnly(item: PendingCloudProject<LocalArchiveSummary, CloudArchiveSummary>) {
+    if (!online) { showToast(language === "zh" ? "联网后可上传项目" : "Connect to upload the project"); return; }
+    if (!authenticatedOwnerContext || !cloudUserId) { openCloudLogin("list-cloud"); return; }
+    if (syncingArchiveId) return;
+    const feedback: UploadFeedback = { ownerId: cloudUserId, archiveId: item.summaries[0].local_archive_id, phase: "uploading" };
+    setSyncingArchiveId(item.key);
+    setUploadFeedback(feedback);
+    try {
+      const results = [];
+      for (const summary of item.summaries) {
+        setUploadFeedback({ ...feedback, archiveId: summary.local_archive_id });
+        results.push(await syncAndroidPendingCloudProject({
+          localArchiveId: summary.local_archive_id,
+          ownerContext: authenticatedOwnerContext,
+          onProgress: progress => setUploadFeedback({ ...feedback, archiveId: summary.local_archive_id, progress }),
+        }));
+      }
+      if (results.length && results.every(result => result.success)) {
+        setUploadFeedback({ ...feedback, phase: "success" });
+        await new Promise(resolve => setTimeout(resolve, 700));
+      }
+      await loadList(authenticatedOwnerContext);
+      await loadCloudList(cloudUserId);
+      window.dispatchEvent(new Event("lifespace-cloud-sync-complete"));
+      const warning = results.find(result => result.taxonomyWarning)?.taxonomyWarning;
+      if (warning) setTaxonomySyncWarning(warning);
+      const failed = results.find(result => !result.success);
+      showToast(warning || (failed
+        ? failed.error || copy.uploadFailed
+        : (language === "zh" ? "项目已上传，待上传记录仍保留在本机。" : "Project uploaded; pending records remain on this device.")));
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : copy.uploadFailed);
+    } finally {
+      setUploadFeedback(undefined);
+      setSyncingArchiveId(null);
+    }
+  }
+
   function beginLocalTransfer(archiveId: string) {
     const archive = archives.find((row) => row.id === archiveId);
     if (!archive || !canOfferLocalCloudTransfer(archive)) return;
@@ -2376,13 +2450,32 @@ function App() {
     ? (screen.destination === "pending-cloud" || !online || offlineOwnerRead ? "pending-cloud" : "live-cloud") : null;
   const canCreatePendingCloud = newProjectDestination === "pending-cloud" && offlineOwnerRead && Boolean(readOwnerContext?.userId);
   type SortableProject = { id?: string; title?: string | null; category?: string | null; created_at?: string | null; updated_at?: string | null; last_record_time?: string | null; latest_record_time?: string | null; source_cloud_archive_id?: string | null; source_cloud_updated_at?: string | null; local_role?: string | null };
-  const matchesProject = (row: SortableProject) => (row.title || "").toLocaleLowerCase().includes(projectQuery.trim().toLocaleLowerCase());
+  const pendingByProject = new Map<string, (typeof workspace.pending)[number]>();
+  for (const item of workspace.pending) {
+    if (!item.recordCount) continue;
+    for (const summary of item.summaries) {
+      pendingByProject.set(summary.local_archive_id, item);
+      if (summary.cloud_archive_id) pendingByProject.set(summary.cloud_archive_id, item);
+    }
+  }
+  const pendingFor = (row: SortableProject) => pendingByProject.get(row.source_cloud_archive_id || row.id || "");
+  const pendingTime = (row: SortableProject) => Math.max(0, ...(pendingFor(row)?.summaries || []).map(
+    summary => Date.parse(summary.latest_pending_time || "") || 0
+  ));
+  const matchesProject = (row: SortableProject) => (projectSort !== "pending" || pendingFor(row)) &&
+    (row.title || "").toLocaleLowerCase().includes(projectQuery.trim().toLocaleLowerCase());
   function compareProjects(a: SortableProject, b: SortableProject, sortKey = projectSort) {
     const byName = (a.title || "").localeCompare(b.title || "", language);
     const byId = (a.source_cloud_archive_id || a.id || "").localeCompare(b.source_cloud_archive_id || b.id || "");
     if (sortKey === "name") return byName || byId;
-    const time = (row: SortableProject) => sortKey === "created" ? Date.parse(row.created_at || "") || 0
-      : Math.max(...[row.local_role === "cloud-offline-cache" ? row.source_cloud_updated_at : row.updated_at, row.created_at, row.last_record_time, row.latest_record_time].map(value => Date.parse(value || "") || 0));
+    const time = (row: SortableProject) => {
+      if (sortKey === "created") return Date.parse(row.created_at || "") || 0;
+      if (sortKey === "pending") return pendingTime(row);
+      const latestRecordTime = Math.max(0, ...[row.last_record_time, row.latest_record_time, row.created_at].map(
+        value => Date.parse(value || "") || 0
+      ));
+      return Math.max(pendingTime(row), latestRecordTime);
+    };
     return time(b) - time(a) || byName || byId;
   }
   const filteredLocalArchives = workspace.localOnly.filter((archive) => matchesProject(archive) && filterCategory(archive) &&
@@ -2533,7 +2626,7 @@ function App() {
             alt: archive.title || copy.project,
           }
         : null,
-      latestText: "",
+      latestText: archive.latest_record_note?.trim() || "",
       latestTime: archive.last_record_time || archive.created_at || null,
       recordCount: Number(archive.record_count || 0),
       durationDays: getOngoingDays(archive.created_at),
@@ -2555,6 +2648,16 @@ function App() {
 
   function renderCloudProjectCard(archive: CloudArchiveSummary) {
     const view = cloudProjectView(archive);
+    const pending = pendingFor(archive);
+    const local = pending?.cache || pending?.local;
+    if (local?.latest_record_time && Date.parse(local.latest_record_time) === pendingTime(archive) &&
+        pendingTime(archive) >= (Date.parse(archive.last_record_time || "") || 0)) {
+      const latest = localArchiveToProjectView(local, ownerContext, language);
+      return renderCloudRow(archive, { ...view, cover: latest.cover, latestText: local.latest_record_note || "", latestTime: local.latest_record_time });
+    }
+    return renderCloudRow(archive, view);
+  }
+  function renderCloudRow(archive: CloudArchiveSummary, view: ReturnType<typeof localArchiveToProjectView>) {
     return (
       <ArchiveProjectCard
         key={`cloud:${readOwnerContext?.userId}:${archive.id}`}
@@ -2574,8 +2677,8 @@ function App() {
     );
   }
   function pendingRecordLabel(cloudId?: string | null) {
-    const count = workspace.pending.find(item => item.key === `cloud:${cloudId}`)?.recordCount;
-    return count ? (language === "zh" ? `${count}条记录待上传` : `${count} records pending`) : undefined;
+    const count = pendingByProject.get(cloudId || "")?.recordCount;
+    return count ? (language === "zh" ? `待上传 ${count}条` : `${count} records pending`) : undefined;
   }
   function renderCloudCacheCard(archive: LocalArchiveSummary) {
     return <ArchiveProjectCard
@@ -2584,7 +2687,7 @@ function App() {
       project={{
         ...localArchiveToProjectView(archive, ownerContext, language, cloudDepths[archive.category]),
         visibilityLabel: archive.source_cloud_is_public ? (language === "zh" ? "公开" : "Public") : copy.private,
-        latestText: "",
+        latestText: archive.latest_record_note || "",
         latestTime: archive.latest_record_time || archive.created_at,
         storageLabel: pendingRecordLabel(archive.source_cloud_archive_id),
         href: undefined,
@@ -2631,23 +2734,30 @@ function App() {
       ? localArchiveToProjectView(local, ownerContext, language, cloudDepths[local.category])
       : item.cloud ? cloudProjectView(item.cloud) : null;
     if (!base) return null;
-    const pendingLabel = language === "zh"
-      ? ["项目待上传", item.recordCount ? `${item.recordCount}条记录待上传` : ""].filter(Boolean).join("，")
-      : `Project pending · ${item.recordCount} records pending`;
+    const projectPending = item.creating || item.summaries.some(summary => summary.archive_update_pending);
+    const pendingLabel = (language === "zh"
+      ? [projectPending ? "项目待上传" : "", item.recordCount ? `${item.recordCount}条记录待上传` : ""]
+      : [projectPending ? "Project pending" : "", item.recordCount ? `${item.recordCount} records pending` : ""])
+      .filter(Boolean).join(language === "zh" ? "，" : " · ") || (language === "zh" ? "待上传" : "Pending upload");
     const uploading = syncingArchiveId === item.key || syncingArchiveId === item.summaries[0]?.local_archive_id;
     const uploadLabel = item.recordCount
-      ? (language === "zh" ? (item.creating || item.summaries.some(s => s.archive_update_pending) ? "上传项目及记录" : "上传记录") : (item.creating || item.summaries.some(s => s.archive_update_pending) ? "Upload project and records" : "Upload records"))
+      ? (language === "zh" ? (projectPending ? "上传项目及记录" : "上传记录") : (projectPending ? "Upload project and records" : "Upload records"))
       : (language === "zh" ? "上传项目" : "Upload project");
     return <ArchiveProjectCard key={item.key} project={{ ...base, href: undefined, latestText: pendingLabel,
         visibilityLabel: local?.migration_visibility === "public" ? (language === "zh" ? "公开" : "Public") : (language === "zh" ? "私密" : "Private") }}
         onClick={() => { if (local) openDetail(local.id); }}
         mobileMode compactOwnerHeader mobileShowCategoryBadge={false}
-        actionRailSlot={<PendingUploadRail language={language} label={uploadLabel} pendingLabel={language === "zh" ? (item.recordCount ? `项目和${item.recordCount}条记录待上传` : "项目待上传") : pendingLabel} busy={Boolean(syncingArchiveId)} onUpload={online && authenticatedOwnerContext ? () => void uploadPendingProject(item) : undefined} feedback={scopedUploadFeedback && !scopedUploadFeedback.recordId && item.summaries.some(summary => summary.local_archive_id === scopedUploadFeedback.archiveId) ? scopedUploadFeedback : undefined} />}
+        actionRailSlot={<PendingUploadRail language={language} label={uploadLabel} pendingLabel={pendingLabel} busy={Boolean(syncingArchiveId)} onUpload={online && authenticatedOwnerContext ? () => void uploadPendingProject(item) : undefined} feedback={scopedUploadFeedback && !scopedUploadFeedback.recordId && item.summaries.some(summary => summary.local_archive_id === scopedUploadFeedback.archiveId) ? scopedUploadFeedback : undefined} />}
         actionSlot={<div data-no-card-nav="true"><MobileArchiveActions
           category={(local?.category || item.cloud?.category || "plant") as ArchiveCategory}
           subTags={[]} groupTags={[]} allowTaxonomyEdit={false}
           onChangeCategory={() => {}} onChangeGroup={() => {}}
           extraActions={[
+            ...(item.recordCount > 0 && projectPending ? [{
+              label: language === "zh" ? "上传项目" : "Upload project",
+              disabled: !online || !authenticatedOwnerContext || Boolean(syncingArchiveId),
+              onClick: () => { if (!syncingArchiveId) void uploadPendingProjectOnly(item); },
+            }] : []),
             {
               label: item.creating ? (language === "zh" ? "删除" : "Delete") : (language === "zh" ? "放弃修改" : "Discard changes"),
               danger: true, disabled: !canDiscardProject(item) || Boolean(syncingArchiveId),
@@ -2769,6 +2879,7 @@ function App() {
           screen.kind === "public-detail" ||
           screen.kind === "experience" ||
           screen.kind === "guides" ||
+          screen.kind === "planting-timing" ||
           screen.kind === "plant-detail" ||
           screen.kind === "guide-detail",
         onSelect: () => setScreen({ kind: "activity" }),
@@ -2790,7 +2901,7 @@ function App() {
     }
     return {
       ...item,
-      active: !["activity", "experience", "my-experience", "experience-new", "experience-detail", "following", "market", "market-mine", "market-new", "market-edit", "market-detail", "guides", "plant-detail", "guide-detail", "discover-search", "public-detail"].includes(screen.kind),
+      active: !["activity", "experience", "my-experience", "experience-new", "experience-detail", "following", "market", "market-mine", "market-new", "market-edit", "market-detail", "planting-timing", "guides", "plant-detail", "guide-detail", "discover-search", "public-detail"].includes(screen.kind),
       onSelect: goList,
     };
   }) as [
@@ -2968,7 +3079,8 @@ function App() {
                 options={[
                   { value: "created", label: language === "zh" ? "最新建立" : "Newest created" },
                   { value: "updated", label: language === "zh" ? "最新更新" : "Latest update" },
-                  { value: "name", label: language === "zh" ? "名称" : "Name" }
+                  { value: "name", label: language === "zh" ? "名称" : "Name" },
+                  { value: "pending", label: language === "zh" ? "待上传" : "Pending uploads" }
                 ]} />}
               activeCategory={categoryFilter === "all" ? null : categoryFilter}
               activeSubcategoryId={subcategoryFilter}
@@ -3022,7 +3134,7 @@ function App() {
           ) : null}
         >
           {readOwnerContext && workspace.pending.length > 0 && <div className="pending-upload-summary">
-            <span style={{ fontSize: 12, fontWeight: 400 }}>{language === "zh" ? `待上传项目 ${workspace.pendingCounts.archive} · 记录 ${workspace.pendingCounts.record}` : `Pending projects ${workspace.pendingCounts.archive} · Records ${workspace.pendingCounts.record}`}</span>
+            <span style={{ fontSize: 12, fontWeight: 400 }}>{language === "zh" ? `项目中的待上传记录 ${workspace.pendingCounts.record} · 待上传项目 ${workspace.pendingCounts.archive}` : `Pending records in projects ${workspace.pendingCounts.record} · Pending projects ${workspace.pendingCounts.archive}`}</span>
             {online && authenticatedOwnerContext && cloudUserId ? <PendingUploadRail language={language} label={language === "zh" ? "一键上传" : "Upload all"} pendingLabel="" busy={Boolean(syncingArchiveId)} onUpload={() => void uploadAllPending()} feedback={syncingArchiveId === "all" ? scopedUploadFeedback : undefined} /> : null}
           </div>}
           {sourceFilter === "cloud" && auth.status === "signed-in" && online && !cloudReadable ? (
@@ -3114,7 +3226,7 @@ function App() {
           initialQualities={quickAddDraft.qualities}
           draftSource={quickAddDraft.source}
           onCancel={() => { setQuickAddDraft(null); goList(); }}
-          onNext={(draft) => { setQuickAddDraft(draft); setScreen({ kind: "choose-project" }); }}
+          onNext={(draft) => { setChooseProjectSelection(null); setQuickAddDraft(draft); setScreen({ kind: "choose-project" }); }}
           onSaved={() => undefined}
         />
       ) : null}
@@ -3215,6 +3327,7 @@ function App() {
               <DeviceOwnedProjectDetail
                 view={ArchiveProjectDetailView}
                 showFloatingAdd={false}
+                androidCompactChrome
                 detail={detail}
                 ownerContext={readOwnerContext}
                 onChanged={async () => { await loadDetail(detail.archive.id); await loadList(); }}
@@ -3230,14 +3343,6 @@ function App() {
                   !pendingSync.some((item) => item.local_archive_id === detail.archive.id)
                   ? () => beginLocalTransfer(detail.archive.id) : undefined}
               />
-              {online && authenticatedOwnerContext && pendingSync.some((item) => item.local_archive_id === detail.archive.id) ? (
-                <div className="action-row">
-                  <button type="button" className="secondary-button" disabled={syncingArchiveId === detail.archive.id}
-                    onClick={() => void uploadPending(detail.archive.id)}>
-                    {syncingArchiveId === detail.archive.id ? copy.uploading : language === "zh" ? "上传待同步内容" : "Upload pending changes"}
-                  </button>
-                </div>
-              ) : null}
             </>
           ) : (
             <ArchiveProjectDetailStatus
@@ -3305,7 +3410,7 @@ function App() {
           message={language === "zh" ? "项目详情加载失败。" : "The project failed to render."}
           backLabel={copy.mySpace} onBack={() => goBackInShell({ kind: screen.back })}>
           <PublicCloudArchiveRouteController key={screen.archiveId}
-            archiveId={screen.archiveId} userId={cloudUserId} online={online} language={language}
+            archiveId={screen.archiveId} userId={cloudUserId} online={online} language={language} androidCompactChrome
             onBack={() => goBackInShell({ kind: screen.back })}
             onOwned={() => setScreen({ kind: "cloud-detail", archiveId: screen.archiveId }, true)} />
         </MobileShellErrorBoundary>
@@ -3521,17 +3626,17 @@ function App() {
 
       {screen.kind === "following" || keepFollowing || (previewOwner && warmFollowOwner === previewOwner) ? (
         <div key={JSON.stringify(["following",previewOwner,language])} hidden={screen.kind !== "following"} data-android-shell-page="following">
-          {!online ? <MobileNetworkUnavailableState onReconnect={reconnect} /> : auth.status === "checking" ? (
+          {online && auth.status === "checking" ? (
             <section className="panel empty">{copy.cloudLoading}</section>
           ) : (
-            <FollowPage cacheOwner={previewOwner} guestActions={auth.status === "signed-out" ? <div style={{ display: "grid", gap: 10 }}><p style={{ margin: "8px 0 0", textAlign: "center", color: "#50694b", fontSize: 14, fontWeight: 650 }}>{language === "zh" ? "欢迎加入 LifeSpace" : "Welcome to LifeSpace"}</p><div className="submit-row"><button className="secondary-button" onClick={() => setScreen({kind:"register"})}>{language === "zh" ? "注册" : "Register"}</button><button className="primary-button" onClick={() => openCloudLogin("following")}>{copy.login}</button></div></div> : undefined} prepare={Boolean(previewOwner && warmFollowOwner === previewOwner)} visible={screen.kind === "following"} key={JSON.stringify([previewOwner,language])} />
+            <ShellPageOptions cacheOwner={previewOwner} onReconnect={reconnect} guestActions={online && auth.status === "signed-out" ? <div style={{ display: "grid", gap: 10 }}><p style={{ margin: "8px 0 0", textAlign: "center", color: "#50694b", fontSize: 14, fontWeight: 650 }}>{language === "zh" ? "欢迎加入 LifeSpace" : "Welcome to LifeSpace"}</p><div className="submit-row"><button className="secondary-button" onClick={() => setScreen({kind:"register"})}>{language === "zh" ? "注册" : "Register"}</button><button className="primary-button" onClick={() => openCloudLogin("following")}>{copy.login}</button></div></div> : undefined} prepare={Boolean(previewOwner && warmFollowOwner === previewOwner)} visible={screen.kind === "following"} key={JSON.stringify([previewOwner,language])}><FollowPage /></ShellPageOptions>
           )}
         </div>
       ) : null}
 
       {screen.kind === "market" || screen.kind === "market-detail" ? (
         <div data-android-shell-page="market" hidden={screen.kind !== "market"}>
-          {online ? <MarketPage key={JSON.stringify([previewOwner, language])} cacheOwner={previewOwner} /> : <MobileNetworkUnavailableState onReconnect={reconnect} />}
+          <ShellPageOptions key={JSON.stringify([previewOwner, language])} cacheOwner={previewOwner} onReconnect={reconnect}><MarketPage /></ShellPageOptions>
         </div>
       ) : null}
 
@@ -3596,6 +3701,12 @@ function App() {
         <AndroidExperienceCardDetail key={screen.id} cardId={screen.id} onBack={() => goBackInShell({ kind: "experience" })} />
       ) : null}
 
+      {screen.kind === "planting-timing" ? (
+        <PlantingTiming
+          onBack={() => goBackInShell({ kind: "guides" })}
+          onOpen={href => applyShellPath(href.split("?")[0])}
+        />
+      ) : null}
       {screen.kind === "guides" ? (
         <div key={JSON.stringify([previewOwner,language,online])} data-android-shell-page="guides">
           <PlantPage offline={!online || offlineOwnerRead} offlineDirectory={directory} offlineSignedIn={Boolean(readOwnerContext?.userId)} cacheOwnerId={auth.explicitSignedOut ? null : readOwnerContext?.userId} />
@@ -3617,9 +3728,6 @@ function App() {
             backLabel={language === "zh" ? "返回我的空间" : "Back to My Space"}
             onBack={goList}
           >
-            {offlineOwnerRead ? <p role="status" data-w5-offline-owner="read-only">{language === "zh"
-              ? "已核验本机离线身份；以下为缓存资料，在线会员权限需联网核验。"
-              : "Verified local offline identity. Cached details do not grant online membership access."}</p> : null}
             <AndroidProfileController
               initialModule={screen.module}
               snapshot={buildOfflineProfileSnapshot({
@@ -3629,6 +3737,7 @@ function App() {
                 experienceCardCount: readOwnerContext?.userId === owner?.userId ? experienceCardCount : null,
               })}
               online={online && cloudUserId === owner?.userId}
+              offlineStatus={offlineOwnerRead}
               signedIn={auth.status === "signed-in"}
               onBack={() => goBackInShell({ kind: "list" })}
               onLogout={readOwnerContext ? () => void logoutFromProfile() : undefined}
@@ -3811,8 +3920,8 @@ function App() {
           ? filterAndSortChooseProjects((liveCloudWorkspace ? cloudArchives : cloudCaches).filter((archive) => archive.status === "active"))
           : [];
         const cloudOptions = [
-          ...pendingCloud.map((archive) => ({ ...archive, id: "pending:" + archive.id, title: archive.title, open: () => setScreen({ kind: "new-record", archiveId: archive.id }) })),
-          ...liveCloud.map((archive) => ({ ...archive, open: () => {
+          ...pendingCloud.map((archive) => ({ ...archive, id: "pending:" + archive.id, displayTitle: `${archive.title}${language === "zh" ? "（待上传）" : " (Pending upload)"}`, open: () => setScreen({ kind: "new-record", archiveId: archive.id }) })),
+          ...liveCloud.map((archive) => ({ ...archive, displayTitle: archive.title, open: () => {
             if (online) {
               if (quickAddDraft) setDetailAddRecordRequest((current) => ({ archiveId: archive.id, nonce: (current?.nonce || 0) + 1 }));
               setScreen({ kind: "cloud-detail", archiveId: archive.id });
@@ -3821,6 +3930,11 @@ function App() {
         ].sort((a, b) => compareProjects(a, b, chooseProjectSort));
         const localOptions = filterAndSortChooseProjects(archives.filter((archive) => archive.status === "active" && archive.sync?.operation_kind !== "create-archive"))
           .map((archive) => ({ ...archive, open: () => setScreen({ kind: "new-record", archiveId: archive.id }) }));
+        const selectedChooseProject = chooseProjectSelection?.source === "cloud"
+          ? cloudOptions.find((item) => item.id === chooseProjectSelection.id) || null
+          : chooseProjectSelection?.source === "local"
+            ? localOptions.find((item) => item.id === chooseProjectSelection.id) || null
+            : null;
         const visibleCloud = chooseProjectExpanded.cloud ? cloudOptions : cloudOptions.slice(0, 4);
         const visibleLocal = chooseProjectExpanded.local ? localOptions : localOptions.slice(0, 4);
         const chooseSources = auth.status === "checking" && !offlineOwnerRead
@@ -3849,14 +3963,22 @@ function App() {
               {chooseSources.includes("cloud") ? <section className="choose-project-column" aria-label={copy.cloud}>
                                 {!online && authenticatedOwnerContext ? <p className="choose-project-sync-hint">{language === "zh" ? "暂存本地，联网上传" : "Save locally, upload when online"}</p> : null}
                 <div className={`choose-project-list${chooseProjectExpanded.cloud ? " expanded" : ""}`}>
-                  {visibleCloud.map((item) => <button type="button" className="secondary-button choose-project-button" key={item.id} onClick={item.open}>{item.title}</button>)}
+                  {visibleCloud.map((item) => {
+                    const selected = chooseProjectSelection?.source === "cloud" && chooseProjectSelection.id === item.id;
+                    return <button type="button" className={`secondary-button choose-project-button${selected ? " selected" : ""}`} key={item.id} aria-pressed={selected}
+                      onClick={() => setChooseProjectSelection({ source: "cloud", id: item.id })}>{item.displayTitle}</button>;
+                  })}
                 </div>
                 {cloudOptions.length > 4 ? <button type="button" className="choose-project-more" onClick={() => setChooseProjectExpanded((value) => ({ ...value, cloud: !value.cloud }))}>{chooseProjectExpanded.cloud ? (language === "zh" ? "收起" : "Show less") : (language === "zh" ? `更多项目（${cloudOptions.length - 4}）⌄` : `More (${cloudOptions.length - 4}) ⌄`)}</button> : null}
               </section> : null}
               {chooseSources.includes("local") ? <section className="choose-project-column" aria-label={copy.local}>
                 <h2>{copy.local}</h2>
                 <div className={`choose-project-list${chooseProjectExpanded.local ? " expanded" : ""}`}>
-                  {visibleLocal.map((item) => <button type="button" className="secondary-button choose-project-button" key={item.id} onClick={item.open}>{item.title}</button>)}
+                  {visibleLocal.map((item) => {
+                    const selected = chooseProjectSelection?.source === "local" && chooseProjectSelection.id === item.id;
+                    return <button type="button" className={`secondary-button choose-project-button${selected ? " selected" : ""}`} key={item.id} aria-pressed={selected}
+                      onClick={() => setChooseProjectSelection({ source: "local", id: item.id })}>{item.title}</button>;
+                  })}
                 </div>
                 {localOptions.length > 4 ? <button type="button" className="choose-project-more" onClick={() => setChooseProjectExpanded((value) => ({ ...value, local: !value.local }))}>{chooseProjectExpanded.local ? (language === "zh" ? "收起" : "Show less") : (language === "zh" ? `更多项目（${localOptions.length - 4}）⌄` : `More (${localOptions.length - 4}) ⌄`)}</button> : null}
               </section> : null}
@@ -3864,7 +3986,9 @@ function App() {
             ) : null}
             <div className="choose-project-create-actions">
               {auth.status === "signed-out" && <button className="primary-button" type="button" onClick={() => openCloudLogin("choose-project")}>{copy.login}</button>}
-              <button type="button" className="secondary-button choose-project-cancel" onClick={() => { setQuickAddDraft(null); goList(); }}>{copy.cancel}</button>
+              <button type="button" className="secondary-button choose-project-cancel" onClick={() => { setChooseProjectSelection(null); setQuickAddDraft(null); goList(); }}>{copy.cancel}</button>
+              <button type="button" className="primary-button choose-project-confirm" disabled={!selectedChooseProject}
+                onClick={() => { if (selectedChooseProject) selectedChooseProject.open(); }}>{language === "zh" ? "确认" : "Confirm"}</button>
             </div>
           </section>
         </div>;
@@ -4256,7 +4380,7 @@ function CloudProjectRuntime({ archiveId, online, readOwnerContext, authenticate
   }
   const controller = showLiveCloud && cloudControllerOwnerId ? <CloudArchiveDetailController
     key={`${archiveId}:${cloudControllerOwnerId}`}
-    archiveId={archiveId} userId={cloudControllerOwnerId} suspended={!showVerifiedCloud}
+    archiveId={archiveId} userId={cloudControllerOwnerId} suspended={!showVerifiedCloud} androidCompactChrome
     onBack={onBack} onCacheChanged={onCacheChanged}
     pendingDetail={pendingDetail} pendingBusy={pendingBusy}
     uploadFeedback={uploadFeedback?.archiveId === pendingDetail?.archive.id ? uploadFeedback : undefined}
@@ -4287,7 +4411,7 @@ function CloudProjectRuntime({ archiveId, online, readOwnerContext, authenticate
   if (status === "loading") return <ArchiveProjectDetailLoading>正在读取本机缓存…</ArchiveProjectDetailLoading>;
   if (status === "ready" && cached &&
       cached.archive.local_owner_user_id === readOwnerContext.userId) return <DeviceOwnedProjectDetail
-    detail={cached} ownerContext={readOwnerContext} onBack={onBack} showFloatingAdd={false}
+    detail={cached} ownerContext={readOwnerContext} onBack={onBack} showFloatingAdd={false} androidCompactChrome
     onChanged={async () => {
       const result = await resolveLocalArchiveDetail(cached.archive.id, readOwnerContext);
       setCached(result.detail);

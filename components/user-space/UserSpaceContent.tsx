@@ -8,6 +8,8 @@ import PublicVideoCardGallery from "@/components/video-card/PublicVideoCardGalle
 import PublicExperienceGallery from "@/components/experience-card/PublicExperienceGallery";
 import { hydrateExperienceCardListItems } from "@/lib/experience-cards";
 import type { ExperienceCardListItem, ExperienceCardRow } from "@/lib/experience-card-types";
+import UiIcon from "@/components/ui/UiIcon";
+import info from "./UserInfo.module.css";
 import InternalLink from "@/components/navigation/InternalLink";
 import UserSpaceHeader from "@/components/user-space/UserSpaceHeader";
 import UserSpaceFilters from "@/components/user-space/UserSpaceFilters";
@@ -107,13 +109,12 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
   }, [userId]);
 
   useEffect(() => {
-    if (!mobileMode) return;
     let active = true;
     void fetchMarketFeed({ userId, limit: 40 }).then(result => {
       if (active) setPublicMarket({ owner: userId, items: result.items, profiles: result.profiles });
     }).catch(error => { console.error("Unable to load author market listings", error); });
     return () => { active = false; };
-  }, [mobileMode, userId]);
+  }, [userId]);
 
   async function refreshPublicMarket() {
     const result = await fetchMarketFeed({ userId, limit: 40 });
@@ -124,6 +125,7 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
   const [region, setRegion] = useState("");
   const [marketCount, setMarketCount] = useState<number | null>(null);
   const [videoCount, setVideoCount] = useState<number | null>(null);
+  const [following, setFollowing] = useState<number | null>(null);
   const [followers, setFollowers] = useState<number | null>(null);
   const [sources, setSources] = useState<Array<{id:string; title:string; href:string}> | null>(null);
   useEffect(() => {
@@ -132,14 +134,16 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
       supabase.from("market_posts").select("id", { count:"exact", head:true }).eq("user_id", userId).eq("status","active"),
       supabase.from("video_cards").select("id", { count:"exact", head:true }).eq("user_id",userId).eq("visibility","public"),
       supabase.from("follows").select("id", { count:"exact", head:true }).eq("following_id",userId),
+      supabase.from("follows").select("id", { count:"exact", head:true }).eq("follower_id",userId),
       supabase.from("comment_flowers")
         .select("id,record:records!inner(id,note,visibility,archive:archives!inner(id,title,is_public))")
         .eq("receiver_user_id",userId).is("revoked_at",null).eq("record.visibility","public").eq("record.archive.is_public",true),
-    ]).then(([market, videos, follows, marks]) => {
+    ]).then(([market, videos, follows, outgoing, marks]) => {
       if (!active) return;
       setMarketCount(market.count);
       setVideoCount(videos.count);
       setFollowers(follows.count);
+      setFollowing(outgoing.count);
       if (!marks.error) {
         const rows = marks.data as unknown as Array<{id:string; record:{id:string; note:string | null; archive:{id:string;title:string}}}>;
         setSources(rows.map(({id,record}) => ({id, title:record.note || record.archive.title,
@@ -472,11 +476,11 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
     : null;
 
   return (
-    <main
+    <main data-desktop-collection=""
       style={{
-        maxWidth: 980,
+        maxWidth: 1240,
         margin: "0 auto",
-        padding: "20px 16px 48px",
+        padding: onBack ? "20px 16px 48px" : "4px 16px 48px",
       }}
     >
       <UserSpaceHeader onBack={onBack}
@@ -487,26 +491,81 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
         followBusy={followBusy}
         onToggleFollow={() => void toggleUserFollow()}
       />
-      <nav aria-label={language === "zh" ? "用户空间" : "User space"} style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:6,margin:"12px 0"}}>
-        {(["info","projects","experience","videos"] as const).map(key => <button type="button" key={key} aria-pressed={section === key} onClick={() => setSection(key)} style={{padding:"10px 4px",background:"transparent",border:0,borderBottom:section === key ? "2px solid #4f7252" : "2px solid transparent",color:section === key ? "#284e36" : "#586454",fontWeight:section === key ? 700 : 400}}>{language === "zh" ? ({info:"用户信息",projects:"项目",experience:"经验卡",videos:"媒体库"}[key]) : ({info:"Profile",projects:"Projects",experience:"Cards",videos:"Media library"}[key])}{key !== "info" && ` (${({projects:archives.length,experience:visibleCards?.length,videos:videoCount}[key]) ?? "…"})`}</button>)}
+      <nav aria-label={language === "zh" ? "用户空间" : "User space"} style={{display:"grid",gridTemplateColumns:"repeat(4,max-content)",justifyContent:"space-around",overflowX:"auto",gap:6,margin:onBack ? "12px 0" : "3px 0 8px"}}>
+        {(["info","projects","experience","videos"] as const).map(key => <button type="button" key={key} aria-pressed={section === key} onClick={() => setSection(key)} style={{whiteSpace:"nowrap",padding:"8px 3px",background:"transparent",border:0,borderBottom:section === key ? "2px solid #4f7252" : "2px solid transparent",color:section === key ? "#284e36" : "#586454",fontWeight:section === key ? 700 : 400}}>{language === "zh" ? ({info:"用户信息",projects:"项目",experience:"经验卡",videos:"媒体库"}[key]) : ({info:"Profile",projects:"Projects",experience:"Cards",videos:"Media library"}[key])}{key !== "info" && ` ${({projects:archives.length,experience:visibleCards?.length,videos:videoCount}[key]) ?? "…"}`}</button>)}
       </nav>
       {section === "info" ? (
         <>
-        <section className="panel">
-          <h2>{username}</h2>
-          {region && <p>{region}</p>}
-          <p>{language === "zh" ? "公开集市" : "Active listings"} · {marketCount ?? "—"}</p>
-          <p>{language === "zh" ? "被关注" : "Followers"} · {followers ?? "—"}</p>
-          <details>
-            <summary>{language === "zh" ? "公开采纳来源" : "Public adoptions"} · {adoptionCount ?? "—"}</summary>
-            {sources?.map(source => <p key={source.id}><InternalLink href={source.href}>{source.title}</InternalLink></p>)}
-            {adoptedCards.map(card => <p key={card.id}><InternalLink href={`/experience-cards/${card.id}`}>{card.title} ({card.helpfulCount})</InternalLink></p>)}
+        <section className={info.panel} data-web-profile={!mobileMode || undefined}>
+          <div className={info.field}>
+            <span className={info.icon}><UiIcon name="user" size={20} /></span>
+            <span>{language === "zh" ? "用户名：" : "Name:"}</span>
+            <strong style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+              {username || "—"}
+              {!onBack && viewerId !== userId && <button type="button" aria-pressed={isFollowingUser}
+                disabled={followBusy} onClick={() => void toggleUserFollow()}
+                style={{display:"inline-flex",alignItems:"center",gap:4,border:"1px solid #d4e4cd",background:"#eff6ea",color:"#386239",fontSize:13,padding:"5px 10px",borderRadius:16,cursor:"pointer"}}>
+                <UiIcon name={isFollowingUser ? "user-check" : "follow"} size={15}/>
+                {isFollowingUser ? (language==="zh"?"已关注":"Following") : t.profile.public_profile.follow}
+              </button>}
+            </strong>
+          </div>
+          <div className={info.field}>
+            <span className={info.icon}>
+              <UiIcon name="location" size={20} />
+            </span>
+            <span>{language === "zh" ? "地址：" : "Location:"}</span>
+            <span>{region || (language === "zh" ? "地区未填写" : "Location not provided")}</span>
+          </div>
+          <div className={info.stats}>
+            {([
+              ["users", following, language === "zh" ? "关注" : "Following"],
+              ["user", followers, language === "zh" ? "被关注" : "Followers"],
+              ["check", adoptionCount, language === "zh" ? "被采纳" : "Adoptions"],
+            ] as const).map(([icon, count, label]) => (
+              <div key={icon}>
+                <span className={info.icon}><UiIcon name={icon} size={20} /></span>
+                <strong>{count ?? "—"}</strong>
+                <span>{label}</span>
+              </div>
+            ))}
+          </div>
+          <details className={info.group}>
+            <summary>
+              <UiIcon name="bookmark" size={19} />
+              {language === "zh" ? "被采纳的经验" : "Adopted experiences"} ({visibleCards ? adoptedCards.length : "—"})
+              <UiIcon name="chevron-down" size={18} />
+            </summary>
+            {adoptedCards.map(card => (
+              <InternalLink key={card.id} href={`/experience-cards/${card.id}`} className={info.link}>
+                <UiIcon name="record" size={19} />
+                <span>{card.title} ({card.helpfulCount})</span>
+                <UiIcon name="chevron-right" size={16} />
+              </InternalLink>
+            ))}
+            {visibleCards && !adoptedCards.length && <p>{language === "zh" ? "暂无被采纳的经验" : "No adopted experiences yet"}</p>}
           </details>
+          {sources && sources.length > 0 && (
+            <details className={info.group}>
+              <summary>
+                <UiIcon name="comment" size={19} />
+                {language === "zh" ? "被采纳的建议" : "Accepted suggestions"} ({sources.length})
+                <UiIcon name="chevron-down" size={18} />
+              </summary>
+              {sources.map(source => (
+                <InternalLink key={source.id} href={source.href} className={info.link}>
+                  <UiIcon name="record" size={19} />
+                  <span>{source.title}</span>
+                  <UiIcon name="chevron-right" size={16} />
+                </InternalLink>
+              ))}
+            </details>
+          )}
         </section>
-        {mobileMode && publicMarket?.owner === userId && publicMarket.items.length > 0 ? (
+        {publicMarket?.owner === userId && publicMarket.items.length > 0 ? (
           <section aria-label={language === "zh" ? "集市发布" : "Market listings"} style={{ marginTop: 16 }}>
-            <h2 style={{ margin: "0 0 10px", color: "#30462f", fontSize: 17 }}>{language === "zh" ? "集市发布" : "Market listings"}</h2>
-            <div style={mobileMarketListStyle}>
+            <h2 style={{ margin: "0 0 10px", color: "#30462f", fontSize: 17 }}>{language === "zh" ? "集市发布" : "Market listings"}（{marketCount ?? publicMarket.items.length}）</h2>
+            <div className="ls-resource-grid" style={mobileMarketListStyle}>
               {publicMarket.items.map(item => <MobileMarketFeedCard key={item.id} item={item}
                 profile={publicMarket.profiles.get(item.user_id)} currentUserId={viewerId} online
                 onChanged={refreshPublicMarket} />)}

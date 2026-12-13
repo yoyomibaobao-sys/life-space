@@ -68,12 +68,12 @@ export const mobileMarketListStyle: CSSProperties = {
 };
 const imageStyle: CSSProperties = { width: side, height: side, objectFit: "cover", borderRadius: 12, background: "#f0f4ed", boxSizing: "border-box" };
 const fallbackStyle: CSSProperties = { ...imageStyle, color: "#6f7b69", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700 };
-const contentStyle: CSSProperties = { minWidth: 0, height: side, display: "flex", flexDirection: "column", gap: 2 };
-const headerStyle: CSSProperties = { display: "flex", alignItems: "center", gap: 3, flexShrink: 0, minWidth: 0, height: 18 };
+const contentStyle: CSSProperties = { minWidth: 0, minHeight: side, display: "flex", flexDirection: "column", gap: 2 };
+const headerStyle: CSSProperties = { display: "flex", alignItems: "center", gap: 3, flexShrink: 0, minWidth: 0, minHeight: 18, flexWrap: "wrap" };
 const typeStyle: CSSProperties = { ...ellipsis, flexShrink: 0, borderRadius: 999, background: "#edf4e8", color: "#4f7b45", padding: "1px 4px", fontSize: 10, fontWeight: 700 };
-const categoryStyle: CSSProperties = { ...typeStyle, flexShrink: 1, background: "#f5f3e8", color: "#7a6b35" };
+const categoryStyle: CSSProperties = { ...typeStyle, flexShrink: 0, background: "#f5f3e8", color: "#7a6b35" };
 const priceStyle: CSSProperties = { ...ellipsis, color: "#a65d37", fontSize: 12, fontWeight: 700, lineHeight: "15px", flexShrink: 0, maxWidth: "100%" };
-const timeStyle: CSSProperties = { ...ellipsis, marginLeft: "auto", flexShrink: 1, color: "#8a9585", fontSize: 10 };
+const timeStyle: CSSProperties = { marginLeft: "auto", flexShrink: 0, whiteSpace: "nowrap", color: "#8a9585", fontSize: 11 };
 const titleStyle: CSSProperties = { ...ellipsis, margin: 0, color: "#1f2a1f", fontSize: 15, lineHeight: "19px", fontWeight: 700, flexShrink: 0 };
 const descriptionStyle: CSSProperties = { margin: 0, color: "#5f6a5b", fontSize: 12, lineHeight: "15px", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", minHeight: 0, maxHeight: 30, flex: "0 1 auto", overflowWrap: "anywhere" };
 const methodStyle: CSSProperties = { ...ellipsis, color: "#778173", fontSize: 11, lineHeight: "13px", flexShrink: 0 };

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/navigation/InternalLink";
 import CompactActivityTime from "@/components/ui/CompactActivityTime";
 import type { ExperienceCardListItem } from "@/lib/experience-card-types";
 import { formatCompactPlaybackDuration } from "@/lib/experience-card-playback";
@@ -9,8 +9,10 @@ import styles from "@/components/experience-card/ExperienceCardSummary.module.cs
 
 export default function ExperienceCardSummary({
   item,
+  gallery = false,
 }: {
   item: ExperienceCardListItem;
+  gallery?: boolean;
 }) {
   const { t } = useLanguage();
   const guideCategory = item.archiveCategory === "plant" ||
@@ -23,8 +25,8 @@ export default function ExperienceCardSummary({
     ? `/plant?section=${encodeURIComponent(guideCategory)}&q=${encodeURIComponent(item.systemName)}`
     : null;
   return (
-    <span className={styles.summary}>
-      <Link href={`/experience-cards/${item.id}`} className={styles.title}>
+    <span className={gallery ? `${styles.summary} ${styles.gallerySummary}` : styles.summary}>
+      <Link href={`/experience-cards/${item.id}`} className={gallery ? `${styles.title} ${styles.galleryTitle}` : styles.title}>
         {item.title}
       </Link>
       <span className={styles.line}>
@@ -45,13 +47,13 @@ export default function ExperienceCardSummary({
         {item.published_at ? <span aria-hidden="true">·</span> : null}
         {item.published_at ? <CompactActivityTime value={item.published_at} /> : null}
       </span>
-      <span className={styles.footer}>
-        <span className={styles.metrics}>
+      <span className={gallery ? `${styles.footer} ${styles.galleryFooter}` : styles.footer}>
+        <span className={gallery ? `${styles.metrics} ${styles.galleryMetrics}` : styles.metrics}>
           {t.experience.follow_count} {item.bookmarkCount}
           <span aria-hidden="true"> · </span>
           {t.experience.adoption_count} {item.helpfulCount}
         </span>
-        <Link href={`/experience-cards/${item.id}`} className={styles.details}>
+        <Link href={`/experience-cards/${item.id}`} className={gallery ? `${styles.details} ${styles.galleryDetails}` : styles.details}>
           {t.experience.open_details}<span aria-hidden="true"> &gt;</span>
         </Link>
       </span>

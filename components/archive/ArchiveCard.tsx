@@ -1,5 +1,7 @@
 "use client";
 
+import { createPortal } from "react-dom";
+import CardActions from "@/components/experience-card/CardActions";
 import type { ReactNode } from "react";
 import {
   getArchiveCategoryIcon,
@@ -20,6 +22,7 @@ import ArchiveSystemNameEditor from "@/components/archive/ArchiveSystemNameEdito
 import ArchiveProjectCard from "@/components/archive-ui/ArchiveProjectCard";
 import type { ArchiveProjectView } from "@/components/archive-ui/types";
 import LocalBlobImage from "@/components/local/LocalBlobImage";
+import InlineRecordSummary from "@/components/ui/InlineRecordSummary";
 import CompactActivityTime from "@/components/ui/CompactActivityTime";
 import ProjectMetaLine from "@/components/ui/ProjectMetaLine";
 import { getTranslations, type Language } from "@/lib/i18n";
@@ -264,7 +267,7 @@ export default function ArchiveCard({
   }
 
   return (
-    <div
+    <div data-owner-project=""
       onClick={(event) => {
         if (shouldIgnoreCardNavigation(event.target)) return;
         onNavigate(item.id);
@@ -276,7 +279,7 @@ export default function ArchiveCard({
         gap: 10,
         border: "1px solid #e4e6df",
         borderRadius: 14,
-        padding: 10,
+        padding: 8,
         marginBottom: 10,
         background: ended ? "#fafafa" : "#fff",
         opacity: ended ? 0.84 : 1,
@@ -285,13 +288,21 @@ export default function ArchiveCard({
     >
       <div
         style={{
-          width: 104,
-          height: 104,
+          width: 112,
+          height: 112,
           alignSelf: "center",
           flexShrink: 0,
           position: "relative",
         }}
       >
+        <a className="project-cover-link" href={href || `/archive/${item.id}`}
+          aria-label={(language === "zh" ? "打开项目 " : "Open project ") + item.title}
+          onClick={event => {
+            event.stopPropagation();
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            onNavigate(item.id);
+          }} />
         {coverBlob ? (
           <LocalBlobImage
             blob={coverBlob}
@@ -377,47 +388,17 @@ export default function ArchiveCard({
             {getArchiveCategoryLabel(item.category)}
           </span>
 
-          <div
-            data-no-card-nav="true"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              minWidth: 0,
-              flex: 1,
-              fontWeight: 600,
-              color: ended ? "#777" : "#1f2d1f",
-              overflow:
-                editingPlantArchiveId === item.id || editingSystemArchiveId === item.id
-                  ? "visible"
-                  : "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace:
-                editingPlantArchiveId === item.id || editingSystemArchiveId === item.id
-                  ? "normal"
-                  : "nowrap",
-              position: "relative",
-              zIndex:
-                editingPlantArchiveId === item.id || editingSystemArchiveId === item.id
-                  ? 50
-                  : "auto",
-            }}
-          >
-            <span
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!readOnly) onRenameTitle(item);
-              }}
-              style={{ cursor: readOnly ? "default" : "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-              title={readOnly ? undefined : t.archive_workspace.click_edit_name}
-            >
-              {item.title}
-            </span>
-
-            <span style={{ color: "#9a9a9a", fontWeight: 400, flexShrink: 0 }}>·</span>
-
-            {usePlantNameEditor && editingPlantArchiveId === item.id ? (
-              <ArchivePlantNameEditor
+          <div data-no-card-nav="true" className="owner-project-names" onClick={event => event.stopPropagation()}>
+            <button type="button" disabled={readOnly} title={item.title || t.archive_workspace.click_edit_name}
+              onClick={() => onRenameTitle(item)}>{item.title}</button>
+            <button type="button" disabled={readOnly} title={systemName}
+              aria-label={(language === "zh" ? "关联指引 " : "Guide ") + systemName}
+              onClick={() => usePlantNameEditor ? onBeginEditPlant(item) : onBeginEditSystem(item)}>
+              {systemName || (language === "zh" ? "关联指引" : "Guide")}
+            </button>
+            {((usePlantNameEditor ? editingPlantArchiveId : editingSystemArchiveId) === item.id) &&
+              createPortal(<div data-no-card-nav="true" onClick={event => event.stopPropagation()}>
+              {usePlantNameEditor ? <ArchivePlantNameEditor
                 value={editingPlantSearch}
                 pendingName={editingPendingSpeciesName}
                 selectedSpeciesId={editingSpeciesId}
@@ -429,27 +410,7 @@ export default function ArchiveCard({
                 onSubmitPending={onSubmitPendingSpecies}
                 onSave={() => onSavePlantSelection(item)}
                 onCancel={onCancelPlantEditing}
-              />
-            ) : usePlantNameEditor ? (
-              <span
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (!readOnly) onBeginEditPlant(item);
-                }}
-                style={{
-                  cursor: readOnly ? "default" : "pointer",
-                  color: ended ? "#888" : "#546b4e",
-                  fontWeight: 500,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-                title={readOnly ? undefined : t.archive_workspace.click_edit_system_name}
-              >
-                {systemName}
-              </span>
-            ) : editingSystemArchiveId === item.id ? (
-              <ArchiveSystemNameEditor
+              /> : <ArchiveSystemNameEditor
                 value={editingSystemSearch}
                 selectedValue={editingSystemName}
                 options={systemNameOptions}
@@ -459,26 +420,8 @@ export default function ArchiveCard({
                 onSelect={onSelectSystemName}
                 onSave={() => onSaveSystemSelection(item)}
                 onCancel={onCancelSystemEditing}
-              />
-            ) : (
-              <span
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (!readOnly) onBeginEditSystem(item);
-                }}
-                style={{
-                  cursor: readOnly ? "default" : "pointer",
-                  color: ended ? "#888" : "#546b4e",
-                  fontWeight: 500,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-                title={readOnly ? undefined : t.archive_workspace.click_edit_specific_name}
-              >
-                {systemName}
-              </span>
-            )}
+              />}
+              </div>, document.body)}
           </div>
 
           {statusPills.length > 0 ? (
@@ -505,9 +448,9 @@ export default function ArchiveCard({
           data-no-card-nav="true"
           onClick={(e) => e.stopPropagation()}
           style={{
-            marginTop: 5,
+            marginTop: 0,
             display: "flex",
-            gap: 6,
+            gap: 4,
             flexWrap: "wrap",
             fontSize: 12,
             alignItems: "center",
@@ -560,88 +503,29 @@ export default function ArchiveCard({
           ) : null}
         </div>
 
-        <div
-          style={{
-            fontSize: 13,
-            color: ended ? "#888" : "#5f6f5b",
-            marginTop: 5,
-            lineHeight: 1.38,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            display: "-webkit-box",
-            WebkitLineClamp: 1,
-            WebkitBoxOrient: "vertical",
-          }}
-          title={latestRecordPreview || t.archive_workspace.no_record_content}
-        >
-          {latestRecordPreview || t.archive_workspace.no_record_content}
-          {latestRecordTime ? (
-            <>
-              <span aria-hidden="true"> · </span>
-              <CompactActivityTime value={latestRecordTime} />
-            </>
-          ) : null}
+        <div style={{marginTop:2,color:ended ? "#888" : "#5f6f5b",fontSize:13,lineHeight:1.24,minWidth:0}}>
+          <InlineRecordSummary text={latestRecordPreview || t.archive_workspace.no_record_content} time={latestRecordTime} />
         </div>
-
         <ProjectMetaLine
           recordCount={item.record_count || 0}
           durationDays={ongoingDays}
           ended={ended}
           viewCount={item.view_count || 0}
           followerCount={href ? undefined : item.follower_count}
-          style={{ marginTop: "auto", paddingTop: 5 }}
+          style={{ marginTop: "auto", paddingTop: 2, flexWrap:"wrap" }}
         />
       </div>
 
-      <div
-  data-no-card-nav="true"
-  onClick={(e) => e.stopPropagation()}
-  style={{
-    minWidth: 46,
-    marginLeft: 4,
-    paddingLeft: 8,
-    borderLeft: "1px solid #f0f0ec",
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "flex-end",
-    alignItems: "flex-end",
-    gap: 8,
-  }}
->
-  {extraRail}
-  {!readOnly ? (
-    <button
-      type="button"
-      onClick={() => onUpdateArchiveStatus(item, ended ? "active" : "ended")}
-      style={{
-        border: "none",
-        background: "transparent",
-        color: ended ? "#4f8f46" : "#8a8f84",
-        cursor: "pointer",
-        fontSize: 12,
-        padding: 0,
-        whiteSpace: "nowrap",
-      }}
-    >
-      {ended ? t.archive_workspace.restore : t.archive_workspace.end}
-    </button>
-  ) : null}
-
-  <button
-    type="button"
-    onClick={() => onDeleteArchive(item)}
-          style={{
-            border: "none",
-            background: "transparent",
-            color: "#d66",
-            cursor: "pointer",
-            fontSize: 12,
-            padding: 0,
-            whiteSpace: "nowrap",
-          }}
-        >
-          {t.archive_workspace.delete}
-        </button>
+      <div data-no-card-nav="true" className="owner-project-menu" onClick={event => event.stopPropagation()}>
+        {extraRail}
+        <CardActions label={language === "zh" ? "项目操作" : "Project actions"}>
+          {!readOnly && <button type="button" onClick={() => onUpdateArchiveStatus(item, ended ? "active" : "ended")}>
+            {ended ? t.archive_workspace.restore : t.archive_workspace.end}
+          </button>}
+          <button type="button" style={{ color: "#aa4033" }} onClick={() => onDeleteArchive(item)}>
+            {t.archive_workspace.delete}
+          </button>
+        </CardActions>
       </div>
     </div>
   );

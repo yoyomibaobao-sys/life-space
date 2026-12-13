@@ -55,12 +55,16 @@ export function MobileProfileModuleTabs({
   modules,
   onChange,
   compact,
+  paymentRefresh,
+  paymentLoading = false,
   children,
 }: {
   active: MobileProfileModule | null;
   modules: MobileProfileNavItem[];
   onChange: (value: MobileProfileModule) => void;
   compact: boolean;
+  paymentRefresh?: () => void;
+  paymentLoading?: boolean;
   children: ReactNode;
 }) {
   const { language, t } = useLanguage();
@@ -89,18 +93,22 @@ export function MobileProfileModuleTabs({
                 <UiIcon name="arrow-right" size={15} />
               </InternalLink>
             ) : item.value ? (
+              <div style={{display:"flex",alignItems:"center",minWidth:0}}>
               <button
                 type="button"
                 onClick={() => onChange(item.value as MobileProfileModule)}
                 style={{
                   ...mobileProfileTabButtonStyle(isActive),
                   ...(compact ? mobileProfileCompactTabStyle : {}),
+                  flex:1,minWidth:0,
                 }}
                 aria-expanded={isActive}
               >
                 <span>{item.label}</span>
                 <UiIcon name={isActive ? "chevron-up" : "chevron-down"} size={15} />
               </button>
+              {compact && isActive && item.value === "payment" && paymentRefresh && <button type="button" onClick={paymentRefresh} disabled={paymentLoading} aria-label={t.profile.refresh_payments} title={t.profile.refresh_payments} style={{flex:"0 0 36px",width:36,height:36,border:0,background:"transparent",color:"#4d6949",display:"grid",placeItems:"center",cursor:"pointer"}}><UiIcon name="refresh" size={17}/></button>}
+              </div>
             ) : null}
             {compact && isActive ? (
               <div style={mobileInlineModuleStyle}>{children}</div>
@@ -272,7 +280,7 @@ export const profileIdentityUsernameButtonStyle: CSSProperties = {
 export const androidProfileIdentityUsernameStyle: CSSProperties = {
   minWidth: 0,
   width: "fit-content",
-  maxWidth: "calc(100% - 74px)",
+  maxWidth: "100%",
   minHeight: 30,
   height: "auto",
   display: "block",
@@ -303,11 +311,10 @@ export const profileIdentityMembershipStyle: CSSProperties = {
   maxWidth: "100%",
   color: "#4d6a49",
   fontSize: 13,
-  fontWeight: 760,
+  fontWeight: 500,
   lineHeight: 1.35,
-  whiteSpace: "nowrap",
-  overflow: "hidden",
-  textOverflow: "ellipsis",
+  whiteSpace: "normal",
+  overflowWrap: "anywhere",
 };
 
 export const profileIdentityLogoutButtonStyle: CSSProperties = {
@@ -377,8 +384,8 @@ export const profileIdentityLocationRowStyle: CSSProperties = {
   width: "100%",
   maxWidth: "100%",
   overscrollBehaviorInline: "contain",
-  height: 36,
   minHeight: 36,
+  height: "auto",
   display: "flex",
   alignItems: "center",
   gap: 5,

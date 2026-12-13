@@ -728,7 +728,7 @@ test("legacy user profile routes merge into the canonical user space", async () 
   assert.match(archiveDetail, /style=\{attributeCreatorLinkStyle\}/);
   const detailView = await source("components/archive-ui/ArchiveProjectDetailView.tsx");
   assert.match(detailView, /style=\{projectPageFollowStyle\(isProjectFollowed\)\}/);
-  assert.match(detailView, /background: followed \? "#f6f7f5" : "#edf7ea"/);
+  assert.match(detailView, /background: followed \? "#edf7ea" : "#fff"/);
 });
 
 test("page headings omit copy that only restates the visible interface", async () => {

@@ -58,6 +58,7 @@ export default function MobileProfileView({
   storageText,
   locationText,
   androidIdentityLayout = false,
+  offlineStatus = false,
   canUpgrade = false,
   identityTop,
   identityPrelude,
@@ -68,6 +69,8 @@ export default function MobileProfileView({
   modules,
   activeModule,
   onModuleChange,
+  paymentRefresh,
+  paymentLoading,
   children,
   showAndroidVersion = true,
   onLogout,
@@ -88,6 +91,7 @@ export default function MobileProfileView({
   storageText: string;
   locationText?: string | null;
   androidIdentityLayout?: boolean;
+  offlineStatus?: boolean;
   canUpgrade?: boolean;
   canEditIdentity?: boolean;
   identityTop?: ReactNode;
@@ -99,6 +103,8 @@ export default function MobileProfileView({
   modules: MobileProfileNavItem[];
   activeModule: MobileProfileModule | null;
   onModuleChange: (value: MobileProfileModule) => void;
+  paymentRefresh?: () => void;
+  paymentLoading?: boolean;
   children?: ReactNode;
   showAndroidVersion?: boolean;
   onLogout?: () => void;
@@ -123,7 +129,10 @@ export default function MobileProfileView({
               <UiIcon name="arrow-left" size={20} strokeWidth={1.8} />
             </InternalLink>
           )}
-          <h1 style={{ minWidth: 0, margin: 0, lineHeight: "40px", textAlign: "center", fontSize: 17, color: "#293d2a" }}>{language === "zh" ? "账户信息" : "Account information"}</h1>
+          <h1 style={{ minWidth: 0, margin: 0, lineHeight: "40px", textAlign: "center", fontSize: 17, color: "#293d2a", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7 }}>
+            {language === "zh" ? "账户信息" : "Account information"}
+            {offlineStatus ? <span style={offlineStatusTagStyle}>{language === "zh" ? "离线" : "Offline"}</span> : null}
+          </h1>
           {onLogout ? <button type="button" onClick={() => setLogoutConfirmOpen(true)} style={profileHeaderLogoutButtonStyle}>{logoutLabel || t.nav.logout_full}</button> : <span aria-hidden="true" style={{ width: 72 }} />}
         </header>
       ) : onBack ? (
@@ -263,6 +272,8 @@ export default function MobileProfileView({
             active={activeModule}
             modules={modules}
             onChange={onModuleChange}
+            paymentRefresh={paymentRefresh}
+            paymentLoading={paymentLoading}
             compact
           >
             {children}
@@ -294,6 +305,19 @@ export default function MobileProfileView({
     </div>
   );
 }
+
+const offlineStatusTagStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  minHeight: 20,
+  padding: "0 7px",
+  borderRadius: 999,
+  background: "#f1f3ee",
+  color: "#65705f",
+  fontSize: 11,
+  fontWeight: 500,
+  lineHeight: 1.2,
+};
 
 const profileBackOnlyHeaderStyle: CSSProperties = {
   position: "sticky",

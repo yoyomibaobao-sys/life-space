@@ -44,6 +44,10 @@ export default function ArchiveProjectCard({
   systemNameEditorSlot,
 }: Props) {
   const { t } = useLanguage();
+  const visibleSystemName = project.systemName.trim() === project.title.trim() && !onEditSystemName && !systemNameEditorSlot
+    ? ""
+    : project.systemName;
+  const displayName = visibleSystemName ? `${project.title} · ${visibleSystemName}` : project.title;
 
   function handleInlineEdit(
     event: MouseEvent<HTMLButtonElement>,
@@ -56,7 +60,7 @@ export default function ArchiveProjectCard({
   }
 
   const titleContent = (
-    <div style={mobileMode ? mobileTitleTextStyle : titleStyle} title={`${project.title} · ${project.systemName}`}>
+    <div style={mobileMode ? mobileTitleTextStyle : titleStyle} title={displayName}>
       {titleEditorSlot ? (
         <span data-no-card-nav="true" style={inlineEditorWrapStyle}>
           {titleEditorSlot}
@@ -75,8 +79,8 @@ export default function ArchiveProjectCard({
       ) : (
         <span>{project.title}</span>
       )}
-      {project.systemName ? <span style={dividerStyle}> · </span> : null}
-      {project.systemName || systemNameEditorSlot ? (
+      {visibleSystemName ? <span style={dividerStyle}> · </span> : null}
+      {visibleSystemName || systemNameEditorSlot ? (
         systemNameEditorSlot ? (
           <span data-no-card-nav="true" style={inlineEditorWrapStyle}>
             {systemNameEditorSlot}
@@ -93,25 +97,23 @@ export default function ArchiveProjectCard({
             {project.systemName}
           </button>
         ) : (
-          <span style={systemNameStyle}>{project.systemName}</span>
+          <span style={systemNameStyle}>{visibleSystemName}</span>
         )
       ) : null}
     </div>
   );
 
   if (mobileMode) {
-    const classificationText = [
+    const classificationText = [...new Set([
       project.subcategoryLabel || project.categoryLabel,
       project.groupLabel,
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    ].map(label => label?.trim()).filter(Boolean))].join(" · ");
 
     return (
       <ProjectSummaryCard
         href={project.href}
         onOpen={project.href ? undefined : onClick}
-        ariaLabel={`${project.title} · ${project.systemName}`}
+        ariaLabel={displayName}
         cover={project.cover || null}
         imageAlt={project.cover?.alt || project.title}
         fallbackIcon={project.categoryIcon}
@@ -120,7 +122,8 @@ export default function ArchiveProjectCard({
         title={project.title}
         compactOwnerHeader={compactOwnerHeader}
         stableCover={stableCover}
-        systemName={project.systemName}
+        systemName={visibleSystemName}
+        locationText={project.locationText}
         helpLabel={project.helpLabel}
         ended={Boolean(project.ended)}
         endedLabel={project.statusLabel}

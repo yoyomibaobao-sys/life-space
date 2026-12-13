@@ -3,6 +3,7 @@ import { rememberDefaultPlantingRegion } from "@/lib/planting-region";
 import { rememberDefaultRecordLocation } from "@/lib/record-location";
 
 import RecordPhotoQualityPreference from "@/components/profile/RecordPhotoQualityPreference";
+import PaymentOrderHistory from "@/components/profile/PaymentOrderHistory";
 import Link from "next/link";
 import { formatAccountNumber } from "@/lib/account-number";
 import { getClientTimeZone } from "@/lib/date-time";
@@ -293,7 +294,7 @@ export default function ProfilePage() {
         supabase.rpc("get_my_membership"),
         supabase.rpc("is_app_admin", { p_user_id: user.id }),
         supabase
-          .from("membership_payments")
+          .from("my_visible_membership_payments")
           .select("id, order_number, plan, status, amount, currency, payment_method, payment_reference, note, paid_at, submitted_at, service_started_at, service_ends_at, review_note, created_at, expires_at, payment_destination_label, payment_destination_version, close_reason")
           .eq("user_id", user.id)
           .order("created_at", { ascending: false })
@@ -425,7 +426,7 @@ export default function ProfilePage() {
   async function refreshPaymentRows(targetUserId: string) {
     setPaymentLoading(true);
     const { data, error } = await supabase
-      .from("membership_payments")
+      .from("my_visible_membership_payments")
       .select("id, order_number, plan, status, amount, currency, payment_method, payment_reference, note, paid_at, submitted_at, service_started_at, service_ends_at, review_note, created_at, expires_at, payment_destination_label, payment_destination_version, close_reason")
       .eq("user_id", targetUserId)
       .order("created_at", { ascending: false })
@@ -942,7 +943,7 @@ export default function ProfilePage() {
 
       {showPaymentModule ? (
       <section id="profile-module-payment" style={isMobileViewport ? { ...paymentHistorySectionStyle, ...sectionCompactStyle } : paymentHistorySectionStyle}>
-        <div style={paymentHeadingStyle}>
+        {!isMobileViewport && <div style={paymentHeadingStyle}>
           <h2 style={{ margin: 0, fontSize: 20, color: "#1f2a1f" }}>
             {language === "en" ? "Order progress" : "订单进度查询"}
           </h2>
@@ -960,69 +961,10 @@ export default function ProfilePage() {
           >
             <UiIcon name="refresh" size={17} />
           </button>
-        </div>
+        </div>}
 
-        <div style={{ marginTop: 14, display: "grid", gap: 10 }}>
-          {paymentRows.length === 0 ? (
-            <div style={emptyPaymentStyle}>{t.profile.no_payment_orders}</div>
-          ) : (
-            paymentRows.map((payment) => (
-              <div key={payment.id} style={paymentCardStyle}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-                  <div>
-                    <div style={{ fontSize: 16, fontWeight: 700, color: "#243123" }}>
-                      {formatPaymentAmount(payment.amount, payment.currency)}
-                    </div>
-                    <div style={{ marginTop: 5, fontSize: 13, color: "#6f7b69" }}>
-                      {getMembershipPlanLabel(payment.plan, language)} · {getPaymentMethodLabel(payment.payment_method, language)}
-                    </div>
-                  </div>
-                  <span style={profilePaymentStatusStyle(payment.status)}>
-                    {getProfilePaymentStatusLabel(payment.status, language)}
-                  </span>
-                </div>
-
-                {payment.order_number ? (
-                  <div style={paymentMetaTextStyle}>{t.profile.order_number}{payment.order_number}</div>
-                ) : null}
-                {payment.payment_destination_label ? (
-                  <div style={paymentMetaTextStyle}>
-                    {t.profile.order_payment_destination}{payment.payment_destination_label}
-                  </div>
-                ) : null}
-                <div style={paymentMetaTextStyle}>
-                  {payment.status === "confirmed" ? t.profile.payment_time : t.profile.order_time}
-                  {formatMembershipDate(payment.paid_at || payment.submitted_at || payment.created_at, language)}
-                </div>
-                {payment.status === "pending_payment" && payment.expires_at ? (
-                  <div style={paymentMetaTextStyle}>
-                    {t.profile.order_expires_at}{formatMembershipDate(payment.expires_at, language)}
-                  </div>
-                ) : null}
-                {payment.status === "confirmed" ? (
-                  <div style={paymentMetaTextStyle}>
-                    {t.profile.service_period}{formatMembershipDate(payment.service_started_at, language)} - {formatMembershipDate(payment.service_ends_at, language)}
-                  </div>
-                ) : null}
-                {payment.payment_reference ? (
-                  <div style={paymentMetaTextStyle}>
-                    {t.profile.transaction_reference}{payment.payment_reference}
-                  </div>
-                ) : null}
-                {payment.status === "needs_update" && payment.review_note ? (
-                  <div style={paymentReviewNoteStyle}>{payment.review_note}</div>
-                ) : null}
-                {payment.note ? (
-                  <div style={paymentMetaTextStyle}>
-                    {t.profile.note}{payment.note}
-                  </div>
-                ) : null}
-                {payment.status === "needs_update" ? (
-                  <Link href="/membership/payment" style={paymentUpdateLinkStyle}>{t.profile.update_payment_proof}</Link>
-                ) : null}
-              </div>
-            ))
-          )}
+        <div style={{ marginTop: isMobileViewport ? 0 : 14, display: "grid", gap: 10 }}>
+          <PaymentOrderHistory rows={paymentRows} ownerId={user?.id || ""} />
         </div>
       </section>
       ) : null}
@@ -1115,6 +1057,8 @@ export default function ProfilePage() {
           ) : null}
           modules={visibleMobileProfileModules}
           activeModule={mobileProfileModule}
+          paymentRefresh={() => void refreshPaymentRows(user.id)}
+          paymentLoading={paymentLoading}
           onModuleChange={(value) => {
             setMobileProfileModule((current) => current === value ? null : value);
           }}
@@ -1445,6 +1389,8 @@ export default function ProfilePage() {
             );
           }}
           compact={isMobileViewport}
+          paymentRefresh={user ? () => void refreshPaymentRows(user.id) : undefined}
+          paymentLoading={paymentLoading}
         >
 
         {profileModulePanels}

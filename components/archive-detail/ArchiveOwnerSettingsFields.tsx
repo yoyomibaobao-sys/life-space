@@ -54,7 +54,7 @@ export default function ArchiveOwnerSettingsFields({
   if (!canWrite && !(showVisibility && canToggleVisibility)) return null;
 
   return (
-    <section style={fieldsStyle} aria-label={copy.project_settings}>
+    <section className="project-settings-fields" style={fieldsStyle} aria-label={copy.project_settings}>
       {canWrite && maxDepth >= 2 ? (
         <label style={selectRowStyle}>
           <span style={labelStyle}>{copy.subcategory}</span>
@@ -99,22 +99,6 @@ export default function ArchiveOwnerSettingsFields({
         </label>
       ) : null}
 
-      {canWrite ? (
-        <div style={actionRowStyle}>
-          <span style={labelStyle}>{copy.project_status}</span>
-          <SegmentedChoice
-            label={copy.project_status}
-            value={ended ? "ended" : "active"}
-            options={[
-              { value: "active", label: copy.ongoing },
-              { value: "ended", label: copy.ended },
-            ]}
-            disabled={busy}
-            onChange={() => onToggleEnded()}
-          />
-        </div>
-      ) : null}
-
       {showVisibility && canToggleVisibility ? (
         <div style={actionRowStyle}>
           <span style={labelStyle}>{copy.visibility}</span>
@@ -127,6 +111,22 @@ export default function ArchiveOwnerSettingsFields({
             ]}
             disabled={busy}
             onChange={() => onTogglePublic?.()}
+          />
+        </div>
+      ) : null}
+
+      {canWrite ? (
+        <div style={actionRowStyle}>
+          <span style={labelStyle}>{copy.project_status}</span>
+          <SegmentedChoice
+            label={copy.project_status}
+            value={ended ? "ended" : "active"}
+            options={[
+              { value: "active", label: copy.ongoing },
+              { value: "ended", label: copy.ended },
+            ]}
+            disabled={busy}
+            onChange={() => onToggleEnded()}
           />
         </div>
       ) : null}

@@ -9,6 +9,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
 } from "react";
+import WebReturnLink from "@/components/navigation/WebReturnLink";
 import { useRouter } from "next/navigation";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ExperienceCardEditWorkspace from "@/components/experience-card/ExperienceCardEditWorkspace";
@@ -449,13 +450,13 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
         ariaLabel={t.nav.back} />}
       <main style={pageStyle}>
       <header className="mobile-app-desktop-only" style={topBarStyle}>
-        <InternalLink
-          href={isOwner ? "/experience-cards" : "/discover"}
+        <WebReturnLink
+          href={isOwner ? "/experience-cards" : `/user/${detail.card.user_id}`}
           style={backLinkStyle}
         >
           <UiIcon name="arrow-left" size={15} />
-          {isOwner ? ` ${t.experience.back_my_cards}` : ` ${t.nav.home}`}
-        </InternalLink>
+          {t.nav.back}
+        </WebReturnLink>
       </header>
 
       <section style={heroStyle} aria-label={t.experience.finished_aria}>
@@ -532,6 +533,11 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
           )}
 
           <div style={overviewGridStyle}>
+            <OverviewItem
+              label={t.experience.user}
+              value={authorName}
+              href={isOwner ? "/archive" : `/user/${detail.card.user_id}`}
+            />
             <OverviewItem
               label={t.experience.project}
               value={detail.archive.title || t.experience.view_project}
@@ -639,19 +645,6 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
               </div>
             ) : null}
           </div>
-
-          {!isOwner ? (
-            <div style={sourceLinksStyle} aria-label={t.experience.author_aria}>
-              <InternalLink
-                href={isOwner ? "/archive" : `/user/${detail.card.user_id}`}
-                style={sourceLinkStyle}
-              >
-                <span style={sourceLabelStyle}>{t.experience.user}</span>
-                <span style={sourceValueStyle}>{authorName}</span>
-                <UiIcon name="arrow-right" size={14} />
-              </InternalLink>
-            </div>
-          ) : null}
 
           {canManageExistingCard ? (
             <div style={ownerActionStackStyle} aria-label={t.experience.card_actions_aria}>
@@ -1197,40 +1190,6 @@ const descriptionTextareaStyle: CSSProperties = {
 const descriptionActionsStyle: CSSProperties = {
   ...renameActionsStyle,
   minWidth: 0,
-};
-
-const sourceLinksStyle: CSSProperties = {
-  display: "grid",
-  gap: 7,
-  marginTop: 15,
-  paddingTop: 13,
-  borderTop: "1px solid #edf1eb",
-};
-
-const sourceLinkStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  minWidth: 0,
-  maxWidth: "100%",
-  gap: 6,
-  color: "#4e634a",
-  fontSize: 13,
-  lineHeight: 1.5,
-  textDecoration: "none",
-};
-
-const sourceLabelStyle: CSSProperties = {
-  flexShrink: 0,
-  color: "#899486",
-  fontSize: 12,
-};
-
-const sourceValueStyle: CSSProperties = {
-  minWidth: 0,
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
-  fontWeight: 750,
 };
 
 const ownerActionStackStyle: CSSProperties = {

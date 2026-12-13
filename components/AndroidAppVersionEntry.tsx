@@ -8,22 +8,26 @@ import {
   subscribeAndroidUpdates,
 } from "@/lib/android-app-update";
 import { useLanguage } from "@/lib/i18n/useLanguage";
+import { useAndroidConnectivity } from "@/lib/android-connectivity";
 
 export default function AndroidAppVersionEntry() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const online = useAndroidConnectivity();
   const update = useSyncExternalStore(subscribeAndroidUpdates, getAndroidUpdateSnapshot, getAndroidUpdateServerSnapshot);
-  useEffect(() => { void checkAndroidUpdate(); }, []);
+  useEffect(() => { void checkAndroidUpdate(); }, [online]);
   const versionName = update.currentVersion?.versionName || "";
   const availableVersion = update.release?.version_name || "";
   const state = update.status;
 
-  const status = state === "available"
-    ? t.app_update.available_version.replace("{version}", availableVersion)
-    : state === "latest"
-      ? t.app_update.latest_short
-      : state === "failed"
-        ? t.app_update.check_now
-        : t.app_update.reading_version;
+  const status = !online
+    ? (language === "zh" ? "待联网检查" : "Check when online")
+    : state === "available"
+      ? t.app_update.available_version.replace("{version}", availableVersion)
+      : state === "latest"
+        ? t.app_update.latest_short
+        : state === "failed"
+          ? t.app_update.check_now
+          : t.app_update.reading_version;
 
   return (
     <InternalLink href="/app-update" style={entryStyle}>

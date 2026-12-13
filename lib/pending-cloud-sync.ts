@@ -1157,26 +1157,37 @@ async function syncCreateArchive(params: {
   }
 }
 
-const activeArchiveSyncs = new Map<string, Promise<PendingCloudSyncResult>>();
+type ActiveArchiveSync = {
+  scope: string;
+  promise: Promise<PendingCloudSyncResult>;
+};
+const activeArchiveSyncs = new Map<string, ActiveArchiveSync>();
 
 export function syncPendingCloudArchive(params: {
   localArchiveId: string;
   ownerContext: LocalArchiveOwnerContext;
   /** Explicit record-only scope; never runs sibling records or unrelated images. */
   targetRecordId?: string;
+  /** Upload only the project row and its project-level structure, never records or images. */
+  projectOnly?: boolean;
   onProgress?: (progress: PendingCloudSyncProgress) => void;
 }): Promise<PendingCloudSyncResult> {
   const key = `${params.ownerContext.userId}:${params.localArchiveId}`;
+  const scope = params.projectOnly ? "project" : params.targetRecordId ? `record:${params.targetRecordId}` : "all";
   const active = activeArchiveSyncs.get(key);
-  if (active && !params.targetRecordId) return active;
-  if (active) return Promise.resolve({
-    success: false, cloudArchiveId: null, archiveUpdated: false,
-    recordCount: 0, imageCount: 0, failedCount: 1,
-    error: "当前项目已有上传任务，请等待结果核验后再操作。",
-  });
+  if (active) {
+    if (active.scope === scope && !scope.startsWith("record:")) return active.promise;
+    return Promise.resolve({
+      success: false, cloudArchiveId: null, archiveUpdated: false,
+      recordCount: 0, imageCount: 0, failedCount: 1,
+      error: "当前项目已有上传任务，请等待结果核验后再操作。",
+    });
+  }
   const work = syncPendingCloudArchiveUnlocked(params);
-  activeArchiveSyncs.set(key, work);
-  void work.finally(() => { if (activeArchiveSyncs.get(key) === work) activeArchiveSyncs.delete(key); }).catch(() => undefined);
+  activeArchiveSyncs.set(key, { scope, promise: work });
+  void work.finally(() => {
+    if (activeArchiveSyncs.get(key)?.promise === work) activeArchiveSyncs.delete(key);
+  }).catch(() => undefined);
   return work;
 }
 
@@ -1184,6 +1195,7 @@ async function syncPendingCloudArchiveUnlocked(params: {
   localArchiveId: string;
   ownerContext: LocalArchiveOwnerContext;
   targetRecordId?: string;
+  projectOnly?: boolean;
   onProgress?: (progress: PendingCloudSyncProgress) => void;
 }): Promise<PendingCloudSyncResult> {
   const userId = cleanText(params.ownerContext.userId);
@@ -1296,8 +1308,8 @@ async function syncPendingCloudArchiveUnlocked(params: {
     }
   }
   if ((!params.targetRecordId && unsafe(detail.archive.sync)) ||
-      candidateRecords.some((record) => unsafe(record.sync)) ||
-      candidateImages.some((image) => unsafeImage(image.sync))) {
+      (!params.projectOnly && candidateRecords.some((record) => unsafe(record.sync))) ||
+      (!params.projectOnly && candidateImages.some((image) => unsafeImage(image.sync)))) {
     return {
       success: false, cloudArchiveId: null, archiveUpdated: false,
       recordCount: 0, imageCount: 0, failedCount: 1,
@@ -1306,9 +1318,8 @@ async function syncPendingCloudArchiveUnlocked(params: {
   }
 
 
-  // The target exists, belongs to the authenticated Owner, has a valid
-  // record scope and has no unresolved upload attempt. Only now may the
-  // queue preparation touch local state, and only in this exact scope.
+  // Queue local-only children so they remain visible as pending after a
+  // project-only upload; this is local preparation, not a record/media upload.
   await preparePendingCloudSyncQueue(params.ownerContext, {
     targetArchiveId: params.localArchiveId,
     ...(params.targetRecordId ? { targetRecordId: params.targetRecordId } : {}),
@@ -1320,8 +1331,8 @@ async function syncPendingCloudArchiveUnlocked(params: {
     ? detail.records.filter((record) => record.id === params.targetRecordId)
     : detail.records;
   if ((!params.targetRecordId && unsafe(detail.archive.sync)) ||
-      refreshedCandidates.some((record) => unsafe(record.sync) ||
-        record.images.some((image) => unsafeImage(image.sync)))) {
+      (!params.projectOnly && refreshedCandidates.some((record) => unsafe(record.sync) ||
+        record.images.some((image) => unsafeImage(image.sync))))) {
     return {
       success: false, cloudArchiveId: null, archiveUpdated: false,
       recordCount: 0, imageCount: 0, failedCount: 1,
@@ -1370,15 +1381,17 @@ async function syncPendingCloudArchiveUnlocked(params: {
         archiveId: cloudArchiveId,
         cycles: mapped.archive.cycles || [],
       });
-      await preparePendingCloudSyncQueue(params.ownerContext, {
-        targetArchiveId: params.localArchiveId,
-      });
-      detail =
-        (await getLocalArchiveDetail(
-          params.localArchiveId,
-          params.ownerContext,
-          true
-        )) || mapped;
+      if (!params.projectOnly) {
+        await preparePendingCloudSyncQueue(params.ownerContext, {
+          targetArchiveId: params.localArchiveId,
+        });
+        detail =
+          (await getLocalArchiveDetail(
+            params.localArchiveId,
+            params.ownerContext,
+            true
+          )) || mapped;
+      }
     } else if (!params.targetRecordId && cloudArchiveId && detail.archive.local_role !== "cloud-offline-cache" &&
                (detail.archive.cycles || []).length) {
       // A cached cloud project must never replay the full cycle snapshot as
@@ -1398,6 +1411,61 @@ async function syncPendingCloudArchiveUnlocked(params: {
         imageCount: 0,
         failedCount: 1,
         error: "找不到可上传到的原云端项目。",
+      };
+    }
+    if (params.projectOnly) {
+      if (
+        isPendingCloudSyncStatus(detail.archive.sync.status) &&
+        detail.archive.sync.operation_kind === "update-archive" &&
+        (detail.archive.local_role !== "cloud-offline-cache" ||
+          (detail.archive.local_owner_user_id === userId &&
+            detail.archive.source_cloud_archive_id === cloudArchiveId))
+      ) {
+        archiveUpdated = await syncArchiveUpdate({
+          detail,
+          cloudArchiveId,
+          userId,
+          ownerContext: params.ownerContext,
+        });
+        params.onProgress?.({ completed: 1, total: 1, label: "archive" });
+      }
+      const latest = await getLocalArchiveDetail(
+        params.localArchiveId, params.ownerContext, true
+      );
+      if (!latest || isPendingCloudSyncStatus(latest.archive.sync.status)) {
+        return {
+          success: false,
+          cloudArchiveId,
+          archiveUpdated,
+          recordCount: 0,
+          imageCount: 0,
+          failedCount: 1,
+          error: "项目上传状态尚未确认，待上传记录仍保留在本机。",
+        };
+      }
+      if (!archiveUpdated && !isPendingCloudCreateArchive(detail.archive) &&
+          detail.archive.sync.operation_kind !== "update-archive") {
+        return {
+          success: false,
+          cloudArchiveId,
+          archiveUpdated: false,
+          recordCount: 0,
+          imageCount: 0,
+          failedCount: 1,
+          error: "项目本身没有待上传修改，待上传记录仍保留在本机。",
+        };
+      }
+      await clearPendingCloudSyncPromptIfComplete(
+        params.localArchiveId, params.ownerContext
+      );
+      return {
+        success: true,
+        cloudArchiveId,
+        archiveUpdated: archiveUpdated || isPendingCloudCreateArchive(detail.archive),
+        recordCount: 0,
+        imageCount: 0,
+        failedCount: 0,
+        ...(taxonomyWarning ? { taxonomyWarning } : {}),
       };
     }
 

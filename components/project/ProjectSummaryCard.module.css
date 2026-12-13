@@ -121,6 +121,15 @@
   line-height: 1.35;
 }
 
+.location {
+  min-width: 0;
+  color: #7a8578;
+  font-size: 11px;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .classification {
   gap: 2px;
   color: #667463;
@@ -262,3 +271,62 @@ button.visibility:focus-visible { outline: 2px solid #6f9b68; outline-offset: 2p
 
 .bottomAction { grid-column: 1 / -1; display: block; min-width: 0; }
 .bottomAction > button { width: 100%; min-height: 34px; box-sizing: border-box; }
+
+/* My Space owner cards: keep the text column exactly as tall as the cover. */
+.card[data-compact-owner-header="true"] .body {
+  min-height: 112px;
+  box-sizing: border-box;
+  gap: 2px;
+}
+
+.card[data-compact-owner-header="true"] .compactTitleGrid {
+  grid-template-rows: minmax(24px, auto) minmax(16px, auto);
+  row-gap: 1px;
+}
+
+.card[data-compact-owner-header="true"] .compactVisibilityRow,
+.card[data-compact-owner-header="true"] .compactHelpRow {
+  min-height: 16px;
+}
+
+.card[data-compact-owner-header="true"] .compactVisibilityRow { gap: 4px; }
+
+.card[data-compact-owner-header="true"] .visibility,
+.card[data-compact-owner-header="true"] .storage {
+  font-size: 11px;
+  line-height: 1.15;
+  padding-block: 0;
+}
+
+.card[data-compact-owner-header="true"] .help,
+.card[data-compact-owner-header="true"] .ended {
+  padding: 1px 5px;
+  font-size: 10px;
+  line-height: 1.1;
+}
+
+.card[data-compact-owner-header="true"] .location {
+  overflow: hidden;
+  font-size: 10.5px;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card[data-compact-owner-header="true"] .update {
+  flex-shrink: 0;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.card[data-compact-owner-header="true"] .classification {
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.card[data-compact-owner-header="true"] .footer {
+  font-size: 11px;
+  line-height: 1.15;
+}

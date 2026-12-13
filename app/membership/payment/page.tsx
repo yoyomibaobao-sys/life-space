@@ -3,6 +3,7 @@
 import Link from "@/components/navigation/InternalLink";
 import { useEffect, useState, type CSSProperties, type ChangeEvent } from "react";
 import UiIcon from "@/components/ui/UiIcon";
+import AlipayPaymentQrImage from "@/components/membership/AlipayPaymentQrImage";
 import { showToast } from "@/components/Toast";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { buildLoginHref } from "@/lib/auth-return";
@@ -107,7 +108,6 @@ export default function MembershipPaymentPage() {
   const [creating, setCreating] = useState<PaymentOption | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [canceling, setCanceling] = useState(false);
-  const [qrExpanded, setQrExpanded] = useState(false);
   const [paypalStarting, setPaypalStarting] = useState(false);
   const [paypalPaymentReady, setPaypalPaymentReady] = useState(false);
   const [userId, setUserId] = useState("");
@@ -488,7 +488,6 @@ export default function MembershipPaymentPage() {
       <header style={heroStyle}>
         <div className="mobile-app-desktop-only" style={eyebrowStyle}>{t.membership_page.payment_label}</div>
         <h1 className="mobile-app-desktop-only" style={titleStyle}>{t.membership_page.payment_page_title}</h1>
-        <h2 className="mobile-app-block-only" style={{ ...cardTitleStyle, fontSize: 20 }}>{t.membership_page.payment_page_title}</h2>
         <p style={subtitleStyle}>{paypalCopy.payment_intro}</p>
       </header>
 
@@ -515,14 +514,12 @@ export default function MembershipPaymentPage() {
               <div>{term.renewal ? (language === "zh" ? "续费起始时间" : "Renewal start date") : (language === "zh" ? "预计开通时间" : "Estimated activation date")} · {term.start.toLocaleDateString(language === "zh" ? "zh-CN" : "en-GB")}</div>
               <div>{term.renewal ? (language === "zh" ? "续费到期时间" : "Renewal expiry date") : (language === "zh" ? "预计到期时间" : "Estimated expiry date")} · {term.end.toLocaleDateString(language === "zh" ? "zh-CN" : "en-GB")}</div>
             </> : <div>{language === "zh" ? "暂未取得会员期限" : "Membership dates unavailable"}</div>}
-            <div>{t.membership_page.one_year} · {language === "zh" ? "支付宝" : "Alipay"} {alipayPrice} / PayPal {paypalPrice}</div>
           </section>
 
           {!order ? (
             <section style={paymentGridStyle}>
               <article style={paymentCardStyle}>
-                <div style={paymentLabelStyle}>{language === "zh" ? "方式一：支付宝" : "Option 1 · Alipay"}</div>
-                <div style={priceStyle}>{alipayPrice}</div>
+                <div style={paymentPriceRowStyle}><span style={paymentLabelStyle}>{language === "zh" ? "方式一：支付宝" : "Option 1 · Alipay"}</span><strong style={priceStyle}>{alipayPrice}{language === "zh" ? "/年" : "/year"}</strong></div>
                 <p style={bodyStyle}>{t.membership_page.alipay_order_hint}</p>
                 <button
                   type="button"
@@ -548,8 +545,7 @@ export default function MembershipPaymentPage() {
               </article>
 
               <article style={paymentCardStyle}>
-                <div style={paymentLabelStyle}>{language === "zh" ? "方式二：PayPal" : "Option 2 · PayPal"}</div>
-                <div style={priceStyle}>{paypalPrice}</div>
+                <div style={paymentPriceRowStyle}><span style={paymentLabelStyle}>{language === "zh" ? "方式二：PayPal" : "Option 2 · PayPal"}</span><strong style={priceStyle}>{paypalPrice}{language === "zh" ? "/年" : "/year"}</strong></div>
                 <p style={bodyStyle}>{paypalCopy.order_hint}</p>
                 <button
                   type="button"
@@ -630,28 +626,26 @@ export default function MembershipPaymentPage() {
                       <h2 style={stepTitleStyle}>{t.membership_page.complete_payment}</h2>
                       <p style={bodyStyle}>
                         {order.payment_method === "alipay"
-                          ? t.membership_page.alipay_payment_steps
+                          ? (language === "zh" ? "请使用支付宝扫码付款，并在付款备注中填写注册邮箱。" : "Scan with Alipay and enter your registration email in the payment note.")
                           : paypalCopy.payment_steps}
                       </p>
                       {order.payment_method === "alipay" ? (
                         orderDestinationReady ? (
+                          <div style={{ display: "grid", gap: 6, marginTop: 10 }}>
+                            <strong>{language === "zh" ? "付款备注（注册邮箱）" : "Payment note (registration email)"}</strong>
+                            <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}><span style={emailStyle}>{userEmail}</span><button type="button" style={copyButtonStyle} onClick={() => void copyPaymentEmail()}>{language === "zh" ? "复制" : "Copy"}</button></div>
+                          </div>
+                        ) : null
+                      ) : null}
+                      {order.payment_method === "alipay" ? (
+                        orderDestinationReady ? (
                           <div style={alipayQrPanelStyle}>
                             <div style={alipayQrTitleStyle}>{t.membership_page.alipay_qr_title}</div>
-                            {/* Keep the original QR pixels and allow the configured public image host. */}
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={orderDestinationUrl}
-                              alt={t.membership_page.alipay_qr_alt}
-                              style={qrExpanded ? { ...alipayQrImageStyle, width: "100%", maxWidth: "100%", height: "auto" } : alipayQrImageStyle}
-                            />
+                            <AlipayPaymentQrImage url={orderDestinationUrl} alt={t.membership_page.alipay_qr_alt} language={language} style={alipayQrImageStyle}/>
                             <div style={alipayPayeeStyle}>
                               <span>{t.membership_page.alipay_payee}</span>
                               <strong>{orderDestinationLabel}</strong>
                             </div>
-                            <div style={alipayQrHintStyle}>{t.membership_page.alipay_qr_hint}</div>
-                            <button type="button" aria-expanded={qrExpanded} style={primaryButtonStyle} onClick={() => setQrExpanded(value => !value)}>
-                              {qrExpanded ? (language === "zh" ? "收起收款码" : "Reduce QR code") : t.membership_page.domestic_payment_action}
-                            </button>
                           </div>
                         ) : (
                           <div style={paymentUnavailableStyle}>
@@ -703,8 +697,9 @@ export default function MembershipPaymentPage() {
                         {proofFile ? <div style={fileNameStyle}>{proofFile.name}</div> : null}
                         <div style={{display:"flex",alignItems:"center",gap:8}}><button type="button" onClick={() => proofFile ? void submitProof() : document.getElementById("payment-proof")?.click()} disabled={submitting} style={primaryButtonStyle}>
                           {submitting ? t.membership_page.submitting_order : (language === "zh" ? "提交付款凭证" : "Submit payment proof")}
-                        </button><button type="button" aria-expanded={example} style={copyButtonStyle} onClick={() => setExample(!example)}>{language === "zh" ? "凭证示例" : "Example"}</button></div>
-                        {example && <img src="/payments/proof-example.svg" width="240" alt={language === "zh" ? "凭证示例" : "Example receipt"} />}
+                        </button></div>
+                        <button type="button" aria-expanded={example} style={{...copyButtonStyle,marginTop:10}} onClick={() => setExample(!example)}>{language === "zh" ? "凭证示例" : "Example receipt"}</button>
+                        {example && <p style={bodyStyle}>{language === "zh" ? "请在支付宝账单中打开本次交易的真实付款成功详情并截图，须显示收款方、金额、付款时间和交易状态。真实截图示例暂未提供。" : "Open the actual successful transaction in Alipay and take a screenshot showing payee, amount, payment time and status. A real example is not yet available."}</p>}
                       </div>
                     </section>
                   ) : null}
@@ -746,7 +741,8 @@ const emailStyle: CSSProperties = { overflowWrap: "anywhere" };
 const paymentGridStyle: CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12, marginBottom: 12 };
 const paymentCardStyle: CSSProperties = { ...cardStyle, marginBottom: 0, alignContent: "start", background: "#fffdf7", borderColor: "#eadfbd" };
 const paymentLabelStyle: CSSProperties = { color: "#6f5b24", fontSize: 14, fontWeight: 800 };
-const priceStyle: CSSProperties = { color: "#243123", fontSize: 22, fontWeight: 850 };
+const paymentPriceRowStyle: CSSProperties = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, flexWrap: "nowrap", whiteSpace: "nowrap" };
+const priceStyle: CSSProperties = { color: "#243123", fontSize: 15, fontWeight: 800, whiteSpace: "nowrap" };
 const bodyStyle: CSSProperties = { margin: 0, color: "#6f6655", fontSize: 14, lineHeight: 1.65, overflowWrap: "anywhere" };
 const primaryButtonStyle: CSSProperties = { minHeight: 44, display: "inline-flex", alignItems: "center", justifyContent: "center", border: 0, borderRadius: 999, background: "#3f7d3d", color: "#fff", fontSize: 14, fontWeight: 800, textAlign: "center", textDecoration: "none", padding: "8px 16px", cursor: "pointer" };
 const secondaryButtonStyle: CSSProperties = { ...primaryButtonStyle, width: "100%", border: "1px solid #d7e5d0", background: "#fff", color: "#355235" };
@@ -756,7 +752,6 @@ const alipayQrPanelStyle: CSSProperties = { width: "min(100%, 360px)", display: 
 const alipayQrTitleStyle: CSSProperties = { color: "#2d422c", fontSize: 15, fontWeight: 850, textAlign: "center" };
 const alipayQrImageStyle: CSSProperties = { width: "min(100%, 320px)", height: "auto", display: "block", objectFit: "contain", borderRadius: 12, background: "#fff" };
 const alipayPayeeStyle: CSSProperties = { display: "flex", alignItems: "baseline", justifyContent: "center", gap: 6, color: "#6f7b69", fontSize: 13, textAlign: "center", flexWrap: "wrap" };
-const alipayQrHintStyle: CSSProperties = { color: "#6f7b69", fontSize: 12, lineHeight: 1.55, textAlign: "center" };
 const orderCardStyle: CSSProperties = { ...cardStyle, background: "#f8fbf5", borderColor: "#cfe0c6" };
 const orderHeaderStyle: CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 };
 const orderNumberStyle: CSSProperties = { display: "block", marginTop: 3, color: "#243123", fontSize: 18, overflowWrap: "anywhere" };

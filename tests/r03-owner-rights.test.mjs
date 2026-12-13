@@ -98,7 +98,7 @@ test("R03 community permissions preserve registered interactions and guard targe
 test("R03 existing-card lifecycle rights distinguish paid history from original Free",()=>{
   const migration=read("supabase/migrations/20261202120000_allow_downgraded_experience_card_lifecycle.sql");
   const detail=read("app/experience-cards/[id]/page.tsx");
-  const list=read("app/experience-cards/page.tsx");
+  const list=read("components/experience-card/MyExperienceCardsContent.tsx");
   const projectList=read("components/archive-detail/ArchiveExperienceCards.tsx");
   assert.match(migration,/create or replace function public\.can_manage_existing_experience_card\(\)/);
   assert.match(migration,/public\.is_user_membership_active/);

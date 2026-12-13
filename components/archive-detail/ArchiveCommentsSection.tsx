@@ -198,7 +198,7 @@ export default function ArchiveCommentsSection({
     background: "transparent",
     color: active ? "#3f6b34" : "#6f7b69",
     fontSize: 13,
-    fontWeight: active ? 750 : 650,
+    fontWeight: 400,
     padding: "4px 0",
     cursor: "pointer",
   } as const;
@@ -333,7 +333,7 @@ export default function ArchiveCommentsSection({
         </button>
 
         {trailingAction ? (
-          <div style={{ marginLeft: compactMobile ? "auto" : undefined, flexShrink: 0 }}>
+          <div style={{ marginLeft: compactMobile ? "auto" : undefined, flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 6 }}>
             {trailingAction}
           </div>
         ) : null}

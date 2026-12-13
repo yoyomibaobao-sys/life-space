@@ -66,6 +66,7 @@ type Props = {
   recordCountText?: string;
   durationText?: string;
   encyclopediaHref?: string | null;
+  linkSystemNameInAttributes?: boolean;
   actionSlot?: ReactNode;
   hint?: string;
   profileRows?: ArchiveProfileRow[];
@@ -84,6 +85,7 @@ export default function ArchiveDetailHeaderView({
   recordCountText,
   durationText,
   encyclopediaHref,
+  linkSystemNameInAttributes = true,
   actionSlot,
   hint,
   profileRows = [],
@@ -467,14 +469,7 @@ export default function ArchiveDetailHeaderView({
             {profileRows.map((row) => {
               const editable = Boolean(profileEditor && row.field);
               const editing = editingField === row.field;
-              const primary = row.field === "title" || row.field === "category" || row.field === "systemName";
-              const fullWidth =
-                row.field === "source" ||
-                row.field === "note" ||
-                row.field === "archiveSummary" ||
-                Boolean(row.content);
               const meta = !row.field && !row.content;
-
               return (
                 <div
                   key={row.label}
@@ -492,15 +487,13 @@ export default function ArchiveDetailHeaderView({
                   }}
                   style={{
                     ...profileRowStyle,
-                    ...(primary ? profileRowPrimaryStyle : {}),
-                    ...(fullWidth ? profileRowFullWidthStyle : {}),
-                    ...(meta ? profileRowMetaStyle : {}),
+                    ...profileRowPrimaryStyle,
                     ...(compactProfile ? compactProfileRowStyle : {}),
                     ...(editable ? profileRowEditableStyle : {}),
                     ...(editing ? profileRowEditingStyle : {}),
                   }}
                 >
-                  <span style={profileLabelStyle}>{row.label}</span>
+                  <span style={profileLabelStyle}>{profileEditor ? row.label : row.label.replace(/\s*\*\s*$/, "")}</span>
                   {row.content ? (
                     row.content
                   ) : editing && row.field ? (
@@ -512,7 +505,7 @@ export default function ArchiveDetailHeaderView({
                         ...(meta ? profileMetaValueStyle : {}),
                       }}
                     >
-                      {row.field === "systemName" && encyclopediaHref && row.value ? (
+                      {linkSystemNameInAttributes && row.field === "systemName" && encyclopediaHref && row.value ? (
                         <a href={encyclopediaHref} style={systemNameLinkStyle} onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>{row.value}</a>
                       ) : row.value || copy.not_filled}
                     </span>
@@ -736,6 +729,9 @@ const profilePanelStyle: CSSProperties = {
 
 const compactProfilePanelStyle: CSSProperties = {
   gridTemplateColumns: "minmax(0, 1fr)",
+  marginTop: 0,
+  paddingTop: 0,
+  borderTop: 0,
   columnGap: 0,
   rowGap: 0,
 };
@@ -744,8 +740,8 @@ const compactProfileRowStyle: CSSProperties = {
   gridColumn: "1 / -1",
   gridTemplateColumns: "76px minmax(0, 1fr)",
   width: "100%",
-  padding: "9px 0",
-  borderTop: "1px solid #f1f3ef",
+  padding: "7px 0",
+  borderBottom: "1px solid #f1f3ef",
 };
 
 const profileRowStyle: CSSProperties = {
@@ -765,20 +761,12 @@ const profileRowStyle: CSSProperties = {
 };
 
 const profileRowPrimaryStyle: CSSProperties = {
-  gridColumn: "span 4",
-  gridTemplateColumns: "76px minmax(0, 1fr)",
+  gridColumn: "span 6",
+  gridTemplateColumns: "88px minmax(0, 1fr)",
+  padding: "7px 0",
+  borderBottom: "1px solid #f0f3ee",
 };
 
-const profileRowFullWidthStyle: CSSProperties = {
-  gridColumn: "1 / -1",
-  gridTemplateColumns: "76px minmax(0, 1fr)",
-};
-
-const profileRowMetaStyle: CSSProperties = {
-  gridColumn: "span 3",
-  gridTemplateColumns: "auto max-content",
-  marginTop: 2,
-};
 
 const profileRowEditableStyle: CSSProperties = {
   cursor: "pointer",
@@ -790,8 +778,8 @@ const profileRowEditingStyle: CSSProperties = {
 
 const profileLabelStyle: CSSProperties = {
   color: "#7b8975",
-  fontSize: 11,
-  fontWeight: 760,
+  fontSize: 13,
+  fontWeight: 500,
   lineHeight: "23px",
   whiteSpace: "nowrap",
 };
