@@ -46,5 +46,5 @@ export default function PullRefresh({page, online, english}: {page:string; onlin
       document.removeEventListener("touchcancel", cancel);
     };
   }, [page, online, english]);
-  return busy ? <progress aria-label={english ? "Refreshing" : "正在刷新"} style={{position:"fixed",top:"env(safe-area-inset-top, 0px)",left:"35%",width:"30%",height:4,zIndex:1000,accentColor:"#52764a",pointerEvents:"none"}}/> : null;
+  return busy ? <progress aria-label={english ? "Refreshing" : "正在刷新"} style={{position:"fixed",top:"calc(50px + var(--app-safe-area-top, 0px))",left:"35%",width:"30%",height:3,margin:0,zIndex:1000,accentColor:"#52764a",pointerEvents:"none"}}/> : null;
 }

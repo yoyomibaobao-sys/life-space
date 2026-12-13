@@ -43,11 +43,11 @@
 
 .button {
   min-width: 0;
-  min-height: 40px;
+  min-height: 44px;
   padding: 4px 3px;
-  border: 1px solid #e2e8df;
-  border-radius: 999px;
-  background: #fff;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
   color: #314131;
   font-size: 14px;
   font-weight: 600;
@@ -58,9 +58,9 @@
 }
 
 .button[aria-pressed="true"] {
-  border-color: #8bc58b;
-  background: #f0fff4;
-  color: #2e7d32;
+  border-color: transparent;
+  background: #e8f3e5;
+  color: #2f673a;
   font-weight: 700;
 }
 

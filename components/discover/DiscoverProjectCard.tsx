@@ -80,13 +80,16 @@ export function DiscoverProjectCard({
           </div>
         )}
 
-        {showCategoryBadge || item.has_public_help ? (
+        {showCategoryBadge || item.has_public_help || item.archive_ended_at ? (
           <div className={styles.imageMeta}>
             {showCategoryBadge ? (
               <span className={styles.categoryChip}>{categoryLabel}</span>
             ) : null}
-            {item.has_public_help ? (
-              <span className={styles.helpChip}>{t.discover.help_badge}</span>
+            {item.has_public_help || item.archive_ended_at ? (
+              <span className={styles.statusStack}>
+                {item.has_public_help && <span className={styles.helpChip}>{t.discover.help_badge}</span>}
+                {item.archive_ended_at && <span className={styles.endedChip}>{t.archive_workspace.ended}</span>}
+              </span>
             ) : null}
           </div>
         ) : null}

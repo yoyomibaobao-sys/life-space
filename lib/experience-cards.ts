@@ -132,7 +132,7 @@ export async function hydrateExperienceCardListItems(
     supabase
       .from("archives")
       .select(
-        "id, title, category, system_name, species_name_snapshot, cover_image_url, cover_image_path, cover_thumb_path"
+        "id, title, category, system_name, species_name_snapshot"
       )
       .in("id", archiveIds),
     supabase
@@ -203,24 +203,6 @@ export async function hydrateExperienceCardListItems(
     });
   }
 
-  const archiveCoverRows = await attachMediaDisplayUrls(
-    supabase,
-    (guest ? [] : archives).map((archive) => ({
-      id: archive.id,
-      url: archive.cover_image_url,
-      storage_path: archive.cover_image_path,
-      thumb_url: null,
-      thumb_path: archive.cover_thumb_path,
-    }))
-  );
-  const archiveThumbById = new Map(archiveCoverRows.map(row => [row.id,
-    row.display_thumb_url !== row.display_url ? row.display_thumb_url : null]));
-  const archiveCoverById = new Map(
-    archiveCoverRows.map((archive) => [
-      archive.id,
-      archive.display_thumb_url || archive.display_url || null,
-    ])
-  );
   const recordIdsByCard = new Map<string, string[]>();
   relations.forEach((relation) => {
     const list = recordIdsByCard.get(relation.card_id) || [];
@@ -290,11 +272,10 @@ export async function hydrateExperienceCardListItems(
         archive?.system_name?.trim() ||
         archive?.species_name_snapshot?.trim() ||
         null,
-      thumbnailUrl: (cover?.display_thumb_url !== cover?.display_url ? cover?.display_thumb_url : null) || archiveThumbById.get(row.archive_id) || null,
+      thumbnailUrl: (cover?.display_thumb_url !== cover?.display_url ? cover?.display_thumb_url : null) || null,
       coverUrl:
         cover?.display_thumb_url ||
         cover?.display_url ||
-        (!guest ? archiveCoverById.get(row.archive_id) : null) ||
         null,
       authorName: profile?.username?.trim() || (language === "en" ? "User" : "用户"),
       authorAvatarUrl: profile?.avatar_url || null,

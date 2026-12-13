@@ -9,7 +9,7 @@ type Route = Awaited<ReturnType<typeof resolveCloudArchiveRoute>>;
 type ResolvedRoute = { key: string; route: Route; status: "ready" | "not-found" | "error" };
 
 export default function PublicCloudArchiveRouteController({
-  archiveId, userId, online, language, onBack, onOwned,
+  archiveId, userId, online, language, onBack, onOwned, androidCompactChrome = false,
 }: {
   archiveId: string;
   userId: string | null;
@@ -17,6 +17,7 @@ export default function PublicCloudArchiveRouteController({
   language: "zh" | "en";
   onBack: () => void;
   onOwned: () => void;
+  androidCompactChrome?: boolean;
 }) {
   const [resolved, setResolved] = useState<ResolvedRoute | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -52,5 +53,5 @@ export default function PublicCloudArchiveRouteController({
     backLabel={language === "zh" ? "返回" : "Back"}
     retryLabel={language === "zh" ? "重试" : "Retry"}
     onBack={onBack} onRetry={() => setAttempt((value) => value + 1)} />;
-  return <ReadonlyPublicProjectDetail item={route.publicSummary} language={language} onBack={onBack} currentUserId={userId} />;
+  return <ReadonlyPublicProjectDetail item={route.publicSummary} language={language} onBack={onBack} currentUserId={userId} androidCompactChrome={androidCompactChrome} />;
 }

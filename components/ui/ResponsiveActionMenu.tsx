@@ -49,7 +49,7 @@ export default function ResponsiveActionMenu({
             setOpen((current) => !current);
           }}
         >
-          <UiIcon name="more" size={19} />
+          <UiIcon name="more" size={16} />
         </button>
         {open ? (
           <div className={styles.menu} onClick={() => setOpen(false)}>

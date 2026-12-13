@@ -304,6 +304,7 @@ export type PendingCloudSyncSummary = {
   archive_failed: boolean;
   last_error: string | null;
   title: string;
+  latest_pending_time: string | null;
   record_count: number;
   image_count: number;
   estimated_media_bytes: number;
@@ -2099,6 +2100,10 @@ export async function listPendingCloudSyncSummaries(
         archive_failed: archive.sync.status === "failed",
         last_error: archive.sync.last_error || null,
         title: archive.title,
+        latest_pending_time: pendingRecords.reduce<string | null>((latest, record) => {
+          const time = record.record_time || record.created_at;
+          return !latest || Date.parse(time) > Date.parse(latest) ? time : latest;
+        }, null),
         record_count: pendingRecords.length,
         image_count: pendingImages.length,
         estimated_media_bytes: pendingImages.reduce(

@@ -22,7 +22,7 @@ export default function MobilePageHeaderView({
   onBack?: () => void;
   className?: string;
 }) {
-  const sideWidth = right ? 80 : 44;
+  const rightWidth = right ? "max-content" : "44px";
 
   return (
     <header
@@ -39,7 +39,7 @@ export default function MobilePageHeaderView({
                 "calc(2px + var(--app-safe-area-top, env(safe-area-inset-top, 0px))) 8px 2px",
             }
           : {}),
-        gridTemplateColumns: `${sideWidth}px minmax(0, 1fr) ${sideWidth}px`,
+        gridTemplateColumns: `44px minmax(0, 1fr) ${rightWidth}`,
       }}
     >
       <div style={leftSlotStyle}>

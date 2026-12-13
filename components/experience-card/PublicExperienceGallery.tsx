@@ -29,7 +29,9 @@ export default function PublicExperienceGallery({
   items,
   showCategoryBadge = false,
   onOpenDetail,
+  categoryAction,
 }: {
+  categoryAction?: (item: ExperienceCardListItem) => React.ReactNode;
   items: ExperienceCardListItem[];
   showCategoryBadge?: boolean;
   onOpenDetail?: (item: ExperienceCardListItem) => void;
@@ -42,7 +44,7 @@ export default function PublicExperienceGallery({
   }
 
   function handleCardClick(event: MouseEvent<HTMLElement>, index: number) {
-    if ((event.target as HTMLElement).closest("a")) return;
+    if ((event.target as HTMLElement).closest("a, button, [data-no-card-nav]")) return;
     if ((event.target as HTMLElement).closest("[data-fullscreen-cover]")) {
       openPlayback(index);
       return;
@@ -55,7 +57,7 @@ export default function PublicExperienceGallery({
   }
 
   function handleCardKeyDown(event: ReactKeyboardEvent<HTMLElement>, index: number) {
-    if ((event.target as HTMLElement).closest("a")) return;
+    if ((event.target as HTMLElement).closest("a, button, [data-no-card-nav]")) return;
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
     if (onOpenDetail) {
@@ -71,6 +73,7 @@ export default function PublicExperienceGallery({
         {items.map((item, index) => (
           <article
             key={item.id}
+            style={{position:"relative"}}
             className={`${styles.previewCard} ${verticalCard.card}`}
             role="button"
             tabIndex={0}
@@ -78,6 +81,7 @@ export default function PublicExperienceGallery({
             onClick={(event) => handleCardClick(event, index)}
             onKeyDown={(event) => handleCardKeyDown(event, index)}
           >
+            {categoryAction && <div data-no-card-nav="" style={{position:"absolute",right:6,top:6,zIndex:2,background:"#fffffff0",borderRadius:8}}>{categoryAction(item)}</div>}
             <span data-fullscreen-cover className={`${styles.previewMediaButton} ${verticalCard.media}`} aria-hidden="true">
               <span className={styles.previewMedia}>
               {item.coverUrl ? (
@@ -101,7 +105,7 @@ export default function PublicExperienceGallery({
               </span>
             </span>
             <span className={`${styles.previewBody} ${verticalCard.copy}`}>
-              <ExperienceCardSummary item={item} />
+              <ExperienceCardSummary item={item} gallery />
             </span>
           </article>
         ))}

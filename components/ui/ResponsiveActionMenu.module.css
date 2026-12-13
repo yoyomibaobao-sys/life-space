@@ -33,9 +33,9 @@
     height: 36px;
     display: grid;
     place-items: center;
-    border: 1px solid #d8e2d4;
-    border-radius: 999px;
-    background: #fff;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
     color: #5b6958;
     cursor: pointer;
     padding: 0;
@@ -62,8 +62,8 @@
   }
 
   .rootOpen .summary {
-    border-color: #9fba99;
-    background: #f2f8ef;
+    color: #35693d;
+    background: transparent;
   }
 
   .menu > * {

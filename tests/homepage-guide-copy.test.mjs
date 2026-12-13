@@ -83,7 +83,7 @@ test("desktop navigation keeps guidance before marketplace and Home tabs place g
     source("components/navbar.tsx"),
     source("components/home/HomeSectionTabs.tsx"),
   ]);
-  const desktopStart = navbar.indexOf("<div style={getNavItemsWrapStyle(isCompact)}>");
+  const desktopStart = navbar.indexOf('className="desktop-links" style={getNavItemsWrapStyle(isCompact)}');
   const mobileStart = navbar.indexOf("function MobileBottomNav");
   const desktopNav = navbar.slice(desktopStart, mobileStart);
 

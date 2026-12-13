@@ -1524,6 +1524,7 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
     copy.default_title;
   const displayFamily = localizedPlant?.family || plant?.family;
   const displayGrowthType = getPlantGrowthTypeLabel(plant?.growth_type, copy.growth_types);
+  const guideHome = searchParams.get("from") === "planting-timing" ? "/planting-timing" : "/plant";
   const fromArchive = searchParams.get("fromArchive");
   const fromRecord = searchParams.get("fromRecord");
   const returnRecordHref = fromArchive
@@ -1786,7 +1787,7 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
         <MobilePageHeader
           title={displayName}
           titleText={displayName}
-          fallbackHref={returnRecordHref || "/plant"}
+          fallbackHref={returnRecordHref || guideHome}
           ariaLabel={t.nav.back}
           right={
             <Link data-shell-handled={handleCreateProject ? "true" : undefined} onClick={handleCreateProject} href={createProjectHref} className={styles.mobileNewProjectLink}>
@@ -1798,7 +1799,7 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
 
       <main className={styles.page}>
       <div className={`${styles.backRow} mobile-app-desktop-only`}>
-        <Link href="/plant" className={styles.backLink}>
+        <Link href={guideHome} className={styles.backLink}>
           <UiIcon name="arrow-left" size={15} /> {t.plant.back_to_guide}
         </Link>
         <Link href="/archive" style={{ color: "#666", fontSize: 14 }}>

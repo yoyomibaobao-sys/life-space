@@ -1,4 +1,5 @@
 "use client";
+import { useShellPageOptions } from "@/components/navigation/ShellPageOptions";
 
 import { listenForRefresh } from "@/lib/android-list-refresh";
 import { marketHead } from "@/lib/android-personal-previews";
@@ -24,7 +25,8 @@ import MobileMarketFeedCard from "@/components/market/MobileMarketFeedCard";
 import { scoreMarketRegion } from "@/lib/market-region";
 import { useAndroidConnectivity } from "@/lib/android-connectivity";
 
-export default function MarketPage({ cacheOwner }: { cacheOwner?: string | null } = {}) {
+export default function MarketPage() {
+  const { cacheOwner, onReconnect } = useShellPageOptions();
   const shellNavigate = useInternalNavigate();
   const { language, t } = useLanguage();
   const cache = firstScreen(cacheOwner, language, "market");
@@ -64,7 +66,6 @@ export default function MarketPage({ cacheOwner }: { cacheOwner?: string | null 
         if (cancelled) return;
         setItems([]);
         setProfiles(new Map());
-        setCurrentUserId(null);
         setLoading(false);
         setLoadError(false);
         return;
@@ -91,13 +92,25 @@ export default function MarketPage({ cacheOwner }: { cacheOwner?: string | null 
       }
       setLoadError(Boolean(result.error));
 
-      setCurrentUserId(result.currentUserId);
-      setItems(result.items);
-      setProfiles(result.profiles);
-      setLoading(false);
+      let mergedItems = result.items;
+      let mergedProfiles = new Map(result.profiles);
       if (headOnly && result.items.length === 8) {
-        const tail = await fetchMarketFeed({typeFilter,categoryFilter,limit:72,offset:8});
-        if (!cancelled && !tail.error) {setProfiles(new Map([...result.profiles,...tail.profiles])); setItems([...result.items,...tail.items.filter(item=>!result.items.some(row=>row.id===item.id))]);}
+        const tail = await fetchMarketFeed({typeFilter, categoryFilter, limit: 72, offset: 8}).catch(() => null);
+        if (!cancelled && tail && !tail.error) {
+          mergedProfiles = new Map([...result.profiles, ...tail.profiles]);
+          mergedItems = [...result.items, ...tail.items.filter(item => !result.items.some(row => row.id === item.id))];
+        }
+      }
+      if (cancelled) return;
+      setCurrentUserId(result.currentUserId);
+      setItems(mergedItems);
+      setProfiles(mergedProfiles);
+      setLoading(false);
+      if (headOnly) {
+        cache.save({
+          items: mergedItems.slice(0, 24),
+          profiles: [...mergedProfiles].filter(([id]) => mergedItems.some(item => item.user_id === id)),
+        });
       }
     }
 
@@ -146,8 +159,8 @@ export default function MarketPage({ cacheOwner }: { cacheOwner?: string | null 
           ]}
         />
       ) : null}
-      <main style={isMobileViewport ? mobilePageStyle : pageStyle}>
-      <div style={shellStyle}>
+      <main data-desktop-collection="" style={isMobileViewport ? mobilePageStyle : pageStyle}>
+      <div className="desktop-market-shell" style={shellStyle}>
         <header style={isMobileViewport ? mobileHeaderStyle : headerStyle}>
           {isMobileViewport ? (
             <button
@@ -193,7 +206,7 @@ export default function MarketPage({ cacheOwner }: { cacheOwner?: string | null 
             />
           ) : null
         ) : (
-          <section style={filterPanelStyle}>
+          <section className="desktop-market-filters" style={filterPanelStyle}>
             <div style={filterGroupStyle}>
               <span style={filterLabelStyle}>{t.market.type}</span>
               <button
@@ -264,7 +277,7 @@ export default function MarketPage({ cacheOwner }: { cacheOwner?: string | null 
         {loading ? (
           <section style={emptyStyle}>{t.market.loading}</section>
         ) : !online ? (
-          <MobileNetworkUnavailableState />
+          <MobileNetworkUnavailableState onReconnect={onReconnect} />
         ) : loadError && visibleItems.length === 0 ? null : visibleItems.length === 0 ? (
           <section style={emptyStyle}>
             {hasFilter ? t.market.empty_filtered : t.market.empty}
@@ -354,7 +367,7 @@ const mobilePageStyle: CSSProperties = {
 
 const shellStyle: CSSProperties = {
   width: "100%",
-  maxWidth: 1040,
+  maxWidth: 1240,
   margin: "0 auto",
 };
 
@@ -519,7 +532,7 @@ function filterButtonStyle(active: boolean): CSSProperties {
 
 const listStyle: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))",
   gap: 7,
 };
 

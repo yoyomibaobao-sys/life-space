@@ -1,4 +1,5 @@
 "use client";
+import { useShellPageOptions } from "@/components/navigation/ShellPageOptions";
 import { warmThumbnails, firstScreen, previewExperienceCards } from "@/lib/android-first-screen";
 import PublicVideoCardGallery from "@/components/video-card/PublicVideoCardGallery";
 import { listenForRefresh } from "@/lib/android-list-refresh";
@@ -19,7 +20,9 @@ import { useAndroidConnectivity } from "@/lib/android-connectivity";
 import { PUBLIC_PROFILE_SELECT } from "@/lib/domain-types";
 import { showToast } from "@/components/Toast";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import ExperienceCardListCard from "@/components/experience-card/ExperienceCardListCard";
+import PublicExperienceGallery from "@/components/experience-card/PublicExperienceGallery";
+import FollowProjectTile from "@/components/follow/FollowProjectTile";
+import feed from "@/components/discover/DiscoverProjectFeed.module.css";
 import CompactActivityTime from "@/components/ui/CompactActivityTime";
 import ProjectMetaLine from "@/components/ui/ProjectMetaLine";
 import UiIcon, { type UiIconName } from "@/components/ui/UiIcon";
@@ -157,7 +160,8 @@ type FollowUserCard = {
   publicArchives: FollowProjectCard[];
 };
 
-export default function FollowPage({guestActions, cacheOwner, visible = true, prepare = false}: {guestActions?: React.ReactNode; prepare?: boolean; visible?: boolean; cacheOwner?: string | null} = {}) {
+export default function FollowPage() {
+  const { guestActions, cacheOwner, visible = true, prepare = false, onReconnect } = useShellPageOptions();
   const shellNavigate = useInternalNavigate();
   const navigate = (href: string) => { if (!shellNavigate?.(href)) window.location.assign(href); };
   const { language, t } = useLanguage();
@@ -172,7 +176,7 @@ export default function FollowPage({guestActions, cacheOwner, visible = true, pr
   const [resourceKind, setResourceKind] = useState<"experience" | "videos">("experience");
   const [videos, setVideos] = useState<{ user: string; items: VideoCardListItem[]; error?: boolean } | null>(() => videoCache.read<{user:string;items:VideoCardListItem[]}>() ?? null);
   const [loading, setLoading] = useState(!preview);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(preview ? cacheOwner ?? null : null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(cacheOwner ?? null);
   const [tab, setTab] = useState<TabKey>(() => getInitialTabFromUrl());
   const [keyword, setKeyword] = useState("");
   const [projectStatus, setProjectStatus] = useState<ProjectStatusFilter>("all");
@@ -281,14 +285,11 @@ export default function FollowPage({guestActions, cacheOwner, visible = true, pr
 
       if (!online) {
         setProjectCards([]);
-        setUserCards([]);
         setSavedExperienceCards([]);
-        setFollowedCategories([]);
-        setFollowedCategoryAssignments({});
-        setSelectedRecordCategoryId("all");
-        setSelectedExperienceCategoryId("all");
-        setSelectedVideoCategoryId("all");
+        setUserCards([]);
+        setVideos(null);
         setLoading(false);
+        setExperiencePending(false);
         return;
       }
 
@@ -765,6 +766,53 @@ export default function FollowPage({guestActions, cacheOwner, visible = true, pr
     });
   }
 
+  // Native scrolling handles touch. Capture the mouse only after a horizontal drag.
+  const railDrag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
+  const railEvents: React.HTMLAttributes<HTMLDivElement> = {
+    onKeyDown: event => {
+      if (shellNavigate || isMobileViewport || event.altKey || event.metaKey || event.ctrlKey) return;
+      const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+      if (!keys.includes(event.key)) return;
+      const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+      const index = buttons.findIndex(button => button === event.target);
+      if (index < 0) return;
+      event.preventDefault();
+      const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1
+        : index + (event.key === "ArrowRight" ? 1 : -1);
+      const target = buttons[next];
+      if (!target) return;
+      target.focus({ preventScroll:true });
+      target.scrollIntoView({ inline:"nearest", block:"nearest" });
+    },
+    onDragStart: event => event.preventDefault(),
+    onPointerDown: event => {
+      railDrag.current = event.pointerType === "mouse" && event.button === 0
+        ? { x: event.clientX, left: event.currentTarget.scrollLeft, moved: false }
+        : null;
+    },
+    onPointerMove: event => {
+      const drag = railDrag.current;
+      const rail = event.currentTarget;
+      if (!drag || !(event.buttons & 1) || rail.scrollWidth <= rail.clientWidth) return;
+      const dx = event.clientX - drag.x;
+      if (!drag.moved && Math.abs(dx) < 6) return;
+      if (!drag.moved) {
+        clearUserLongPressTimer();
+        rail.setPointerCapture(event.pointerId);
+        drag.moved = true;
+      }
+      rail.scrollLeft = drag.left - dx;
+    },
+    onPointerCancel: () => { railDrag.current = null; },
+    onClickCapture: event => {
+      if (railDrag.current?.moved && event.detail > 0) {
+        event.stopPropagation();
+        event.preventDefault();
+      }
+      railDrag.current = null;
+    },
+  };
+
   function clearUserLongPressTimer() {
     if (userLongPressTimerRef.current) clearTimeout(userLongPressTimerRef.current);
     userLongPressTimerRef.current = null;
@@ -896,6 +944,49 @@ export default function FollowPage({guestActions, cacheOwner, visible = true, pr
   }
 
   if (prepare && !visible) return null;
+  const projectTiles = activeTab === "projects" && (
+    <div className={feed.grid}>
+      {filteredProjectCards.map(item => (
+        <FollowProjectTile key={item.id} item={item}
+          unread={hasUnread(`project:${item.id}`,item.latestRecordTime,item.followedAt)}
+          onOpen={() => markRead(`project:${item.id}`, item.latestRecordTime)}
+          actions={<FollowedCategoryAssignmentMenu
+            categories={followedCategories.filter(category => category.scope === "records")}
+            selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("records", item.id)] || null}
+            language={language}
+            extra={<>
+              <button type="button" style={ghostButtonStyle} onClick={() => {
+                markRead(`project:${item.id}`,item.latestRecordTime);
+                navigate(`/archive/${item.id}`);
+              }}>{followT.view_records}</button>
+              <InternalLink style={textLinkStyle} href={`/user/${item.ownerId}`}>{followT.enter_space}</InternalLink>
+              <button type="button" style={ghostButtonStyle} onClick={() => setProjectConfirmId(item.id)}>{followT.unfollow}</button>
+            </>}
+            onAssign={categoryId => assignFollowedCategory("records", item.id, categoryId)} />}
+        />
+      ))}
+    </div>
+  );
+  const experienceTiles = activeTab === "experience" && resourceKind === "experience" && (
+    <PublicExperienceGallery items={filteredExperienceCards} showCategoryBadge
+      onOpenDetail={item => navigate(`/experience-cards/${item.id}`)}
+      categoryAction={item => <FollowedCategoryAssignmentMenu
+        categories={followedCategories.filter(category => category.scope === "experience_cards")}
+        selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("experience_cards", item.id)] || null}
+        language={language}
+        onAssign={categoryId => assignFollowedCategory("experience_cards", item.id, categoryId)} />} />
+  );
+  const selectedUser = filteredUserCards.find(item => item.id === selectedUserId);
+  const selectedUserActions = selectedUser ? (
+    <div style={selectedUserActionStyle} role="group" aria-label={selectedUser.username}>
+      <InternalLink href={`/user/${selectedUser.id}`} style={{ ...primaryButtonStyle, ...userActionButton }}>
+        {followT.enter_space}
+      </InternalLink>
+      <button type="button" onClick={() => setUserConfirmId(selectedUser.id)} style={{ ...ghostButtonStyle, ...userActionButton, color:"#677561" }}>
+        {followT.unfollow}
+      </button>
+    </div>
+  ) : null;
   return (
     <>
       {isMobileViewport ? (
@@ -924,7 +1015,7 @@ export default function FollowPage({guestActions, cacheOwner, visible = true, pr
           ]}
         />
       ) : null}
-      <main style={isMobileViewport ? mobilePageStyle : pageStyle}>
+      <main data-desktop-collection="" style={isMobileViewport ? mobilePageStyle : pageStyle}>
       <section style={isMobileViewport ? mobilePanelStyle : panelStyle}>
         {!isMobileViewport ? <div style={tabRowStyle}>
           <button
@@ -1006,7 +1097,7 @@ export default function FollowPage({guestActions, cacheOwner, visible = true, pr
         {guestActions ? guestActions : loading ? (
           <div style={emptyWrapStyle}>{followT.loading}</div>
         ) : !online ? (
-          <MobileNetworkUnavailableState />
+          <MobileNetworkUnavailableState onReconnect={onReconnect} />
         ) : isMobileViewport ? (
           activeTab === "projects" ? (
             projectLoadError ? (
@@ -1021,27 +1112,7 @@ export default function FollowPage({guestActions, cacheOwner, visible = true, pr
                 </button>
               </div>
             ) : filteredProjectCards.length ? (
-              <div style={mobileProjectListStyle}>
-                {filteredProjectCards.map((item) => (
-                  <MobileFollowProjectCard
-                    key={item.id}
-                    item={item}
-                    unread={hasUnread(
-                      `project:${item.id}`,
-                      item.latestRecordTime,
-                      item.followedAt
-                    )}
-                    categoryAction={<FollowedCategoryAssignmentMenu
-                      categories={followedCategories.filter((category) => category.scope === "records")}
-                      selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("records", item.id)] || null}
-                      language={language}
-                      onAssign={(categoryId) => assignFollowedCategory("records", item.id, categoryId)} />}
-                    onOpen={() => {
-                      markRead(`project:${item.id}`, item.latestRecordTime);
-                    }}
-                  />
-                ))}
-              </div>
+              projectTiles
             ) : (
               <EmptyState
                 title={followT.empty_projects}
@@ -1063,22 +1134,7 @@ export default function FollowPage({guestActions, cacheOwner, visible = true, pr
                 </button>
               </div>
             ) : filteredExperienceCards.length ? (
-              <div style={mobileExperienceListStyle}>
-                {filteredExperienceCards.map((item) => (
-                  <ExperienceCardListCard
-                    key={item.id}
-                    item={item}
-                    dateValue={item.published_at}
-                    showAuthor
-                    summaryLayout
-                    categoryAction={<FollowedCategoryAssignmentMenu
-                      categories={followedCategories.filter((category) => category.scope === "experience_cards")}
-                      selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("experience_cards", item.id)] || null}
-                      language={language}
-                      onAssign={(categoryId) => assignFollowedCategory("experience_cards", item.id, categoryId)} />}
-                  />
-                ))}
-              </div>
+              experienceTiles
             ) : (
               <EmptyState
                 title={followT.empty_experience_cards}
@@ -1089,7 +1145,7 @@ export default function FollowPage({guestActions, cacheOwner, visible = true, pr
             )
           ) : filteredUserCards.length ? (
             <div>
-              <div style={followedUserRailStyle}>
+              <div style={followedUserRailStyle} {...railEvents}>
                 <button
                   type="button"
                   onClick={() => setSelectedUserId("all")}
@@ -1127,7 +1183,7 @@ export default function FollowPage({guestActions, cacheOwner, visible = true, pr
                           markRead(`user:${item.id}`, item.latestRecordTime);
                         }}
                         title={followT.long_press_user_hint}
-                        style={followedUserPillStyle(selectedUserId === item.id)}
+                        aria-pressed={selectedUserId === item.id} style={followedUserPillStyle(selectedUserId === item.id)}
                       >
                         <span style={{ position: "relative" }}>
                           {item.avatarUrl ? (
@@ -1148,6 +1204,8 @@ export default function FollowPage({guestActions, cacheOwner, visible = true, pr
                   );
                 })}
               </div>
+
+              {selectedUserActions}
 
               {userProjectsError ? (
                 <div style={emptyWrapStyle}>
@@ -1206,115 +1264,7 @@ export default function FollowPage({guestActions, cacheOwner, visible = true, pr
               </button>
             </div>
           ) : filteredProjectCards.length ? (
-            <div style={listStyle}>
-              {filteredProjectCards.map((item) => {
-                const meta = [item.displaySystemName, item.ownerName];
-                const separateStats = isMobileViewport && language === "en";
-                if (item.subTagName) meta.push(item.subTagName);
-                if (item.groupTagName) meta.push(item.groupTagName);
-
-                return (
-                  <article
-                    key={item.id}
-                    role={isMobileViewport ? "link" : undefined}
-                    tabIndex={isMobileViewport ? 0 : undefined}
-                    onClick={() => {
-                      if (isMobileViewport) {
-                        markRead(`project:${item.id}`, item.latestRecordTime);
-                        navigate(`/archive/${item.id}`);
-                      }
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.target !== event.currentTarget) return;
-                      if (isMobileViewport && (event.key === "Enter" || event.key === " ")) {
-                        navigate(`/archive/${item.id}`);
-                      }
-                    }}
-                    style={{ ...cardStyle, cursor: isMobileViewport ? "pointer" : undefined }}
-                  >
-                    <div style={coverStyle}>
-                      {item.coverUrl ? (
-                        <img src={item.coverUrl} alt="" style={coverImageStyle} />
-                      ) : (
-                        <UiIcon name={item.categoryIcon} size={32} strokeWidth={1.6} />
-                      )}
-                    </div>
-
-                    <div style={cardBodyStyle}>
-                      <div style={cardInlineTitleRowStyle}>
-                        <span style={language === "en" ? projectInlineMetaEnglishStyle : projectInlineMetaStyle}>{item.categoryLabel} ·</span>
-                        <span style={projectTitleInlineStyle}>{item.title}</span>
-                        {hasUnread(`project:${item.id}`, item.latestRecordTime, item.followedAt) ? (
-                          <span style={unreadDotStyle} title={followT.new_record} />
-                        ) : null}
-                        {separateStats ? null : <ProjectMetaLine recordCount={item.recordCount} durationDays={item.durationDays} />}
-                        {item.statusKind !== "normal" ? (
-                          <StatusBadge kind={item.statusKind}>{item.statusLabel}</StatusBadge>
-                        ) : null}
-                      </div>
-
-                      <div style={metaLineStyle}>{meta.filter(Boolean).join(" · ") || followT.projects}</div>
-
-                      {separateStats ? (
-                        <ProjectMetaLine
-                          recordCount={item.recordCount}
-                          durationDays={item.durationDays}
-                          style={{ fontSize: 11, gap: "3px 8px" }}
-                        />
-                      ) : null}
-
-                      <div style={noteLineStyle}>
-                        {item.latestNote}
-                        {item.latestRecordTime ? (
-                          <>
-                            <span aria-hidden="true"> · </span>
-                            <CompactActivityTime value={item.latestRecordTime} />
-                          </>
-                        ) : null}
-                      </div>
-
-                      {isMobileViewport ? (
-                        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 4 }}>
-                          <FollowedCategoryAssignmentMenu
-                            categories={followedCategories.filter((category) => category.scope === "records")}
-                            selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("records", item.id)] || null}
-                            language={language}
-                            onAssign={(categoryId) => assignFollowedCategory("records", item.id, categoryId)} />
-                        </div>
-                      ) : null}
-
-                      {!isMobileViewport ? <div style={buttonRowStyle}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            markRead(`project:${item.id}`, item.latestRecordTime);
-                            navigate(`/archive/${item.id}`);
-                          }}
-                          style={primaryButtonStyle}
-                        >
-                          {followT.view_records}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setProjectConfirmId(item.id)}
-                          style={ghostButtonStyle}
-                        >
-                          {followT.unfollow}
-                        </button>
-                        <FollowedCategoryAssignmentMenu
-                          categories={followedCategories.filter((category) => category.scope === "records")}
-                          selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("records", item.id)] || null}
-                          language={language}
-                          onAssign={(categoryId) => assignFollowedCategory("records", item.id, categoryId)} />
-                        <InternalLink href={`/user/${item.ownerId}`} style={textLinkStyle}>
-                          {followT.enter_space}
-                        </InternalLink>
-                      </div> : null}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+            projectTiles
           ) : (
             <EmptyState
               title={followT.empty_projects}
@@ -1331,24 +1281,14 @@ export default function FollowPage({guestActions, cacheOwner, visible = true, pr
                 style={{ ...ghostButtonStyle, marginTop: 14 }}>{followT.reload}</button>
             </div>
           ) : filteredExperienceCards.length ? (
-            <div style={mobileExperienceListStyle}>
-              {filteredExperienceCards.map((item) => (
-                <ExperienceCardListCard key={item.id} item={item} dateValue={item.published_at}
-                  showAuthor summaryLayout
-                  categoryAction={<FollowedCategoryAssignmentMenu
-                    categories={followedCategories.filter((category) => category.scope === "experience_cards")}
-                    selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("experience_cards", item.id)] || null}
-                    language={language}
-                    onAssign={(categoryId) => assignFollowedCategory("experience_cards", item.id, categoryId)} />} />
-              ))}
-            </div>
+            experienceTiles
           ) : (
             <EmptyState title={followT.empty_experience_cards} description={followT.empty_experience_cards_intro}
               actionLabel={followT.browse_experience_cards} href="/experience" />
           )
         ) : filteredUserCards.length ? (
           <div>
-            <div style={followedUserRailStyle}>
+            <div style={followedUserRailStyle} {...railEvents}>
               <button
                 type="button"
                 onClick={() => setSelectedUserId("all")}
@@ -1382,8 +1322,8 @@ export default function FollowPage({guestActions, cacheOwner, visible = true, pr
                         setSelectedUserId(item.id);
                         markRead(`user:${item.id}`, item.latestRecordTime);
                       }}
-                      title={isMobileViewport ? followT.long_press_user_hint : undefined}
-                      style={followedUserPillStyle(selectedUserId === item.id)}
+                      title={isMobileViewport ? followT.long_press_user_hint : item.username}
+                      aria-pressed={selectedUserId === item.id} style={followedUserPillStyle(selectedUserId === item.id)}
                     >
                       <span style={{ position: "relative" }}>
                         {item.avatarUrl ? (
@@ -1411,14 +1351,7 @@ export default function FollowPage({guestActions, cacheOwner, visible = true, pr
               })}
             </div>
 
-            {!isMobileViewport && selectedUserId !== "all" ? (
-              <div style={selectedUserActionStyle}>
-                <InternalLink href={`/user/${selectedUserId}`} style={textLinkStyle}>{followT.enter_space}</InternalLink>
-                <button type="button" onClick={() => setUserConfirmId(selectedUserId)} style={ghostButtonStyle}>
-                  {followT.unfollow}
-                </button>
-              </div>
-            ) : null}
+            {selectedUserActions}
 
             {userProjectsError ? (
               <div style={emptyWrapStyle}>
@@ -1432,7 +1365,7 @@ export default function FollowPage({guestActions, cacheOwner, visible = true, pr
                 </button>
               </div>
             ) : selectedUserProjects.length ? (
-              <div style={listStyle}>
+              <div className="ls-resource-grid" style={listStyle}>
                 {selectedUserProjects.map((item) => (
                   <article key={`${item.ownerId}-${item.id}`} style={cardStyle}>
                     <button
@@ -1727,23 +1660,13 @@ function byRecentProject(a: FollowProjectCard, b: FollowProjectCard) {
 }
 
 const pageStyle: React.CSSProperties = {
-  maxWidth: 1120,
-  margin: "0 auto",
-  padding: "6px 16px 32px",
+  maxWidth: 1084, margin: "0 auto", padding: "6px 16px 32px",
 };
-
 const mobilePageStyle: React.CSSProperties = {
-  maxWidth: 1120,
-  margin: "0 auto",
-  padding: "8px 10px 28px",
+  margin: "0 auto", padding: "8px 8px 28px",
 };
-
 const panelStyle: React.CSSProperties = {
-  background: "#fff",
-  borderRadius: 18,
-  border: "1px solid #e9efe3",
-  boxShadow: "0 6px 18px rgba(39, 59, 39, 0.04)",
-  padding: 12,
+  background: "transparent", padding: 0, minWidth: 0,
 };
 
 const mobilePanelStyle: React.CSSProperties = {
@@ -1762,10 +1685,10 @@ const tabRowStyle: React.CSSProperties = {
 
 function tabButtonStyle(active: boolean): React.CSSProperties {
   return {
-    border: active ? "1px solid #4f8f46" : "1px solid #dfe8d8",
-    background: active ? "#4f8f46" : "#f7faf5",
-    color: active ? "#fff" : "#495748",
-    borderRadius: 999,
+    border: "1px solid transparent",
+    background: active ? "#e8f3e5" : "transparent",
+    color: active ? "#2f673a" : "#435341",
+    borderRadius: 8, minHeight: 44,
     padding: "7px 11px",
     cursor: "pointer",
     fontSize: 13,
@@ -1985,7 +1908,15 @@ const unreadDotStyle: React.CSSProperties = {
   background: "#d94c43",
 };
 
+const userActionButton: React.CSSProperties = {
+  border: 0, background: "transparent", color: "#3d6538",
+  display: "inline-flex", alignItems: "center", justifyContent: "center",
+  minHeight: 40, padding: "6px 16px", fontSize: 14, fontWeight: 600,
+  textDecoration: "none", boxSizing: "border-box",
+};
+
 const followedUserRailStyle: React.CSSProperties = {
+  minWidth: 0, maxWidth: "100%", flexWrap: "nowrap", overscrollBehaviorX: "contain", userSelect: "none",
   display: "flex",
   gap: 3,
   overflowX: "auto",
@@ -2102,10 +2033,10 @@ const railUsernameStyle: React.CSSProperties = {
 
 const selectedUserActionStyle: React.CSSProperties = {
   display: "flex",
-  justifyContent: "flex-end",
+  justifyContent: "flex-start",
   alignItems: "center",
   gap: 8,
-  margin: "0 2px 10px",
+  margin: "8px 2px 12px",
 };
 
 const compactEmptyTextStyle: React.CSSProperties = {

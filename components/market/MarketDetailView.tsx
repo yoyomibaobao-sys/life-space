@@ -125,7 +125,8 @@ export default function MarketDetailView({ payload, loading, working, online, on
             <UiIcon name="arrow-left" size={15} /> {t.market.back_to_market}
           </button>
 
-          <section style={panelStyle}>
+          <section style={panelStyle} className={!android && (coverImageUrl || additionalMarketMedia.length) ? "market-listing-wide" : undefined}>
+            <div className="listing-heading" style={{display:"contents"}}>
             {android ? <>
               <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"4px 12px",flexWrap:"wrap"}}>
                 <InternalLink href={isOwner ? "/archive" : `/user/${item.user_id}`} style={{...publisherLinkStyle,fontWeight:650}}>{profile?.username || t.market.unset_username}</InternalLink>
@@ -164,6 +165,8 @@ export default function MarketDetailView({ payload, loading, working, online, on
               </InternalLink>
             </div>
             </>}
+            </div>
+            <div className="listing-gallery" style={{display:"contents"}}>
             {coverImageUrl ? (
               <button
                 type="button"
@@ -207,6 +210,8 @@ export default function MarketDetailView({ payload, loading, working, online, on
               </section>
             ) : null}
 
+            </div>
+            <div className="listing-details" style={{display:"contents"}}>
             {externalUrl ? (
               <section style={externalLinkBarStyle}>
                 <span style={externalLinkLabelStyle}>{t.market.external_link}</span>
@@ -272,6 +277,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
               </div>
             ) : null}
 
+            </div>
             {online ? <MarketCommentsSection
               marketPostId={item.id}
               postOwnerId={item.user_id}

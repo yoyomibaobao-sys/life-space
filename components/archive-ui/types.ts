@@ -29,6 +29,7 @@ export type ArchiveProjectView = {
   categoryLabel: string;
   categoryIcon: UiIconName;
   systemName: string;
+  locationText?: string | null;
   subcategoryLabel?: string | null;
   groupLabel?: string | null;
   cover?: ArchiveProjectCoverView;

@@ -1,6 +1,7 @@
 // Contract for every current Next route handler. Adding a handler requires
 // classifying it before any bundled Android caller may use it.
 export const androidNextApiInventory = {
+  "/api/planting-timing": "android-native",
   "/api/health": "android-public-native",
   "/api/auth/session": "web-only", // desktop-only HttpOnly SSR session mirror; Android retains protected startup storage
   "/api/archives/[id]": "android-native",

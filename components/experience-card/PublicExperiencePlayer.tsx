@@ -75,12 +75,12 @@ export default function PublicExperiencePlayer({
   if (!currentScene) return null;
 
   return (
-    <article className={fullscreen ? styles.fullscreenPlayer : undefined} style={fullscreen ? fullscreenPlayerShellStyle : playerShellStyle} aria-label={detail.card.title}>
+    <article className={fullscreen ? styles.fullscreenPlayer : undefined} style={fullscreen ? fullscreenPlayerShellStyle : showMeta ? playerShellStyle : { ...playerShellStyle, margin: 0, width: "100%", position: "relative" }} aria-label={detail.card.title}>
       <button
         type="button"
         onClick={() => setPaused((value) => !value)}
         aria-label={paused ? t.experience.play : t.experience.pause}
-        style={fullscreen ? fullscreenStageButtonStyle : stageButtonStyle}
+        style={fullscreen ? fullscreenStageButtonStyle : showMeta ? stageButtonStyle : { ...stageButtonStyle, maxHeight: "none", borderRadius: 0, boxShadow: "none" }}
       >
         {currentScene.imageUrl ? (
           <GuardedRecordImage
@@ -89,19 +89,12 @@ export default function PublicExperiencePlayer({
             style={sceneImageStyle} className={fullscreen ? styles.fullscreenPhoto : undefined}
           />
         ) : null}
-        {!fullscreen ? <span style={sceneShadeStyle} /> : null}
-        {fullscreen && currentScene.kind !== "outro" ? (
-          <span style={fullscreenHeadingStyle}>
-            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{detail.author?.username || t.experience.default_user} · {detail.card.title}</span>
-            {currentScene.kind !== "record" && currentScene.imageCount > 0 ? <span style={{ flexShrink: 0 }}>{language === "en" ? `${currentScene.imageCount} photos` : `共${currentScene.imageCount}张`}</span> : null}
-          </span>
-        ) : null}
-
+        {!fullscreen && currentScene.kind === "outro" ? <span style={outroShadeStyle} /> : null}
         {currentScene.kind === "intro" ? (
-          <span style={{...introStyle, background:"transparent", color:"#fff", padding:6, textShadow:"0 1px 2px #101710, 0 0 3px #101710, 0 0 1px #101710"}}>
+          <span style={{ ...introStyle, color: "#fff", fontWeight: 400, padding: 6, textShadow: subtitleShadow }}>
             <span style={introBrandStyle}>{currentScene.subtitle}</span>
-            <strong style={introTitleStyle}>{currentScene.title}</strong>
-            <span style={introAuthorStyle}>{currentScene.text}</span>
+            <strong style={{ ...introTitleStyle, fontWeight: 500 }}>{currentScene.title}</strong>
+            <span style={{ ...introAuthorStyle, opacity: 1 }}>{currentScene.text}</span>
           </span>
         ) : currentScene.kind === "outro" ? (
           <span style={{...introStyle, background:"transparent", color:"#fff", padding:6, textShadow:"0 1px 2px #101710, 0 0 3px #101710, 0 0 1px #101710"}}>
@@ -110,7 +103,7 @@ export default function PublicExperiencePlayer({
             {currentScene.subtitle ? <span style={introBrandStyle}>{currentScene.subtitle}</span> : null}
           </span>
         ) : (
-          <span style={{...(fullscreen ? fullscreenRecordCaptionStyle : recordCaptionStyle),background:"rgba(247,249,244,.65)",color:"#203622",textShadow:"none",padding:"6px 9px"}}>
+          <span style={fullscreen ? fullscreenRecordCaptionStyle : recordCaptionStyle}>
             <span style={{...recordDateStyle,display:"flex",justifyContent:"space-between",gap:12}}>{currentScene.date}<span>{currentScene.imageIndex !== null && `${currentScene.imageIndex + 1}/${currentScene.imageCount}`}</span></span>
             {currentScene.text ? (
               <span style={recordTextStyle}>{currentScene.text}</span>
@@ -118,7 +111,7 @@ export default function PublicExperiencePlayer({
             {currentScene.tags.length > 0 ? (
               <span style={tagRowStyle}>
                 {currentScene.tags.map((tag) => (
-                  <span key={tag} style={fullscreen ? { ...tagStyle, background: "transparent", padding: "1px 4px" } : tagStyle}>{tag}</span>
+                  <span key={tag} style={tagStyle}>{tag}</span>
                 ))}
               </span>
             ) : null}
@@ -132,6 +125,17 @@ export default function PublicExperiencePlayer({
         ) : null}
       </button>
 
+        {(currentScene.kind === "record" || (fullscreen && currentScene.kind === "intro")) ? (
+          <span style={fullscreen ? fullscreenHeadingStyle : { ...fullscreenHeadingStyle, left: 12, top: 12, right: showMeta ? 12 : 62 }}>
+            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{fullscreen ? (
+              <Link href={`/user/${detail.card.user_id}`} replace style={{ pointerEvents: "auto", color: "inherit", textDecoration: "none", paddingBlock: 8 }}>
+                {detail.author?.username || t.experience.default_user}
+              </Link>
+            ) : detail.author?.username || t.experience.default_user} · {detail.card.title}</span>
+            {currentScene.kind !== "record" && currentScene.imageCount > 0 ? <span style={{ flexShrink: 0 }}>{language === "en" ? `${currentScene.imageCount} photos` : `共${currentScene.imageCount}张`}</span> : null}
+          </span>
+        ) : null}
+
       {fullscreen ? (
         <input type="range" aria-label={language === "zh" ? "播放进度" : "Playback position"}
           min={0} max={duration} step={0.01} value={Math.min(playhead, duration)}
@@ -139,7 +143,7 @@ export default function PublicExperiencePlayer({
           onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setSeeking(true); }}
           onLostPointerCapture={() => setSeeking(false)}
           style={fullscreenProgressTrackStyle} />
-      ) : <span style={progressTrackStyle}>
+      ) : <span style={showMeta ? progressTrackStyle : { ...progressTrackStyle, position: "absolute", bottom: 0, left: 0, right: 0, margin: 0 }}>
         <span style={{ ...progressFillStyle, width: `${progress * 100}%` }} />
       </span>}
 
@@ -147,7 +151,7 @@ export default function PublicExperiencePlayer({
         <div style={{ minWidth: 0 }}>
           <strong style={titleStyle}>{detail.card.title}</strong>
           <span style={authorStyle}>
-            {detail.author?.username || t.experience.default_user}
+            <Link href={`/user/${detail.card.user_id}`} style={{color:"inherit",textDecoration:"none"}}>{detail.author?.username || t.experience.default_user}</Link>
             {detail.archive.title ? ` · ${detail.archive.title}` : ""}
           </span>
         </div>
@@ -162,6 +166,7 @@ export default function PublicExperiencePlayer({
 const playerShellStyle: CSSProperties = {
   width: "min(100%, 330px)",
   margin: "0 auto 16px",
+  position: "relative",
   scrollSnapAlign: "start",
 };
 const fullscreenPlayerShellStyle: CSSProperties = {
@@ -203,7 +208,7 @@ const sceneImageStyle: CSSProperties = {
   height: "100%",
   objectFit: "cover",
 };
-const sceneShadeStyle: CSSProperties = {
+const outroShadeStyle: CSSProperties = {
   position: "absolute",
   inset: 0,
   background: "linear-gradient(180deg, rgba(8,17,9,.08) 35%, rgba(8,17,9,.78) 100%)",
@@ -219,6 +224,7 @@ const introStyle: CSSProperties = {
 const introBrandStyle: CSSProperties = { fontSize: 13, letterSpacing: 1.2 };
 const introTitleStyle: CSSProperties = { fontSize: 27, lineHeight: 1.3 };
 const introAuthorStyle: CSSProperties = { fontSize: 14, opacity: 0.9 };
+const subtitleShadow = "0 1px 2px rgba(0,0,0,.65), 0 0 4px rgba(0,0,0,.30)";
 const recordCaptionStyle: CSSProperties = {
   position: "absolute",
   left: 16,
@@ -226,29 +232,29 @@ const recordCaptionStyle: CSSProperties = {
   bottom: 18,
   display: "grid",
   gap: 7,
-  padding: "13px 14px",
-  borderRadius: 14,
-  background: "rgba(15, 25, 15, 0.1)",
-  backdropFilter: "blur(7px)",
+  padding: "6px 9px",
+  color: "#fff",
+  fontWeight: 400,
+  textShadow: subtitleShadow,
+  overflowWrap: "anywhere",
 };
 const fullscreenHeadingStyle: CSSProperties = {
   position: "absolute", top: "calc(16px + var(--app-safe-area-top, 0px))", left: 54, right: 16,
-  display: "flex", justifyContent: "space-between", gap: 8, fontSize: 14, fontWeight: 600, lineHeight: 1.45,
-  textShadow: "0 1px 2px #101710, 0 0 3px #101710, 0 0 1px #101710", color: "#fff", background: "transparent", borderRadius: 6, padding: "3px 7px", pointerEvents: "none",
+  display: "flex", justifyContent: "space-between", gap: 8,
+  fontSize: 13, fontWeight: 400, lineHeight: 1.45,
+  textShadow: "0 1px 2px rgba(0,0,0,.6)", color: "rgba(255,255,255,.89)", pointerEvents: "none",
 };
 const fullscreenRecordCaptionStyle: CSSProperties = {
   ...recordCaptionStyle,
-  bottom: "calc(30px + var(--app-safe-area-bottom, 0px))",
-  gap: 4, padding: "6px 9px", background: "rgba(15,25,15,.1)", backdropFilter: "none",
-  color: "#fff", textShadow: "0 1px 2px #101710, 0 0 3px #101710, 0 0 1px #101710",
+  bottom: "calc(46px + var(--app-safe-area-bottom, 0px))",
+  gap: 4,
 };
 const recordDateStyle: CSSProperties = { fontSize: 12, opacity: 0.82 };
-const recordTextStyle: CSSProperties = { fontSize: 15, lineHeight: 1.55 };
+const recordTextStyle: CSSProperties = { fontSize: 16, lineHeight: 1.45, whiteSpace: "pre-line" };
 const tagRowStyle: CSSProperties = { display: "flex", gap: 6, flexWrap: "wrap" };
 const tagStyle: CSSProperties = {
   padding: "3px 7px",
   borderRadius: 999,
-  background: "rgba(255,255,255,.15)",
   fontSize: 11,
 };
 const pausedBadgeStyle: CSSProperties = {

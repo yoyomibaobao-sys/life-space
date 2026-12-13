@@ -1,7 +1,8 @@
 "use client";
 import UiIcon from "@/components/ui/UiIcon";
 
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { DiscoverSearchContext } from "@/components/discover-search/DiscoverSearchContext";
 import DiscoverSearchForm from "@/components/discover-search/DiscoverSearchForm";
 import DiscoverSearchFromArchiveNotice from "@/components/discover-search/DiscoverSearchFromArchiveNotice";
 import DiscoverSearchHeader from "@/components/discover-search/DiscoverSearchHeader";
@@ -24,7 +25,8 @@ import type { DiscoveryProjectFeedItem } from "@/lib/discover-project-types";
 import type { FeedItem } from "@/lib/discover-types";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
-export default function DiscoverSearchPage({ onBack, onOpenProject, initialSearch }: { onBack?: () => void; onOpenProject?: (item: DiscoveryProjectFeedItem) => void; initialSearch?: string } = {}) {
+export default function DiscoverSearchPage() {
+  const { onBack, onOpenProject, initialSearch } = useContext(DiscoverSearchContext);
   const { t, language } = useLanguage();
   const [sourceRecord, setSourceRecord] = useState("");
   const [filters, setFilters] = useState<SearchFilters>(emptySearchFilters);
@@ -170,7 +172,7 @@ const hasFilters = Object.entries(filters).some(([key, value]) =>
         onSearchKindChange={changeSearchKind}
         onBack={onBack}
       />)}
-      <main
+      <main data-desktop-collection=""
       style={{
         padding: "10px 14px 14px",
         maxWidth: 960,

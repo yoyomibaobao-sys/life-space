@@ -1,4 +1,4 @@
-import { getAndroidAuthSnapshot } from "./android-auth-state";
+import { getAndroidAuthSnapshot, resolveAndroidReadOwner } from "./android-auth-state";
 
 export function previewExperienceCards<T extends {coverUrl: string | null; thumbnailUrl?: string | null}>(cards: T[]) {
   return cards.slice(0, 24).map(card => ({...card, coverUrl: card.thumbnailUrl ?? null, playback_media_ids: undefined}));
@@ -42,15 +42,19 @@ export function warmThumbnails(urls: (string | null | undefined)[]) {
 
 export function firstScreen(owner: string | null | undefined, language: string, page: string) {
   const key = prefix + JSON.stringify([owner, language, page]);
-  function allowed() {
-    if (!owner || typeof window === "undefined" || window.navigator?.onLine === false) return false;
+  function canRead() {
+    if (!owner || typeof window === "undefined") return false;
     const auth = getAndroidAuthSnapshot();
-    return auth.status === "signed-in" && auth.verification === "verified" &&
-      !auth.explicitSignedOut && auth.sessionUserId === owner;
+    return !auth.explicitSignedOut && resolveAndroidReadOwner(auth)?.userId === owner;
+  }
+  function canWrite() {
+    if (!canRead() || window.navigator?.onLine === false) return false;
+    const auth = getAndroidAuthSnapshot();
+    return auth.status === "signed-in" && auth.verification === "verified" && auth.sessionUserId === owner;
   }
   return {
     read<T>(): T | undefined {
-      if (!allowed()) return;
+      if (!canRead()) return;
       try {
         const value = JSON.parse(localStorage.getItem(key) || "null");
         if (value && Date.now() - value.time < lifetime) return value.data as T;
@@ -58,7 +62,7 @@ export function firstScreen(owner: string | null | undefined, language: string, 
       } catch { /* Cache is optional. */ }
     },
     save<T>(data: T) {
-      if (!allowed()) return;
+      if (!canWrite()) return;
       try {
         const value = JSON.stringify({ time: Date.now(), data });
         if (value.length <= 140_000) localStorage.setItem(key, value);

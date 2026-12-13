@@ -45,8 +45,8 @@ export default function UserSpaceFilters({
         background: "#fff",
         border: "1px solid #edf1e8",
         borderRadius: 16,
-        padding: 8,
-        marginBottom: 10,
+        padding: 6,
+        marginBottom: 6,
       }}
     >
       <div
@@ -79,7 +79,7 @@ export default function UserSpaceFilters({
       </div>
 
       {activeCategory !== "all" ? (
-        <div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginTop: 10, paddingTop: 10, borderTop: "1px solid #edf1e8" }}>
+        <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 6, paddingTop: 6, borderTop: "1px solid #edf1e8" }}>
           {visibleSubTags
             .filter((tag) => tag.category === activeCategory)
             .map((tag) => (
@@ -97,8 +97,8 @@ export default function UserSpaceFilters({
             alignItems: "center",
             gap: 8,
             flexWrap: "wrap",
-            marginTop: 12,
-            paddingTop: 12,
+            marginTop: 6,
+            paddingTop: 6,
             borderTop: "1px dashed #edf1e8",
           }}
         >

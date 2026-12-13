@@ -302,31 +302,9 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
       {loading ? <p role="status">{english ? "Loading…" : "加载中…"}</p> : filteredCards.length === 0 ? (
         <section style={emptyStyle}>{query ? (english ? "No matching media items." : "没有匹配的媒体条目。") : cards.length === 0 ? copy.empty : copy.emptyFilter}</section>
       ) : (
-        <section style={cardsStyle}>
-          {filteredCards.map((card) => (
-            <article key={card.id} style={embeddedSpace ? {...cardStyle, gap: 3, padding: "7px 10px", alignContent:"start"} : cardStyle}>
-              <div style={cardMetaStyle}>
-                <span style={platformStyle}>{getVideoPlatformLabel(card.video_url, english ? "en" : "zh")}</span>
-                <span style={mutedStyle}>{card.visibility === "private" ? copy.private : copy.public}</span>
-                <span style={mutedStyle}>{card.source_type === "quoted" ? copy.quoted : copy.original}</span>
-                {card.category?.name ? <span style={categoryBadgeStyle}>{card.category.name}</span> : null}
-              </div>
-              <h2 style={cardTitleStyle}>{card.title}</h2>
-              {card.description ? <p style={cardDescriptionStyle}>{card.description}</p> : null}
-              {card.source_type === "quoted" && card.source_credit ? (
-                <p style={creditStyle}>{english ? "Source: " : "引用来源："}{card.source_credit}</p>
-              ) : null}
-              <div style={cardFooterStyle}>
-                <a href={card.video_url} target="_blank" rel="noopener noreferrer" style={openLinkStyle}>
-                  {copy.open} <UiIcon name="arrow-right" size={14} />
-                </a>
-                <div style={mobileMode ? { position: "relative", zIndex: openMenuId === card.id ? 20 : 1 } : { display: "contents" }}>
-                  <button type="button" style={{ minWidth: 44, minHeight: 44, borderRadius: 12, border: "1px solid #b9c9b6", background: "#f4f8f1", color: "#253e24", position:"relative", zIndex:1, display:"grid", placeItems:"center" }} aria-label={english ? "More actions" : "更多操作"}
-                    aria-haspopup="menu" aria-expanded={openMenuId === card.id}
-                    disabled={busyCardId === card.id}
-                    onClick={() => setOpenMenuId((current) => current === card.id ? null : card.id)}><UiIcon name="more" size={21} strokeWidth={2.4} /></button>
-                  {mobileMode && openMenuId === card.id ? (
-                    <div role="menu" style={mobileMenuStyle}>
+        <section className="ls-owner-grid" style={cardsStyle}>
+          {filteredCards.map((card) => {
+            const menuItems = openMenuId === card.id ? <>
                       {membershipReady && isPlus ? <>
                       <details><summary style={menuItemStyle}>{copy.assign}</summary>
                       <button type="button" role="menuitemradio" aria-checked={!card.category_id}
@@ -342,31 +320,42 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
                       <button type="button" role="menuitem" style={menuItemStyle} onClick={() => void toggleVisibility(card)}>{card.visibility === "public" ? copy.makePrivate : copy.makePublic}</button>
                       <button type="button" role="menuitem" style={menuDeleteStyle}
                         onClick={() => { setOpenMenuId(null); setConfirmTarget({ kind: "card", id: card.id, label: card.title }); }}>{copy.remove}</button>
-                    </div>
+            </> : null;
+            return (
+            <article key={card.id} style={{...cardStyle, boxSizing:"border-box", minWidth:0, minHeight:130,
+              gridTemplateColumns:"minmax(0,1fr)", gap:2, padding:"6px 10px", alignContent:"space-between"}}>
+              <div style={cardMetaStyle}>
+                <span style={platformStyle}>{getVideoPlatformLabel(card.video_url, english ? "en" : "zh")}</span>
+                <span style={mutedStyle}>{card.visibility === "private" ? copy.private : copy.public}</span>
+                <span style={mutedStyle}>{card.source_type === "quoted" ? copy.quoted : copy.original}</span>
+                {card.category?.name ? <span style={categoryBadgeStyle}>{card.category.name}</span> : null}
+              </div>
+              <h2 title={card.title} style={{...cardTitleStyle, fontSize:16, lineHeight:1.25,
+                WebkitLineClamp:card.description || card.source_credit ? 1 : 2}}>{card.title}</h2>
+              {card.description ? <p title={card.description} style={{...cardDescriptionStyle,WebkitLineClamp:1,lineHeight:1.25}}>{card.description}</p> : null}
+              {card.source_type === "quoted" && card.source_credit ? (
+                <p title={card.source_credit} style={{...creditStyle, ...clamp,WebkitLineClamp:1}}>{english ? "Source: " : "引用来源："}{card.source_credit}</p>
+              ) : null}
+              <div style={cardFooterStyle}>
+                <a href={card.video_url} target="_blank" rel="noopener noreferrer" style={openLinkStyle}>
+                  {copy.open} <UiIcon name="arrow-right" size={14} />
+                </a>
+                <div style={{ position: "relative", zIndex: openMenuId === card.id ? 20 : 1 }}>
+                  <button type="button" style={{ minWidth: 44, minHeight: mobileMode ? 44 : 34, borderRadius: 12, border: "1px solid #b9c9b6", background: "#f4f8f1", color: "#253e24", position:"relative", zIndex:1, display:"grid", placeItems:"center" }} aria-label={english ? "More actions" : "更多操作"}
+                    aria-haspopup="menu" aria-expanded={openMenuId === card.id}
+                    disabled={busyCardId === card.id}
+                    onClick={() => setOpenMenuId((current) => current === card.id ? null : card.id)}><UiIcon name="more" size={21} strokeWidth={2.4} /></button>
+                  {mobileMode && openMenuId === card.id ? (
+                    <div role="menu" style={mobileMenuStyle}>{menuItems}</div>
                   ) : null}
                   </div>
               </div>
               {!mobileMode && openMenuId === card.id ? (
-                <div role="menu" style={desktopMenuStyle}>
-                  {membershipReady && isPlus ? <>
-                  <details><summary style={menuItemStyle}>{copy.assign}</summary>
-                  <button type="button" role="menuitemradio" aria-checked={!card.category_id}
-                    style={menuItemStyle} onClick={() => void assignCategory(card.id, null)}>{copy.unclassified}</button>
-                  {categories.map((category) => (
-                    <button key={category.id} type="button" role="menuitemradio"
-                      aria-checked={card.category_id === category.id} style={menuItemStyle}
-                      onClick={() => void assignCategory(card.id, category.id)}>{category.name}</button>
-                  ))}
-                  </details><div style={menuDividerStyle} />
-                  <Link role="menuitem" href={"/video-cards/" + card.id + "/edit"} style={menuLinkStyle}>{copy.edit}</Link>
-                  </> : null}
-                  <button type="button" role="menuitem" style={menuItemStyle} onClick={() => void toggleVisibility(card)}>{card.visibility === "public" ? copy.makePrivate : copy.makePublic}</button>
-                  <button type="button" role="menuitem" style={menuDeleteStyle}
-                    onClick={() => { setOpenMenuId(null); setConfirmTarget({ kind: "card", id: card.id, label: card.title }); }}>{copy.remove}</button>
-                </div>
+                <div role="menu" style={desktopMenuStyle}>{menuItems}</div>
               ) : null}
             </article>
-          ))}
+            );
+          })}
         </section>
       )}
 
@@ -402,9 +391,9 @@ const categoryManagerRowStyle = { display: "flex", alignItems: "center", justify
 const managerActionsStyle = { display: "inline-flex", alignItems: "center", gap: 10 } as const;
 const cardsStyle = { display: "grid", gap: 12 } as const;
 const cardStyle = { display: "grid", gap: 8, padding: 14, border: "1px solid #d8e1d6", borderRadius: 16, background: "#fff", color: "#253725" } as const;
-const cardMetaStyle = { display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 } as const;
+const cardMetaStyle = { display: "flex", alignItems: "center", whiteSpace:"nowrap", overflow:"hidden", gap: 6 } as const;
 const platformStyle = { padding: "4px 8px", borderRadius: 999, background: "var(--surface-muted)", color: "var(--accent-strong)", fontSize: 11, fontWeight: 750 } as const;
-const categoryBadgeStyle = { padding: "4px 8px", borderRadius: 999, background: "var(--surface-muted)", color: "#485546", fontSize: 11 } as const;
+const categoryBadgeStyle = { overflow:"hidden", textOverflow:"ellipsis", padding: "4px 8px", borderRadius: 999, background: "var(--surface-muted)", color: "#485546", fontSize: 11 } as const;
 const clamp = { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflow: "hidden", overflowWrap: "anywhere" } as const;
 const cardTitleStyle = { ...clamp, margin: 0, fontSize: 17, lineHeight: 1.45, color: "var(--foreground)" } as const;
 const cardDescriptionStyle = { ...clamp, margin: 0, color: "#485546", fontSize: 13, lineHeight: 1.65, whiteSpace: "pre-wrap" as const } as const;
@@ -412,8 +401,9 @@ const creditStyle = { margin: 0, color: "#485546", fontSize: 12 } as const;
 const cardFooterStyle = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 } as const;
 const openLinkStyle = { color: "var(--accent-strong)", fontSize: 13, fontWeight: 700, textDecoration: "none" } as const;
 const mobileMenuStyle = { position: "absolute" as const, top: "calc(100% + 4px)", right: 0, zIndex: 30, width: "min(190px, calc(100vw - 48px))", display: "grid", gap: 2, padding: 8, border: "1px solid var(--border)", borderRadius: 12, background: "#fff", color:"#253725", boxSizing:"border-box", boxShadow: "0 8px 22px #0002" } as const;
-const desktopMenuStyle = { position: "relative" as const, justifySelf: "end", width: "min(100%, 190px)", display: "grid", gap: 2, padding: 8, border: "1px solid var(--border)", borderRadius: 12, background: "#fff", color:"#253725", boxSizing:"border-box" } as const;
+
 const menuItemStyle = { padding: "8px", border: 0, borderRadius: 7, background: "transparent", color: "var(--foreground)", textAlign: "left" as const, fontSize: 13 } as const;
+const desktopMenuStyle = { position: "relative" as const, justifySelf: "end", width:"min(100%,190px)",display:"grid",gap:2,padding:8,border:"1px solid var(--border)",borderRadius:12,background:"#fff",boxSizing:"border-box" } as const;
 const menuDividerStyle = { height: 1, margin: "4px 0", background: "var(--border)" } as const;
 const menuLinkStyle = { padding: "8px", color: "var(--foreground)", fontSize: 13, textDecoration: "none" } as const;
 const menuDeleteStyle = { padding: "8px", border: 0, borderRadius: 7, background: "transparent", color: "var(--danger)", textAlign: "left" as const, fontSize: 13 } as const;

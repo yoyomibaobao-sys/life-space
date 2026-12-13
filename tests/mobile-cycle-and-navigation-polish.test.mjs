@@ -106,7 +106,10 @@ test("followed users use stable follow order with optional pinning and a long-pr
   assert.match(followPage, /followT\.pin_user/);
   assert.match(followPage, /followT\.enter_space/);
   assert.match(followPage, /setUserConfirmId\(userMenuTargetId\)/);
-  assert.match(followPage, /!isMobileViewport && selectedUserId !== "all"/);
+  assert.equal(followPage.split("{selectedUserActions}").length - 1, 2);
+  assert.ok(followPage.includes('href={`/user/${selectedUser.id}`}'));
+  assert.ok(followPage.includes("setUserConfirmId(selectedUser.id)"));
+  assert.ok(followPage.includes('overflowX: "auto"'));
   assert.match(followPage, /selectedUserProjects[\s\S]*?\.sort\(byRecentProject\)/);
   assert.doesNotMatch(zhCopy, /去别人的空间页点/);
   assert.match(zhCopy, /empty_users_intro: ""/);
@@ -174,7 +177,7 @@ test("mobile Guide exposes four guide sections and Experience uses the shared su
   assert.doesNotMatch(plantPage, /\{copy\.preset\}|\{copy\.notice\}/);
   assert.match(plantPage, /getPublicGuideName\(entry, language\)/);
   assert.match(gallery, /role="button"/);
-  assert.match(gallery, /closest\("a"\)/);
+  assert.equal(gallery.split('closest("a, button, [data-no-card-nav]")').length - 1, 2);
   assert.match(gallery, /<ExperienceCardSummary item=\{item\}/);
   assert.match(summary, /item\.authorName/);
   assert.match(summary, /item\.systemName/);
@@ -213,8 +216,12 @@ test("mobile secondary and deeper pages share a source-aware left back arrow", a
     source("components/archive-ui/ArchiveProjectDetailView.tsx"),
   ]);
 
-  assert.match(headerView, /const sideWidth = right \? 80 : 44/);
-  assert.match(headerView, /gridTemplateColumns: `\$\{sideWidth\}px minmax\(0, 1fr\) \$\{sideWidth\}px`/);
+  assert.match(headerView, /const rightWidth = right \? "max-content" : "44px"/);
+  assert.match(headerView, /gridTemplateColumns: `44px minmax\(0, 1fr\) \$\{rightWidth\}`/);
+  assert.match(userSpace, /right=\{onBack \? renderFollowButton\(\) : null\}/);
+  assert.match(await source("components/user-space/UserSpaceContent.tsx"), /!onBack && viewerId !== userId[\s\S]*?onClick=\{\(\) => void toggleUserFollow\(\)\}/);
+  assert.ok(userSpace.includes('createPortal(desktopIdentity, navSlot)'));
+  assert.ok(navbar.includes('id="visited-space-nav"'));
   assert.match(headerView, /name="arrow-left"/);
   assert.match(sharedHeader, /getMobileSourceRoute/);
   assert.match(sharedHeader, /prepareMobileSourceReturn/);
@@ -233,6 +240,11 @@ test("mobile secondary and deeper pages share a source-aware left back arrow", a
   assert.match(projectDetailView, /archiveProjectDetailStatsStyle[\s\S]*?archiveProjectDetailGuideLinkStyle/);
   assert.match(projectDetailView, /order=\{\["view", "follow", "record", "duration"\]\}/);
   assert.match(projectDetail, /onToggleFollow=\{\(\) => void toggleProjectFollow\(\)\}/);
+  assert.match(projectDetail, /desktopFollow=\{!isMobileViewport && isOwner && canWriteCloud/);
+  assert.match(projectDetail, /desktopOwnerSettings=\{!isMobileViewport && isOwner && canWriteCloud/);
+  assert.match(projectDetailView, /desktopOwnerSettings\?: ReactNode/);
+  const detailLayout = await source("components/archive-ui/archiveProjectDetailLayout.ts");
+  assert.match(detailLayout, /maxWidth: isMobileViewport \? 760 : 1120/);
 });
 
 test("mobile discovery filters, search fields, cards, and project menus follow the compact layout", async () => {
@@ -262,14 +274,16 @@ test("mobile discovery filters, search fields, cards, and project menus follow t
   assert.doesNotMatch(filters, /fixedAll|position: fixedAll/);
   assert.match(discoverPage, /const \[helpOnly, setHelpOnly\] = useState\(false\)/);
   assert.match(discoverPage, /mode === "help" \? !helpOnly : helpOnly/);
-  assert.match(experiencePage, /maxWidth: 860/);
+  assert.match(experiencePage, /maxWidth: 1080/);
+  assert.match(experiencePage, /<main data-desktop-collection/);
+  assert.match(await source("app/globals.css"), /--collection-width:1320px/);
   assert.match(experiencePage, /<MobileSearchField/);
   assert.match(searchField, /clearAriaLabel/);
   assert.doesNotMatch(galleryStyles, /\.previewCard \{[^}]*height: 100%/);
   const verticalStyles = await source("components/ui/VerticalFeedCard.module.css");
-  assert.match(verticalStyles, /--feed-copy-height: 100px/);
-  assert.match(verticalStyles, /@media \(min-width: 760px\)[\s\S]*?--feed-copy-height: 110px/);
-  assert.match(verticalStyles, /flex: 0 0 var\(--feed-copy-height\)/);
+  assert.match(verticalStyles, /--feed-copy-height: 74px/);
+  assert.match(verticalStyles, /@media \(min-width: 760px\)[\s\S]*?--feed-copy-height: 82px/);
+  assert.match(verticalStyles, /flex: 1 0 var\(--feed-copy-height\)/);
   assert.doesNotMatch(galleryStyles, /\.previewBody \{[^}]*(height|flex-basis): \d+px/);
   const experiencePageStyles = await source("app/experience/page.module.css");
   assert.match(experiencePage, /className=\{styles\.page\}/);
@@ -338,7 +352,8 @@ test("Alipay is direct on-page payment and never falls back to email", async () 
   assert.match(payment, /NEXT_PUBLIC_ALIPAY_PAYMENT_QR_URL/);
   assert.match(payment, /NEXT_PUBLIC_ALIPAY_PAYEE_NAME/);
   assert.match(payment, /ALIPAY_PAYMENT_READY/);
-  assert.match(payment, /src=\{orderDestinationUrl\}/);
+  assert.match(payment, /<AlipayPaymentQrImage src=\{orderDestinationUrl\}/);
+  assert.match(await source("components/membership/AlipayPaymentQrImage.tsx"), /src:url,[\s\S]*<img src=\{url\}/);
   assert.match(payment, /\{orderDestinationLabel\}/);
   assert.match(payment, /order\?\.payment_destination_label/);
   assert.match(payment, /option === "alipay" && !ALIPAY_PAYMENT_READY/);

@@ -1,4 +1,5 @@
 import type { ArchiveCategory } from "@/lib/archive-categories";
+import type { PlantingRegion } from "@/lib/planting-region";
 
 export type Category = "all" | ArchiveCategory;
 
@@ -15,6 +16,7 @@ export type UserSpaceArchive = {
   record_count?: number | null;
   created_at?: string | null;
   ended_at?: string | null;
+  planting_region?: PlantingRegion | null;
 };
 
 export type UserSpaceMedia = {

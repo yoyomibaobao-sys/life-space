@@ -30,6 +30,7 @@ export default function ArchiveDetailHeader({
   latestUpdate,
   recordCount,
   encyclopediaHref,
+  linkSystemNameInAttributes = true,
   systemNameCandidates,
   systemNameCandidatesLoading,
   systemNameMode,
@@ -62,6 +63,7 @@ export default function ArchiveDetailHeader({
   latestUpdate?: string | null;
   recordCount: number;
   encyclopediaHref?: string | null;
+  linkSystemNameInAttributes?: boolean;
   systemNameCandidates?: ArchiveSystemNameCandidate[];
   systemNameCandidatesLoading?: boolean;
   systemNameMode?: "candidate" | "text";
@@ -230,6 +232,7 @@ export default function ArchiveDetailHeader({
       recordCountText={`${copy.records} ${recordCount}`}
       durationText={ongoingDays ? durationText : undefined}
       encyclopediaHref={encyclopediaHref}
+      linkSystemNameInAttributes={linkSystemNameInAttributes}
       profileRows={profileRows}
       profileEditor={
         mode === "owner" && canWriteCloud

@@ -1,6 +1,7 @@
 import type { CSSProperties, SVGProps } from "react";
 
 export type UiIconName =
+  | "location"
   | "arrow-left"
   | "arrow-right"
   | "bell"
@@ -24,6 +25,7 @@ export type UiIconName =
   | "eye-off"
   | "fish"
   | "flower"
+  | "user-check"
   | "follow"
   | "helpful"
   | "helpful-filled"
@@ -63,6 +65,8 @@ type UiIconProps = Omit<SVGProps<SVGSVGElement>, "name"> & {
 
 function IconPaths({ name }: { name: UiIconName }) {
   switch (name) {
+    case "location":
+      return <><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.6" /></>;
     case "arrow-left":
       return <path d="m14.5 5-7 7 7 7M8 12h11" />;
     case "arrow-right":
@@ -106,6 +110,8 @@ function IconPaths({ name }: { name: UiIconName }) {
       return <><path d="M16.5 7.5C12 5 7.5 7.3 4 12c3.5 4.7 8 7 12.5 4.5L21 20v-6.5L18.5 12 21 10.5V4Z" /><circle cx="14" cy="11" r=".8" fill="currentColor" stroke="none" /></>;
     case "flower":
       return <><circle cx="12" cy="12" r="2.3" /><path d="M12 9.7C8 8.5 8.1 4 12 3c3.9 1 4 5.5 0 6.7ZM14.3 12c1.2-4 5.7-3.9 6.7 0-1 3.9-5.5 4-6.7 0ZM12 14.3c4 1.2 3.9 5.7 0 6.7-3.9-1-4-5.5 0-6.7ZM9.7 12c-1.2 4-5.7 3.9-6.7 0 1-3.9 5.5-4 6.7 0Z" /></>;
+    case "user-check":
+      return <><circle cx="9" cy="7" r="3.5" /><path d="M2 21v-2a7 7 0 0 1 13-3m0-5 2 2 4-5" /></>;
     case "follow":
       return <><circle cx="9" cy="8" r="3.5" /><path d="M3 20c.5-4 2.5-6 6-6 2.1 0 3.8.7 4.8 2M17.5 10v6M14.5 13h6" /></>;
     case "helpful":
@@ -181,6 +187,7 @@ export default function UiIcon({
 
   return (
     <svg
+      data-back-icon={name === "arrow-left" || undefined}
       viewBox="0 0 24 24"
       width={size}
       height={size}

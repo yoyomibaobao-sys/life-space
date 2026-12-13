@@ -31,7 +31,27 @@ test("the second step stores the complete form draft and only then opens project
   assert.match(editor, /draftOnly/);
   assert.match(editor, /initialVisibility=\{quickAddDraft\.visibility \?\? "public"\}/);
   assert.match(editor, /initialCapturedAt=\{quickAddDraft\.capturedAt\}/);
-  assert.match(editor, /onNext=\{\(draft\) => \{ setQuickAddDraft\(draft\); setScreen\(\{ kind: "choose-project" \}\); \}\}/);
+  assert.match(editor, /onNext=\{\(draft\) => \{ setChooseProjectSelection\(null\); setQuickAddDraft\(draft\); setScreen\(\{ kind: "choose-project" \}\); \}\}/);
+
+  const pickerStart = shell.indexOf('screen.kind === "choose-project" ?');
+  const pickerEnd = shell.indexOf("ref={quickGallery}", pickerStart);
+  assert.ok(pickerStart >= 0 && pickerEnd > pickerStart);
+  const picker = shell.slice(pickerStart, pickerEnd);
+  assert.match(picker, /setChooseProjectSelection\(\{ source: "cloud", id: item\.id \}\)/);
+  assert.match(picker, /setChooseProjectSelection\(\{ source: "local", id: item\.id \}\)/);
+  assert.match(picker, /disabled=\{!selectedChooseProject\}/);
+  assert.match(picker, /selectedChooseProject\.open\(\)/);
+  assert.doesNotMatch(picker, /onClick=\{item\.open\}/);
+  assert.match(picker, /setQuickAddDraft\(null\); goList\(\)/);
+  assert.ok(picker.includes('displayTitle: `${archive.title}${language === "zh" ? "（待上传）" : " (Pending upload)"}`'));
+  assert.ok(picker.includes("placeholder={copy.title}"));
+  assert.ok(shell.includes('title: "项目名称"'));
+
+  const sortStart = shell.indexOf('sortSlot={<CategorySortControl portalMenu value={projectSort}');
+  const sortEnd = shell.indexOf("activeCategory=", sortStart);
+  const sortOptions = shell.slice(sortStart, sortEnd);
+  assert.ok(sortOptions.indexOf('value: "name"') < sortOptions.indexOf('value: "pending"'));
+  assert.match(sortOptions, /value: "pending", label: language === "zh" \? "待上传"/);
 
   const formStart = shell.indexOf("function RecordForm(");
   const formEnd = shell.indexOf("createRoot", formStart);

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import styles from "@/components/experience-card/ExperienceCardListCard.module.css";
 import CompactActivityTime from "@/components/ui/CompactActivityTime";
 import ProjectMetaLine from "@/components/ui/ProjectMetaLine";
+import CardActions from "./CardActions";
 import ResponsiveActionMenu from "@/components/ui/ResponsiveActionMenu";
 import type { ExperienceCardListItem } from "@/lib/experience-card-types";
 import { useLanguage } from "@/lib/i18n/useLanguage";
@@ -17,6 +18,7 @@ export default function ExperienceCardListCard({
   status,
   actions,
   categoryAction,
+  personal = false,
   showAuthor = false,
   summaryLayout = false,
 }: {
@@ -26,6 +28,7 @@ export default function ExperienceCardListCard({
   status?: ReactNode;
   actions?: ReactNode;
   categoryAction?: ReactNode;
+  personal?: boolean;
   showAuthor?: boolean;
   summaryLayout?: boolean;
 }) {
@@ -52,7 +55,7 @@ export default function ExperienceCardListCard({
           {categoryAction || actions ? (
             <div className={styles.footer}>
               {categoryAction}
-              {actions ? <ResponsiveActionMenu label={t.experience.actions}>{actions}</ResponsiveActionMenu> : null}
+              {actions ? (personal ? <CardActions label={t.experience.actions}>{actions}</CardActions> : <ResponsiveActionMenu label={t.experience.actions}>{actions}</ResponsiveActionMenu>) : null}
             </div>
           ) : null}
         </div>
@@ -72,20 +75,29 @@ export default function ExperienceCardListCard({
             </div>
           ) : null}
         </div>
-        <p className={styles.source}>
-          {item.archiveTitle}
-          {showAuthor ? ` · ${item.authorName}` : ""}
-        </p>
-        <div className={styles.footer}>
+        <div className={styles.sourceRow}>
+          <p className={styles.source}>
+            {item.archiveTitle}
+            {showAuthor ? <> · <InternalLink href={`/user/${item.user_id}`} style={{ color: "#41673e", textDecoration: "none" }}>{item.authorName}</InternalLink></> : null}
+          </p>
           <ProjectMetaLine
             recordCount={item.source_record_count}
             durationDays={item.durationDays}
+            compactProjectStats
+            className={styles.sourceMeta}
+          />
+        </div>
+        <div className={styles.actionsRow}>
+          <ProjectMetaLine
             commentCount={item.commentCount}
             bookmarkCount={item.bookmarkCount}
             helpfulCount={item.helpfulCount}
+            className={styles.interactionMeta}
           />
-          {categoryAction}
-          {actions ? <ResponsiveActionMenu label={t.experience.actions}>{actions}</ResponsiveActionMenu> : null}
+          <div className={styles.actionTools}>
+            {categoryAction}
+            {actions ? (personal ? <CardActions label={t.experience.actions}>{actions}</CardActions> : <ResponsiveActionMenu label={t.experience.actions}>{actions}</ResponsiveActionMenu>) : null}
+          </div>
         </div>
       </div>}
     </div>

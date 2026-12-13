@@ -44,6 +44,7 @@ type ArchiveRecordCardProps = {
   cloudRecordEditable?: boolean;
   cloudMarketForwardAllowed?: boolean;
   startTime?: string | null;
+  latestProgressLabel?: string;
   isHighlighted: boolean;
   sameTagLinks: Array<{ tag: string; count: number; href: string }>;
   linkTagsOnMobile?: boolean;
@@ -95,6 +96,7 @@ export default function ArchiveRecordCard({
   cloudRecordEditable = cloudWritable,
   cloudMarketForwardAllowed = false,
   startTime,
+  latestProgressLabel,
   isHighlighted,
   sameTagLinks,
   linkTagsOnMobile = false,
@@ -253,7 +255,7 @@ export default function ArchiveRecordCard({
   const recordMetaText =
     archive && startTime ? (
       <>
-        {index === 0 ? `${copy.latest_progress} · ` : ""}
+        {index === 0 ? `${latestProgressLabel ?? copy.latest_progress} · ` : ""}
         {cycleOptions.length > 0 && `${cycleOptions.find(cycle => cycle.id === item.cycle_id)?.label || cycleTerminology.unassignedOption} · `}
         {copy.day_prefix} {getDayNumber(startTime, item.record_time)}
         {copy.day_suffix ? ` ${copy.day_suffix}` : ""} ·{" "}
@@ -268,89 +270,7 @@ export default function ArchiveRecordCard({
         ? "highlighted"
         : "default";
 
-  return (
-    <ArchiveRecordCardShell
-      id={`record-${item.id}`}
-      mobileMode={isMobileViewport}
-      latest={index === 0}
-      metaText={recordMetaText}
-      tone={recordTone}
-      statusSlot={
-        !isMobileViewport && statusBadge ? (
-          <ArchiveStatusBadge kind={statusBadge.kind}>
-            {statusBadge.label}
-          </ArchiveStatusBadge>
-        ) : null
-      }
-    >
-        {showOwnerModerationStatus && recordModerationStatus === "hidden" ? (
-          <p role="status" style={{ margin: "0 0 12px", color: "var(--muted-text, #687568)", fontSize: 13 }}>
-            {language === "zh"
-              ? "该记录目前受到平台管理限制；你仍可查看自己的原始记录。"
-              : "This record is currently restricted by platform moderation; you can still view your original record."}
-          </p>
-        ) : null}
-        {showOwnerModerationStatus && recordModerationStatus === "unknown" ? (
-          <p role="status" style={{ margin: "0 0 12px", color: "var(--muted-text, #687568)", fontSize: 13 }}>
-            {language === "zh"
-              ? "该记录的管理状态尚未确认。"
-              : "The moderation status for this record has not yet been verified."}
-          </p>
-        ) : null}
-        {showOwnerModerationStatus && recordModerationStatus === "error" ? (
-          <p role="status" style={{ margin: "0 0 12px", color: "var(--muted-text, #687568)", fontSize: 13 }}>
-            {language === "zh"
-              ? "暂时无法确认该记录的管理状态，请稍后刷新。"
-              : "The moderation status of this record could not be verified. Please refresh later."}
-          </p>
-        ) : null}
-        {isMobileViewport ? (
-          <>
-            {canUploadOrHelp ? (
-              <MobileRecordFileInputs
-                chooseInputRef={chooseInputRef}
-                cameraInputRef={cameraInputRef}
-                replaceInputRef={replaceInputRef}
-                onAddMediaFiles={handleAddMediaFiles}
-                onReplaceMediaFiles={handleReplaceMediaFiles}
-              />
-            ) : null}
-
-            {mediaList.length > 0 ? (
-              <MobileRecordMediaGrid
-                mediaList={mediaList}
-                mediaItems={item.media || []}
-                canOpen={canOpenMediaLightbox}
-                onOpen={(mediaIndex) =>
-                  onOpenLightbox(item.media || [], mediaIndex, item)
-                }
-              />
-            ) : null}
-
-            {pendingUploadSlot}
-            <div style={mobileRecordTextMenuRowStyle}>
-              <div style={mobileRecordTextWrapStyle}>
-                <EditRecord
-                  key={`${item.id}-${mode}-mobile`}
-                  id={item.id}
-                  initialText={item.note || ""}
-                  readOnly={!canEditRecord}
-                  compact
-                  placeholder={copy.add_text}
-                  onSaveOverride={
-                    isLocalMode
-                      ? async (nextText) =>
-                          saveRecordPatch({ note: nextText })
-                      : undefined
-                  }
-                  onSaved={
-                    isLocalMode
-                      ? undefined
-                      : (nextText) => onNoteSaved?.(item.id, nextText)
-                  }
-                />
-              </div>
-              {mode === "owner" || pendingActions ? (
+  const recordMoreMenu = mode === "owner" || pendingActions ? (
                 <div style={{ position: "relative", flexShrink: 0 }}>
                   <button
                     type="button"
@@ -360,7 +280,7 @@ export default function ArchiveRecordCard({
                     aria-label={copy.more_actions}
                     style={mobileRecordMoreButtonStyle}
                   >
-                    <UiIcon name="more" size={22} strokeWidth={2.6} />
+                    <UiIcon name="more" size={16} strokeWidth={2.1} />
                   </button>
 
                   {menuOpen && pendingActions ? <div style={mobileRecordMenuStyle}>
@@ -440,7 +360,91 @@ export default function ArchiveRecordCard({
                     />
                   ) : null}
                 </div>
-              ) : null}
+              ) : null;
+
+  return (
+    <ArchiveRecordCardShell
+      id={`record-${item.id}`}
+      mobileMode={isMobileViewport}
+      latest={index === 0}
+      metaText={recordMetaText}
+      tone={recordTone}
+      statusSlot={
+        !isMobileViewport && statusBadge ? (
+          <ArchiveStatusBadge kind={statusBadge.kind}>
+            {statusBadge.label}
+          </ArchiveStatusBadge>
+        ) : null
+      }
+    >
+        {showOwnerModerationStatus && recordModerationStatus === "hidden" ? (
+          <p role="status" style={{ margin: "0 0 12px", color: "var(--muted-text, #687568)", fontSize: 13 }}>
+            {language === "zh"
+              ? "该记录目前受到平台管理限制；你仍可查看自己的原始记录。"
+              : "This record is currently restricted by platform moderation; you can still view your original record."}
+          </p>
+        ) : null}
+        {showOwnerModerationStatus && recordModerationStatus === "unknown" ? (
+          <p role="status" style={{ margin: "0 0 12px", color: "var(--muted-text, #687568)", fontSize: 13 }}>
+            {language === "zh"
+              ? "该记录的管理状态尚未确认。"
+              : "The moderation status for this record has not yet been verified."}
+          </p>
+        ) : null}
+        {showOwnerModerationStatus && recordModerationStatus === "error" ? (
+          <p role="status" style={{ margin: "0 0 12px", color: "var(--muted-text, #687568)", fontSize: 13 }}>
+            {language === "zh"
+              ? "暂时无法确认该记录的管理状态，请稍后刷新。"
+              : "The moderation status of this record could not be verified. Please refresh later."}
+          </p>
+        ) : null}
+        {isMobileViewport ? (
+          <>
+            {canUploadOrHelp ? (
+              <MobileRecordFileInputs
+                chooseInputRef={chooseInputRef}
+                cameraInputRef={cameraInputRef}
+                replaceInputRef={replaceInputRef}
+                onAddMediaFiles={handleAddMediaFiles}
+                onReplaceMediaFiles={handleReplaceMediaFiles}
+              />
+            ) : null}
+
+            {mediaList.length > 0 ? (
+              <MobileRecordMediaGrid
+                mediaList={mediaList}
+                mediaItems={item.media || []}
+                canOpen={canOpenMediaLightbox}
+                onOpen={(mediaIndex) =>
+                  onOpenLightbox(item.media || [], mediaIndex, item)
+                }
+              />
+            ) : null}
+
+            {pendingUploadSlot}
+            <div style={isLocalMode ? mobileRecordTextMenuRowStyle : { marginTop: 2 }}>
+              <div style={mobileRecordTextWrapStyle}>
+                <EditRecord
+                  key={`${item.id}-${mode}-mobile`}
+                  id={item.id}
+                  initialText={item.note || ""}
+                  readOnly={!canEditRecord}
+                  compact
+                  placeholder={copy.add_text}
+                  onSaveOverride={
+                    isLocalMode
+                      ? async (nextText) =>
+                          saveRecordPatch({ note: nextText })
+                      : undefined
+                  }
+                  onSaved={
+                    isLocalMode
+                      ? undefined
+                      : (nextText) => onNoteSaved?.(item.id, nextText)
+                  }
+                />
+              </div>
+              {isLocalMode ? recordMoreMenu : null}
             </div>
 
             {!androidAppMode && canEditRecord && cycleOptions.length > 0 && onCycleChange ? (
@@ -513,7 +517,8 @@ export default function ArchiveRecordCard({
                       {statusBadge.label}
                     </span>)}
                     {mode === "viewer" && archive.status === "ended" && <span style={mobileRecordVisibilityTextStyle}>{language === "zh" ? "已结束" : "Ended"}</span>}
-                  </>) : undefined}
+                    {recordMoreMenu}
+                  </>) : recordMoreMenu}
                   onCommentCountChange={(count) =>
                     onCommentCountChange?.(item.id, count)
                   }
@@ -733,21 +738,33 @@ function DesktopAndMobileRecordActions({
   onAddMediaFiles: (fileList: FileList | null) => Promise<void>;
   onRecordDeleted?: (recordId: string) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const copy = t.record;
 
+  const actions = useRef<HTMLDetailsElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    const el = actions.current;
+    if (!el || !expanded) return;
+    const closeOutside = (e: PointerEvent) => {
+      if (!el.contains(e.target as Node)) el.open = false;
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [expanded]);
   if (isMobileViewport) return null;
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexWrap: "wrap",
-        gap: 8,
-        alignItems: "center",
-        marginBottom: 10,
-      }}
-    >
+    <details className="record-actions" ref={actions}
+      onToggle={e => setExpanded(e.currentTarget.open)}
+      onKeyDown={e => {
+        if (e.key === "Escape" && !e.currentTarget.querySelector('[role="dialog"]')) {
+          e.currentTarget.open = false;
+          e.currentTarget.querySelector("summary")?.focus();
+        }
+      }}>
+      <summary aria-label={language === "zh" ? "记录操作" : "Record actions"}><UiIcon name="more" size={19} /></summary>
+      <div>
       {archive.is_public ? (
         <select
           value={item.visibility || "public"}
@@ -856,7 +873,8 @@ function DesktopAndMobileRecordActions({
         style={{ marginLeft: "auto" }}
         onDeleted={onRecordDeleted}
       />
-    </div>
+      </div>
+    </details>
   );
 }
 
@@ -1804,14 +1822,15 @@ const mobileRecordTextWrapStyle = {
 } as const;
 
 const mobileRecordMoreButtonStyle = {
-  width: 42,
-  height: 42,
+  width: 30,
+  height: 30,
+  display: "inline-grid",
+  placeItems: "center",
+  border: "1px solid #dbe5d5",
   borderRadius: 999,
-  border: "1px solid #bdcbb8",
-  background: "#f2f6ef",
-  color: "#314c2d",
-  fontSize: 22,
-  lineHeight: 1,
+  background: "#f3f7f0",
+  color: "#365333",
+  padding: 0,
   cursor: "pointer",
 } as const;
 

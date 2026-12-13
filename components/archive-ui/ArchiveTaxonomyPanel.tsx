@@ -180,7 +180,8 @@ export default function ArchiveTaxonomyPanel({
       <section style={panelStyle(compact)}>
         {showCategoryRow ? (
           <div className={compact ? filterStyles.categoryRail : undefined} style={compact ? undefined : categoryRowStyle(compact, compactEnglish)}>
-            <div className={compact ? `${filterStyles.row} ${filterStyles.standard} ${filterStyles.categoryScroll}` : undefined}>
+            <div className={compact ? `${filterStyles.row} ${filterStyles.standard} ${filterStyles.categoryScroll}` : undefined}
+              style={compact ? undefined : { display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 8, flex: "1 1 0", minWidth: 0 }}>
               <button type="button" onClick={onReset} aria-pressed={!activeCategory} className={compact ? filterStyles.button : undefined} style={compact ? undefined : pillStyle(!activeCategory, compact, compactEnglish)}>
                 {t.archive_workspace.all}
               </button>
@@ -487,12 +488,10 @@ function TaxonomyChipButton({
 
 function panelStyle(compact: boolean): CSSProperties {
   return {
-    marginBottom: compact ? 5 : 18,
-    padding: compact ? "3px 6px" : "12px 14px",
-    border: "1px solid #edf0e8",
-    borderRadius: compact ? 12 : 16,
-    background: "#fff",
-    overflow: compact ? "hidden" : undefined,
+    marginBottom: compact ? 4 : 10,
+    padding: compact ? "2px 0" : "4px 0",
+    background: "transparent",
+    minWidth: 0,
   };
 }
 
@@ -527,17 +526,19 @@ function separatorStyle(compact: boolean): CSSProperties {
 
 function pillStyle(active: boolean, compact: boolean, compactEnglish = false): CSSProperties {
   return {
-    border: active ? "1px solid #3f7d3d" : "1px solid #cfe3c8",
-    background: active ? "#3f7d3d" : "#f8fbf5",
-    color: active ? "#fff" : "#335033",
-    borderRadius: 999,
+    border: "1px solid transparent",
+    background: active ? "#e8f3e5" : "transparent",
+    color: active ? "#2f673a" : "#435341",
+    borderRadius: 8,
     padding: compactEnglish ? "5px 3px" : compact ? "5px 7px" : "7px 14px",
     fontSize: compact ? 13 : 15,
     fontWeight: active ? 650 : 550,
     cursor: "pointer",
     lineHeight: compact ? 1.15 : 1.3,
-    minHeight: compact ? 40 : undefined,
-    whiteSpace: compactEnglish ? "nowrap" : compact ? "normal" : "nowrap",
+    minHeight: 44,
+    whiteSpace: compactEnglish ? "nowrap" : "normal",
+    minWidth: 0,
+    overflowWrap: "anywhere",
     textAlign: "center",
   };
 }
@@ -546,7 +547,7 @@ function rowLabelStyle(active: boolean, compact: boolean): CSSProperties {
   if (!compact) return pillStyle(active, false);
   return {
     ...pillStyle(active, true),
-    minHeight: 34,
+    minHeight: 44,
     padding: "4px 9px",
     whiteSpace: "nowrap",
     flex: "0 0 auto",
@@ -566,10 +567,10 @@ function chipWrapperStyle(compact: boolean): CSSProperties {
 
 function chipButtonStyle(active: boolean, compact: boolean): CSSProperties {
   return {
-    border: active ? "1px solid #2f6d2f" : "1px solid #dfe7d9",
-    background: active ? "#2f6d2f" : "#fff",
-    color: active ? "#fff" : "#374437",
-    borderRadius: 999,
+    border: "1px solid transparent",
+    background: active ? "#e8f3e5" : "transparent",
+    color: active ? "#2f673a" : "#435341",
+    borderRadius: 8, minHeight: 44,
     padding: compact ? "5px 10px" : "7px 13px",
     fontSize: compact ? 13 : 15,
     fontWeight: active ? 650 : 500,
@@ -597,12 +598,12 @@ const deleteButtonStyle: CSSProperties = {
 function addButtonStyle(compact: boolean): CSSProperties {
   return {
     flex: "0 0 auto",
-    minWidth: compact ? 34 : undefined,
-    minHeight: compact ? 34 : undefined,
+    minWidth: 44,
+    minHeight: 44,
     border: "1px dashed #cbdcc2",
     background: "#fbfdf9",
-    color: "#4CAF50",
-    borderRadius: 999,
+    color: "#428344",
+    borderRadius: 8,
     padding: compact ? "4px 9px" : "5px 10px",
     cursor: "pointer",
     fontSize: compact ? 16 : 14,

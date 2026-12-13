@@ -325,7 +325,12 @@ test("every Next route handler is classified and Android-native paths use the tr
   assert.match(read("lib/cloud-trash.ts"), /requestAndroidRemoteApi/);
   assert.match(read("lib/server/authenticated-request.ts"), /getBearerToken\(request\)/);
   assert.ok(Object.entries(androidNextApiInventory).filter(([, kind]) => kind === "android-native")
-    .every(([route]) => route === "/api/media/verify-record-photo" || route.startsWith("/api/trash") || /^\/api\/(archives|records|media)\/\[id\]$/.test(route) || /^\/api\/paypal\/(status|checkout)$/.test(route)));
+    .every(([route]) => route === "/api/planting-timing" || route === "/api/media/verify-record-photo" || route.startsWith("/api/trash") || /^\/api\/(archives|records|media)\/\[id\]$/.test(route) || /^\/api\/paypal\/(status|checkout)$/.test(route)));
+  assert.equal(androidNextApiInventory["/api/planting-timing"], "android-native");
+  const timing = read("components/plant/PlantingTiming.tsx");
+  assert.ok(timing.includes('const path = "/api/planting-timing"'));
+  assert.match(timing, /requestAndroidRemoteApi<[^>]+>\(path,\s*\{\s*method: "POST"/);
+  assert.ok(read("app/api/planting-timing/route.ts").includes("getAuthenticatedRequestClient(request)"));
   const paymentPage = read("app/membership/payment/page.tsx");
   for (const route of ["/api/paypal/status", "/api/paypal/checkout"]) {
     assert.equal(androidNextApiInventory[route], "android-native");

@@ -4,8 +4,8 @@ export type ArchiveProjectDetailTabId = "records" | "profile" | "experience";
 
 export function archiveProjectDetailMainStyle(isMobileViewport: boolean): CSSProperties {
   return {
-    padding: isMobileViewport ? "10px 10px 46px" : "18px 16px 46px",
-    maxWidth: 760,
+    padding: isMobileViewport ? "10px 10px 46px" : "6px 24px 46px",
+    maxWidth: isMobileViewport ? 760 : 1120,
     margin: "0 auto",
   };
 }
@@ -50,8 +50,8 @@ export const archiveProjectDetailGuideTextStyle: CSSProperties = {
   overflow: "hidden",
   color: "#52694f",
   fontSize: 14,
-  fontWeight: 750,
-  lineHeight: 1.35,
+  fontWeight: 600,
+  lineHeight: 1.4,
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
 };
@@ -59,8 +59,7 @@ export const archiveProjectDetailGuideTextStyle: CSSProperties = {
 export const archiveProjectDetailGuideLinkStyle: CSSProperties = {
   ...archiveProjectDetailGuideTextStyle,
   color: "#356f39",
-  textDecoration: "underline",
-  textUnderlineOffset: 3,
+  textDecoration: "none",
 };
 
 export const archiveProjectDetailLocalHintStyle: CSSProperties = {

@@ -10,6 +10,7 @@ import {
   type CSSProperties,
 } from "react";
 import { ExperienceFullscreenDetail } from "@/components/experience-card/PublicExperienceGallery";
+import PublicExperiencePlayer from "@/components/experience-card/PublicExperiencePlayer";
 import { showToast } from "@/components/Toast";
 import { isAndroidNativeShare, shareMp4File } from "@/lib/android-native-share";
 import type {
@@ -482,6 +483,11 @@ const ExperienceCardVideoPanel = forwardRef<
     setImageLoading(true);
     setImages(new Map());
 
+    if (readOnly) {
+      setImageLoading(false);
+      return () => { cancelled = true; };
+    }
+
     void loadExperienceCardVideoImages(detail, scenes)
       .then((nextImages) => {
         loadedImages = nextImages;
@@ -501,7 +507,7 @@ const ExperienceCardVideoPanel = forwardRef<
     };
     // sceneImageSignature changes only when the image sources change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [detail.card.id, sceneImageSignature]);
+  }, [detail.card.id, sceneImageSignature, readOnly]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -519,12 +525,13 @@ const ExperienceCardVideoPanel = forwardRef<
         context,
         scenes,
         images,
-        (now - startTime) / 1000
+        (now - startTime) / 1000,
+        true
       );
       frameId = window.requestAnimationFrame(draw);
     };
 
-    renderExperienceCardVideoFrame(context, scenes, images, 0);
+    renderExperienceCardVideoFrame(context, scenes, images, 0, true);
     frameId = window.requestAnimationFrame(draw);
 
     return () => window.cancelAnimationFrame(frameId);
@@ -836,7 +843,9 @@ const ExperienceCardVideoPanel = forwardRef<
       {!selectionOnly ? (
         <div style={readOnly ? publicPreviewWrapStyle : contentGridStyle}>
           <div style={previewShellStyle}>
-            {videoUrl ? (
+            {readOnly ? (
+              <PublicExperiencePlayer detail={detail} active showMeta={false} />
+            ) : videoUrl ? (
               <video
                 src={videoUrl}
                 controls
@@ -858,11 +867,6 @@ const ExperienceCardVideoPanel = forwardRef<
               onClick={() => setFullscreenOpen(true)}>
               <span style={fullscreenBadgeStyle}>{language === "zh" ? "全屏" : "Full screen"}</span>
             </button>
-            {!readOnly ? (
-              <div style={previewLabelStyle}>
-                {videoUrl ? t.experience.mp4_loop : t.experience.loop_preview}
-              </div>
-            ) : null}
           </div>
 
           {!readOnly &&
@@ -1129,7 +1133,7 @@ const previewShellStyle: CSSProperties = {
   overflow: "hidden",
   borderRadius: 18,
   border: "1px solid #d7e1d3",
-  background: "#253728",
+  background: "#edf3ea",
   boxShadow: "0 12px 30px rgba(47, 73, 43, 0.14)",
 };
 
@@ -1139,10 +1143,12 @@ const fullscreenPreviewButtonStyle: CSSProperties = {
   padding: 8, background: "transparent", border: 0, cursor: "zoom-in",
 };
 const fullscreenVideoButtonStyle: CSSProperties = {
-  ...fullscreenPreviewButtonStyle, inset: "0 0 auto auto", width: "auto", height: "auto",
+  position: "absolute", top: 8, left: 8, width: "auto", height: "auto",
+  display: "flex", alignItems: "flex-start", justifyContent: "flex-start",
+  padding: 0, background: "transparent", border: 0, cursor: "zoom-in",
 };
 const fullscreenBadgeStyle: CSSProperties = {
-  background: "rgba(19,33,21,.78)", color: "#fff", borderRadius: 16, padding: "6px 10px",
+  background: "rgba(19,33,21,.66)", color: "#fff", borderRadius: 16, padding: "5px 8px", fontSize: 12,
 };
 const previewStyle: CSSProperties = {
   display: "block",
@@ -1152,18 +1158,7 @@ const previewStyle: CSSProperties = {
   background: "#253728",
 };
 
-const previewLabelStyle: CSSProperties = {
-  position: "absolute",
-  left: 10,
-  bottom: 10,
-  padding: "4px 8px",
-  borderRadius: 999,
-  background: "rgba(19,33,21,0.66)",
-  color: "#fff",
-  fontSize: 11,
-  fontWeight: 800,
-  pointerEvents: "none",
-};
+
 
 const controlStyle: CSSProperties = {
   minWidth: 0,

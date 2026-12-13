@@ -385,12 +385,17 @@ test("only vertical Home discovery and experience cards share the fixed height m
 
 test("discovery and experience vertical cards keep matching media, copy heights, and grid gaps", () => {
   const shared = source("components/ui/VerticalFeedCard.module.css");
-  assert.match(shared, /\.card \{[^}]*--feed-copy-height: 100px;[^}]*--feed-image-ratio: 1 \/ 1\.08;/);
+  assert.match(shared, /\.card \{[^}]*--feed-copy-height: 74px;[^}]*--feed-image-ratio: 1 \/ 1\.08;/);
   assert.match(shared, /\.media \{[^}]*flex: 0 0 auto;[^}]*aspect-ratio: var\(--feed-image-ratio\);/);
-  assert.match(shared, /\.copy \{[^}]*height: var\(--feed-copy-height\);[^}]*flex: 0 0 var\(--feed-copy-height\);/);
-  assert.match(shared, /@media \(min-width: 760px\)[\s\S]*--feed-copy-height: 110px;[\s\S]*--feed-image-ratio: 1;/);
+  assert.match(shared, /\.copy \{[^}]*min-height: var\(--feed-copy-height\);[^}]*flex: 1 0 var\(--feed-copy-height\);/);
+  assert.match(shared, /@media \(min-width: 760px\)[\s\S]*--feed-copy-height: 82px;[\s\S]*--feed-image-ratio: 1;/);
   const discover = source("components/discover/DiscoverProjectFeed.module.css");
   const experience = source("components/experience-card/PublicExperienceFeed.module.css");
+  for (const css of [discover, experience]) {
+    assert.match(css, /row-gap:\s*7\.5px;/);
+    assert.match(css, /row-gap:9px; grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+    assert.match(css, /@media\s*\(min-width:1024px\)[\s\S]*?repeat\(4,minmax\(0,1fr\)\)/);
+  }
   assert.match(discover, /\.grid \{[^}]*repeat\(2, minmax\(0, 1fr\)\);[^}]*gap: 10px;/);
   assert.match(discover, /@media \(min-width: 760px\)[\s\S]*\.grid \{[^}]*repeat\(4, minmax\(0, 1fr\)\);[^}]*gap: 12px;/);
   assert.match(experience, /\.gallery \{[^}]*repeat\(4, minmax\(0, 1fr\)\);[^}]*gap: 12px;/);

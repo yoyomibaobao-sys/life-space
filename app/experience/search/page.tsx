@@ -58,7 +58,7 @@ function ExperienceSearchContent() {
   return (
     <>
       <HomeSectionTabs active="experience" searchEnabled={false} showNotification={false} />
-      <main style={pageStyle}>
+      <main data-desktop-collection="" style={pageStyle}>
         <header className="mobile-app-desktop-only" style={headerStyle}>
           <h1 style={titleStyle}>{t.experience.search_title}</h1>
           <Link href="/experience" style={backLinkStyle}>

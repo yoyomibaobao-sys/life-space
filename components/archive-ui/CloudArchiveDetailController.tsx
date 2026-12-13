@@ -29,6 +29,7 @@ import { requestCloudTrash } from "@/lib/cloud-trash";
 import { supabase } from "@/lib/supabase";
 import { showToast } from "@/components/Toast";
 import { clearCloudPickerResume, isAndroidRecordGallery, peekCloudPickerResume, retainCloudPublicationReconciliation } from "@/lib/android-record-gallery";
+import { completeRecovery, eraseRecovery, readRecovery } from "@/lib/cloud-record-photo-recovery";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { getBehaviorRestrictionErrorText } from "@/lib/behavior-restriction-errors";
 import { getDurationDays } from "@/lib/follow-utils";
@@ -46,7 +47,7 @@ type Detail = NonNullable<Awaited<ReturnType<typeof loadCloudArchiveDetail>>>;
 
 // Android's live owner controller shares the website timeline loader and the
 // single detail presentation. Offline cache is rendered by DeviceOwnedProjectDetail.
-export default function CloudArchiveDetailController({ archiveId, userId, onBack, onCacheChanged, initialFiles, initialCapturedAt, initialNote, initialTimeMode, initialRecordTime, initialCustomTime, initialVisibility, initialSplitByDate, initialQualities, autoSubmit = false, hideCycleSelection = false, forceUnassignedCycle = false, onRecordCreated, onRecordCancelled, addRecordRequest = 0, showFloatingAdd = true, suspended = false, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, onCancelPendingRecord }: {
+export default function CloudArchiveDetailController({ archiveId, userId, onBack, onCacheChanged, initialFiles, initialCapturedAt, initialNote, initialTimeMode, initialRecordTime, initialCustomTime, initialVisibility, initialSplitByDate, initialQualities, autoSubmit = false, hideCycleSelection = false, forceUnassignedCycle = false, onRecordCreated, onRecordCancelled, addRecordRequest = 0, showFloatingAdd = true, suspended = false, androidCompactChrome = false, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, onCancelPendingRecord }: {
   archiveId: string;
   userId: string;
   onBack: () => void;
@@ -68,6 +69,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
   addRecordRequest?: number;
   showFloatingAdd?: boolean;
   suspended?: boolean;
+  androidCompactChrome?: boolean;
   pendingDetail?: LocalArchiveDetail | null;
   pendingBusy?: boolean;
   uploadFeedback?: UploadFeedback;
@@ -96,6 +98,8 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     { archiveId: string; userId: string; epoch: number; authority: ReturnType<typeof getAndroidAuthSnapshot>; readRevision: number }
     | null>(null);
   const lastAddRecordRequest = useRef(addRecordRequest);
+  const reconciliationRequestRef = useRef<string | null>(null);
+  const [publicationReconciliationState, setPublicationReconciliationState] = useState<"idle" | "checking" | "unconfirmed">("idle");
   const [membershipState, setMembershipState] = useState<"checking" | "allowed" | "unknown" | "denied">("checking");
   const editorAuthorized = useRef(false);
   const recordEditProof = useRef<{ authority: ReturnType<typeof getAndroidAuthSnapshot> | null; epoch: number; allowed: boolean }>({ authority: null, epoch: -1, allowed: false });
@@ -289,6 +293,44 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     return () => window.removeEventListener("lifespace-cloud-sync-complete", refresh);
   }, [reload]);
 
+  // When an owner reopens a cloud project after explicitly closing an
+  // uncertain composer, reconcile only a record backed by the original create
+  // receipt. This can finish missing media for that record, but never creates
+  // or reposts a record. Missing proof leaves the guard in place.
+  useEffect(() => {
+    if (suspended || status !== "ready" || !isAndroidRecordGallery() || !hasLiveAccess()) return;
+    const marker = peekCloudPickerResume(userId, archiveId);
+    if (!marker || marker.phase !== "reconcile-only") {
+      setPublicationReconciliationState("idle");
+      return;
+    }
+    if (reconciliationRequestRef.current === marker.requestId) return;
+    reconciliationRequestRef.current = marker.requestId;
+    let active = true;
+    setPublicationReconciliationState("checking");
+    void (async () => {
+      try {
+        const recovery = await readRecovery(userId, archiveId, marker.requestId);
+        if (!recovery?.recordId || recovery.recordProof !== "create-receipt") {
+          if (active) setPublicationReconciliationState("unconfirmed");
+          return;
+        }
+        const verified = await completeRecovery(recovery);
+        if (!active || !hasLiveAccess() || verified.phase !== "media-confirmed") return;
+        await eraseRecovery(userId, archiveId, marker.requestId);
+        clearCloudPickerResume(userId, archiveId, marker.requestId);
+        setPublicationReconciliationState("idle");
+        await reload();
+        if (hasLiveAccess()) await onCacheChanged();
+      } catch {
+        // Keep both the request marker and recovery journal for a later manual
+        // review/reopen. Never infer failure and never submit a second record.
+        if (active) setPublicationReconciliationState("unconfirmed");
+      }
+    })();
+    return () => { active = false; };
+  }, [archiveId, userId, status, suspended, auth, hasLiveAccess, reload, onCacheChanged]);
+
   useEffect(() => {
     if (!hasLiveAccess() || !addRecordRequest || addRecordRequest === lastAddRecordRequest.current) return;
     lastAddRecordRequest.current = addRecordRequest;
@@ -471,17 +513,21 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     onKeyDownCapture={(event) => { if (!hasVerifiedOwner()) { event.preventDefault(); event.stopPropagation(); } }}
     onSubmitCapture={(event) => { if (!hasVerifiedOwner()) { event.preventDefault(); event.stopPropagation(); } }}>
     {error ? <p role="alert" style={{ color: "#a33622", padding: "8px 16px" }}>{error}</p> : null}
-    {peekCloudPickerResume(userId, archiveId)?.phase === "reconcile-only" ? (
-      <p role="status" style={{ margin: "8px 16px", color: "#805d26" }}>
-        {language === "zh"
-          ? "此前云记录发布结果尚待核账，已关闭编辑但不会自动重复发布。"
-          : "A previous cloud publication still needs reconciliation; no automatic repost will occur."}
-      </p>
-    ) : null}
     <ArchiveProjectDetailView
+      statusBadge={archive.help_status === "open" ? recordCopy.help_in_progress :
+        archive.help_status === "resolved" ? recordCopy.resolved : undefined}
+      statusNotice={peekCloudPickerResume(userId, archiveId)?.phase === "reconcile-only" ? (
+        <p role="status" style={{ margin: "4px 8px", fontSize: 13, lineHeight: 1.4, color: "#805d26" }}>
+          {publicationReconciliationState === "checking"
+            ? (language === "zh" ? "正在核对上传结果" : "Checking upload status")
+            : publicationReconciliationState === "unconfirmed"
+              ? (language === "zh" ? "上传结果待确认" : "Upload confirmation pending")
+              : (language === "zh" ? "待联网核对上传结果" : "Upload status pending online verification")}
+        </p>
+      ) : null}
       archive={archive} records={timeline.records} cycles={cycles} cycleEnabled={Boolean(archive.cycle_enabled)}
       mode="owner" capabilities={{ canWriteArchive: canWrite, canAddRecord: canWrite, retainRecordComposer: addOpen && editorAuthorized.current && membershipState !== "denied", canManageCycle: canWrite && Boolean(archive.cycle_enabled), canDeleteArchive: true, canToggleVisibility: true }}
-      isMobileViewport language={language} copy={copy} username={detail.username || ""}
+      isMobileViewport stickyMobileChrome={androidCompactChrome} language={language} copy={copy} username={detail.username || ""}
       profileExtra={archive.user_id && detail.username ? <InternalLink href={`/user/${archive.user_id}`}>{detail.username}</InternalLink> : undefined}
       archiveDisplayName={archive.system_name || archive.species_name_snapshot || ""}
       archiveCategoryLabel={getArchiveCategoryLabel(category, language)}
@@ -491,7 +537,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       systemNameCandidates={candidates} systemNameMode="candidate" latestUpdate={archive.last_record_time || records[0]?.record_time || null}
       recordCount={timeline.records.length} durationDays={getDurationDays(archive.created_at || null, archive.status === "ended" ? archive.ended_at || null : null)}
       viewCount={Number(archive.view_count || 0)}
-      statusBadge={archive.help_status === "open" ? recordCopy.help_in_progress : archive.help_status === "resolved" ? recordCopy.resolved : null}
       activeTab={tab} onTabChange={setTab} experienceTabLabel={
         language === "en"
           ? `${copy.experience_cards} (${experienceCardCount})`
@@ -570,7 +615,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
           onUpload={onUploadPendingRecord ? () => onUploadPendingRecord(pending.id) : undefined}
           onCancel={onCancelPendingRecord ? () => onCancelPendingRecord(pending.id) : undefined} />;
         return <ArchiveRecordCard key={item.id} archive={archive as ArchiveDetailArchive}
-        item={item} index={index} mode="owner" cloudWritable={canWrite} cloudRecordEditable={canEditExistingRecord && hasRecordEditAccess()} cloudMarketForwardAllowed={canCreateExperience && hasLiveAccess()} startTime={records.at(-1)?.record_time || archive.created_at}
+        item={item} index={index} mode="owner" latestProgressLabel={androidCompactChrome ? (language === "zh" ? "最新" : "Latest") : undefined} cloudWritable={canWrite} cloudRecordEditable={canEditExistingRecord && hasRecordEditAccess()} cloudMarketForwardAllowed={canCreateExperience && hasLiveAccess()} startTime={records.at(-1)?.record_time || archive.created_at}
         isHighlighted={false} sameTagLinks={sameTagLinksFor(item)} linkTagsOnMobile androidAppMode currentUserId={userId} isMobileViewport
         canOpenMediaLightbox
         onOpenLightbox={(media: MediaItem[], imageIndex: number, record: RecordItem) => {

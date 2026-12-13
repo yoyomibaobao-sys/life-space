@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
 type NativeImageActions = {
-  save(options: { data: string; mimeType: string; fileName: string }): Promise<{ cancelled: boolean }>;
+  save(options: { data: string; mimeType: string; fileName: string; gallery?: boolean }): Promise<{ cancelled: boolean }>;
 };
 
 const nativeImages = registerPlugin<NativeImageActions>("ImageActions");
@@ -38,11 +38,11 @@ async function nativeData(file: File): Promise<string> {
   return btoa(value);
 }
 
-export async function saveViewedImage(url: string, id?: string): Promise<boolean> {
+export async function saveViewedImage(url: string, id?: string, options?: {gallery?: boolean}): Promise<boolean> {
   const file = await imageFile(url, id);
   if (Capacitor.isNativePlatform()) {
     const result = await nativeImages.save({
-      data: await nativeData(file), mimeType: file.type, fileName: file.name,
+      data: await nativeData(file), mimeType: file.type, fileName: file.name, gallery: options?.gallery === true,
     });
     return !result.cancelled;
   }

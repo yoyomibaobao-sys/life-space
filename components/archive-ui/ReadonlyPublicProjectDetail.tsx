@@ -31,11 +31,12 @@ function getReturnPosition(scope: string): ReturnPosition | undefined {
 }
 
 // Public, local, cached and live owner details share the same presentation tree.
-export default function ReadonlyPublicProjectDetail({ item, language, onBack, currentUserId }: {
+export default function ReadonlyPublicProjectDetail({ item, language, onBack, currentUserId, androidCompactChrome = false }: {
   item: ReadonlyPublicProjectSummary;
   language: "zh" | "en";
   onBack: () => void;
   currentUserId?: string | null;
+  androidCompactChrome?: boolean;
 }) {
   const { t } = useLanguage();
   const [archive, setArchive] = useState<ArchiveDetailArchive | null>(null);
@@ -163,7 +164,7 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, cu
     archive={archive} records={records} cycles={[]} cycleEnabled={false}
     mode="viewer" capabilities={{ canWriteArchive: false, canAddRecord: false, canManageCycle: false,
       canFollow: Boolean(currentUserId && currentUserId !== archive.user_id && currentFollow), canToggleVisibility: false }}
-    isMobileViewport language={language} copy={t.archive}
+    isMobileViewport stickyMobileChrome={androidCompactChrome} language={language} copy={t.archive}
     encyclopediaHref={archive.species_id ? `/plant/${encodeURIComponent(archive.species_id)}` : relatedPlant ? `/plant/${encodeURIComponent(relatedPlant.plantId || relatedPlant.plantSlug || relatedPlant.label)}` : relatedGuideName.trim() ? `/plant?section=${encodeURIComponent(archive.category || "other")}&q=${encodeURIComponent(relatedGuideName.trim())}` : undefined}
     username={displayUsername}
     profileExtra={userSpaceLink}
@@ -189,7 +190,7 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, cu
     headerFallbackHref="/discover" headerBackLabel={t.nav.back} onHeaderBack={onBack}
     emptyRecordsText={language === "zh" ? "暂无公开记录" : "No public records"}
     renderRecord={(record, index) => <ArchiveRecordCard key={record.id} archive={archive}
-      item={record} index={index} mode="viewer" androidAppMode cycleOptions={cycleOptions} startTime={records.at(-1)?.record_time || archive.created_at || record.record_time} isMobileViewport isHighlighted={false}
+      item={record} index={index} mode="viewer" latestProgressLabel={androidCompactChrome ? (language === "zh" ? "最新" : "Latest") : undefined} androidAppMode cycleOptions={cycleOptions} startTime={records.at(-1)?.record_time || archive.created_at || record.record_time} isMobileViewport isHighlighted={false}
       sameTagLinks={sameTagLinksFor(record)} linkTagsOnMobile canOpenMediaLightbox currentUserId={currentUserId}
       onOpenLightbox={(media, imageIndex, selectedRecord) => {
         const images = media.map((image) => ({ id: image.id, recordId: selectedRecord.id,

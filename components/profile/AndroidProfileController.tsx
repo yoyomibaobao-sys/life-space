@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import MobileProfileView from "@/components/profile/MobileProfileView";
+import PaymentOrderHistory from "@/components/profile/PaymentOrderHistory";
 import AppConfirmDialog from "@/components/mobile/AppConfirmDialog";
 import RecordPhotoQualityPreference from "@/components/profile/RecordPhotoQualityPreference";
 import {
@@ -34,9 +35,10 @@ import { cloudExportRequest, estimateAndroidCloudExport, saveAndroidCloudExport 
 
 type Live = Awaited<ReturnType<typeof loadAndroidProfileLive>>;
 
-export default function AndroidProfileController({ snapshot, online, signedIn, onBack, onLogout, onLogin, onProfileSaved, localSpaceVisible, onLocalSpaceVisibilityChange, initialModule }: {
+export default function AndroidProfileController({ snapshot, online, signedIn, offlineStatus = false, onBack, onLogout, onLogin, onProfileSaved, localSpaceVisible, onLocalSpaceVisibilityChange, initialModule }: {
   snapshot: OfflineProfileSnapshot;
   online: boolean;
+  offlineStatus?: boolean;
   signedIn: boolean;
   onBack: () => void;
   onLogout?: () => void;
@@ -48,6 +50,8 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
 }) {
   const { language, t } = useLanguage();
   const [loaded, setLive] = useState<Live | null>(null);
+  const [paymentRefreshVersion, setPaymentRefreshVersion] = useState(0);
+  const [paymentLoading, setPaymentLoading] = useState(false);
   const live = snapshot.userId ? loaded : null;
   const [error, setError] = useState("");
   const [module, setModule] = useState<MobileProfileModule | null>(initialModule || null);
@@ -79,13 +83,14 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
     if (!online || !snapshot.userId) { setLive(null); return; }
     let active = true;
     setError("");
+    setPaymentLoading(true);
     void loadAndroidProfileLive(snapshot.userId).then((data) => {
       if (active) setLive(data);
     }).catch((cause) => {
       if (active) setError(cause instanceof Error ? cause.message : String(cause));
-    });
+    }).finally(()=>{if(active)setPaymentLoading(false)});
     return () => { active = false; };
-  }, [online, snapshot.userId]);
+  }, [online, snapshot.userId, paymentRefreshVersion]);
 
   const membership = snapshot.userId ? live?.membership || snapshot.membership : null;
   const profile = snapshot.userId ? live?.profile : null;
@@ -274,7 +279,8 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
     userType={userType}
     membershipLine={membershipLine}
     androidIdentityLayout
-    storageText={storageLimit ? `${formatStorage(storageUsed)} / ${formatStorage(storageLimit)}` : (language === "zh" ? "本机可用" : "Available on device")}
+    storageText={storageLimit != null ? `${formatStorage(storageUsed)} / ${formatStorage(storageLimit)}` : "—"}
+    offlineStatus={offlineStatus}
 
     identityTop={<>
       <label
@@ -390,16 +396,14 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
     ) : null}
     </>}
     modules={modules} activeModule={module}
+    paymentRefresh={online && signedIn ? () => setPaymentRefreshVersion(v=>v+1) : undefined}
+    paymentLoading={paymentLoading}
     onModuleChange={(next) => setModule((current) => current === next ? null : next)}
     onBack={onBack} onLogout={snapshot.userId ? onLogout : undefined}
     onLogin={!snapshot.userId && online ? onLogin : undefined}
   >
     {module === "payment" ? (
-      live ? <div data-android-profile-payments="true">
-        {live.payments.length ? live.payments.map((order) => <p key={order.id}>
-          {order.order_number || order.id} · {order.plan} · {order.status} · {order.currency} {order.amount}
-        </p>) : <p>{t.profile.no_payment_orders}</p>}
-      </div> : <p>{needNetwork}</p>
+      online && live ? <div data-android-profile-payments="true"><PaymentOrderHistory rows={live.payments} ownerId={snapshot.userId || ""}/></div> : <p>{needNetwork}</p>
     ) : null}
     {module === "backup" ? <div><p>{language === "zh" ? "云端 ZIP 包含本人全部可访问的云项目、记录与媒体；本地 SAF 资料需另行备份。" : "The cloud ZIP includes all accessible cloud projects, records and media. Back up the local SAF folder separately."}</p>
       {online && signedIn ? <button type="button" disabled={exporting} onClick={() => void exportCloudZip()}>{exporting ? (language === "zh" ? "正在导出…" : "Exporting…") : (language === "zh" ? "导出全部云项目 ZIP" : "Export all cloud projects as ZIP")}</button> : <p>{online ? (language === "zh" ? "登录后导出云端资料。" : "Sign in to export cloud data.") : needNetwork}</p>}

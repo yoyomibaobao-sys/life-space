@@ -1,5 +1,6 @@
 "use client";
 
+import ConfirmDialog from "@/components/ConfirmDialog";
 import SystemNameSelector from "@/components/archive/SystemNameSelector";
 import type { PlantSpeciesOption } from "@/lib/archive-page-types";
 import { useLanguage } from "@/lib/i18n/useLanguage";
@@ -34,16 +35,10 @@ export default function ArchivePlantNameEditor({
   const { language, t } = useLanguage();
 
   return (
-    <span
-      onClick={(e) => e.stopPropagation()}
-      style={{
-        display: "inline-flex",
-        gap: 6,
-        alignItems: "center",
-        flexWrap: "wrap",
-      }}
-    >
-      <SystemNameSelector
+    <ConfirmDialog open title={language === "zh" ? "修改关联指引" : "Change linked guide"}
+      message="" onClose={onCancel} onConfirm={onSave}>
+      <div className="guide-name-editor">
+      <SystemNameSelector autoFocus
         value={value}
         onChange={onChange}
         candidates={results.map((species) => ({
@@ -81,7 +76,7 @@ export default function ArchivePlantNameEditor({
           minWidth: 180,
         }}
         panelStyle={{
-          width: 280,
+          width: "100%",
           maxHeight: 210,
         }}
         optionStyle={(candidate) => ({
@@ -103,13 +98,7 @@ export default function ArchivePlantNameEditor({
         </span>
       )}
 
-      <button type="button" onClick={onSave} style={{ fontSize: 12 }}>
-        {t.archive_workspace.save}
-      </button>
-
-      <button type="button" onClick={onCancel} style={{ fontSize: 12 }}>
-        {t.archive_workspace.cancel}
-      </button>
-    </span>
+      </div>
+    </ConfirmDialog>
   );
 }

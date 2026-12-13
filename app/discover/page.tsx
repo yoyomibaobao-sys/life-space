@@ -628,10 +628,10 @@ export default function DiscoverPage() {
   return (
     <>
       <HomeSectionTabs active="activity" />
-      <main
+      <main data-desktop-collection=""
         style={{
           padding: isMobileViewport ? 8 : 14,
-          maxWidth: 860,
+          maxWidth: 1080,
           margin: "0 auto",
         }}
       >

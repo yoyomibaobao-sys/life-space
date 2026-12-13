@@ -68,6 +68,7 @@ export default function DeviceOwnedProjectDetail({
   extra,
   recordComposer,
   showFloatingAdd = true,
+  androidCompactChrome = false,
   view: View = ArchiveProjectDetailView,
 }: {
   detail: LocalArchiveDetail;
@@ -85,6 +86,7 @@ export default function DeviceOwnedProjectDetail({
   extra?: ReactNode;
   recordComposer?: ReactNode;
   showFloatingAdd?: boolean;
+  androidCompactChrome?: boolean;
   view?: typeof ArchiveProjectDetailView;
 }) {
   const { language, t } = useLanguage();
@@ -244,6 +246,7 @@ export default function DeviceOwnedProjectDetail({
         canToggleVisibility: false,
       }}
       isMobileViewport
+      stickyMobileChrome={androidCompactChrome}
       language={language}
       copy={archiveCopy}
       username={ownerContext?.email || archiveCopy.default_user}
@@ -258,7 +261,6 @@ export default function DeviceOwnedProjectDetail({
       viewCount={0}
       followerCount={0}
       durationDays={ongoingDays}
-      statusBadge={projectBadge}
       statusDetail={pendingRecordCount > 0
         ? (language === "zh" ? `${pendingRecordCount}条记录待上传` : `${pendingRecordCount} ${pendingRecordCount === 1 ? "record" : "records"} pending upload`)
         : null}
@@ -403,6 +405,7 @@ export default function DeviceOwnedProjectDetail({
             archive={localArchiveRecordShell}
             item={record}
             index={index}
+            latestProgressLabel={androidCompactChrome ? (language === "zh" ? "最新" : "Latest") : undefined}
             mode={editable && !pending ? "owner" : "viewer"}
             pendingUploadSlot={pending ? <PendingUploadRail language={language} label={language === "zh" ? "上传" : "Upload"} pendingLabel={language === "zh" ? "记录待上传" : "Record pending upload"} busy={uploadingPending} onUpload={onUploadPendingRecord ? () => void onUploadPendingRecord(record.id) : undefined} feedback={uploadFeedback?.recordId === record.id ? uploadFeedback : undefined} /> : undefined}
             pendingActions={pending && onEditPendingRecord ? [

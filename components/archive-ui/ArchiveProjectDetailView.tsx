@@ -1,5 +1,6 @@
 "use client";
 
+
 import type { CSSProperties, ReactNode } from "react";
 import ArchiveCycleTimeline from "@/components/archive-detail/ArchiveCycleTimeline";
 import ArchiveDetailHeader from "@/components/archive-detail/ArchiveDetailHeader";
@@ -57,6 +58,7 @@ export default function ArchiveProjectDetailView({
   mode,
   capabilities,
   isMobileViewport,
+  stickyMobileChrome = false,
   language,
   copy,
   username,
@@ -85,6 +87,7 @@ export default function ArchiveProjectDetailView({
   experienceContent,
   profileExtra,
   mobileOwnerSettings,
+  desktopOwnerSettings,
   onToggleArchiveVisibility,
   onToggleArchiveStatus,
   onDeleteArchive,
@@ -125,6 +128,7 @@ export default function ArchiveProjectDetailView({
   mode: ArchiveMode;
   capabilities: ArchiveProjectDetailCapabilities;
   isMobileViewport: boolean;
+  stickyMobileChrome?: boolean;
   language: string;
   copy: {
     details: string;
@@ -164,6 +168,7 @@ export default function ArchiveProjectDetailView({
   experienceContent: ReactNode;
   profileExtra?: ReactNode;
   mobileOwnerSettings?: ReactNode;
+  desktopOwnerSettings?: ReactNode;
   onToggleArchiveVisibility: () => void;
   onToggleArchiveStatus?: () => void;
   onDeleteArchive?: () => void;
@@ -218,9 +223,11 @@ export default function ArchiveProjectDetailView({
     <button
       type="button"
       onClick={() => void onToggleFollow()}
+      aria-pressed={isProjectFollowed}
       style={mobileProjectFollowStyle(isProjectFollowed)}
     >
-      {isProjectFollowed ? copy.followed_project : copy.follow_project}
+      <UiIcon name="eye" size={15} />
+      {language === "en" ? (isProjectFollowed ? "Following" : "Follow project") : (isProjectFollowed ? "已关注" : "关注项目")}
     </button>
   ) : null;
 
@@ -255,30 +262,32 @@ export default function ArchiveProjectDetailView({
         style={archiveProjectDetailMainStyle(isMobileViewport)}
       >
         {!isMobileViewport ? <header style={projectPageHeaderStyle}>
-          <InternalLink
-            href={headerFallbackHref}
-            style={projectPageBackLinkStyle}
-            aria-label={headerBackLabel}
-          >
-            <UiIcon name="arrow-left" size={16} />
-            <span>{headerBackLabel}</span>
-          </InternalLink>
+          <span aria-hidden="true" />
           <h1 style={projectPageTitleStyle}>{archive.title}</h1>
-          {desktopFollow ?? (capabilities.canFollow && onToggleFollow ? (
-            <button
-              type="button"
-              onClick={() => void onToggleFollow()}
-              style={projectPageFollowStyle(isProjectFollowed)}
-            >
-              {isProjectFollowed ? copy.followed_project : copy.follow_project}
-            </button>
-          ) : (
-            <span aria-hidden="true" />
-          ))}
+          {desktopFollow ?? <span aria-hidden="true" />}
         </header> : null}
 
+        <div
+          data-android-sticky-project-chrome={stickyMobileChrome && isMobileViewport ? "true" : undefined}
+          style={stickyMobileChrome && isMobileViewport ? mobileStickyProjectChromeStyle : undefined}
+        >
         <div style={profileExtra ? {...archiveProjectDetailStatsStyle, gap:"3px 8px", padding:"2px 8px", marginBottom:4} : archiveProjectDetailStatsStyle}>
-          {profileExtra ? <span style={{ marginInlineEnd: "auto" }}>{profileExtra}</span> : null}
+          {profileExtra || (!isMobileViewport && capabilities.canFollow && onToggleFollow) ? (
+            <div style={{ marginInlineEnd: "auto", minWidth: 0, display: "inline-flex", alignItems: "center", gap:6, flexWrap:"wrap" }}>
+              {profileExtra}
+              {!isMobileViewport && !desktopFollow && capabilities.canFollow && onToggleFollow ? (
+                <button
+                  type="button"
+                  onClick={() => void onToggleFollow()}
+                  aria-pressed={isProjectFollowed}
+                  style={projectPageFollowStyle(isProjectFollowed)}
+                >
+                  <UiIcon name="eye" size={15} />
+                  {language === "en" ? (isProjectFollowed ? "Following project" : "Follow project") : (isProjectFollowed ? "已关注项目" : "关注项目")}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           {archiveDisplayName ? (
             encyclopediaHref ? (
               <InternalLink href={encyclopediaHref} style={archiveProjectDetailGuideLinkStyle}>
@@ -293,6 +302,8 @@ export default function ArchiveProjectDetailView({
               <span style={archiveProjectDetailBadgeStyle}>{statusBadge}</span>
               <span data-pending-record-count="true" style={{color: "#5b6b57", fontSize: 12, lineHeight: 1.4}}>{statusDetail}</span>
             </span> : <span style={archiveProjectDetailBadgeStyle}>{statusBadge}</span>
+          ) : statusDetail ? (
+            <span data-pending-record-count="true" style={{color: "#5b6b57", fontSize: 12, lineHeight: 1.4}}>{statusDetail}</span>
           ) : null}
           
           {profileExtra && <span aria-hidden="true" style={{flexBasis:"100%",height:0}} />}
@@ -321,6 +332,7 @@ export default function ArchiveProjectDetailView({
             experience: experienceTabLabel,
           }}
         />
+        </div>
 
         {activeTab === "profile" ? (
           <>
@@ -338,11 +350,12 @@ export default function ArchiveProjectDetailView({
                 latestUpdate={latestUpdate}
                 recordCount={recordCount}
                 encyclopediaHref={encyclopediaHref}
+                linkSystemNameInAttributes={false}
                 systemNameCandidates={systemNameCandidates}
                 systemNameCandidatesLoading={systemNameCandidatesLoading}
                 systemNameMode={systemNameMode}
                 showPageChrome={false}
-                showProfileActions={!isMobileViewport}
+                showProfileActions={!isMobileViewport && !desktopFollow}
                 onToggleArchiveVisibility={onToggleArchiveVisibility}
                 onToggleArchiveStatus={onToggleArchiveStatus}
                 onDeleteArchive={onDeleteArchive}
@@ -358,6 +371,7 @@ export default function ArchiveProjectDetailView({
                 visibilityLabel={visibilityLabel}
               />
             </div>
+            {!isMobileViewport && mode === "owner" ? (mobileOwnerSettings ?? desktopOwnerSettings) : null}
             {isMobileViewport && mode === "owner" ? mobileOwnerSettings : null}
           </>
         ) : null}
@@ -420,43 +434,42 @@ export default function ArchiveProjectDetailView({
 
 function mobileProjectFollowStyle(followed: boolean): CSSProperties {
   return {
-    minWidth: 0,
-    maxWidth: 94,
+    flexShrink: 0,
     minHeight: 34,
-    overflow: "hidden",
-    border: followed ? "1px solid #dce3db" : "1px solid #c9ddc4",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    border: followed ? "1px solid #cfe2c8" : "1px solid #c9d6c4",
     borderRadius: 999,
-    background: followed ? "#f6f7f5" : "#edf7ea",
-    color: followed ? "#687267" : "#35693d",
-    padding: "0 8px",
-    fontSize: 11.5,
-    fontWeight: 750,
+    background: followed ? "#edf7ea" : "#fff",
+    color: "#35693d",
+    padding: "0 10px",
+    fontSize: 12,
+    fontWeight: 650,
     lineHeight: 1.15,
-    textOverflow: "ellipsis",
     whiteSpace: "nowrap",
     cursor: "pointer",
   };
 }
 
-const projectPageHeaderStyle: CSSProperties = {
-  minHeight: 48,
-  display: "grid",
-  gridTemplateColumns: "auto minmax(0, 1fr) auto",
-  alignItems: "center",
-  gap: 10,
-  marginBottom: 8,
+const mobileStickyProjectChromeStyle: CSSProperties = {
+  position: "sticky",
+  top: "calc(50px + var(--app-safe-area-top, env(safe-area-inset-top, 0px)))",
+  zIndex: 90,
+  margin: "-10px -10px 0",
+  padding: "10px 10px 0",
+  background: "rgba(247,250,245,0.98)",
+  isolation: "isolate",
 };
 
-const projectPageBackLinkStyle: CSSProperties = {
-  minWidth: 0,
-  display: "inline-flex",
+const projectPageHeaderStyle: CSSProperties = {
+  minHeight: 32,
+  display: "grid",
+  gridTemplateColumns: "48px minmax(0, 1fr) 48px",
   alignItems: "center",
   gap: 4,
-  color: "#52694f",
-  fontSize: 14,
-  fontWeight: 730,
-  textDecoration: "none",
-  whiteSpace: "nowrap",
+  marginBottom: 2,
 };
 
 const projectPageTitleStyle: CSSProperties = {
@@ -464,7 +477,7 @@ const projectPageTitleStyle: CSSProperties = {
   margin: 0,
   overflow: "hidden",
   color: "#243424",
-  fontSize: "clamp(19px, 4.6vw, 28px)",
+  fontSize: "clamp(18px, 2vw, 21px)",
   lineHeight: 1.25,
   textAlign: "center",
   textOverflow: "ellipsis",
@@ -475,13 +488,18 @@ function projectPageFollowStyle(followed: boolean): CSSProperties {
   return {
     minHeight: 34,
     flexShrink: 0,
-    border: followed ? "1px solid #dce3db" : "1px solid #c9ddc4",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    border: followed ? "1px solid #cfe2c8" : "1px solid #c9d6c4",
     borderRadius: 999,
-    background: followed ? "#f6f7f5" : "#edf7ea",
-    color: followed ? "#687267" : "#35693d",
+    background: followed ? "#edf7ea" : "#fff",
+    color: "#35693d",
     padding: "0 10px",
     fontSize: 12.5,
-    fontWeight: 750,
+    fontWeight: 650,
+    whiteSpace: "nowrap",
     cursor: "pointer",
   };
 }

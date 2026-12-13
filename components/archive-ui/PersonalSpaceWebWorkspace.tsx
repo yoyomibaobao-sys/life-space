@@ -84,7 +84,7 @@ export default function PersonalSpaceWebWorkspace({active, children}: {
     projectCount={snapshot?.projectCount} experienceCount={snapshot?.experienceCount} videoCount={snapshot?.videoCount}
     onSearch={() => { setSearchOpen(!searchOpen); if (searchOpen) setQuery(""); }} searchExpanded={searchOpen}
     />{searchOpen && <PersonalSpaceSearchInput section={active} language={language} value={query} onChange={setQuery} />}</>;
-  return <main style={{padding: mobile ? "8px 8px 24px" : "22px 18px 42px", maxWidth:1080, margin:"0 auto"}}>
+  return <main data-desktop-collection="" style={{padding: mobile ? "8px 8px 24px" : "22px 18px 42px", maxWidth:1240, margin:"0 auto"}}>
     {children(controls, query)}
   </main>;
 }

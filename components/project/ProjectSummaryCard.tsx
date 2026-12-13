@@ -52,6 +52,7 @@ type Props = {
   showCategoryBadge?: boolean;
   title: string;
   systemName?: string | null;
+  locationText?: string | null;
   helpLabel?: string | null;
   endedLabel?: string | null;
   ended?: boolean;
@@ -185,6 +186,7 @@ export default function ProjectSummaryCard(props: Props) {
           </span>
         )}
 
+        {props.locationText?.trim() ? <span className={styles.location}>{props.locationText.trim()}</span> : null}
         <InlineRecordSummary text={props.latestText} time={props.latestTime} className={styles.update} />
 
         {hasClassification ? (

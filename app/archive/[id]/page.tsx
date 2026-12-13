@@ -2061,7 +2061,7 @@ saveRecentArchiveBrowse({
         />
       }
       headerFallbackHref={isOwner ? "/archive" : "/user/" + activeArchive.user_id}
-      headerBackLabel={isOwner ? t.nav.my_space : displayUsername}
+      headerBackLabel={t.nav.back}
       onToggleArchiveVisibility={toggleArchiveVisibility}
       onToggleArchiveStatus={() =>
         void updateArchiveStatus(activeArchive.status === "ended" ? "active" : "ended")
@@ -2089,57 +2089,44 @@ saveRecentArchiveBrowse({
         await saveMobileArchivePatch("archiveSummary", { archive_summary: nextSummary || null });
       }}
       onSavePlantingRegion={saveArchivePlantingRegion}
-      profileExtra={isMobileViewport ? (
-        isOwner ? null : (
-          <InternalLink href={"/user/" + activeArchive.user_id} style={attributeCreatorLinkStyle}>
-            {ownerAvatarUrl ? (
-              <img src={ownerAvatarUrl} alt="" style={attributeCreatorAvatarStyle} />
-            ) : (
-              <span style={attributeCreatorAvatarFallbackStyle}><UiIcon name="user" size={16} /></span>
-            )}
-            <span>{archiveCopy.enter_user_space_prefix}{displayUsername}{archiveCopy.enter_user_space_suffix}</span>
-            <UiIcon name="arrow-right" size={15} />
-          </InternalLink>
-        )
-      ) : isOwner ? (
-        canWriteCloud ? <>
-          <div style={projectManagementRowStyle}>
-            <MobileArchiveActions
-              category={normalizeArchiveCategory(activeArchive.category)}
-              subTagId={typeof activeArchive.sub_tag_id === "string" ? activeArchive.sub_tag_id : null}
-              groupTagId={typeof activeArchive.group_tag_id === "string" ? activeArchive.group_tag_id : null}
-              subTags={ownerSubTags}
-              groupTags={ownerGroupTags}
-              categoryDepths={categoryDepths}
-              ended={activeArchive.status === "ended"}
-              isPublic={Boolean(activeArchive.is_public)}
-              onChangeCategory={(value) => void updateArchiveTaxonomy(value)}
-              onChangeGroup={(value) => void updateArchiveGroup(value)}
-              onToggleEnded={() =>
-                void updateArchiveStatus(activeArchive.status === "ended" ? "active" : "ended")
-              }
-              onTogglePublic={() => void toggleArchiveVisibility()}
-              onMoveToTrash={() => setDeleteArchiveDialogOpen(true)}
-            />
-          </div>
-          <ArchiveCycleSettings
-            key={activeArchive.id}
-            enabled={cycleEnabled}
-            busy={cycleSettingsSaving}
-            onSave={saveArchiveCycleSettings}
-          />
-        </> : null
-      ) : (
+      profileExtra={!isOwner ? (
         <InternalLink href={"/user/" + activeArchive.user_id} style={attributeCreatorLinkStyle}>
-          {ownerAvatarUrl ? (
-            <img src={ownerAvatarUrl} alt="" style={attributeCreatorAvatarStyle} />
-          ) : (
-            <span style={attributeCreatorAvatarFallbackStyle}><UiIcon name="user" size={16} /></span>
-          )}
-          <span>{archiveCopy.enter_user_space_prefix}{displayUsername}{archiveCopy.enter_user_space_suffix}</span>
-          <UiIcon name="arrow-right" size={15} />
-        </InternalLink>
-      )}
+        {ownerAvatarUrl ? (
+          <img src={ownerAvatarUrl} alt="" style={attributeCreatorAvatarStyle} />
+        ) : (
+          <span style={attributeCreatorAvatarFallbackStyle}><UiIcon name="user" size={16} /></span>
+        )}
+        <span>{displayUsername}</span>
+        <UiIcon name="arrow-right" size={15} />
+      </InternalLink>
+      ) : null}
+      desktopFollow={!isMobileViewport && isOwner && canWriteCloud ? (
+        <MobileArchiveActions
+          category={normalizeArchiveCategory(activeArchive.category)}
+          subTagId={typeof activeArchive.sub_tag_id === "string" ? activeArchive.sub_tag_id : null}
+          groupTagId={typeof activeArchive.group_tag_id === "string" ? activeArchive.group_tag_id : null}
+          subTags={ownerSubTags}
+          groupTags={ownerGroupTags}
+          categoryDepths={categoryDepths}
+          ended={activeArchive.status === "ended"}
+          isPublic={Boolean(activeArchive.is_public)}
+          onChangeCategory={(value) => void updateArchiveTaxonomy(value)}
+          onChangeGroup={(value) => void updateArchiveGroup(value)}
+          onToggleEnded={() =>
+            void updateArchiveStatus(activeArchive.status === "ended" ? "active" : "ended")
+          }
+          onTogglePublic={() => void toggleArchiveVisibility()}
+          onMoveToTrash={() => setDeleteArchiveDialogOpen(true)}
+        />
+      ) : undefined}
+      desktopOwnerSettings={!isMobileViewport && isOwner && canWriteCloud ? (
+        <ArchiveCycleSettings
+          key={activeArchive.id}
+          enabled={cycleEnabled}
+          busy={cycleSettingsSaving}
+          onSave={saveArchiveCycleSettings}
+        />
+      ) : null}
       mobileOwnerSettings={isOwner ? (
         <>
           <ArchiveOwnerSettingsFields
@@ -2908,19 +2895,7 @@ const mobileArchiveTrashButtonStyle: CSSProperties = {
   cursor: "pointer",
 };
 
-const projectManagementRowStyle: CSSProperties = {
-  minHeight: 46,
-  marginTop: 10,
-  padding: "4px 2px 4px 10px",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "flex-end",
-  gap: 10,
-  border: "1px solid #e4eadf",
-  borderRadius: 13,
-  color: "#405540",
-  fontSize: 14,
-};
+
 
 const attributeCreatorLinkStyle: CSSProperties = {
   minHeight: 46,

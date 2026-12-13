@@ -2,7 +2,8 @@
 
 import MobileNetworkUnavailableState from "@/components/mobile/MobileNetworkUnavailableState";
 import Link, { useInternalNavigate } from "@/components/navigation/InternalLink";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { PlantDirectoryContext, type PlantIndexProps } from "@/components/plant/PlantDirectoryContext";
+import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import { readMemberGuideLibrary, refreshMemberGuideLibrary } from "@/lib/member-guide-cache";
 import {
@@ -256,14 +257,8 @@ function FilterSelect({
 
 const EMPTY_OFFLINE_GUIDE_DIRECTORY: OfflineGuideDirectoryEntry[] = [];
 
-type PlantIndexProps = {
-  offline?: boolean;
-  offlineDirectory?: OfflineGuideDirectoryEntry[];
-  offlineSignedIn?: boolean;
-  cacheOwnerId?: string | null;
-};
-
-export default function PlantIndexPage(props: PlantIndexProps = {}) {
+export default function PlantIndexPage() {
+  const props = useContext(PlantDirectoryContext);
   const navigate = useInternalNavigate();
   const directory = navigate && !props.offline && !props.offlineSignedIn
     ? EMPTY_OFFLINE_GUIDE_DIRECTORY
@@ -1319,7 +1314,7 @@ function PlantDirectoryPage({ offline = false, offlineDirectory = EMPTY_OFFLINE_
         searchEnabled={false}
         showGuestLanguageSwitcher={!shellNavigate}
       />
-      <main style={{ padding: isMobileViewport ? "6px 10px 10px" : "10px 12px 24px", maxWidth: 1080, margin: "0 auto" }}>
+      <main data-desktop-collection="" style={{ padding: isMobileViewport ? "6px 10px 10px" : "10px 12px 24px", maxWidth: 1080, margin: "0 auto" }}>
       <GuideCategoryTabs value={guideSection} onChange={changeGuideSection} />
       {guideSection === "plant" ? (
       <>
@@ -2000,9 +1995,19 @@ function PlantMenu({
   compact?: boolean;
   category?: ArchiveCategory;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+      {category === "plant" ? (
+        <Link
+          href={signedIn ? "/planting-timing" : buildLoginHref("/planting-timing")}
+          onClick={() => { try { sessionStorage.removeItem("lifespace-timing-return-v28"); } catch {} }}
+          style={plantMenuSummaryStyle(compact)}
+        >
+          {language === "zh" ? "今日适种" : "Plant today"}
+        </Link>
+      ) : null}
     <Link
       href={signedIn ? `/archive/interests?section=${category}` : buildLoginHref(`/archive/interests?section=${category}`)}
       style={plantMenuSummaryStyle(compact)}
@@ -2011,6 +2016,7 @@ function PlantMenu({
       {compact ? null : <UiIcon name="bookmark" size={14} style={{ marginRight: 4 }} />}
       {compact ? t.plant.saved_short : t.plant.my_saved}{signedIn && interestCount !== null ? ` (${interestCount})` : ""}
     </Link>
+    </span>
   );
 }
 

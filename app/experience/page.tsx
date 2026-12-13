@@ -71,7 +71,7 @@ export default function PublicExperiencePage() {
         active="experience"
         onSearch={() => setSearchOpen((open) => !open)}
       />
-      <main className={styles.page} style={pageStyle}>
+      <main data-desktop-collection="" className={styles.page} style={pageStyle}>
         <header className={`${styles.header} mobile-app-desktop-only`}>
           <PublicDiscoverTabs active="experience" />
           <Link href="/experience/search" className={styles.searchLink} aria-label={t.experience.search_title}>
@@ -135,7 +135,7 @@ export default function PublicExperiencePage() {
 }
 
 const pageStyle: CSSProperties = {
-  maxWidth: 860,
+  maxWidth: 1080,
   margin: "0 auto",
 };
 

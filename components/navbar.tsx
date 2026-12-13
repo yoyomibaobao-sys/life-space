@@ -354,17 +354,21 @@ export default function Navbar() {
   }
 
   return (
-    <nav style={getNavStyle(isCompact)}>
+    <nav className="desktop-navigation" data-visiting={pathname.startsWith("/user/") || undefined} style={pathname.startsWith("/user/") ? {
+      ...getNavStyle(isCompact),
+      display: "grid",
+      gridTemplateColumns: "minmax(0, 1fr) auto minmax(max-content, 1fr)",
+    } : getNavStyle(isCompact)}>
       <div style={getLeftGroupStyle(isCompact)}>
         <Link href="/" style={brandStyle}>
           <BrandMark size={24} tone="quiet" />
           <span>{t.nav.brand}</span>
         </Link>
 
-        <div style={getNavItemsWrapStyle(isCompact)}>
+        <div className="desktop-links" style={getNavItemsWrapStyle(isCompact)}>
           <NavItem
             href="/discover"
-            active={isActive("/discover") && desktopDiscoverTab === "feed"}
+            active={(isActive("/discover") && desktopDiscoverTab === "feed") || isActive("/experience")}
             onClick={() => {
               setDesktopDiscoverTab("feed");
               window.dispatchEvent(
@@ -385,7 +389,7 @@ export default function Navbar() {
           <NavItem
             href={user ? "/archive" : buildLoginHref("/archive")}
             active={
-              isActive("/archive") || pathname.startsWith("/experience-cards") || pathname.startsWith("/video-cards")
+              pathname === "/archive" || pathname === "/archive/new" || pathname === "/experience-cards" || pathname === "/experience-cards/new" || pathname.startsWith("/video-cards")
             }
           >
             {t.nav.personal_space}
@@ -401,6 +405,9 @@ export default function Navbar() {
         </div>
       </div>
 
+      {pathname.startsWith("/user/") && (
+        <div id="visited-space-nav" style={{ minWidth: 0, maxWidth: "min(36vw, 440px)", flex: "0 1 auto" }} />
+      )}
       {user ? (
         <div style={getUserAreaStyle(isCompact)}>
           <DesktopUtilityActions feedbackLabel={t.feedback} />
@@ -424,9 +431,14 @@ export default function Navbar() {
             </Link>
           ) : null}
 
-          <Link href="/profile" style={getProfileLinkStyle(isCompact)}>
-            {username || t.nav.username_unset}
+          <Link href="/profile" style={getProfileLinkStyle(isCompact)} aria-label={t.profile.settings_title} title={t.profile.settings_title}>
+            <UiIcon name="user" size={18} />
           </Link>
+          {!pathname.startsWith("/user/") && (
+            <Link href="/archive" style={getProfileLinkStyle(isCompact)}>
+              {username || t.nav.username_unset}
+            </Link>
+          )}
 
           <button
             type="button"
@@ -970,9 +982,9 @@ function getProfileLinkStyle(compact: boolean): CSSProperties {
     color: "#1f2a1f",
     fontWeight: 700,
     whiteSpace: "nowrap",
-    maxWidth: compact ? 120 : undefined,
-    overflow: compact ? "hidden" : undefined,
-    textOverflow: compact ? "ellipsis" : undefined,
+    maxWidth: compact ? 120 : "clamp(68px, calc(100vw - 710px), 230px)",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
   };
 }
 

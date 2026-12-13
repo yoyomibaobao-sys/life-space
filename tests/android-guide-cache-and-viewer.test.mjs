@@ -12,7 +12,7 @@ test("entering a page joins slow startup work and only consumes the completed re
     platform: "node", format: "esm", write: false,
     plugins: [{name: "session", setup(b) {
       b.onResolve({filter: /^\.\/android-auth-state$/}, () => ({path: "auth", namespace: "mock"}));
-      b.onLoad({filter: /.*/, namespace: "mock"}, () => ({contents: "export const getAndroidAuthSnapshot = () => ({})"}));
+      b.onLoad({filter: /.*/, namespace: "mock"}, () => ({contents: "export const getAndroidAuthSnapshot = () => ({}); export const resolveAndroidReadOwner = () => null"}));
     }}],
   });
   const {requestList} = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].text).toString("base64"));

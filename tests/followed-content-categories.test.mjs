@@ -48,7 +48,8 @@ test("All is fixed, custom category rail scrolls horizontally, and items can be 
   assert.match(followPage, /FollowedCategoryControls/);
   assert.match(followPage, /FollowedCategoryAssignmentMenu/);
   assert.match(followPage, /isMobileViewport \? \([\s\S]*?scope === "records"/);
-  assert.match(followPage, /categoryAction=\{<FollowedCategoryAssignmentMenu/);
+  assert.ok(followPage.includes("categoryAction={item => <FollowedCategoryAssignmentMenu"));
+  assert.ok(followPage.includes("actions={<FollowedCategoryAssignmentMenu"));
   assert.match(controls, /event\.stopPropagation\(\)/);
   assert.match(controls, /data-no-card-nav="true"/);
   assert.match(controls, /onPointerDown=\{\(event\) => event\.stopPropagation\(\)\}/);

@@ -8,8 +8,8 @@ export async function loadAndroidProfileLive(userId: string, client: typeof supa
   const [profileData, membership, payments, admin] = await Promise.all([
     loadUserProfileData(client, userId),
     client.rpc("get_my_membership"),
-    client.from("membership_payments")
-      .select("id, order_number, plan, status, amount, currency, payment_method, created_at")
+    client.from("my_visible_membership_payments")
+      .select("id, order_number, plan, status, amount, currency, payment_method, payment_reference, note, paid_at, submitted_at, service_started_at, service_ends_at, review_note, created_at, expires_at, payment_destination_label, payment_destination_version, close_reason")
       .eq("user_id", userId).order("created_at", { ascending: false }).limit(8),
     client.rpc("is_app_admin", { p_user_id: userId }),
   ]);

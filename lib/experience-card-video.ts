@@ -308,38 +308,6 @@ export function releaseExperienceCardVideoImages(
   images.clear();
 }
 
-function roundedRectPath(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number
-) {
-  const r = Math.min(radius, width / 2, height / 2);
-  context.beginPath();
-  context.moveTo(x + r, y);
-  context.arcTo(x + width, y, x + width, y + height, r);
-  context.arcTo(x + width, y + height, x, y + height, r);
-  context.arcTo(x, y + height, x, y, r);
-  context.arcTo(x, y, x + width, y, r);
-  context.closePath();
-}
-
-function fillRoundedRect(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-  fillStyle: string | CanvasGradient
-) {
-  roundedRectPath(context, x, y, width, height, radius);
-  context.fillStyle = fillStyle;
-  context.fill();
-}
-
 function setFont(
   context: CanvasRenderingContext2D,
   size: number,
@@ -412,15 +380,16 @@ function fitWrappedText(
   maxWidth: number,
   maxLines: number,
   initialSize: number,
-  minimumSize: number
+  minimumSize: number,
+  weight = 600
 ) {
   for (let size = initialSize; size >= minimumSize; size -= 2) {
-    setFont(context, size, 600);
+    setFont(context, size, weight);
     const lines = wrapText(context, text, maxWidth);
     if (lines.length <= maxLines) return { lines, size };
   }
 
-  setFont(context, minimumSize, 600);
+  setFont(context, minimumSize, weight);
   return { lines: wrapText(context, text, maxWidth), size: minimumSize };
 }
 
@@ -434,7 +403,7 @@ function fitInlineCaptionText(
   minimumSize: number
 ) {
   for (let size = initialSize; size >= minimumSize; size -= 2) {
-    setFont(context, size, 600);
+    setFont(context, size, 400);
     const lines = wrapTextWithFirstLineWidth(
       context,
       text,
@@ -444,7 +413,7 @@ function fitInlineCaptionText(
     if (lines.length <= maxLines) return { lines, size };
   }
 
-  setFont(context, minimumSize, 600);
+  setFont(context, minimumSize, 400);
   return {
     lines: wrapTextWithFirstLineWidth(
       context,
@@ -461,13 +430,16 @@ function drawCoverImage(
   image: ExperienceCardVideoImage,
   width: number,
   height: number,
-  _progress: number
+  _progress: number,
+  fillPreview: boolean
 ) {
   const sourceWidth = image.width;
   const sourceHeight = image.height;
   if (!sourceWidth || !sourceHeight) return;
 
-  const scale = Math.min(width / sourceWidth, height / sourceHeight);
+  const scale = fillPreview
+    ? Math.max(width / sourceWidth, height / sourceHeight)
+    : Math.min(width / sourceWidth, height / sourceHeight);
   const drawWidth = sourceWidth * scale;
   const drawHeight = sourceHeight * scale;
   const x = (width - drawWidth) / 2;
@@ -538,11 +510,11 @@ function drawBrandPill(
   const right = 42 * scale;
   const gap = 16 * scale;
   const counterWidth = 80 * scale;
-  const counterHeight = 44 * scale;
+
   const brandWidth = counterText
     ? width - x - right - counterWidth - gap
     : width - x - right;
-  setFont(context, 23 * scale, 800);
+  setFont(context, 23 * scale, 400);
   context.fillStyle = "rgba(255,255,255,0.82)";
   context.textBaseline = "middle";
   const brandText = contextText || "有时·耕作 LifeSpace";
@@ -558,17 +530,9 @@ function drawBrandPill(
 
   if (counterText) {
     const counterX = width - right - counterWidth;
-    const counterY = y - counterHeight / 2;
-    fillRoundedRect(
-      context,
-      counterX,
-      counterY,
-      counterWidth,
-      counterHeight,
-      22 * scale,
-      "rgba(15,30,17,0.16)"
-    );
-    setFont(context, 24 * scale, 750);
+    setFont(context, 24 * scale, 400);
+    context.shadowColor = "rgba(0,0,0,.65)";
+    context.shadowBlur = 4 * scale;
     context.fillStyle = "rgba(255,255,255,0.94)";
     context.textAlign = "center";
     context.fillText(
@@ -577,6 +541,8 @@ function drawBrandPill(
       y + scale
     );
     context.textAlign = "left";
+    context.shadowBlur = 0;
+    context.shadowColor = "transparent";
   }
 
   context.textBaseline = "alphabetic";
@@ -592,29 +558,13 @@ function drawExperienceName(
   const x = 42 * scale;
   const y = 108 * scale;
   const maxWidth = width - x - 42 * scale;
-  setFont(context, 27 * scale, 700);
-  const displayAuthor = ellipsizeCanvasText(
-    context,
-    authorName,
-    maxWidth * 0.42
-  );
-  const authorText = `${displayAuthor} · `;
-  const authorWidth = context.measureText(authorText).width;
-  setFont(context, 27 * scale, 800);
-  const displayTitle = ellipsizeCanvasText(
-    context,
-    title,
-    Math.max(0, maxWidth - authorWidth)
-  );
+  setFont(context, 26 * scale, 400);
+  const heading = ellipsizeCanvasText(context, `${authorName} · ${title}`, maxWidth);
   context.textBaseline = "middle";
-  context.shadowColor = "rgba(7,18,9,0.60)";
-  context.shadowBlur = 8 * scale;
-  setFont(context, 27 * scale, 700);
-  context.fillStyle = "rgba(255,255,255,0.76)";
-  context.fillText(authorText, x, y);
-  setFont(context, 27 * scale, 800);
-  context.fillStyle = "rgba(255,255,255,0.96)";
-  context.fillText(displayTitle, x + authorWidth, y);
+  context.shadowColor = "rgba(0,0,0,.60)";
+  context.shadowBlur = 4 * scale;
+  context.fillStyle = "rgba(255,255,255,.89)";
+  context.fillText(heading, x, y);
   context.shadowColor = "transparent";
   context.shadowBlur = 0;
   context.textBaseline = "alphabetic";
@@ -626,10 +576,11 @@ function drawIntroScene(
   image: ExperienceCardVideoImage | undefined,
   width: number,
   height: number,
-  progress: number
+  progress: number,
+  fillPreview: boolean
 ) {
   if (image) {
-    drawCoverImage(context, image, width, height, progress * 0.45);
+    drawCoverImage(context, image, width, height, progress * 0.45, fillPreview);
 
   } else {
     drawSoftBackground(context, width, height, "green");
@@ -641,10 +592,10 @@ function drawIntroScene(
   const x = 58 * scale;
   const maxWidth = width - x * 2;
   context.save();
-  context.shadowColor = "rgba(0,0,0,.80)";
+  context.shadowColor = "rgba(0,0,0,.65)";
   context.shadowBlur = 5 * scale;
   context.shadowOffsetY = 1 * scale;
-  setFont(context, 30 * scale, 700);
+  setFont(context, 30 * scale, 400);
   context.fillStyle = "rgba(255,255,255,0.90)";
   context.fillText(scene.text, x, height * 0.49);
 
@@ -654,7 +605,8 @@ function drawIntroScene(
     maxWidth,
     4,
     62 * scale,
-    44 * scale
+    44 * scale,
+    500
   );
   context.fillStyle = "#ffffff";
   fitted.lines.forEach((line, index) => {
@@ -704,10 +656,11 @@ function drawRecordScene(
   width: number,
   height: number,
   progress: number,
-  overallProgress: number
+  overallProgress: number,
+  fillPreview: boolean
 ) {
   if (image) {
-    drawCoverImage(context, image, width, height, progress);
+    drawCoverImage(context, image, width, height, progress, fillPreview);
   } else {
     drawSoftBackground(context, width, height, "green");
   }
@@ -734,7 +687,7 @@ function drawRecordScene(
     const maxTextLines = image ? 4 : 6;
     const dateFontSize = 27 * scale;
     const dateGap = 16 * scale;
-    setFont(context, dateFontSize, 700);
+    setFont(context, dateFontSize, 400);
     const dateWidth = context.measureText(scene.date).width;
     const fitted = fitInlineCaptionText(
       context,
@@ -742,11 +695,11 @@ function drawRecordScene(
       Math.max(80 * scale, contentWidth - dateWidth - dateGap),
       contentWidth,
       maxTextLines,
-      (image ? 36 : 40) * scale,
-      (image ? 26 : 30) * scale
+      32 * scale,
+      30 * scale
     );
-    const lines = fitted.lines.slice(0, maxTextLines);
-    const lineHeight = fitted.size * (image ? 1.35 : 1.45);
+    const lines = fitted.lines;
+    const lineHeight = fitted.size * 1.45;
     const topPadding = 22 * scale;
     const bottomPadding = 22 * scale;
     const panelHeight =
@@ -756,15 +709,15 @@ function drawRecordScene(
     const panelY = height - 40 * scale - panelHeight;
 
     context.save();
-    context.shadowColor = "rgba(0,0,0,.80)";
+    context.shadowColor = "rgba(0,0,0,.65)";
     context.shadowBlur = 5 * scale;
     context.shadowOffsetY = 1 * scale;
 
     const cursorY = panelY + topPadding + fitted.size;
-    setFont(context, dateFontSize, 700);
+    setFont(context, dateFontSize, 400);
     context.fillStyle = "rgba(255,255,255,0.76)";
     context.fillText(scene.date, contentX, cursorY);
-    setFont(context, fitted.size, 600);
+    setFont(context, fitted.size, 400);
     context.fillStyle = "#ffffff";
     lines.forEach((line, index) => {
       const lineX = index === 0 ? contentX + dateWidth + dateGap : contentX;
@@ -814,7 +767,8 @@ export function renderExperienceCardVideoFrame(
   context: CanvasRenderingContext2D,
   scenes: ExperienceCardVideoScene[],
   images: ExperienceCardVideoImages,
-  elapsedSeconds: number
+  elapsedSeconds: number,
+  fillPreview = false
 ) {
   const width = context.canvas.width;
   const height = context.canvas.height;
@@ -827,7 +781,7 @@ export function renderExperienceCardVideoFrame(
   const image = scene.imageUrl ? images.get(scene.imageUrl) : undefined;
 
   if (scene.kind === "intro") {
-    drawIntroScene(context, scene, image, width, height, progress);
+    drawIntroScene(context, scene, image, width, height, progress, fillPreview);
   } else if (scene.kind === "outro") {
     drawOutroScene(context, scene, width, height);
   } else {
@@ -838,7 +792,8 @@ export function renderExperienceCardVideoFrame(
       width,
       height,
       progress,
-      overallProgress
+      overallProgress,
+      fillPreview
     );
   }
 }

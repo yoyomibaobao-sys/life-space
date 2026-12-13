@@ -2,6 +2,10 @@ package com.youshi.cultivation;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ContentValues;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.net.Uri;
 import android.util.Base64;
 import androidx.activity.result.ActivityResult;
@@ -63,14 +67,51 @@ public final class ImageActionsPlugin extends Plugin {
         }
         try {
             pendingFile = prepare(call);
+            if (Boolean.TRUE.equals(call.getBoolean("gallery")) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                saveToGallery(call, pendingFile);
+                pendingFile.delete();
+                synchronized (this) { busy = false; pendingFile = null; }
+                return;
+            }
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType(mime(call));
             intent.putExtra(Intent.EXTRA_TITLE, pendingFile.getName());
             startActivityForResult(call, intent, "documentSelected");
         } catch (Exception error) {
+            if (pendingFile != null) pendingFile.delete();
             synchronized (this) { busy = false; pendingFile = null; }
             call.reject("Unable to prepare image for saving.");
+        }
+    }
+
+    private void saveToGallery(PluginCall call, File file) throws Exception {
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Images.Media.DISPLAY_NAME, file.getName());
+        values.put(MediaStore.Images.Media.MIME_TYPE, mime(call));
+        values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/LifeSpace");
+        values.put(MediaStore.Images.Media.IS_PENDING, 1);
+        android.content.ContentResolver resolver = getContext().getContentResolver();
+        Uri uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+        if (uri == null) throw new IllegalStateException("gallery_unavailable");
+        try {
+            try (InputStream input = new FileInputStream(file);
+                 OutputStream output = resolver.openOutputStream(uri, "w")) {
+                if (output == null) throw new IllegalStateException("save_unavailable");
+                byte[] buffer = new byte[65536];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                output.flush();
+            }
+            ContentValues finished = new ContentValues();
+            finished.put(MediaStore.Images.Media.IS_PENDING, 0);
+            if (resolver.update(uri, finished, null, null) != 1) throw new IllegalStateException("save_unavailable");
+            JSObject result = new JSObject();
+            result.put("cancelled", false);
+            call.resolve(result);
+        } catch (Exception error) {
+            resolver.delete(uri, null, null);
+            throw error;
         }
     }
 
