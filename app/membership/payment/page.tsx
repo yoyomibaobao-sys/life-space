@@ -641,7 +641,7 @@ export default function MembershipPaymentPage() {
                         orderDestinationReady ? (
                           <div style={alipayQrPanelStyle}>
                             <div style={alipayQrTitleStyle}>{t.membership_page.alipay_qr_title}</div>
-                            <AlipayPaymentQrImage url={orderDestinationUrl} alt={t.membership_page.alipay_qr_alt} language={language} style={alipayQrImageStyle}/>
+                            <AlipayPaymentQrImage src={orderDestinationUrl} actionLabel={t.membership_page.domestic_payment_action} alt={t.membership_page.alipay_qr_alt} language={language} style={alipayQrImageStyle}/>
                             <div style={alipayPayeeStyle}>
                               <span>{t.membership_page.alipay_payee}</span>
                               <strong>{orderDestinationLabel}</strong>

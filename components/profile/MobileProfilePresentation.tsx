@@ -280,7 +280,7 @@ export const profileIdentityUsernameButtonStyle: CSSProperties = {
 export const androidProfileIdentityUsernameStyle: CSSProperties = {
   minWidth: 0,
   width: "fit-content",
-  maxWidth: "100%",
+  maxWidth: "calc(100% - 74px)",
   minHeight: 30,
   height: "auto",
   display: "block",

@@ -64,7 +64,8 @@ export default function MarketPage() {
     async function loadMarketPosts(refresh = false) {
       if (!online) {
         if (cancelled) return;
-        // Keep the last successful owner-scoped market preview visible offline.
+        setItems([]);
+        setProfiles(new Map());
         setLoading(false);
         setLoadError(false);
         return;
@@ -275,7 +276,7 @@ export default function MarketPage() {
         </section> : null}
         {loading ? (
           <section style={emptyStyle}>{t.market.loading}</section>
-        ) : !online && visibleItems.length === 0 ? (
+        ) : !online ? (
           <MobileNetworkUnavailableState onReconnect={onReconnect} />
         ) : loadError && visibleItems.length === 0 ? null : visibleItems.length === 0 ? (
           <section style={emptyStyle}>

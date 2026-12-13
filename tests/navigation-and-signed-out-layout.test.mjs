@@ -258,8 +258,8 @@ test("mobile plant guides use compact parameters, actions, cards, and sticky tab
   assert.match(styles, /\.heroAction \{[\s\S]*?white-space: normal;[\s\S]*?overflow-wrap: anywhere;/);
   assert.match(styles, /\.environmentTagList \{[\s\S]*?gap: 5px 6px/);
   assert.match(experienceCard, /<div className=\{styles\.headerRow\}>[\s\S]*?styles\.title[\s\S]*?styles\.statusRow/);
-  assert.match(experienceStyles, /\.headerRow \{[\s\S]*?align-items: flex-start/);
-  assert.match(experienceStyles, /\.title \{[\s\S]*?margin: 0 0 4px/);
+  assert.match(experienceStyles, /\.headerRow \{[^}]*align-items: stretch/);
+  assert.match(experienceStyles, /\.title \{[^}]*margin: 0;/);
   assert.match(styles, /padding: 10px 10px calc\(34px \+ var\(--app-safe-area-bottom\)\)/);
 });
 
@@ -581,7 +581,8 @@ test("project archive label, following cards, and discover cards use the refined
   assert.match(archiveCard, /\{t\.archive_workspace\.no_image\}/);
   assert.match(zhCopy, /no_image: "无图"/);
   assert.match(enCopy, /no_image: "No image"/);
-  assert.match(archiveCard, /<CompactActivityTime value=\{latestRecordTime\}/);
+  assert.match(archiveCard, /<InlineRecordSummary text=\{latestRecordPreview[^}]*\} time=\{latestRecordTime\}/);
+  assert.match(await source("components/ui/InlineRecordSummary.tsx"), /<CompactActivityTime value=\{time\}/);
   assert.match(archiveCard, /<ProjectMetaLine/);
   assert.doesNotMatch(archiveCard, /最新无图|最新：|· 更新/);
   assert.doesNotMatch(localProjectView, /浏览 0|关注 0|最新：|· 更新/);

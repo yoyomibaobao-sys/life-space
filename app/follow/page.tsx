@@ -284,8 +284,10 @@ export default function FollowPage() {
       setExperienceLoadError(false);
 
       if (!online) {
-        // Keep the owner-scoped project, user, experience and media previews.
-        // Offline mode is read-only; reconnecting runs the normal refresh below.
+        setProjectCards([]);
+        setSavedExperienceCards([]);
+        setUserCards([]);
+        setVideos(null);
         setLoading(false);
         setExperiencePending(false);
         return;
@@ -749,14 +751,6 @@ export default function FollowPage() {
     return users.flatMap((item) => item.publicArchives).sort(byRecentProject);
   }, [filteredUserCards, selectedUserId]);
 
-  const hasActiveOfflineCache = activeTab === "projects"
-    ? projectCards.length > 0
-    : activeTab === "experience"
-      ? resourceKind === "videos"
-        ? Boolean(videos && videos.user === currentUserId && videos.items.length > 0)
-        : savedExperienceCards.length > 0
-      : userCards.length > 0;
-
   function hasUnread(key: string, updatedAt: string | null, followedAt: string | null) {
     if (!updatedAt) return false;
     const baseline = readUpdates[key] || followedAt;
@@ -1102,7 +1096,7 @@ export default function FollowPage() {
 
         {guestActions ? guestActions : loading ? (
           <div style={emptyWrapStyle}>{followT.loading}</div>
-        ) : !online && !hasActiveOfflineCache ? (
+        ) : !online ? (
           <MobileNetworkUnavailableState onReconnect={onReconnect} />
         ) : isMobileViewport ? (
           activeTab === "projects" ? (

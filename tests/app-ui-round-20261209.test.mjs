@@ -57,7 +57,7 @@ test("public user market cards load in both web and app user spaces", () => {
   assert.ok(webPage.includes("<UserSpaceContent key={id} userId={id}"));
 });
 
-test("Android record form places the clarity circle after photos and labels the time row", () => {test("mobile public user info keeps an empty region visible and prioritizes the full username", () => {
+test("mobile public user info keeps an empty region visible and prioritizes the full username", () => {
   const page = read("components/user-space/UserSpaceContent.tsx");
   const header = read("components/user-space/UserSpaceHeader.tsx");
   assert.ok(page.includes('{region || (language === "zh" ? "地区未填写" : "Location not provided")}'));
@@ -65,13 +65,14 @@ test("Android record form places the clarity circle after photos and labels the 
   assert.ok(page.includes('visibleCards ? adoptedCards.length'));
   assert.ok(page.includes('<details className={info.group}>'));
   assert.ok(page.includes('href={`/experience-cards/${card.id}`}'));
-  assert.ok(header.includes('if (!avatarUrl) return image'));
+  assert.ok(header.includes('if (!avatarUrl) return null;'));
   assert.ok(header.includes('images={[{ url: avatarUrl, alt: username }]}'));
   assert.ok(header.includes('size={24} iconSize={13}'));
   assert.ok(header.includes('fontSize: 13'));
 });
 
 
+test("Android record form places the clarity circle after photos and labels the time row", () => {
   const page = read("mobile-offline-src/main.tsx");
   const photoHeading = page.indexOf("照片（选填）");
   const clarity = page.indexOf("修改清晰度");
@@ -92,7 +93,7 @@ test("My Space and project picker use the same sort choices, with creation time 
   const shell = read("mobile-offline-src/main.tsx");
   assert.ok(shell.includes('const [projectSort, setProjectSort] = useState("created")'));
   assert.ok(shell.includes('const [chooseProjectSort, setChooseProjectSort] = useState("created")'));
-  assert.ok(shell.includes('sortKey === "created" ? Date.parse(row.created_at'));
+  assert.ok(shell.includes('if (sortKey === "created") return Date.parse(row.created_at'));
   assert.ok(shell.includes('.sort((a, b) => compareProjects(a, b, chooseProjectSort))'));
   for (const value of [
     '{ value: "created", label: language === "zh" ? "最新建立"',

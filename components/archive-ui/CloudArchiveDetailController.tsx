@@ -514,6 +514,8 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     onSubmitCapture={(event) => { if (!hasVerifiedOwner()) { event.preventDefault(); event.stopPropagation(); } }}>
     {error ? <p role="alert" style={{ color: "#a33622", padding: "8px 16px" }}>{error}</p> : null}
     <ArchiveProjectDetailView
+      statusBadge={archive.help_status === "open" ? recordCopy.help_in_progress :
+        archive.help_status === "resolved" ? recordCopy.resolved : undefined}
       statusNotice={peekCloudPickerResume(userId, archiveId)?.phase === "reconcile-only" ? (
         <p role="status" style={{ margin: "4px 8px", fontSize: 13, lineHeight: 1.4, color: "#805d26" }}>
           {publicationReconciliationState === "checking"

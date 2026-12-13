@@ -204,7 +204,7 @@ import CategoryLabel from "@/components/ui/CategoryLabel";
 import filterStyles from "@/components/ui/CategoryFilterRow.module.css";
 import ProfileFlowersContent from "@/components/profile/ProfileFlowersContent";
 import { ShellPageOptions } from "@/components/navigation/ShellPageOptions";
-import FollowPage from "@/app/follow/page";
+import FollowRoute from "@/app/follow/page";
 import MarketPage from "@/app/market/page";
 import { MyMarketPostsContent } from "@/app/market/mine/page";
 import { NewMarketPostContent } from "@/app/market/new/page";
@@ -250,6 +250,10 @@ import {
   marketDetailBackPopsToList,
   planCompletedShellFlow,
 } from "@/lib/android-shell-history";
+
+function FollowPage(props: Omit<React.ComponentProps<typeof ShellPageOptions>, "children">) {
+  return <ShellPageOptions {...props}><FollowRoute /></ShellPageOptions>;
+}
 
 function DiscoverSearchPage(props: SearchNavigation) {
   return (
@@ -3626,17 +3630,17 @@ function App() {
 
       {screen.kind === "following" || keepFollowing || (previewOwner && warmFollowOwner === previewOwner) ? (
         <div key={JSON.stringify(["following",previewOwner,language])} hidden={screen.kind !== "following"} data-android-shell-page="following">
-          {online && auth.status === "checking" ? (
+          {!online ? <MobileNetworkUnavailableState onReconnect={reconnect} /> : auth.status === "checking" ? (
             <section className="panel empty">{copy.cloudLoading}</section>
           ) : (
-            <ShellPageOptions cacheOwner={previewOwner} onReconnect={reconnect} guestActions={online && auth.status === "signed-out" ? <div style={{ display: "grid", gap: 10 }}><p style={{ margin: "8px 0 0", textAlign: "center", color: "#50694b", fontSize: 14, fontWeight: 650 }}>{language === "zh" ? "欢迎加入 LifeSpace" : "Welcome to LifeSpace"}</p><div className="submit-row"><button className="secondary-button" onClick={() => setScreen({kind:"register"})}>{language === "zh" ? "注册" : "Register"}</button><button className="primary-button" onClick={() => openCloudLogin("following")}>{copy.login}</button></div></div> : undefined} prepare={Boolean(previewOwner && warmFollowOwner === previewOwner)} visible={screen.kind === "following"} key={JSON.stringify([previewOwner,language])}><FollowPage /></ShellPageOptions>
+            <FollowPage cacheOwner={previewOwner} onReconnect={reconnect} guestActions={auth.status === "signed-out" ? <div style={{ display: "grid", gap: 10 }}><p style={{ margin: "8px 0 0", textAlign: "center", color: "#50694b", fontSize: 14, fontWeight: 650 }}>{language === "zh" ? "欢迎加入 LifeSpace" : "Welcome to LifeSpace"}</p><div className="submit-row"><button className="secondary-button" onClick={() => setScreen({kind:"register"})}>{language === "zh" ? "注册" : "Register"}</button><button className="primary-button" onClick={() => openCloudLogin("following")}>{copy.login}</button></div></div> : undefined} prepare={Boolean(previewOwner && warmFollowOwner === previewOwner)} visible={screen.kind === "following"} key={JSON.stringify([previewOwner,language])} />
           )}
         </div>
       ) : null}
 
       {screen.kind === "market" || screen.kind === "market-detail" ? (
         <div data-android-shell-page="market" hidden={screen.kind !== "market"}>
-          <ShellPageOptions key={JSON.stringify([previewOwner, language])} cacheOwner={previewOwner} onReconnect={reconnect}><MarketPage /></ShellPageOptions>
+          <ShellPageOptions key={JSON.stringify([previewOwner, language])} cacheOwner={previewOwner} onReconnect={reconnect}>{online ? <MarketPage /> : <MobileNetworkUnavailableState onReconnect={reconnect} />}</ShellPageOptions>
         </div>
       ) : null}
 

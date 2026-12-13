@@ -6,7 +6,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import {showToast} from "@/components/Toast";
 import {saveViewedImage} from "@/lib/image-save";
 
-export default function AlipayPaymentQrImage({url,alt,language,style}:{url:string;alt:string;language:"zh"|"en";style:CSSProperties}){
+export default function AlipayPaymentQrImage({src:url,actionLabel,alt,language,style}:{src:string;actionLabel:string;alt:string;language:"zh"|"en";style:CSSProperties}){
   const [open,setOpen]=useState(false);
   const [saving,setSaving]=useState(false);
   const timer=useRef<ReturnType<typeof setTimeout>|null>(null);
@@ -26,7 +26,7 @@ export default function AlipayPaymentQrImage({url,alt,language,style}:{url:strin
     finally{setSaving(false)}
   }
   return <>
-    <img src={url} alt={alt} draggable={false} style={{...style,userSelect:"auto",WebkitTouchCallout:"default"} as CSSProperties}
+    <img src={url} title={actionLabel} alt={alt} draggable={false} style={{...style,userSelect:"auto",WebkitTouchCallout:"default"} as CSSProperties}
       onContextMenu={event=>{if(native){event.preventDefault();cancelPress();setOpen(true)}}}
       onPointerDown={event=>{if(!native||event.button!==0)return;cancelPress();start.current={x:event.clientX,y:event.clientY};timer.current=setTimeout(()=>{cancelPress();setOpen(true)},550)}}
       onPointerMove={event=>{if(start.current&&Math.hypot(event.clientX-start.current.x,event.clientY-start.current.y)>12)cancelPress()}}
