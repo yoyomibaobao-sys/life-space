@@ -250,6 +250,9 @@ test("signed release publication requires explicit opt-in and verifies the R2 re
   assert.match(workflow, /wrangler r2 object put/);
   assert.match(workflow, /life-space-media-canary\/releases\/android\/release\.json/);
   assert.match(workflow, /wrangler r2 object get/);
+  const verifyApk = workflow.indexOf('cmp android/app/build/outputs/apk/release/app-release.apk');
+  const publishManifest = workflow.indexOf('wrangler r2 object put "life-space-media-canary/releases/android/release.json"');
+  assert.ok(verifyApk > 0 && publishManifest > verifyApk);
   assert.match(workflow, /cmp android\/app\/build\/outputs\/apk\/release\/app-release\.apk/);
   assert.match(workflow, /secrets\.CLOUDFLARE_API_TOKEN/);
   assert.match(worker, /handleAndroidReleaseDownload/);
