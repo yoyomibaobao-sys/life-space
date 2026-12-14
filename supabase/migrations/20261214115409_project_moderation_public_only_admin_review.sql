@@ -1,0 +1,13 @@
+-- Reconciliation marker for the project moderation release.
+--
+-- The complete schema change is already represented by the ordered migrations:
+--   20261214100227_project_moderation.sql
+--   20261214111332_admin_private_record_review_access.sql
+--   20261214112834_admin_read_review_scope_separation.sql
+--   20261214113542_admin_private_data_access_denied.sql
+--
+-- Those migrations are replayed in order on a clean database and produce the
+-- final public-only administrator review boundary. The production database
+-- received the same final schema atomically under version 20261214115409.
+-- Do not repeat the foundation DDL here: it would create duplicate objects.
+-- This file intentionally has no SQL statements to execute.
