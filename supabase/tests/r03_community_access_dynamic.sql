@@ -231,7 +231,7 @@ select viewer from r03_community_fixture;
 select set_config('request.jwt.claim.sub',(select viewer::text from r03_community_fixture),true);
 select set_config('request.jwt.claim.role','authenticated',true);
 set local role authenticated;
-do $
+do $r03_admin$
 declare
   c r03_community_fixture%rowtype;
   affected integer;
@@ -255,6 +255,6 @@ begin
   exception when insufficient_privilege then null;
   end;
 end;
-$$;
+$r03_admin$;
 reset role;
 rollback;
