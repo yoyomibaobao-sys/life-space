@@ -325,7 +325,7 @@ test("ADM migration installs in an isolated ephemeral PostgreSQL instance and en
 
     await db.exec(migrationForPglite);
     await db.exec(read("supabase/migrations/20261214100227_project_moderation.sql"));
-    await db.exec(read("supabase/migrations/20261214113000_admin_private_record_review_access.sql"));
+    await db.exec(read("supabase/migrations/20261214111332_admin_private_record_review_access.sql"));
 
     await db.query(
       "insert into public.archives (id, user_id, is_public, title, cover_image_path) values ($1, $2, true, 'A', 'records/a/main.jpg')",
@@ -1396,7 +1396,7 @@ test("Independent project and record review retains author access and never noti
     await db.exec(read("supabase/migrations/20261202090000_restore_guest_public_record_browsing.sql"));
     await db.exec("alter table public.archives enable row level security; create policy originals on public.archives for select using(is_public or user_id=auth.uid())");
     await db.exec(read("supabase/migrations/20261214100227_project_moderation.sql"));
-    await db.exec(read("supabase/migrations/20261214113000_admin_private_record_review_access.sql"));
+    await db.exec(read("supabase/migrations/20261214111332_admin_private_record_review_access.sql"));
     const {archiveA:a,recordA:r,owner,admin,reporter} = ids;
     await db.query("insert into public.archives(id,user_id,title) values ($1,$2,'A')",[a,owner]);
     await db.query("insert into public.records(id,archive_id,user_id,note) values ($1,$2,$3,'visible'),(gen_random_uuid(),$2,$3,'other')",[r,a,owner]);
