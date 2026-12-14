@@ -346,7 +346,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
                     disabled={busyCardId === card.id}
                     onClick={() => setOpenMenuId((current) => current === card.id ? null : card.id)}><UiIcon name="more" size={21} strokeWidth={2.4} /></button>
                   {mobileMode && openMenuId === card.id ? (
-                    <div role="menu" style={mobileMenuStyle}>{menuItems}</div>
+                    <div data-ls-dropdown="media" role="menu" style={mobileMenuStyle}>{menuItems}</div>
                   ) : null}
                   </div>
               </div>

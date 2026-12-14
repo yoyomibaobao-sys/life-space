@@ -107,6 +107,7 @@ export default function CardActions({
         createPortal(
           <div
             ref={panel}
+            data-web-dropdown="actions-portal"
             id={id}
             role="group"
             aria-label={label}

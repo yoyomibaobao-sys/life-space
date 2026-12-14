@@ -1,3 +1,5 @@
+import { AppCardContext } from "@/components/ui/AppCardContext";
+import { installAppDropdowns } from "./app-dropdowns";
 import PlantingRegionField from "@/components/archive/PlantingRegionField";
 import { loadDefaultPlantingRegion, normalizePlantingRegion, type PlantingRegion } from "@/lib/planting-region";
 import React, {
@@ -120,6 +122,7 @@ import Toast, { showToast } from "@/components/Toast";
 import { getMobilePrimaryNavigationDescriptors } from "@/components/mobile/mobilePrimaryNavigation";
 import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
 import HomeSectionTabs, { type HomeSection } from "@/components/home/HomeSectionTabs";
+import SimilarRecords from "./SimilarRecords";
 import DiscoverSearchRoute from "@/app/discover/search/page";
 import { DiscoverSearchContext, type SearchNavigation } from "@/components/discover-search/DiscoverSearchContext";
 import PlantIndexPage from "@/app/plant/page";
@@ -256,6 +259,10 @@ function FollowPage(props: Omit<React.ComponentProps<typeof ShellPageOptions>, "
 }
 
 function DiscoverSearchPage(props: SearchNavigation) {
+  const params = new URLSearchParams(props.initialSearch);
+  if (params.get("type") === "records" && params.get("fromArchive") && params.get("tag")) {
+    return <SimilarRecords key={props.initialSearch} search={props.initialSearch!} onBack={props.onBack} />;
+  }
   return (
     <DiscoverSearchContext.Provider value={props}>
       <DiscoverSearchRoute />
@@ -2670,6 +2677,7 @@ function App() {
         mobileMode
         compactOwnerHeader
         mobileShowCategoryBadge={false}
+        androidOwner={{ privateLabel: archive.is_public ? null : copy.private, help: archive.help_status }}
         actionSlot={renderProjectActions(archive, "cloud")}
         onClick={() => {
           saveRecentArchiveBrowse({ id: archive.id, title: archive.title,
@@ -2700,6 +2708,7 @@ function App() {
       mobileMode
       compactOwnerHeader
       mobileShowCategoryBadge={false}
+      androidOwner={{ privateLabel: archive.source_cloud_is_public ? null : copy.private }}
       actionSlot={renderProjectActions(archive, "cache")}
     />;
   }
@@ -2708,12 +2717,14 @@ function App() {
       key={archive.id}
       project={{
         ...localArchiveToProjectView(archive, ownerContext, language, getLocalArchiveCategoryDepths(ownerContext?.userId)[archive.category]),
+        latestText: archive.latest_record_note?.trim() || "",
         href: undefined,
       }}
       onClick={() => openDetail(archive.id)}
       mobileMode
       compactOwnerHeader
       mobileShowCategoryBadge={false}
+      androidOwner={{ privateLabel: archive.migration_visibility === "public" ? null : copy.private }}
       actionSlot={renderProjectActions(archive, "local")}
     />;
   }
@@ -2751,6 +2762,11 @@ function App() {
         visibilityLabel: local?.migration_visibility === "public" ? (language === "zh" ? "公开" : "Public") : (language === "zh" ? "私密" : "Private") }}
         onClick={() => { if (local) openDetail(local.id); }}
         mobileMode compactOwnerHeader mobileShowCategoryBadge={false}
+        androidOwner={{
+          privateLabel: (local?.migration_visibility ? local.migration_visibility === "public" :
+            item.cloud?.is_public ?? local?.source_cloud_is_public) ? null : copy.private,
+          help: item.cloud?.help_status,
+        }}
         actionRailSlot={<PendingUploadRail language={language} label={uploadLabel} pendingLabel={pendingLabel} busy={Boolean(syncingArchiveId)} onUpload={online && authenticatedOwnerContext ? () => void uploadPendingProject(item) : undefined} feedback={scopedUploadFeedback && !scopedUploadFeedback.recordId && item.summaries.some(summary => summary.local_archive_id === scopedUploadFeedback.archiveId) ? scopedUploadFeedback : undefined} />}
         actionSlot={<div data-no-card-nav="true"><MobileArchiveActions
           category={(local?.category || item.cloud?.category || "plant") as ArchiveCategory}
@@ -3384,6 +3400,11 @@ function App() {
             readOwnerContext={readOwnerContext}
             authenticatedOwnerContext={authenticatedOwnerContext}
             onBack={() => goBackInShell({ kind: "list" })}
+            onStatusChanged={(help, isPublic) => {
+              if (!authenticatedOwnerContext || loadedCloudOwner !== authenticatedOwnerContext.userId) return;
+              setCloudArchives(rows => rows.map(row => row.id === screen.archiveId
+                ? { ...row, help_status: help, is_public: isPublic } : row));
+            }}
             onCacheChanged={async () => {
               if (!readOwnerContext) return;
               await loadList(readOwnerContext);
@@ -3516,7 +3537,7 @@ function App() {
           {!online ? (
             <MobileNetworkUnavailableState onReconnect={reconnect} />
           ) : (
-            <DiscoverProjectGrid
+            <DiscoverProjectGrid category={activityFilterMode}
               items={lastActivity.current.scope === activityScope ? activityItems : activityPreview ?? []}
               helpOnly={activityHelpOnly}
               showCategoryBadge={activityFilterMode === "all"}
@@ -4295,13 +4316,14 @@ function subscribeMobileOverlayOpen(onStoreChange: () => void) {
   return () => observer.disconnect();
 }
 
-function CloudProjectRuntime({ archiveId, online, readOwnerContext, authenticatedOwnerContext, onBack, onCacheChanged, onAddRecord, onDeleteArchive, onDeleteRecord, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, quickAddDraft, addRecordRequest = 0, onQuickAddSaved }: {
+function CloudProjectRuntime({ archiveId, online, readOwnerContext, authenticatedOwnerContext, onBack, onCacheChanged, onStatusChanged, onAddRecord, onDeleteArchive, onDeleteRecord, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, quickAddDraft, addRecordRequest = 0, onQuickAddSaved }: {
   archiveId: string;
   online: boolean;
   authenticatedOwnerContext: LocalArchiveOwnerContext | null;
   readOwnerContext: LocalArchiveOwnerContext | null;
   onBack: () => void;
   onCacheChanged: () => Promise<void>;
+  onStatusChanged: (help: string, isPublic: boolean) => void;
   onAddRecord: (localId: string) => void;
   onDeleteArchive: (localId: string) => void;
   onDeleteRecord: (recordId: string, localId: string) => void;
@@ -4385,7 +4407,7 @@ function CloudProjectRuntime({ archiveId, online, readOwnerContext, authenticate
   const controller = showLiveCloud && cloudControllerOwnerId ? <CloudArchiveDetailController
     key={`${archiveId}:${cloudControllerOwnerId}`}
     archiveId={archiveId} userId={cloudControllerOwnerId} suspended={!showVerifiedCloud} androidCompactChrome
-    onBack={onBack} onCacheChanged={onCacheChanged}
+    onBack={onBack} onCacheChanged={onCacheChanged} onStatusChanged={onStatusChanged}
     pendingDetail={pendingDetail} pendingBusy={pendingBusy}
     uploadFeedback={uploadFeedback?.archiveId === pendingDetail?.archive.id ? uploadFeedback : undefined}
     onEditPendingRecord={pendingDetail ? id => onEditPendingRecord(id, pendingDetail.archive.id) : undefined}
@@ -5109,7 +5131,8 @@ function RecordForm({ copy, archive, language, record, allowOfflineAppend = fals
   </>;
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+installAppDropdowns();
+createRoot(document.getElementById("root")!).render(<AppCardContext.Provider value={true}><App /></AppCardContext.Provider>);
 
 function useRecentlyVisibleList(visible: boolean, scope: string) {
   const [savedScope, setSavedScope] = useState("");

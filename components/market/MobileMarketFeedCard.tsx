@@ -1,6 +1,8 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useContext, type CSSProperties } from "react";
+import { useWeb } from "@/components/ui/WebCards";
+import { AppCardContext, appCardDate } from "@/components/ui/AppCardContext";
 import InternalLink from "@/components/navigation/InternalLink";
 import MarketOwnerActions from "@/components/market/MarketOwnerActions";
 import type { MarketPostDisplayRow, MarketProfileBrief } from "@/lib/market-feed";
@@ -20,6 +22,9 @@ type Props = {
 
 export default function MobileMarketFeedCard({ item, profile, compact, currentUserId, online, onChanged, showStatus }: Props) {
   const { language, t } = useLanguage();
+  const app = useContext(AppCardContext);
+  const web = useWeb();
+  const cardTime = formatMarketTime(getMarketCardTime(item));
   const price = getMarketPrice(item);
   const city = getMarketCity(item, profile);
   const method = formatMarketTransactionMethods(item.transaction_methods, language);
@@ -31,18 +36,18 @@ export default function MobileMarketFeedCard({ item, profile, compact, currentUs
         style={{ position: "absolute", inset: 0, zIndex: 1, borderRadius: 14 }} />
       {cover ? <img src={cover} alt="" style={imageStyle} loading="lazy" /> :
         <div style={fallbackStyle}>{t.market.name}</div>}
-      <div style={contentStyle}>
+      <div style={app ? { ...contentStyle, justifyContent: "space-between", gap: 0 } : contentStyle}>
         <div style={headerStyle}>
           <span style={typeStyle}>{getMarketPostTypeLabel(item.post_type, language)}</span>
           <span style={categoryStyle}>{getMarketItemCategoryLabel(item.item_category, language)}</span>
           {!compact && price ? <span style={priceStyle} title={price}>{price}</span> : null}
-          <span style={timeStyle}>{formatMarketTime(getMarketCardTime(item))}</span>
+          <span style={timeStyle}>{app || web ? appCardDate(cardTime) : cardTime}</span>
         </div>
         {compact && price ? <div style={priceStyle} title={price}>{price}</div> : null}
         <h2 style={titleStyle}>{item.title}</h2>
         {item.description ? <p style={descriptionStyle}>{item.description}</p> : null}
         {method ? <div style={methodStyle}>{method}</div> : null}
-        <div style={metaStyle}>
+        <div style={app ? { ...metaStyle, marginTop: 0 } : metaStyle}>
           {city ? <span style={ellipsis}>{city}</span> : null}
           {city && profile?.username ? <span aria-hidden="true">·</span> : null}
           {profile?.username ? <InternalLink href={own ? "/archive" : `/user/${item.user_id}`}

@@ -1,4 +1,5 @@
 import GuideDirectoryCache from "@/components/GuideDirectoryCache";
+import { WebLayout } from "@/components/ui/WebCards";
 import Navbar from "@/components/navbar";
 import SiteFooter from "@/components/SiteFooter";
 import StatusBarTheme from "@/components/StatusBarTheme";
@@ -67,7 +68,7 @@ export default function RootLayout({
         <AppUpdateNotifier />
         <AnalyticsTracker />
         <Navbar />
-        <main className="app-main">{children}</main>
+        <main className="app-main"><WebLayout>{children}</WebLayout></main>
         <SiteFooter />
         <Toast />
       </body>

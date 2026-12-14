@@ -2,6 +2,7 @@
 
 
 import type { CSSProperties, ReactNode } from "react";
+import { RecordReviews, ReviewButton, useReview } from "@/components/ui/Moderation";
 import ArchiveCycleTimeline from "@/components/archive-detail/ArchiveCycleTimeline";
 import ArchiveDetailHeader from "@/components/archive-detail/ArchiveDetailHeader";
 import ArchiveLightbox from "@/components/archive-detail/ArchiveLightbox";
@@ -237,8 +238,10 @@ export default function ArchiveProjectDetailView({
     </span>
   );
 
+  const { review } = useReview(records.map(r => r.id), archive.id, mode === "viewer" && Boolean(reportSlot));
+  const projectReview = review(archive.id, true);
   return (
-    <>
+    <RecordReviews.Provider value={review}>
       {onHeaderBack ? (
         <MobilePageHeaderView
           title={titleNode}
@@ -317,7 +320,7 @@ export default function ArchiveProjectDetailView({
             order={["view", "follow", "record", "duration"]}
             style={{ minWidth: 0, flex: "1 1 auto", gap: "5px 10px", fontSize: 13 }}
           />
-          {reportSlot && <div style={{marginInlineStart:"auto"}}>{reportSlot}</div>}
+          {reportSlot && <div style={{marginInlineStart:"auto"}}>{projectReview ? <ReviewButton control={projectReview} target="项目"/> : reportSlot}</div>}
         </div>
 
         {statusNotice}
@@ -428,7 +431,7 @@ export default function ArchiveProjectDetailView({
       ) : null}
 
       {dialogs}
-    </>
+    </RecordReviews.Provider>
   );
 }
 

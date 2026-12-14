@@ -4,7 +4,19 @@ import test from "node:test";
 
 const read = (path) => fs.readFileSync(path, "utf8");
 
-test("My Space owner cards have a single-line ellipsis title with privacy and help in the second row", () => {
+test("Android owner cards separate visibility, ended and record help from the web layout", () => {
+  const card = read("components/project/ProjectSummaryCard.tsx");
+  const shell = read("mobile-offline-src/main.tsx");
+  const css = read("components/project/ProjectSummaryCard.module.css");
+  assert.match(shell, /androidOwner=\{\{ privateLabel: archive.is_public \? null : copy.private, help: archive.help_status/);
+  assert.match(card, /owner && props.ended && props.endedLabel[\s\S]*?styles.ownerEnded/);
+  assert.match(card, /styles.ownerActions[\s\S]*?visibilityNode[\s\S]*?actionNode/);
+  assert.match(card, /styles.footer[\s\S]*?help === "open" \|\| help === "resolved"[\s\S]*?"help-circle" : "check-circle"/);
+  assert.match(css, /\.ownerEnded \{[^}]*top: 4px;[^}]*right: 4px;[^}]*font-size: 12px;/);
+  assert.match(css, /data-app-owner[^}]*block-size: 2.5em;/);
+});
+
+test("Web owner cards keep a single-line ellipsis title with privacy and help in the second row", () => {
   const component = read("components/project/ProjectSummaryCard.tsx");
   const css = read("components/project/ProjectSummaryCard.module.css");
   const wrapper = read("components/archive-ui/ArchiveProjectCard.tsx");

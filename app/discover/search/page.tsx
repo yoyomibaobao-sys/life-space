@@ -1,4 +1,6 @@
 "use client";
+import WebSimilarRecords from "@/components/discover-search/WebSimilarRecords";
+import { useWeb } from "@/components/ui/WebCards";
 import UiIcon from "@/components/ui/UiIcon";
 
 import { useContext, useEffect, useRef, useState } from "react";
@@ -28,6 +30,8 @@ import { useLanguage } from "@/lib/i18n/useLanguage";
 export default function DiscoverSearchPage() {
   const { onBack, onOpenProject, initialSearch } = useContext(DiscoverSearchContext);
   const { t, language } = useLanguage();
+  const web = useWeb();
+  const [similarQuery, setSimilarQuery] = useState("");
   const [sourceRecord, setSourceRecord] = useState("");
   const [filters, setFilters] = useState<SearchFilters>(emptySearchFilters);
   const [searchKind, setSearchKind] = useState<ActivitySearchScope>("all");
@@ -69,13 +73,13 @@ async function performSearch(
   setSearchHasRun(true);
   if (nextKind === "all") {
     const [projects, records] = await Promise.all([
-      fetchDiscoverProjectSearchResults(nextFilters),
+      fetchDiscoverProjectSearchResults(nextFilters, web),
       fetchDiscoverSearchResults(nextFilters),
     ]);
     setProjectResults(projects);
     setRecordResults(records);
   } else if (nextKind === "projects") {
-    setProjectResults(await fetchDiscoverProjectSearchResults(nextFilters));
+    setProjectResults(await fetchDiscoverProjectSearchResults(nextFilters, web));
   } else {
     setRecordResults(await fetchDiscoverSearchResults(nextFilters, related ? { sourceRecord } : undefined));
   }
@@ -124,6 +128,7 @@ const hasFilters = Object.entries(filters).some(([key, value]) =>
 
     skipNextUrlSyncRef.current = true;
     setIsMobileViewport(mobile);
+    setSimilarQuery(web && params.has("fromArchive") && params.get("tag") && initialKind === "records" ? search : "");
     setSourceRecord(params.get("fromRecord") || "");
     setFromArchiveId(params.get("fromArchive") || "");
     setFromArchiveTitle(params.get("fromTitle") || "");
@@ -150,10 +155,10 @@ const hasFilters = Object.entries(filters).some(([key, value]) =>
     window.removeEventListener("resize", updateViewportMode);
   };
 
-}, [initialSearch]);
+}, [initialSearch, web]);
 
  useEffect(() => {
-  if (!initialized) return;
+  if (!initialized || similarQuery) return;
   const timer = window.setTimeout(() => {
     const syncUrl = initialSearch === undefined && !skipNextUrlSyncRef.current;
     skipNextUrlSyncRef.current = false;
@@ -163,7 +168,9 @@ const hasFilters = Object.entries(filters).some(([key, value]) =>
   return () => window.clearTimeout(timer);
   // performSearch intentionally runs from the latest filter snapshot.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [filters, initialized, searchKind]);
+}, [filters, initialized, searchKind, similarQuery]);
+
+  if (similarQuery) return <WebSimilarRecords search={similarQuery} key={similarQuery}/>;
 
   return (
     <>
@@ -214,6 +221,7 @@ const hasFilters = Object.entries(filters).some(([key, value]) =>
       {initialized && searchKind !== "projects" ? (
         <DiscoverSearchResults
           kind="records"
+          androidRecord={onOpenProject ? "search" : undefined}
           projectItems={[]}
           recordItems={related ? recordResults.filter(item => item.record_id !== sourceRecord) : recordResults}
           experienceItems={[]}

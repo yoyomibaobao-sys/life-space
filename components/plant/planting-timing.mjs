@@ -1,7 +1,7 @@
 // The template is static. Render guide data only through textContent.
-export function mountTiming(root, query, openGuide, onBack) {
+export function mountTiming(root, query, openGuide, onBack, account = "guest") {
   root.innerHTML = `<style>
-:host{--ink:#26392c;--muted:#68766b;--green:#477449;--line:#dce5d8;--bg:#f4f7f0;--gold:#c89122}*{box-sizing:border-box}:host{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Microsoft YaHei",sans-serif}main{max-width:680px;margin:auto;padding:16px 14px 36px}header{padding:4px 2px 14px}small,.hint{color:var(--muted);font-size:13px}h1{font-size:25px;margin:4px 0}p{margin:4px 0}.panel,.crop{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}.panel{display:grid;gap:12px}.field{display:grid;gap:5px}label,.fieldTitle{font-weight:600}select,input,button{font:inherit;color:var(--ink);min-height:44px;border-radius:8px}select,input{width:100%;min-width:0;background:#fafcf8;border:1px solid #cbd8c8;padding:8px 10px}button{background:white;border:1px solid #adbfaa;padding:7px 12px;cursor:pointer}.trend,.actions{display:flex;gap:8px}.trend button,.actions button{flex:1}.trend button[aria-pressed=true]{background:#e1eddd;border-color:#6e9369;color:#335c36}.actions .primary{background:var(--green);border-color:var(--green);color:#fff;flex:2}.climate{border-top:1px solid var(--line);padding-top:10px}.climate summary{cursor:pointer;font-weight:600}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:5px}.two label{font-size:14px;font-weight:400}.warn{color:#855d22;font-size:13px}.legend{margin:12px 2px;background:#eaf1e7;border-radius:10px;padding:10px;font-size:13px}.legend summary{cursor:pointer;font-weight:600}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.tabs button{font-size:13px;min-height:34px;padding:5px 9px;border:1px solid var(--line)}.tabs button.active{background:#e3eddf;border-color:#83a17c}.crop{margin:8px 0}.top{display:flex;justify-content:space-between;align-items:center;gap:8px}.name{font-size:19px;font-weight:700}.rating{text-align:right;white-space:nowrap}.stars{color:var(--gold);font-size:18px;letter-spacing:1px}.stars.zero{color:#9aa29a}.grade,.meta,.details{font-size:13px;color:var(--muted)}.reason{font-size:14px;margin-top:8px}.details{margin-top:8px}.details summary{cursor:pointer}.group{font-weight:600;margin:18px 0 5px}h2{font-size:19px;margin:18px 0 6px}.empty{padding:20px;text-align:center;color:var(--muted)}footer{font-size:12px;color:var(--muted);margin-top:20px}[hidden]{display:none!important}
+:host{--ink:#26392c;--muted:#68766b;--green:#477449;--line:#dce5d8;--bg:#f4f7f0;--gold:#c89122}*{box-sizing:border-box}:host{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Microsoft YaHei",sans-serif}main{max-width:680px;margin:auto;padding:16px 14px 36px}header{padding:4px 2px 14px}small,.hint{color:var(--muted);font-size:13px}h1{font-size:25px;margin:4px 0}p{margin:4px 0}.panel,.crop{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}.panel{display:grid;gap:12px}.field{display:grid;gap:5px}label,.fieldTitle{font-weight:600}select,input,button{font:inherit;color:var(--ink);min-height:44px;border-radius:8px}select,input{width:100%;min-width:0;background:#fafcf8;border:1px solid #cbd8c8;padding:8px 10px}button{background:white;border:1px solid #adbfaa;padding:7px 12px;cursor:pointer}.trend,.actions{display:flex;gap:8px}.trend button,.actions button{flex:1}.trend button[aria-pressed=true]{background:#e1eddd;border-color:#6e9369;color:#335c36}.actions .primary{background:var(--green);border-color:var(--green);color:#fff;flex:2}.climate{border-top:1px solid var(--line);padding-top:10px}.climate summary{cursor:pointer;font-weight:600}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:5px}.two label{font-size:14px;font-weight:400}.warn{color:#855d22;font-size:13px}.legend{margin:12px 2px;background:#eaf1e7;border-radius:10px;padding:10px;font-size:13px}.legend summary{cursor:pointer;font-weight:600}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.tabs button{font-size:13px;min-height:34px;padding:5px 9px;border:1px solid var(--line)}.tabs button.active{background:#e3eddf;border-color:#83a17c}.crop{margin:8px 0}.top{display:flex;justify-content:space-between;align-items:center;gap:8px}.name{font-size:19px;font-weight:700}.rating{text-align:right;white-space:nowrap}.stars{color:var(--gold);font-size:18px;letter-spacing:1px}.stars.zero{color:#9aa29a}.grade,.meta,.details{font-size:13px;color:var(--muted)}.reason{font-size:14px;margin-top:8px}.details{margin-top:8px}.details summary{cursor:pointer}.group{font-weight:600;margin:18px 0 5px}h2{font-size:19px;margin:18px 0 6px}.empty{padding:20px;text-align:center;color:var(--muted)}footer{font-size:14px;color:var(--muted);margin-top:20px}[hidden]{display:none!important}
 /* V16 compact mobile form */main{padding:8px 10px 24px}header{padding:0 2px 7px}header small{font-size:11px}.heading{display:flex;align-items:center;justify-content:space-between;gap:6px}.heading h1{font-size:21px;line-height:1.2;margin:3px 0;white-space:nowrap}.dateField{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:400;white-space:nowrap}.dateField input{width:116px;font-size:12px;min-height:32px;padding:3px 4px}.panel{padding:10px;gap:8px;border-radius:12px}.panel .field{gap:3px;min-width:0}.panel .fieldTitle,.panel>.field>label{font-size:14px;line-height:1.3}.panel .hint{font-size:11px;font-weight:400}.panel .two{gap:8px;margin-top:0}.panel .two label{font-size:12px;line-height:1.25}.panel select,.panel input,.panel button{font-size:15px;min-height:40px;padding:5px 8px}.panel .trend,.panel .actions{gap:6px}.panel .climate{padding-top:7px;display:grid;gap:5px}.latrow{display:grid;grid-template-columns:auto 70px minmax(0,1fr) auto;align-items:center;gap:6px}.latrow label{font-size:13px;font-weight:400}.latrow select,.latrow input{min-height:38px}.panel .warn{margin:0}.legend{margin:7px 0;padding:7px 10px;font-size:12px}.panel .hint[hidden]{display:none}.panel #daylightHint{margin:0;line-height:1.3}@media(max-width:350px){.heading h1{font-size:19px}.dateField{flex-direction:column;align-items:flex-end;gap:0}.dateField input{width:112px}.latrow{grid-template-columns:auto 65px minmax(0,1fr) auto;gap:4px}}.panel input::placeholder{color:#a8b2a7;opacity:1}.tabs{gap:4px}.tabs button{padding:5px 7px}.searchBox{display:flex;align-items:center;gap:6px;margin:0 0 8px}.searchBox input{flex:1;min-width:0;font-size:15px;min-height:38px}.searchBox button{min-height:38px;white-space:nowrap;font-size:13px;padding:5px 10px}/* V18: relaxed main page, compact temperature chooser */
 main{padding:16px 14px 32px}header{padding:2px 2px 14px}.heading h1{font-size:23px}.panel{padding:14px;gap:12px}.panel .field{gap:5px}.panel .fieldTitle,.panel>.field>label{font-size:15px;line-height:1.4}.panel .hint{font-size:12px}.panel .two{gap:10px}.panel .two label{font-size:13px;line-height:1.3}.panel select,.panel input,.panel button{min-height:44px;padding:7px 9px;font-size:15px}.panel .climate{padding-top:10px;gap:8px}.latrow{gap:8px}.latrow label{font-size:14px}.legend{margin:12px 0;padding:11px 12px;font-size:13px}.tabs{gap:7px;margin:14px 0}.tabs button{min-height:36px;padding:6px 9px}.crop{padding:16px;margin:12px 0}.reason{line-height:1.6;margin-top:9px}.meta,.details{line-height:1.6}.group{margin:20px 0 8px}.tempTrigger{display:flex;align-items:center;justify-content:space-between;width:100%;min-width:0;text-align:left;background:#fafcf8;border:1px solid #cbd8c8;gap:4px}.chevron{color:var(--muted)}#tempDialog{width:min(360px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;margin:auto;padding:12px;border:1px solid var(--line);border-radius:14px;background:white;color:var(--ink)}#tempDialog::backdrop{background:rgba(20,35,23,.4)}.tempHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px}.tempHead h2{font-size:16px;line-height:1.3;margin:0}.tempHead button{min-height:32px;min-width:32px;padding:0;font-size:22px;border:0}.tempGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.tempGrid button{font-size:14px;min-height:36px;padding:5px 4px;white-space:nowrap;border-color:#dce5d8;background:#f8faf6}.tempGrid button[aria-pressed=true]{background:#dcebd7;border-color:#78a171;color:#305b31;font-weight:600}@media(max-width:350px){main{padding:12px 10px 28px}.heading h1{font-size:19px}.panel{padding:11px}.tempGrid button{font-size:13px;min-height:34px}}@media(max-height:420px) and (min-width:500px){#tempDialog{width:min(640px,calc(100% - 24px))}.tempGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}/* V19: three future fields and more legible pickers */.three{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.92fr);gap:8px}.three label{font-size:13px;line-height:1.3;font-weight:400}.panel .three select,.panel .three button{font-size:14px;padding:6px;min-width:0}.three .tempTrigger{gap:2px;white-space:nowrap}.three .tempTrigger span:first-child{min-width:0}.tempGrid button{font-size:16px;min-height:38px}.tempHead h2{font-size:17px}.latrow{grid-template-columns:auto 94px minmax(0,86px) auto;justify-content:start;gap:8px}.latrow #hemisphere{min-width:94px;padding:7px 9px}.latrow #latitude{width:100%;min-width:0}@media(max-width:350px){.three{gap:5px}.panel .three select,.panel .three button{font-size:13px;padding:5px 3px}.latrow{grid-template-columns:auto 88px minmax(0,68px) auto;gap:5px}.latrow #hemisphere{min-width:88px;padding:5px 6px}.tempGrid button{font-size:15px;min-height:36px}}@media(max-height:420px) and (min-width:500px){.tempGrid button{min-height:34px}}.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:12px 0 8px}.tabs button{font-size:12px;padding:5px 1px;min-width:0;white-space:nowrap;min-height:36px}.searchBox{margin:0 0 12px}.panel .two select,.panel .two button{font-size:15px}.panel #latitude{font-size:15px}@media(min-width:460px){.tabs button{font-size:14px}}@media(max-width:350px){.tabs{gap:3px}.tabs button{font-size:11px}}/* V23: concise star filters and quieter climate details */.tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0 10px}.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px 4px;min-height:58px;white-space:normal;line-height:1.3}.tabTitle{font-size:15px;font-weight:600}.tabBrief{font-size:12px;font-weight:400;color:var(--muted)}.tabs button.active .tabBrief{color:#385f38}.climateBasis{margin:4px 0 12px;color:var(--muted);font-size:12px;line-height:1.55}.climateBasis summary{cursor:pointer;padding:3px 0;display:list-item}.climateBasis p{font-size:12px;margin:6px 0}.climateBasis p:empty{display:none}.searchBox{margin-bottom:8px}@media(max-width:350px){.tabs{gap:5px}.tabTitle{font-size:14px}.tabBrief{font-size:11px}}/* V24: five levels; compact, subdued expandable explanations */.tabs{grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}.tabs button{grid-column:span 2}.tabs button:nth-child(n+4){grid-column:span 3}.legend{background:transparent;border:0;border-radius:0;padding:0;margin:4px 0;color:var(--muted);font-size:12px;line-height:1.55}.legend summary{font-weight:400;padding:3px 0;cursor:pointer}.legend p{font-size:12px;margin:6px 0}.climateBasis{margin-top:2px}.tabBrief{font-size:12px}@media(max-width:350px){.tabs{gap:5px}.tabBrief{font-size:11px}}/* V25: two compact rows, details after list */.tabs{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:10px 0 8px}.tabs button{grid-column:span 3;min-height:44px;gap:0;padding:4px 3px;line-height:1.25}.tabs button:nth-child(n+3){grid-column:span 2}.tabTop{display:flex;align-items:center;justify-content:center;white-space:nowrap;gap:0}.tabTitle{font-size:16px;letter-spacing:0;color:#b78a38}.tabCount{font-size:12px;color:var(--muted);font-weight:400}.tabBrief{font-size:12px}.legend{margin-top:14px}.climateBasis{margin-top:2px}@media(max-width:350px){.tabTitle{font-size:15px}.tabCount,.tabBrief{font-size:11px}}/* V26: readable controls, preserve rows */.panel input,.panel select,.panel button,.panel .two select,.panel .two button,.panel #latitude{font-size:16px}.panel .fieldTitle,.panel>.field>label{font-size:16px}.panel .two label,.latrow label{font-size:14px}.panel input::placeholder{color:#a8b2a7}.dateField input{font-size:14px;width:128px}.tempGrid button{font-size:17px}.tempHead h2{font-size:18px}.tabs button{min-height:48px;padding:5px 3px;line-height:1.3}.tabTitle{font-size:17px}.tabCount{font-size:13px}.tabBrief{font-size:14px}.searchBox input{font-size:16px}.searchBox button{font-size:14px}.latrow{grid-template-columns:auto 100px minmax(0,80px) auto}.latrow #hemisphere{min-width:100px}@media(max-width:350px){.panel input,.panel select,.panel button,.panel .two select,.panel .two button,.panel #latitude{font-size:16px}.latrow{grid-template-columns:auto 94px minmax(0,65px) auto;gap:5px}.latrow #hemisphere{min-width:94px}.tabTitle{font-size:16px}.tabCount{font-size:12px}.tabBrief{font-size:13px}.tempGrid button{font-size:16px}.dateField input{font-size:13px;width:118px}}/* V27: larger star filters and crop text */.tabTitle{font-size:18px}.tabCount{font-size:14px}.tabBrief{font-size:15px}.tabs button{min-height:50px;padding:5px 3px}.crop .meta,.crop .grade,.crop .details{font-size:14px;line-height:1.55}.crop .reason{font-size:15px;line-height:1.6}.crop .details p{margin:6px 0 0}.crop .name{font-size:20px}.crop .stars{font-size:19px}@media(max-width:350px){.tabTitle{font-size:17px}.tabCount{font-size:13px}.tabBrief{font-size:14px}}/* V28: stronger star text, larger opened explanations */.tabTitle,.tabBrief,.crop .stars,.crop .grade{font-weight:700}.tabCount{font-weight:600}.legend[open] p,.climateBasis[open] p{font-size:16px;line-height:1.6;margin:8px 0}.crop .details[open] p{font-size:15px;line-height:1.6;margin:7px 0}.legend summary,.climateBasis summary{font-size:13px;font-weight:400}
 :host { display:block; }
@@ -17,10 +17,12 @@ main{padding:16px 14px 32px}header{padding:2px 2px 14px}.heading h1{font-size:23
 <div id="climate" class="climate"><div class="fieldTitle">本地常年气候 <span class="hint">（必填 · 自动保存）</span></div><div class="two"><div class="field"><label for="low">冬季最低温（℃）</label><input id="low" type="number" required step="any" min="-80" max="65" placeholder="-5"></div><div class="field"><label for="high">夏季最高温（℃）</label><input id="high" type="number" required step="any" min="-80" max="65" placeholder="39"></div></div><div class="latrow"><label for="latitude">种植地纬度</label><select id="hemisphere" aria-label="南北纬"><option value="N">北纬</option><option value="S">南纬</option></select><input id="latitude" type="number" required min="0" max="90" step="any" placeholder="30" aria-label="纬度数值"><span>°</span></div><p id="daylightHint" class="hint" hidden></p></div>
 <p id="error" class="warn" hidden role="alert"></p><div class="actions"><button type="button" id="reset">重置</button><button id="submit" class="primary" type="submit">筛选</button></div></form>
 
-<section id="results" hidden><h2>筛选结果</h2><p id="summary" class="hint"></p><div id="tabs" class="tabs"></div><div id="searchBox" class="searchBox"><input id="cropSearch" type="search" placeholder="输入菜名或别名" aria-label="搜索菜名或别名" autocomplete="off"><button id="clearSearch" type="button">清空</button></div><div id="list"></div><details class="legend" id="gradeLegend"><summary>查看星级详细说明</summary><p>★★★★★ 适合种植：生长正常，可适时采收。</p><p>★★★★☆ 采收期偏移：采收时间可能提前或延迟，预计不明显影响食用品质。</p><p>★★★☆☆ 品质下降：能采收，但口感或品质可能受影响。</p><p>★★☆☆☆ 难以采收：植株可能存活，但难以形成正常食用收获。</p><p>★☆☆☆☆ 不宜种植：成活风险较高或当前条件无法成活。</p></details><details id="climateBasis" class="climateBasis"><summary>查看气候判断依据</summary><p id="trendHint" class="hint"></p><p id="events" class="hint"></p></details></section><footer>气候转折、有效生长天数为模型估算，不是实际土温、天气预报或品种试验结果。未来日均气温开放档按-25～-20℃或40～45℃估算。白昼长度是天文估算，不代表实际日照强度。60天后的气温趋势由日期、纬度和已填写温度自动推断，并非天气预报。</footer></main><dialog id="tempDialog" aria-labelledby="tempTitle"><div class="tempHead"><h2 id="tempTitle">选择预计气温</h2><button type="button" id="closeTemp" aria-label="关闭">×</button></div><div id="tempGrid" class="tempGrid"></div></dialog>
+<section id="results" hidden><h2>筛选结果</h2><p id="summary" class="hint"></p><div id="tabs" class="tabs"></div><div id="searchBox" class="searchBox"><input id="cropSearch" type="search" placeholder="输入菜名或别名" aria-label="搜索菜名或别名" autocomplete="off"><button id="clearSearch" type="button">清空</button></div><div id="list"></div><details class="legend" id="gradeLegend"><summary>查看星级详细说明</summary><p>★★★★★ 适合种植：生长正常，可适时采收。</p><p>★★★★☆ 采收期偏移：采收时间可能提前或延迟，预计不明显影响食用品质。</p><p>★★★☆☆ 品质下降：能采收，但口感或品质可能受影响。</p><p>★★☆☆☆ 难以采收：植株可能存活，但难以形成正常食用收获。</p><p>★☆☆☆☆ 不宜种植：成活风险较高或当前条件无法成活。</p></details><details id="climateBasis" class="climateBasis"><summary>查看气候判断依据</summary><p id="trendHint" class="hint"></p><p id="events" class="hint"></p></details></section><footer>以下数据为模型估算，并非实测土温或天气预报；实际温度可能存在差异，筛选结果仅供参考。</footer></main><dialog id="tempDialog" aria-labelledby="tempTitle"><div class="tempHead"><h2 id="tempTitle">选择预计气温</h2><button type="button" id="closeTemp" aria-label="关闭">×</button></div><div id="tempGrid" class="tempGrid"></div></dialog>
 `;
   let returnState = null;
-  const stateKey = "lifespace-timing-return-v28";
+  const stateKey = "lifespace-timing-return-v28:" + account;
+  const climateKey = "lifespace-climate-v1:" + account;
+
   const fields = [
     "recentLow",
     "recentHigh",
@@ -107,6 +109,7 @@ main{padding:16px 14px 32px}header{padding:2px 2px 14px}.heading h1{font-size:23
           choice.onclick = () => {
             s.value = String(i);
             syncTemp(s);
+            saveClimate();
             tempDialog.close();
           };
           tempGrid.append(choice);
@@ -154,46 +157,42 @@ main{padding:16px 14px 32px}header{padding:2px 2px 14px}.heading h1{font-size:23
     );
   }
   date.value = today();
+  const temperatures = [low, high, rl, rh, ...sels];
   function loadClimate() {
     try {
       const v = JSON.parse(
-        localStorage.getItem("lifespace-climate-v1") || "{}",
+        localStorage.getItem(climateKey) || "{}",
       );
-      if (Number.isFinite(v.low)) low.value = v.low;
-      if (Number.isFinite(v.high)) high.value = v.high;
+      for (const el of temperatures) {
+        if (typeof v[el.id] !== "string") continue;
+        el.value = v[el.id];
+        if (!el.validity.valid) el.value = "";
+      }
+      sels.forEach(syncTemp);
       if (Number.isFinite(v.latitude) && v.latitude >= 0 && v.latitude <= 90)
         latitude.value = v.latitude;
       if (["N", "S"].includes(v.hemisphere)) hemisphere.value = v.hemisphere;
     } catch {}
   }
   function saveClimate() {
-    const a = num(low),
-      b = num(high),
-      l = num(latitude);
-    if (
-      (a !== null && !Number.isFinite(a)) ||
-      (b !== null && !Number.isFinite(b)) ||
-      (a !== null && b !== null && a > b) ||
-      !low.checkValidity() ||
-      !high.checkValidity() ||
-      !latitude.checkValidity()
-    )
-      return;
+    try { sessionStorage.removeItem(stateKey); } catch {}
     try {
-      localStorage.setItem(
-        "lifespace-climate-v1",
-        JSON.stringify({
-          low: a,
-          high: b,
-          latitude: l,
-          hemisphere: hemisphere.value,
-        }),
-      );
+      const values = JSON.parse(localStorage.getItem(climateKey) || "{}") || {};
+      for (const el of temperatures) {
+        if (el.validity.valid || el.validity.valueMissing && !el.validity.badInput)
+          values[el.id] = el.value;
+      }
+      if (latitude.validity.valid || latitude.validity.valueMissing)
+        values.latitude = num(latitude);
+      values.hemisphere = hemisphere.value;
+      localStorage.setItem(climateKey, JSON.stringify(values));
     } catch {}
   }
   loadClimate();
-  for (const el of [low, high, latitude, hemisphere])
+  for (const el of [...temperatures, latitude, hemisphere]) {
+    el.addEventListener("input", saveClimate);
     el.addEventListener("change", saveClimate);
+  }
   function error(s) {
     $("error").textContent = s;
     $("error").hidden = !s;
@@ -433,6 +432,7 @@ main{padding:16px 14px 32px}header{padding:2px 2px 14px}.heading h1{font-size:23
       s.value = "";
       syncTemp(s);
     }
+    saveClimate();
     $("results").hidden = true;
     error("");
     results = [];
@@ -446,6 +446,7 @@ main{padding:16px 14px 32px}header{padding:2px 2px 14px}.heading h1{font-size:23
     const saved = sessionStorage.getItem(stateKey);
     if (saved) {
       const state = JSON.parse(saved);
+      sessionStorage.removeItem(stateKey);
       for (const key of fields) $(key).value = state.values[key];
       sels.forEach(syncTemp);
       returnState = state;

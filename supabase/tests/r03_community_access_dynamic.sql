@@ -100,6 +100,12 @@ declare
   result jsonb;
 begin
   select * into c from r03_community_fixture;
+  if public.can_access_record(c.private_record)
+     or public.can_access_record(c.hidden_record)
+     or exists(select 1 from public.records where id in (c.private_record,c.hidden_record))
+     or exists(select 1 from public.archives where id=c.private_archive) then
+    raise exception 'Unrelated registered user read another owner private or hidden data';
+  end if;
   insert into public.archive_follows (archive_id,user_id) values (c.public_archive,c.viewer);
   if not exists(select 1 from public.archive_follows where archive_id=c.public_archive and user_id=c.viewer) then
     raise exception 'Free user cannot follow public project';
@@ -220,22 +226,29 @@ end;
 $other_tag_checks$;
 reset role;
 
--- Administrator identity does not grant private-data reads or record edits.
+-- Administrators may review eligible public content, but cannot inspect
+-- private projects, private records, or owner-hidden records.
 insert into public.app_admins(user_id)
 select viewer from r03_community_fixture;
 select set_config('request.jwt.claim.sub',(select viewer::text from r03_community_fixture),true);
 select set_config('request.jwt.claim.role','authenticated',true);
 set local role authenticated;
-do $$
+do $r03_admin$
 declare
   c r03_community_fixture%rowtype;
   affected integer;
 begin
   select * into c from r03_community_fixture;
-  if public.can_access_record(c.private_record) or public.can_access_record(c.hidden_record)
-     or exists(select 1 from public.records where id in (c.private_record,c.hidden_record))
-     or exists(select 1 from public.archives where id=c.private_archive) then
-    raise exception 'Administrator read another owner private or hidden data';
+  if public.can_access_record(c.private_record)
+     or public.can_access_record(c.hidden_record)
+     or public.admin_reviewable_record(c.private_record)
+     or public.admin_reviewable_record(c.hidden_record)
+     or (select count(*) from public.records where id in (c.private_record,c.hidden_record)) <> 0
+     or exists(select 1 from public.archives where id=c.private_archive)
+     or not public.can_access_record(c.record_one)
+     or not public.admin_reviewable_record(c.record_one)
+     or (select count(*) from public.records where id in (c.record_one,c.record_two)) <> 2 then
+    raise exception 'Administrator private-data isolation or public review scope is incorrect';
   end if;
   begin
     update public.records set note='Forbidden administrator edit' where id=c.record_one;
@@ -250,6 +263,6 @@ begin
   exception when insufficient_privilege then null;
   end;
 end;
-$$;
+$r03_admin$;
 reset role;
 rollback;

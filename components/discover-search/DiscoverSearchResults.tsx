@@ -2,6 +2,7 @@ import {
   getArchiveCategoryIcon,
   getArchiveCategoryLabel,
 } from "@/lib/archive-categories";
+import { useResolvedProjects } from "@/components/ui/WebCards";
 import DiscoverSearchResultCard from "@/components/discover-search/DiscoverSearchResultCard";
 import searchCardStyles from "@/components/discover-search/DiscoverSearchResultCard.module.css";
 import type { ExperienceCardListItem } from "@/lib/experience-card-types";
@@ -30,6 +31,8 @@ type Props = {
   experienceItems: ExperienceCardListItem[];
   loading: boolean;
   hasRun: boolean;
+  webSimilar?: boolean;
+  androidRecord?: "search" | "similar";
   hideHeader?: boolean;
   onOpenProject?: (item: DiscoveryProjectFeedItem) => void;
 };
@@ -70,10 +73,13 @@ export default function DiscoverSearchResults({
   experienceItems,
   loading,
   hasRun,
+  webSimilar,
+  androidRecord,
   hideHeader = false,
   onOpenProject,
 }: Props) {
   const { language, t } = useLanguage();
+  const resolved = useResolvedProjects(projectItems);
   const kindLabels: Record<DiscoverSearchKind, { title: string; unit: string }> = {
     projects: {
       title: t.discover.search_ui.projects,
@@ -158,9 +164,11 @@ export default function DiscoverSearchResults({
                 imageAlt={title}
                 fallbackIcon={getArchiveCategoryIcon(item.category)}
                 categoryLabel={getArchiveCategoryLabel(item.category, language)}
+                webHelp={item.has_public_help ? "open" : resolved?.has(item.archive_id) ? "resolved" : null}
                 helpLabel={item.has_public_help ? t.discover.help_badge : null}
                 ended={Boolean(item.archive_ended_at)}
                 endedLabel={item.archive_ended_at ? t.discover.ended_badge : null}
+                reserveEmptyLine={Boolean(onOpenProject)}
                 latestText={item.latest_public_record_note}
                 latestTime={item.latest_public_record_time || item.public_activity_at}
                 followerCount={item.follower_count}
@@ -219,11 +227,13 @@ export default function DiscoverSearchResults({
 
             return (
               <DiscoverSearchResultCard
+                recordResult
+                androidRecord={androidRecord}
                 key={record.record_id}
                 href={`/archive/${record.archive_id}?record=${record.record_id}`}
                 ariaLabel={`${t.discover.search_ui.view_record_prefix}${title}`}
                 title={title}
-                secondaryTitle={getDistinctSystemName(title, systemName)}
+                secondaryTitle={webSimilar ? null : getDistinctSystemName(title, systemName)}
                 imageUrl={displayImageUrl}
                 imageAlt={`${title}${t.discover.search_ui.record_image_suffix}`}
                 fallbackIcon={getArchiveCategoryIcon(record.archive_category)}

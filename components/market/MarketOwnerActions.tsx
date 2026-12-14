@@ -76,7 +76,7 @@ export default function MarketOwnerActions({ item, currentUserId, online = true,
         style={{ listStyle: "none", display: "flex", cursor: "pointer", alignItems: "center", color: "#4f5d49" }}>
         <UiIcon name="more" size={20} strokeWidth={2.1} />
       </summary>
-      <div style={menuStyle}>
+      <div data-ls-dropdown="market" style={menuStyle}>
         <InternalLink href={"/market/" + item.id + "/edit"} onClick={event => { closeMenu(); if (!online || working) event.preventDefault(); }} style={menuItemStyle}>
           <UiIcon name="edit" size={14} />{t.market.edit}
         </InternalLink>

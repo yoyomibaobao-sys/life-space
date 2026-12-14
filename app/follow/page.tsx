@@ -21,6 +21,8 @@ import { PUBLIC_PROFILE_SELECT } from "@/lib/domain-types";
 import { showToast } from "@/components/Toast";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import PublicExperienceGallery from "@/components/experience-card/PublicExperienceGallery";
+import { compactCategory } from "@/components/ui/AppCardContext";
+import { HelpButton, HelpMark, useResolvedProjects, useWeb } from "@/components/ui/WebCards";
 import FollowProjectTile from "@/components/follow/FollowProjectTile";
 import feed from "@/components/discover/DiscoverProjectFeed.module.css";
 import CompactActivityTime from "@/components/ui/CompactActivityTime";
@@ -143,6 +145,7 @@ type FollowProjectCard = {
   durationDays: number;
   followerCount: number;
   statusLabel: string;
+  ended?: boolean;
   statusKind: "help" | "resolved" | "ended" | "normal";
   coverUrl: string | null;
   thumbnailUrl?: string | null;
@@ -179,6 +182,7 @@ export default function FollowPage() {
   const [currentUserId, setCurrentUserId] = useState<string | null>(cacheOwner ?? null);
   const [tab, setTab] = useState<TabKey>(() => getInitialTabFromUrl());
   const [keyword, setKeyword] = useState("");
+  const web = useWeb();
   const [projectStatus, setProjectStatus] = useState<ProjectStatusFilter>("all");
   const [projectCards, setProjectCards] = useState<FollowProjectCard[]>(preview?.projects ?? []);
   const [userCards, setUserCards] = useState<FollowUserCard[]>(preview?.users ?? []);
@@ -558,6 +562,7 @@ export default function FollowPage() {
             durationDays: getDurationDays(archive.created_at, endBase),
             followerCount: followerCountMap.get(archive.id) || 0,
             statusLabel: getProjectStatusLabel(archive.help_status, archive.status, followT),
+            ended: archive.status === "ended",
             statusKind: getProjectStatusKind(archive.help_status, archive.status),
             thumbnailUrl: projectCoverPairs[index]?.display_thumb_url !== projectCoverPairs[index]?.display_url ? projectCoverPairs[index]?.display_thumb_url : null,
             coverUrl:
@@ -605,6 +610,7 @@ export default function FollowPage() {
             project.archive_ended_at || project.public_activity_at
           ),
           followerCount: Number(project.follower_count || 0),
+          ended: Boolean(project.archive_ended_at),
           statusLabel:
             statusKind === "help"
               ? followT.status_open
@@ -710,7 +716,7 @@ export default function FollowPage() {
       if (projectStatus === "all") return true;
       if (projectStatus === "open") return item.statusKind === "help";
       if (projectStatus === "resolved") return item.statusKind === "resolved";
-      if (projectStatus === "ended") return item.statusKind === "ended";
+      if (projectStatus === "ended") return item.statusKind === "ended" || (web && item.ended);
       return true;
     });
   }, [followedCategoryAssignments, keyword, projectCards, projectStatus, selectedRecordCategoryId]);
@@ -750,6 +756,10 @@ export default function FollowPage() {
       : filteredUserCards.filter((item) => item.id === selectedUserId);
     return users.flatMap((item) => item.publicArchives).sort(byRecentProject);
   }, [filteredUserCards, selectedUserId]);
+
+  const resolvedUserProjects = useResolvedProjects(activeTab === "users" ? selectedUserProjects.map(item => ({
+    archive_id:item.id, has_public_help:item.statusKind === "help",
+  })) : []);
 
   function hasUnread(key: string, updatedAt: string | null, followedAt: string | null) {
     if (!updatedAt) return false;
@@ -1056,19 +1066,24 @@ export default function FollowPage() {
           />
 
           {activeTab === "projects" ? (
+            <>
+            {web && <HelpButton active={projectStatus === "open"} toggle={() => setProjectStatus(projectStatus === "open" ? "all" : "open")} />}
             <select
-              value={projectStatus}
+              value={web && projectStatus === "open" ? "all" : projectStatus}
               onChange={(e) => setProjectStatus(e.target.value as ProjectStatusFilter)}
               style={selectStyle}
             >
               <option value="all">{followT.status_all}</option>
-              <option value="open">{followT.status_open}</option>
+              {!web && <option value="open">{followT.status_open}</option>}
               <option value="resolved">{followT.status_resolved}</option>
               <option value="ended">{followT.status_ended}</option>
             </select>
+            </>
           ) : null}
         </div> : null}
 
+        {web && isMobileViewport && !guestActions && online && activeTab === "projects" &&
+          <HelpButton active={projectStatus === "open"} toggle={()=>setProjectStatus(projectStatus === "open" ? "all" : "open")} />}
         {!guestActions && !loading && online && activeTab === "projects" ? (
           <FollowedCategoryControls userId={currentUserId} scope="records"
             categories={followedCategories.filter((item) => item.scope === "records")}
@@ -1221,7 +1236,7 @@ export default function FollowPage() {
               ) : selectedUserProjects.length ? (
                 <div style={mobileProjectListStyle}>
                   {selectedUserProjects.map((item) => (
-                    <MobileFollowProjectCard
+                    <MobileFollowProjectCard resolved={resolvedUserProjects?.has(item.id)}
                       key={`${item.ownerId}-${item.id}`}
                       item={item}
                       unread={hasUnread(
@@ -1367,7 +1382,7 @@ export default function FollowPage() {
             ) : selectedUserProjects.length ? (
               <div className="ls-resource-grid" style={listStyle}>
                 {selectedUserProjects.map((item) => (
-                  <article key={`${item.ownerId}-${item.id}`} style={cardStyle}>
+                  <article key={`${item.ownerId}-${item.id}`} className={web ? "web-follow-project" : undefined} style={cardStyle}>
                     <button
                       type="button"
                       onClick={() => navigate(`/archive/${item.id}`)}
@@ -1376,16 +1391,19 @@ export default function FollowPage() {
                       <span style={coverStyle}>
                         {item.coverUrl ? <img src={item.coverUrl} alt="" style={coverImageStyle} /> : <UiIcon name={item.categoryIcon} size={32} />}
                       </span>
+                      {web && item.ended && <span className="web-ended">{t.archive_workspace.ended}</span>}
                     </button>
                     <div style={cardBodyStyle}>
                       <div style={cardInlineTitleRowStyle}>
-                        <span style={language === "en" ? projectInlineMetaEnglishStyle : projectInlineMetaStyle}>{item.categoryLabel} ·</span>
+                        <span style={language === "en" ? projectInlineMetaEnglishStyle : projectInlineMetaStyle}>{web ? compactCategory(item.categoryLabel) : item.categoryLabel} ·</span>
                         <button type="button" onClick={() => navigate(`/archive/${item.id}`)} style={projectTitleButtonStyle}>
                           {item.title}
                         </button>
                       </div>
                       <div style={metaLineStyle}>{item.displaySystemName} · {item.ownerName}</div>
-                      <ProjectMetaLine recordCount={item.recordCount} durationDays={item.durationDays} updatedAt={item.latestRecordTime} />
+                      <div className="web-feed-stats"><ProjectMetaLine recordCount={item.recordCount} durationDays={item.durationDays} updatedAt={item.latestRecordTime} />
+                        {web && <HelpMark state={item.statusKind === "help" ? "open" : resolvedUserProjects?.has(item.id) ? "resolved" : null}/>}
+                      </div>
                     </div>
                   </article>
                 ))}
@@ -1552,16 +1570,19 @@ function StatusBadge({
 }
 
 function MobileFollowProjectCard({
-  item,
+  item, resolved,
   unread,
   categoryAction,
   onOpen,
 }: {
   item: FollowProjectCard;
+  resolved?: boolean;
   unread: boolean;
   categoryAction?: ReactNode;
   onOpen: () => void;
 }) {
+  const web = useWeb();
+  const { t } = useLanguage();
   return (
     <ProjectSummaryCard
       href={`/archive/${item.id}`}
@@ -1574,8 +1595,9 @@ function MobileFollowProjectCard({
       title={item.title}
       systemName={item.displaySystemName}
       helpLabel={item.statusKind === "help" ? item.statusLabel : null}
-      ended={item.statusKind === "ended"}
-      endedLabel={item.statusKind === "ended" ? item.statusLabel : null}
+      webHelp={item.statusKind === "help" ? "open" : resolved ? "resolved" : null}
+      ended={item.statusKind === "ended" || (web && item.ended)}
+      endedLabel={web && item.ended ? t.archive_workspace.ended : item.statusKind === "ended" ? item.statusLabel : null}
       unread={unread}
       latestText={item.latestNote}
       latestTime={item.latestRecordTime}

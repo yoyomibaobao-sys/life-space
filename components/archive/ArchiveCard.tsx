@@ -1,6 +1,8 @@
 "use client";
 
 import { createPortal } from "react-dom";
+import { HelpMark } from "@/components/ui/WebCards";
+import { compactCategory } from "@/components/ui/AppCardContext";
 import CardActions from "@/components/experience-card/CardActions";
 import type { ReactNode } from "react";
 import {
@@ -93,53 +95,6 @@ type StatusPill = {
     color: string;
   };
 };
-
-function buildStatusPills(
-  item: ArchiveItem,
-  ended: boolean,
-  language: Language
-): StatusPill[] {
-  const copy = getTranslations(language).archive_workspace;
-  const pills: StatusPill[] = [];
-
-  if (item.help_status === "open") {
-    pills.push({
-      key: "help-open",
-      label: copy.help_open,
-      style: {
-        border: "1px solid #f3d7a3",
-        background: "#fff7e8",
-        color: "#b17100",
-      },
-    });
-  }
-
-  if (item.help_status === "resolved") {
-    pills.push({
-      key: "help-resolved",
-      label: copy.help_resolved,
-      style: {
-        border: "1px solid #cfdcc6",
-        background: "#f5f8f1",
-        color: "#607356",
-      },
-    });
-  }
-
-  if (ended) {
-    pills.push({
-      key: "ended",
-      label: copy.ended,
-      style: {
-        border: "1px solid #d8ddd4",
-        background: "#f3f3f3",
-        color: "#777",
-      },
-    });
-  }
-
-  return pills;
-}
 
 function getLatestRecordPreview(item: ArchiveItem, language: Language) {
   const copy = getTranslations(language).archive_workspace;
@@ -236,7 +191,7 @@ export default function ArchiveCard({
   const latestRecordPreview = getLatestRecordPreview(item, language);
   const latestRecordTime = item.latest_record_time || item.last_record_time || item.created_at;
   const ongoingDays = getOngoingDays(item.created_at);
-  const statusPills = [...buildStatusPills(item, ended, language), ...extraStatusPills];
+  const statusPills = extraStatusPills;
   const availableGroupTags = item.sub_tag_id
     ? groupTags.filter((tag) => String(tag.sub_tag_id) === String(item.sub_tag_id))
     : [];
@@ -353,9 +308,10 @@ export default function ArchiveCard({
             </span>
           </div>
         )}
+        {ended && <span className="web-ended">{t.archive_workspace.ended}</span>}
       </div>
 
-      <div
+      <div className="web-owner-copy"
         style={{
           flex: 1,
           minWidth: 0,
@@ -385,7 +341,7 @@ export default function ArchiveCard({
               whiteSpace: "nowrap",
             }}
           >
-            {getArchiveCategoryLabel(item.category)}
+            {compactCategory(getArchiveCategoryLabel(item.category, language))}
           </span>
 
           <div data-no-card-nav="true" className="owner-project-names" onClick={event => event.stopPropagation()}>
@@ -456,7 +412,7 @@ export default function ArchiveCard({
             alignItems: "center",
           }}
         >
-          {hidePublicToggle ? (
+          {item.is_public && !hidePublicToggle ? null : hidePublicToggle ? (
             storageLabel ? (
               <span style={{ color: "#888" }}>{storageLabel}</span>
             ) : visibilityLabel ? (
@@ -503,22 +459,26 @@ export default function ArchiveCard({
           ) : null}
         </div>
 
-        <div style={{marginTop:2,color:ended ? "#888" : "#5f6f5b",fontSize:13,lineHeight:1.24,minWidth:0}}>
+        <div style={{display:"contents",color:ended ? "#888" : "#5f6f5b",fontSize:13,lineHeight:1.24,minWidth:0}}>
           <InlineRecordSummary text={latestRecordPreview || t.archive_workspace.no_record_content} time={latestRecordTime} />
         </div>
+        <div className="web-feed-stats">
         <ProjectMetaLine
           recordCount={item.record_count || 0}
           durationDays={ongoingDays}
           ended={ended}
           viewCount={item.view_count || 0}
           followerCount={href ? undefined : item.follower_count}
-          style={{ marginTop: "auto", paddingTop: 2, flexWrap:"wrap" }}
+          style={{ flexWrap:"wrap" }}
         />
+        <HelpMark state={item.help_status} />
+        </div>
       </div>
 
       <div data-no-card-nav="true" className="owner-project-menu" onClick={event => event.stopPropagation()}>
         {extraRail}
         <CardActions label={language === "zh" ? "项目操作" : "Project actions"}>
+          {item.is_public && !hidePublicToggle && <button type="button" onClick={() => onTogglePublic(item)}>{t.archive.set_private}</button>}
           {!readOnly && <button type="button" onClick={() => onUpdateArchiveStatus(item, ended ? "active" : "ended")}>
             {ended ? t.archive_workspace.restore : t.archive_workspace.end}
           </button>}
@@ -579,7 +539,7 @@ function MobileArchiveCard({
   const { language, t } = useLanguage();
   const ongoingDays = getOngoingDays(item.created_at);
   const latestRecordTime = item.latest_record_time || item.last_record_time || item.created_at;
-  const visibilityText = visibilityLabel || (item.is_public ? t.experience.public : t.experience.private);
+  const visibilityText = visibilityLabel || (item.is_public ? undefined : t.experience.private);
   const mobileEndedText = ended ? t.archive_workspace.ended : "";
   const maxDepth = categoryDepths[item.category] || 3;
   const selectedSubcategory = maxDepth >= 2 && item.sub_tag_id

@@ -86,7 +86,7 @@ export default function CategorySortControl<T extends string>({
         </span>
       </button>
       {open ? (() => {
-        const menu = <div ref={menuRef} role="menu" aria-label={label} style={{ ...menuStyle, ...(portalMenu ? position : {}) }} onKeyDown={event => { if (event.key === "Escape") { setOpen(false); triggerRef.current?.focus(); } }}>
+        const menu = <div data-ls-dropdown="sort" ref={menuRef} role="menu" aria-label={label} style={{ ...menuStyle, ...(portalMenu ? position : {}) }} onKeyDown={event => { if (event.key === "Escape") { setOpen(false); triggerRef.current?.focus(); } }}>
           {options.map((option) => (
             <button
               key={option.value}

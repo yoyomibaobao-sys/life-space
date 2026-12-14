@@ -111,3 +111,21 @@
     background: #f7faf5;
   }
 }
+
+:global([data-android-shell-page="discover"]) .row.withHelp {
+  flex-wrap: nowrap;
+}
+:global([data-android-shell-page="discover"]) .row.withHelp .help {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex: 0 0 auto;
+  background: transparent;
+  color: #314131;
+  border-color: transparent;
+}
+:global([data-android-shell-page="discover"]) .row.withHelp .help[aria-pressed="true"] {
+  background: #e8f3e5;
+  color: #2f673a;
+}

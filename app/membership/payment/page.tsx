@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "@/components/navigation/InternalLink";
-import { useEffect, useState, type CSSProperties, type ChangeEvent } from "react";
+import { AppCardContext } from "@/components/ui/AppCardContext";
+import { useContext, useEffect, useState, type CSSProperties, type ChangeEvent } from "react";
 import UiIcon from "@/components/ui/UiIcon";
 import AlipayPaymentQrImage from "@/components/membership/AlipayPaymentQrImage";
 import { showToast } from "@/components/Toast";
@@ -123,6 +124,8 @@ export default function MembershipPaymentPage() {
   useEffect(() => { setCancelTarget(null); }, [userId, order?.id, order?.status]);
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
+  const app = useContext(AppCardContext) || Capacitor.isNativePlatform();
+  const zh = language === "zh";
   const paypalCopy = getPayPalPaymentCopy(language);
 
   useEffect(() => {
@@ -477,7 +480,7 @@ export default function MembershipPaymentPage() {
     : "";
 
   return (
-    <main style={pageStyle}>
+    <main style={app ? { ...pageStyle, boxSizing: "border-box", padding: "8px 10px 32px" } : pageStyle}>
       <div className="mobile-app-desktop-only" style={backRowStyle}>
         <Link href="/profile" style={backLinkStyle}>
           <UiIcon name="arrow-left" size={16} />
@@ -485,10 +488,12 @@ export default function MembershipPaymentPage() {
         </Link>
       </div>
 
-      <header style={heroStyle}>
+      <header style={app ? {marginBottom: 8} : heroStyle}>
         <div className="mobile-app-desktop-only" style={eyebrowStyle}>{t.membership_page.payment_label}</div>
         <h1 className="mobile-app-desktop-only" style={titleStyle}>{t.membership_page.payment_page_title}</h1>
-        <p style={subtitleStyle}>{paypalCopy.payment_intro}</p>
+        <p style={subtitleStyle}>{app
+          ? (zh ? "PayPal 付款后自动开通，支付宝提交凭证后由管理员核对开通。" : "PayPal activates automatically after payment. Alipay requires proof and admin approval.")
+          : paypalCopy.payment_intro}</p>
       </header>
 
       {errorMessage ? <div style={errorStyle}>{errorMessage}</div> : null}
@@ -504,11 +509,11 @@ export default function MembershipPaymentPage() {
         </section>
       ) : (
         <>
-          <section style={{...cardStyle,gap:6}}>
+          <section style={app ? appSectionStyle : {...cardStyle,gap:6}}>
             <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
               <span>{language === "zh" ? "当前登录账号" : "Signed in as"}</span>
               <strong style={emailStyle}>{userEmail}</strong>
-              <button type="button" style={copyButtonStyle} onClick={() => void copyPaymentEmail()}>{language === "zh" ? "复制" : "Copy"}</button>
+              {!app && <button type="button" style={copyButtonStyle} onClick={() => void copyPaymentEmail()}>{language === "zh" ? "复制" : "Copy"}</button>}
             </div>
             {term ? <>
               <div>{term.renewal ? (language === "zh" ? "续费起始时间" : "Renewal start date") : (language === "zh" ? "预计开通时间" : "Estimated activation date")} · {term.start.toLocaleDateString(language === "zh" ? "zh-CN" : "en-GB")}</div>
@@ -570,7 +575,13 @@ export default function MembershipPaymentPage() {
             </section>
           ) : (
             <>
-              <section style={orderCardStyle}>
+              <section style={app ? { ...appSectionStyle, background: orderCardStyle.background } : orderCardStyle}>
+                {app ? (
+                  <div style={appRowStyle}>
+                    <span>{t.membership_page.order_number}</span>
+                    <strong style={{color:"#243123", fontVariantNumeric:"tabular-nums", overflowWrap:"anywhere"}}>{order.order_number}</strong>
+                  </div>
+                ) : (
                 <div style={orderHeaderStyle}>
                   <div>
                     <div style={summaryLabelStyle}>{t.membership_page.order_number}</div>
@@ -578,16 +589,19 @@ export default function MembershipPaymentPage() {
                   </div>
                   <span style={orderStatusStyle(order.status)}>{orderStatusLabel}</span>
                 </div>
-                <div style={orderMetaGridStyle}>
-                  <div><span>{t.membership_page.order_amount}</span><strong>{formatAmount(order)}</strong></div>
-                  <div><span>{t.membership_page.payment_method_label}</span><strong>{order.payment_method === "alipay" ? t.profile.payment_methods.alipay : "PayPal"}</strong></div>
-                  <div><span>{t.membership_page.payment_destination}</span><strong>{orderDestinationLabel}</strong></div>
+                )}
+                {app && order.status !== "pending_payment" && <span style={{...orderStatusStyle(order.status),justifySelf:"start"}}>{orderStatusLabel}</span>}
+                <div style={app ? { ...orderMetaGridStyle, gap:"6px 10px" } : orderMetaGridStyle}>
+                  <div style={app ? appRowStyle : undefined}><span>{t.membership_page.order_amount}</span><strong>{formatAmount(order)}</strong></div>
+                  <div style={app ? appRowStyle : undefined}><span>{t.membership_page.payment_method_label}</span><strong>{order.payment_method === "alipay" ? t.profile.payment_methods.alipay : "PayPal"}</strong></div>
+                  <div style={app ? appWideRowStyle : undefined}><span>{t.membership_page.payment_destination}</span><strong>{orderDestinationLabel}</strong></div>
                   {order.status === "pending_payment" && expiryText ? (
-                    <div><span>{t.membership_page.order_expires_at}</span><strong>{expiryText}</strong></div>
+                    <div style={app ? appWideRowStyle : undefined}><span>{t.membership_page.order_expires_at}</span><strong>{expiryText}</strong></div>
                   ) : null}
                 </div>
                 {order.status === "pending_payment" ? (
-                  <div style={orderActionsStyle}>
+                  <div style={app ? {...orderActionsStyle, justifyContent:"space-between"} : orderActionsStyle}>
+                    {app && <span style={orderStatusStyle(order.status)}>{orderStatusLabel}</span>}
                     <button
                       type="button"
                       style={cancelOrderButtonStyle}
@@ -601,7 +615,9 @@ export default function MembershipPaymentPage() {
                   </div>
                 ) : null}
                 {order.status === "pending_payment" ? (
-                  <div style={expiryNoticeStyle}>{t.membership_page.order_expiry_notice}</div>
+                  <div style={app ? {...expiryNoticeStyle,fontSize:14} : expiryNoticeStyle}>{app
+                    ? (zh ? "订单有效期24小时，提交凭证或付款成功后不再过期" : "Orders expire in 24 hours unless proof is submitted or payment succeeds.")
+                    : t.membership_page.order_expiry_notice}</div>
                 ) : null}
               </section>
 
@@ -620,16 +636,18 @@ export default function MembershipPaymentPage() {
                     </section>
                   ) : null}
 
-                  <section style={stepCardStyle}>
-                    <div style={stepNumberStyle}>1</div>
+                  <section style={app ? appSectionStyle : stepCardStyle}>
+                    {!app && <div style={stepNumberStyle}>1</div>}
                     <div>
                       <h2 style={stepTitleStyle}>{t.membership_page.complete_payment}</h2>
                       <p style={bodyStyle}>
                         {order.payment_method === "alipay"
-                          ? (language === "zh" ? "请使用支付宝扫码付款，并在付款备注中填写注册邮箱。" : "Scan with Alipay and enter your registration email in the payment note.")
+                          ? app
+                            ? (zh ? "请用支付宝扫码，在付款备注中粘贴自动复制的注册邮箱。" : "Scan with Alipay and paste the automatically copied registration email into the payment note.")
+                            : (language === "zh" ? "请使用支付宝扫码付款，并在付款备注中填写注册邮箱。" : "Scan with Alipay and enter your registration email in the payment note.")
                           : paypalCopy.payment_steps}
                       </p>
-                      {order.payment_method === "alipay" ? (
+                      {!app && order.payment_method === "alipay" ? (
                         orderDestinationReady ? (
                           <div style={{ display: "grid", gap: 6, marginTop: 10 }}>
                             <strong>{language === "zh" ? "付款备注（注册邮箱）" : "Payment note (registration email)"}</strong>
@@ -639,12 +657,13 @@ export default function MembershipPaymentPage() {
                       ) : null}
                       {order.payment_method === "alipay" ? (
                         orderDestinationReady ? (
-                          <div style={alipayQrPanelStyle}>
+                          <div style={app ? { ...alipayQrPanelStyle, width:"100%", padding:0, border:0, gap:4, marginTop:6 } : alipayQrPanelStyle}>
                             <div style={alipayQrTitleStyle}>{t.membership_page.alipay_qr_title}</div>
-                            <AlipayPaymentQrImage src={orderDestinationUrl} actionLabel={t.membership_page.domestic_payment_action} alt={t.membership_page.alipay_qr_alt} language={language} style={alipayQrImageStyle}/>
+                            <AlipayPaymentQrImage src={orderDestinationUrl} actionLabel={t.membership_page.domestic_payment_action} alt={t.membership_page.alipay_qr_alt} language={language} style={app ? { ...alipayQrImageStyle, width:"min(100%, 360px)", borderRadius:0 } : alipayQrImageStyle}/>
                             <div style={alipayPayeeStyle}>
                               <span>{t.membership_page.alipay_payee}</span>
                               <strong>{orderDestinationLabel}</strong>
+                              {app && <strong style={{color:"#243123", fontSize:16}}>{formatAmount(order)}</strong>}
                             </div>
                           </div>
                         ) : (
@@ -681,11 +700,13 @@ export default function MembershipPaymentPage() {
                   </section>
 
                   {order.payment_method === "alipay" ? (
-                    <section style={stepCardStyle}>
-                      <div style={stepNumberStyle}>2</div>
+                    <section style={app ? appSectionStyle : stepCardStyle}>
+                      {!app && <div style={stepNumberStyle}>2</div>}
                       <div style={{ minWidth: 0 }}>
                         <h2 style={stepTitleStyle}>{t.membership_page.upload_payment_proof}</h2>
-                        <p style={bodyStyle}>{t.membership_page.upload_payment_proof_hint}</p>
+                        <p style={bodyStyle}>{app
+                          ? (zh ? "上传支付宝付款成功的账单详情截图，仅管理员可见" : "Upload a screenshot of the successful Alipay transaction details. Only administrators can view it.")
+                          : t.membership_page.upload_payment_proof_hint}</p>
 
                         <input
                           id="payment-proof"
@@ -694,12 +715,12 @@ export default function MembershipPaymentPage() {
                           onChange={selectProof}
                           hidden aria-label={t.membership_page.payment_proof}
                         />
-                        {proofFile ? <div style={fileNameStyle}>{proofFile.name}</div> : null}
-                        <div style={{display:"flex",alignItems:"center",gap:8}}><button type="button" onClick={() => proofFile ? void submitProof() : document.getElementById("payment-proof")?.click()} disabled={submitting} style={primaryButtonStyle}>
+                        {proofFile ? <div style={app ? {...fileNameStyle, margin:"6px 0 0",fontSize:14} : fileNameStyle}>{proofFile.name}</div> : null}
+                        <div style={{display:"flex",alignItems:"center",gap:8}}><button type="button" onClick={() => proofFile ? void submitProof() : document.getElementById("payment-proof")?.click()} disabled={submitting} style={app ? {...primaryButtonStyle, width:"100%", marginTop:8} : primaryButtonStyle}>
                           {submitting ? t.membership_page.submitting_order : (language === "zh" ? "提交付款凭证" : "Submit payment proof")}
                         </button></div>
-                        <button type="button" aria-expanded={example} style={{...copyButtonStyle,marginTop:10}} onClick={() => setExample(!example)}>{language === "zh" ? "凭证示例" : "Example receipt"}</button>
-                        {example && <p style={bodyStyle}>{language === "zh" ? "请在支付宝账单中打开本次交易的真实付款成功详情并截图，须显示收款方、金额、付款时间和交易状态。真实截图示例暂未提供。" : "Open the actual successful transaction in Alipay and take a screenshot showing payee, amount, payment time and status. A real example is not yet available."}</p>}
+                        {!app && <button type="button" aria-expanded={example} style={{...copyButtonStyle,marginTop:10}} onClick={() => setExample(!example)}>{language === "zh" ? "凭证示例" : "Example receipt"}</button>}
+                        {!app && example && <p style={bodyStyle}>{language === "zh" ? "请在支付宝账单中打开本次交易的真实付款成功详情并截图，须显示收款方、金额、付款时间和交易状态。真实截图示例暂未提供。" : "Open the actual successful transaction in Alipay and take a screenshot showing payee, amount, payment time and status. A real example is not yet available."}</p>}
                       </div>
                     </section>
                   ) : null}
@@ -752,6 +773,9 @@ const alipayQrPanelStyle: CSSProperties = { width: "min(100%, 360px)", display: 
 const alipayQrTitleStyle: CSSProperties = { color: "#2d422c", fontSize: 15, fontWeight: 850, textAlign: "center" };
 const alipayQrImageStyle: CSSProperties = { width: "min(100%, 320px)", height: "auto", display: "block", objectFit: "contain", borderRadius: 12, background: "#fff" };
 const alipayPayeeStyle: CSSProperties = { display: "flex", alignItems: "baseline", justifyContent: "center", gap: 6, color: "#6f7b69", fontSize: 13, textAlign: "center", flexWrap: "wrap" };
+const appSectionStyle: CSSProperties = { ...cardStyle, padding:"10px 12px", gap:6, marginBottom:7, fontSize:14, lineHeight:1.45, border:0, borderRadius:12, overflowWrap:"anywhere" };
+const appRowStyle: CSSProperties = { display:"flex", alignItems:"baseline", gap:"2px 8px", flexWrap:"wrap", minWidth:0 };
+const appWideRowStyle: CSSProperties = { ...appRowStyle, gridColumn:"1 / -1" };
 const orderCardStyle: CSSProperties = { ...cardStyle, background: "#f8fbf5", borderColor: "#cfe0c6" };
 const orderHeaderStyle: CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 };
 const orderNumberStyle: CSSProperties = { display: "block", marginTop: 3, color: "#243123", fontSize: 18, overflowWrap: "anywhere" };

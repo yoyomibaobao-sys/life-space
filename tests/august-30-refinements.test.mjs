@@ -459,6 +459,7 @@ test("desktop discovery keyword and clear controls preserve independent category
   const changes = [];
   const SearchField = () => null;
   const Form = createLoader({
+    "@/components/ui/WebCards": { useWeb: () => true, HelpButton: () => null },
     react: { ...React, useState: (value) => [value, () => {}], useEffect() {} },
     "@/lib/i18n/useLanguage": { useLanguage: () => ({ language: "zh", t }) },
     "@/components/search/MobileSearchField": SearchField,

@@ -1,4 +1,6 @@
 "use client";
+import { useWeb } from "@/components/ui/WebCards";
+import { defaultPhotoQuality, photoQualities, shortPhotoQualityLabel, type PhotoQuality } from "@/lib/record-photo-quality";
 import { localDateTimeInputToIso, toLocalDateTimeInputValue } from "@/lib/date-time";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
@@ -10,6 +12,7 @@ import ArchiveCommentsSection from "@/components/archive-detail/ArchiveCommentsS
 import ArchiveRecordCardShell from "@/components/archive-detail/ArchiveRecordCardShell";
 import ArchiveStatusBadge from "@/components/archive-detail/ArchiveStatusBadge";
 import { showToast } from "@/components/Toast";
+import { RecordReview } from "@/components/ui/Moderation";
 import { supabase } from "@/lib/supabase";
 import {
   RECORD_TAG_OPTIONS,
@@ -50,6 +53,8 @@ type ArchiveRecordCardProps = {
   linkTagsOnMobile?: boolean;
   /** Enables Android-app-only record detail actions; omitted by the website. */
   androidAppMode?: boolean;
+  androidEditPanel?: boolean;
+  plusPhotos?: boolean;
   onOpenLightbox: (media: MediaItem[], index: number, record: RecordItem) => void;
   onDeleteMedia: (recordId: string, mediaId: string) => Promise<void>;
   onReplaceMedia?: (
@@ -67,7 +72,11 @@ type ArchiveRecordCardProps = {
   ) => Promise<void>;
   onRemoveTag: (recordId: string, tag: string) => void;
   onAddTag: (recordId: string, tag: string) => Promise<void>;
-  onAddMedia?: (recordId: string, files: File[]) => Promise<unknown>;
+  onAddMedia?: (recordId: string, files: File[], options?: {
+    successMessage?: string | null;
+    emptyMessage?: string | null;
+    quality?: PhotoQuality;
+  }) => Promise<unknown>;
   onNoteSaved?: (recordId: string, nextText: string) => void | Promise<void>;
   onRecordUpdated?: (
     recordId: string,
@@ -101,6 +110,8 @@ export default function ArchiveRecordCard({
   sameTagLinks,
   linkTagsOnMobile = false,
   androidAppMode = false,
+  androidEditPanel = androidAppMode,
+  plusPhotos = false,
   onOpenLightbox,
   onDeleteMedia,
   onReplaceMedia,
@@ -123,6 +134,7 @@ export default function ArchiveRecordCard({
 }: ArchiveRecordCardProps) {
   const { language, t } = useLanguage();
   const copy = t.record;
+  const web = useWeb();
   const isLocalMode = variant === "local";
   const canEditRecord =
     mode === "owner" && (isLocalMode || cloudRecordEditable);
@@ -133,6 +145,8 @@ export default function ArchiveRecordCard({
   const isPlantArchive = archive.category === "plant";
   const isHelpRecord = item.status_tag === "help";
   const isResolvedRecord = item.status_tag === "resolved";
+  const [editQuality, setEditQuality] = useState<PhotoQuality>(() =>
+    web && plusPhotos && currentUserId ? defaultPhotoQuality(currentUserId) : "standard");
   const [addingMedia, setAddingMedia] = useState(false);
   const [replacingMedia, setReplacingMedia] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -143,46 +157,6 @@ export default function ArchiveRecordCard({
   const chooseInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const replaceInputRef = useRef<HTMLInputElement | null>(null);
-  const showOwnerModerationStatus = mode === "owner"
-    && !isLocalMode
-    && !localStatusLabel
-    && Boolean(currentUserId && currentUserId === archive.user_id);
-  type ModerationLookupStatus = "unknown" | "hidden" | "visible" | "error";
-  const [recordModerationLookup, setRecordModerationLookup] = useState<{
-    recordId: string;
-    status: ModerationLookupStatus;
-  } | null>(null);
-  // A cached status for a different record must never appear on this card.
-  const recordModerationStatus: ModerationLookupStatus =
-    recordModerationLookup?.recordId === item.id ? recordModerationLookup.status : "unknown";
-
-  useEffect(() => {
-    if (!showOwnerModerationStatus) {
-      setRecordModerationLookup(null);
-      return;
-    }
-    let active = true;
-    setRecordModerationLookup({ recordId: item.id, status: "unknown" });
-    void (async () => {
-      try {
-        const { data, error } = await supabase.rpc("get_my_record_moderation_status", {
-          p_record_id: item.id,
-        });
-        if (!active) return;
-        const row = (Array.isArray(data) ? data[0] : data) as { is_hidden?: unknown } | null;
-        const status: ModerationLookupStatus = error
-          ? "error"
-          : typeof row?.is_hidden !== "boolean"
-            ? "unknown"
-            : row.is_hidden ? "hidden" : "visible";
-        setRecordModerationLookup({ recordId: item.id, status });
-      } catch {
-        if (active) setRecordModerationLookup({ recordId: item.id, status: "error" });
-      }
-    })();
-    return () => { active = false; };
-  }, [showOwnerModerationStatus, item.id]);
-
   const statusBadge = isHelpRecord
     ? { label: copy.help_in_progress, kind: "help" as const }
     : isResolvedRecord
@@ -195,7 +169,11 @@ export default function ArchiveRecordCard({
 
     setAddingMedia(true);
     try {
-      await onAddMedia(item.id, nextFiles);
+      if (plusPhotos && (web || (androidEditPanel && editPanelOpen))) {
+        await onAddMedia(item.id, nextFiles, { quality: editQuality });
+      } else {
+        await onAddMedia(item.id, nextFiles);
+      }
     } finally {
       setAddingMedia(false);
       if (chooseInputRef.current) chooseInputRef.current.value = "";
@@ -270,6 +248,20 @@ export default function ArchiveRecordCard({
         ? "highlighted"
         : "default";
 
+  const webStatus = (
+    <span className="web-record-state">
+      <span>{!archive.is_public || item.visibility === "private"
+        ? (language === "zh" ? "私密" : "Private") : (language === "zh" ? "公开" : "Public")}</span>
+      {statusBadge && <span style={mobileRecordInlineStatusStyle(statusBadge.kind)}>{statusBadge.label}</span>}
+    </span>
+  );
+  const qualityControl = web && plusPhotos && canUploadOrHelp ? (
+    <select aria-label={language === "zh" ? "照片画质" : "Photo quality"} value={editQuality}
+      disabled={addingMedia} onChange={e=>setEditQuality(e.target.value as PhotoQuality)}>
+      {photoQualities.map(q=><option key={q} value={q}>{shortPhotoQualityLabel(q,language)}</option>)}
+    </select>
+  ) : null;
+
   const recordMoreMenu = mode === "owner" || pendingActions ? (
                 <div style={{ position: "relative", flexShrink: 0 }}>
                   <button
@@ -283,7 +275,7 @@ export default function ArchiveRecordCard({
                     <UiIcon name="more" size={16} strokeWidth={2.1} />
                   </button>
 
-                  {menuOpen && pendingActions ? <div style={mobileRecordMenuStyle}>
+                  {menuOpen && pendingActions ? <div data-ls-dropdown="record" style={mobileRecordMenuStyle}>
                     {pendingActions.map(action => <button key={action.label} type="button" disabled={action.disabled}
                       style={action.danger ? mobileRecordMenuDangerItemStyle : mobileRecordMenuItemStyle}
                       onClick={() => { setMenuOpen(false); action.onClick(); }}>{action.label}</button>)}
@@ -324,6 +316,7 @@ export default function ArchiveRecordCard({
                       }}
                       onEdit={() => {
                         setMenuOpen(false);
+                        setEditQuality(plusPhotos && currentUserId ? defaultPhotoQuality(currentUserId) : "standard");
                         setEditPanelOpen(true);
                       }}
                       onRecordDeleted={onRecordDeleted}
@@ -331,6 +324,7 @@ export default function ArchiveRecordCard({
                   ) : null}
                   {menuOpen && !isLocalMode && !pendingActions && !androidAppMode ? (
                     <MobileRecordWebMenu
+                      qualityControl={qualityControl}
                       archive={archive}
                       item={item}
                       readOnly={!canEditRecord}
@@ -370,34 +364,13 @@ export default function ArchiveRecordCard({
       metaText={recordMetaText}
       tone={recordTone}
       statusSlot={
-        !isMobileViewport && statusBadge ? (
+        !isMobileViewport && !web && statusBadge ? (
           <ArchiveStatusBadge kind={statusBadge.kind}>
             {statusBadge.label}
           </ArchiveStatusBadge>
         ) : null
       }
     >
-        {showOwnerModerationStatus && recordModerationStatus === "hidden" ? (
-          <p role="status" style={{ margin: "0 0 12px", color: "var(--muted-text, #687568)", fontSize: 13 }}>
-            {language === "zh"
-              ? "该记录目前受到平台管理限制；你仍可查看自己的原始记录。"
-              : "This record is currently restricted by platform moderation; you can still view your original record."}
-          </p>
-        ) : null}
-        {showOwnerModerationStatus && recordModerationStatus === "unknown" ? (
-          <p role="status" style={{ margin: "0 0 12px", color: "var(--muted-text, #687568)", fontSize: 13 }}>
-            {language === "zh"
-              ? "该记录的管理状态尚未确认。"
-              : "The moderation status for this record has not yet been verified."}
-          </p>
-        ) : null}
-        {showOwnerModerationStatus && recordModerationStatus === "error" ? (
-          <p role="status" style={{ margin: "0 0 12px", color: "var(--muted-text, #687568)", fontSize: 13 }}>
-            {language === "zh"
-              ? "暂时无法确认该记录的管理状态，请稍后刷新。"
-              : "The moderation status of this record could not be verified. Please refresh later."}
-          </p>
-        ) : null}
         {isMobileViewport ? (
           <>
             {canUploadOrHelp ? (
@@ -501,6 +474,7 @@ export default function ArchiveRecordCard({
                     }}
                   />
                 )}
+                {web && sameTagLinks.length > 0 && <MobileSameTagLinks sameTagLinks={sameTagLinks} />}
 
                 <ArchiveCommentsSection
                   recordId={item.id}
@@ -510,15 +484,20 @@ export default function ArchiveRecordCard({
                   initialCommentCount={item.comment_count}
                   showStatusHint={false}
                   compactMobile
+                  androidDetail={androidAppMode}
                   trailingAction={androidAppMode ? (<>
-                    {mode === "owner" && (!archive.is_public || item.visibility === "private") && <span style={mobileRecordVisibilityTextStyle}>{!archive.is_public ? copy.project_private_short : copy.private_only}</span>}
+                    <span style={mobileRecordVisibilityTextStyle}>
+                      {mode === "viewer" || (archive.is_public && item.visibility !== "private")
+                        ? (language === "zh" ? "公开" : "Public") : (language === "zh" ? "私密" : "Private")}
+                    </span>
                     {statusBadge && (
-                    <span style={mobileRecordInlineStatusStyle(statusBadge.kind)}>
+                    <span style={{ ...mobileRecordInlineStatusStyle(statusBadge.kind), fontSize: 13, whiteSpace: "nowrap" }}>
                       {statusBadge.label}
                     </span>)}
                     {mode === "viewer" && archive.status === "ended" && <span style={mobileRecordVisibilityTextStyle}>{language === "zh" ? "已结束" : "Ended"}</span>}
+                    {mode === "viewer" && <RecordReview id={item.id} />}
                     {recordMoreMenu}
-                  </>) : recordMoreMenu}
+                  </>) : <>{webStatus}{recordMoreMenu}</>}
                   onCommentCountChange={(count) =>
                     onCommentCountChange?.(item.id, count)
                   }
@@ -528,9 +507,12 @@ export default function ArchiveRecordCard({
 
             {editPanelOpen && canEditRecord ? (
               <MobileRecordEditPanel
+                androidEditPanel={androidEditPanel}
+                quality={plusPhotos ? editQuality : undefined}
+                onQualityChange={setEditQuality}
                 item={item}
-                onCamera={androidAppMode && !isLocalMode ? () => cameraInputRef.current?.click() : undefined}
-                onAlbum={androidAppMode && !isLocalMode ? () => chooseInputRef.current?.click() : undefined}
+                onCamera={androidAppMode && !isLocalMode || web && canUploadOrHelp ? () => cameraInputRef.current?.click() : undefined}
+                onAlbum={androidAppMode && !isLocalMode || web && canUploadOrHelp ? () => chooseInputRef.current?.click() : undefined}
                 addingMedia={addingMedia}
                 onClose={() => setEditPanelOpen(false)}
                 onSaved={(patch) => {
@@ -553,21 +535,6 @@ export default function ArchiveRecordCard({
           </>
         ) : (
           <>
-            {mediaList.length > 0 ? (
-              <DesktopRecordMediaGrid
-                mediaList={mediaList}
-                mediaItems={item.media || []}
-                mode={mode}
-                canDeleteMedia={!isLocalMode && mode === "owner"}
-                recordId={item.id}
-                canOpen={canOpenMediaLightbox}
-                onOpen={(mediaIndex) =>
-                  onOpenLightbox(item.media || [], mediaIndex, item)
-                }
-                onDeleteMedia={onDeleteMedia}
-              />
-            ) : null}
-
             <div style={{ marginBottom: 8 }}>
               <EditRecord
                 key={`${item.id}-${mode}`}
@@ -587,6 +554,21 @@ export default function ArchiveRecordCard({
               />
             </div>
 
+            {mediaList.length > 0 ? (
+              <DesktopRecordMediaGrid
+                mediaList={mediaList}
+                mediaItems={item.media || []}
+                mode={mode}
+                canDeleteMedia={!isLocalMode && mode === "owner"}
+                recordId={item.id}
+                canOpen={canOpenMediaLightbox}
+                onOpen={(mediaIndex) =>
+                  onOpenLightbox(item.media || [], mediaIndex, item)
+                }
+                onDeleteMedia={onDeleteMedia}
+              />
+            ) : null}
+
             {canEditRecord && cycleOptions.length > 0 && onCycleChange ? (
               <RecordCycleSelector
                 value={item.cycle_id || ""}
@@ -604,7 +586,10 @@ export default function ArchiveRecordCard({
                 onDelete={() => onRecordDeleted?.(item.id)}
               />
             ) : mode === "owner" ? (
+              <div className="web-record-tools">
+              {webStatus}
               <DesktopAndMobileRecordActions
+                qualityControl={qualityControl}
                 archive={archive}
                 item={item}
                 readOnly={!canUploadOrHelp}
@@ -618,7 +603,8 @@ export default function ArchiveRecordCard({
                 onAddMediaFiles={handleAddMediaFiles}
                 onRecordDeleted={onRecordDeleted}
               />
-            ) : null}
+              </div>
+            ) : web ? webStatus : null}
 
             {!isLocalMode && isPlantArchive ? (
               <DesktopRecordTags
@@ -636,7 +622,7 @@ export default function ArchiveRecordCard({
                 recordStatusTag={item.status_tag}
                 currentUserId={currentUserId}
                 initialCommentCount={item.comment_count}
-                showStatusHint
+                showStatusHint={false}
                 onCommentCountChange={(count) =>
                   onCommentCountChange?.(item.id, count)
                 }
@@ -706,6 +692,7 @@ const recordCycleSelectStyle = {
 } as const;
 
 function DesktopAndMobileRecordActions({
+  qualityControl,
   archive,
   item,
   readOnly,
@@ -719,6 +706,7 @@ function DesktopAndMobileRecordActions({
   onAddMediaFiles,
   onRecordDeleted,
 }: {
+  qualityControl: React.ReactNode;
   archive: ArchiveDetailArchive;
   item: RecordItem;
   readOnly: boolean;
@@ -764,7 +752,7 @@ function DesktopAndMobileRecordActions({
         }
       }}>
       <summary aria-label={language === "zh" ? "记录操作" : "Record actions"}><UiIcon name="more" size={19} /></summary>
-      <div>
+      <div data-ls-dropdown="record">
       {archive.is_public ? (
         <select
           value={item.visibility || "public"}
@@ -788,39 +776,20 @@ function DesktopAndMobileRecordActions({
 
       {!readOnly ? (
         <>
-          <button
-            type="button"
-            onClick={() =>
-              onSetHelpStatus(
-                item.id,
-                item.status_tag === "help" ? null : "help",
-              )
-            }
-            style={smallActionButtonStyle(
-              item.status_tag === "help" ? "#fff0e4" : "#fff8f3",
-              item.status_tag === "help" ? "#8f4a22" : "#a65f45",
-              item.status_tag === "help" ? "#e1a77d" : "#efd8cc",
-            )}
-          >
-            {item.status_tag === "help" ? copy.help_cancel : copy.help}
+          <button type="button" style={mobileRecordMenuItemStyle}
+            onClick={() => {
+              if (actions.current) actions.current.open = false;
+              void onSetHelpStatus(item.id, item.status_tag === "help" ? "resolved" : "help");
+            }}>
+            {item.status_tag === "help" ? copy.resolved : item.status_tag === "resolved"
+              ? (language === "zh" ? "重新求助" : "Request help again") : (language === "zh" ? "发起求助" : copy.start_help)}
           </button>
-
-          <button
-            type="button"
-            onClick={() => onSetHelpStatus(item.id, "resolved")}
-            style={smallActionButtonStyle(
-              item.status_tag === "resolved" ? "#e8f6ec" : "#f7faf7",
-              item.status_tag === "resolved" ? "#286b3c" : "#6f7f6f",
-              item.status_tag === "resolved" ? "#acd7b5" : "#dfe7de",
-            )}
-          >
-            {copy.resolved} {item.status_tag === "resolved" ? <UiIcon name="check" size={13} /> : null}
-          </button>
-        </>
-      ) : null}
-
-      {!readOnly ? (
-        <>
+          {item.status_tag && <button type="button" style={mobileRecordMenuItemStyle}
+            onClick={() => {
+              if (actions.current) actions.current.open = false;
+              void onSetHelpStatus(item.id, null);
+            }}>{copy.cancel_help}</button>}
+          {qualityControl}
           <input
             ref={chooseInputRef}
             type="file"
@@ -1237,12 +1206,12 @@ function MobileRecordMoreMenu({
   cycleSaving: boolean;
   onCycleChange?: (cycleId: string) => void | Promise<void>;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const copy = t.record;
   const nextHelpStatus = item.status_tag === "help" ? "resolved" : "help";
 
   return (
-    <div style={mobileRecordMenuStyle}>
+    <div data-ls-dropdown="record" style={mobileRecordMenuStyle}>
       {!readOnly ? (
         <>
           {archive.is_public && <button type="button" style={mobileRecordMenuItemStyle} onClick={() => void onSetVisibility(item.visibility === "private" ? "public" : "private")}>{item.visibility === "private" ? copy.set_public : copy.set_private}</button>}
@@ -1252,13 +1221,22 @@ function MobileRecordMoreMenu({
         </>
       ) : null}
       {canUploadOrHelp ? (
+        <>
           <button
             type="button"
             onClick={() => void onSetHelpStatus(nextHelpStatus)}
             style={mobileRecordMenuItemStyle}
           >
-            {item.status_tag === "help" ? copy.resolved : copy.help_in_progress}
+            {item.status_tag === "help" ? copy.resolved : item.status_tag === "resolved"
+              ? (language === "zh" ? "重新求助" : "Request help again")
+              : (language === "zh" ? "发起求助" : copy.start_help)}
           </button>
+          {["help", "resolved"].includes(item.status_tag || "") && (
+            <button type="button" style={mobileRecordMenuItemStyle} onClick={() => void onSetHelpStatus(null)}>
+              {copy.cancel_help}
+            </button>
+          )}
+        </>
       ) : null}
       {!readOnly && archive.cycle_enabled && cycleOptions.length > 0 ? (
           <label style={mobileRecordMenuCycleStyle}>
@@ -1297,6 +1275,7 @@ function MobileRecordMoreMenu({
 }
 
 function MobileRecordWebMenu({
+  qualityControl,
   archive,
   item,
   readOnly,
@@ -1309,6 +1288,7 @@ function MobileRecordWebMenu({
   onEdit,
   onRecordDeleted,
 }: {
+  qualityControl: React.ReactNode;
   archive: ArchiveDetailArchive;
   item: RecordItem;
   readOnly: boolean;
@@ -1321,7 +1301,7 @@ function MobileRecordWebMenu({
   onEdit: () => void;
   onRecordDeleted?: (recordId: string) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const copy = t.record;
   const visibility =
     item.visibility === "private" || !archive.is_public ? "private" : "public";
@@ -1331,7 +1311,7 @@ function MobileRecordWebMenu({
       : { label: copy.set_public, value: "public" };
 
   return (
-    <div style={mobileRecordMenuStyle}>
+    <div data-ls-dropdown="record" style={mobileRecordMenuStyle}>
       {canForwardToMarket ? (
         <InternalLink href={`/market/new?archiveId=${archive.id}&recordId=${item.id}`} style={mobileRecordMenuLinkStyle}>
           {copy.forward_to_market}
@@ -1339,6 +1319,7 @@ function MobileRecordWebMenu({
       ) : null}
       {canUploadOrHelp ? (
         <>
+          {qualityControl}
           <button type="button" onClick={onCamera} style={mobileRecordMenuItemStyle}>
             {copy.take_photo}
           </button>
@@ -1351,7 +1332,12 @@ function MobileRecordWebMenu({
               <button type="button" onClick={() => onSetHelpStatus(null)} style={mobileRecordHelpActionStyle}>{copy.cancel_help}</button>
             </div>
           ) : (
-            <button type="button" onClick={() => onSetHelpStatus("help")} style={mobileRecordMenuItemStyle}>{copy.start_help}</button>
+            <>
+              <button type="button" onClick={() => onSetHelpStatus("help")} style={mobileRecordMenuItemStyle}>
+                {item.status_tag === "resolved" ? (language === "zh" ? "重新求助" : "Request help again") : language === "zh" ? "发起求助" : copy.start_help}
+              </button>
+              {item.status_tag === "resolved" && <button type="button" onClick={() => onSetHelpStatus(null)} style={mobileRecordMenuItemStyle}>{copy.cancel_help}</button>}
+            </>
           )}
         </>
       ) : null}
@@ -1382,7 +1368,7 @@ function MobileRecordLocalMenu({
   const { t } = useLanguage();
 
   return (
-    <div style={mobileRecordMenuStyle}>
+    <div data-ls-dropdown="record" style={mobileRecordMenuStyle}>
       <button type="button" onClick={onEdit} style={mobileRecordMenuItemStyle}>
         {t.record.edit_text}
       </button>
@@ -1440,7 +1426,7 @@ function MobileRecordMetaRow({
         {tagLinks && tags.length > 0 ? (
           <div style={{display:"flex",alignItems:"center",gap:4,flexWrap:"wrap"}}>
             <TagList tags={tags} editable={canEdit && tagEditorOpen} recordId={item.id} userTags={item.user_behavior_tags} onChange={(tag) => onRemoveTag(item.id, tag)} containerStyle={mobileRecordTagListStyle} tagStyle={mobileRecordTagPillStyle} />
-            {canEdit && isPlantArchive ? <button type="button" onClick={onToggleTagEditor} style={mobileRecordAddTagButtonStyle}>{copy.add_tag}</button> : null}
+            {canEdit && isPlantArchive ? <button type="button" onClick={onToggleTagEditor} style={androidAddTagStyle}>{copy.add_tag}</button> : null}
           </div>
         ) : isPlantArchive && tags.length > 0 ? (
           <button
@@ -1462,7 +1448,7 @@ function MobileRecordMetaRow({
           <button
             type="button"
             onClick={onToggleTagEditor}
-            style={mobileRecordAddTagButtonStyle}
+            style={androidAddTagStyle}
           >
             {copy.add_tag}
           </button>
@@ -1521,6 +1507,7 @@ function MobileRecordWebMetaRow({
 }) {
   const { t } = useLanguage();
   const copy = t.record;
+  const web = useWeb();
   const tags = Array.isArray(item.display_tags) ? item.display_tags : [];
   const visibility =
     item.visibility === "private" || !archive.is_public
@@ -1550,12 +1537,13 @@ function MobileRecordWebMetaRow({
           <button
             type="button"
             onClick={onToggleTagEditor}
-            style={mobileRecordAddTagButtonStyle}
+            style={web ? { ...mobileRecordAddTagButtonStyle, color:"#41633e" } : mobileRecordAddTagButtonStyle}
           >
             {copy.add_tag}
           </button>
         ) : null}
 
+        {!web && <>
         {canChangeHelp ? (
           <select
             aria-label={copy.help_status}
@@ -1578,6 +1566,7 @@ function MobileRecordWebMetaRow({
           <span style={mobileRecordMetaTextStyle}>{copy.no_help}</span>
         )}
         <span style={mobileRecordMetaTextStyle}>{visibility}</span>
+        </>}
       </div>
 
       {tagEditorOpen && canEdit && isPlantArchive ? (
@@ -1631,6 +1620,9 @@ function MobileSameTagLinks({
 }
 
 function MobileRecordEditPanel({
+  androidEditPanel,
+  quality,
+  onQualityChange,
   item,
   onClose,
   onSaved,
@@ -1641,6 +1633,9 @@ function MobileRecordEditPanel({
   onAlbum,
   addingMedia = false,
 }: {
+  androidEditPanel: boolean;
+  quality?: PhotoQuality;
+  onQualityChange: (value: PhotoQuality) => void;
   item: RecordItem;
   onClose: () => void;
   onSaved: (patch: Partial<RecordItem>) => void;
@@ -1651,7 +1646,8 @@ function MobileRecordEditPanel({
   onAlbum?: () => void;
   addingMedia?: boolean;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const web = useWeb();
   const copy = t.record;
   const [note, setNote] = useState(item.note || "");
   const [timeValue, setTimeValue] = useState(toDateTimeLocalValue(item.record_time));
@@ -1660,7 +1656,7 @@ function MobileRecordEditPanel({
   async function save() {
     if (saving) return;
 
-    const recordTime = localDateTimeInputToIso(timeValue, item.record_time);
+    const recordTime = web || androidEditPanel ? item.record_time : localDateTimeInputToIso(timeValue, item.record_time);
     if (!recordTime) {
       showToast(copy.invalid_time);
       return;
@@ -1698,6 +1694,52 @@ function MobileRecordEditPanel({
     onSaved(patch);
   }
 
+  const contentField = (
+    <label style={androidEditPanel ? { ...mobileEditFieldStyle, marginTop: 0, gap: 3, marginBottom: 8 } : mobileEditFieldStyle}>
+      <span style={mobileEditLabelStyle}>{copy.record_content}</span>
+      <textarea
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+        rows={5}
+        style={mobileEditTextareaStyle}
+      />
+    </label>
+  );
+  const saveButton = (
+    <button
+      type="button"
+      onClick={() => void save()}
+      disabled={saving}
+      style={androidEditPanel ? { ...mobileEditSaveButtonStyle, marginTop: 0 } : mobileEditSaveButtonStyle}
+    >
+      {saving ? t.saving : t.save}
+    </button>
+  );
+  const cancelButton = (
+    <button type="button" onClick={onClose} style={mobileEditCloseButtonStyle}>
+      {t.cancel}
+    </button>
+  );
+
+  if (web) return (
+    <div style={mobileEditOverlayStyle} onClick={onClose}>
+      <section className="web-edit-record" aria-label={copy.edit_record} onClick={e=>e.stopPropagation()}>
+        <strong>{copy.edit_record}</strong>
+        {contentField}
+        {(onCamera || onAlbum) && <div>
+          {quality && <select aria-label={language === "zh" ? "照片画质" : "Photo quality"} disabled={addingMedia}
+            value={quality} onChange={e=>onQualityChange(e.target.value as PhotoQuality)}>
+            {photoQualities.map(q=><option key={q} value={q}>{shortPhotoQualityLabel(q,language)}</option>)}
+          </select>}
+          {onCamera && <button type="button" style={mobileEditMediaButtonStyle} disabled={addingMedia} onClick={onCamera}>{copy.take_photo}</button>}
+          {onAlbum && <button type="button" style={mobileEditMediaButtonStyle} disabled={addingMedia} onClick={onAlbum}>{copy.add_from_album}</button>}
+        </div>}
+        <div>{copy.record_time}<time dateTime={item.record_time}>{formatDateTime(item.record_time)}</time></div>
+        <footer>{cancelButton}{saveButton}</footer>
+      </section>
+    </div>
+  );
+
   return (
     <div style={mobileEditOverlayStyle} onClick={onClose}>
       <section
@@ -1705,17 +1747,27 @@ function MobileRecordEditPanel({
         onClick={(event) => event.stopPropagation()}
         aria-label={copy.edit_record}
       >
-        <div style={mobileEditHeaderStyle}>
+        <div style={androidEditPanel ? { ...mobileEditHeaderStyle, marginBottom: 5 } : mobileEditHeaderStyle}>
           <div style={{ fontSize: 16, fontWeight: 800, color: "#233223" }}>
             {copy.edit_record}
           </div>
-          <button type="button" onClick={onClose} style={mobileEditCloseButtonStyle}>
-            {t.cancel}
-          </button>
+          {!androidEditPanel && cancelButton}
         </div>
 
+        {androidEditPanel && contentField}
         {onCamera || onAlbum ? (
-          <div style={mobileEditMediaActionsStyle}>
+          <div style={androidEditPanel ? { ...mobileEditMediaActionsStyle, marginBottom: 6 } : mobileEditMediaActionsStyle}>
+            {androidEditPanel && quality ? (
+              <select
+                aria-label={language === "zh" ? "照片画质" : "Photo quality"}
+                value={quality}
+                onChange={event => onQualityChange(event.target.value as PhotoQuality)}
+                disabled={addingMedia}
+                style={mobileEditMediaButtonStyle}
+              >
+                {photoQualities.map(q => <option key={q} value={q}>{shortPhotoQualityLabel(q, language)}</option>)}
+              </select>
+            ) : null}
             {onCamera ? (
               <button type="button" onClick={onCamera} disabled={addingMedia} style={mobileEditMediaButtonStyle}>
                 {copy.take_photo}
@@ -1729,52 +1781,50 @@ function MobileRecordEditPanel({
           </div>
         ) : null}
 
-        <label style={mobileEditFieldStyle}>
-          <span style={mobileEditLabelStyle}>{copy.record_time}</span>
-          <input
-            type="datetime-local"
-            value={timeValue}
-            onChange={(event) => setTimeValue(event.target.value)}
-            style={mobileEditInputStyle}
-          />
-        </label>
+        {androidEditPanel ? (
+          <>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14 }}>
+              <span style={mobileEditLabelStyle}>{copy.record_time}</span>
+              <time dateTime={item.record_time}>{formatDateTime(item.record_time)}</time>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 }}>
+              {cancelButton}
+              {saveButton}
+            </div>
+          </>
+        ) : (
+          <>
+            <label style={mobileEditFieldStyle}>
+              <span style={mobileEditLabelStyle}>{copy.record_time}</span>
+              <input
+                type="datetime-local"
+                value={timeValue}
+                onChange={(event) => setTimeValue(event.target.value)}
+                style={mobileEditInputStyle}
+              />
+            </label>
 
-        <label style={mobileEditFieldStyle}>
-          <span style={mobileEditLabelStyle}>{copy.record_content}</span>
-          <textarea
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            rows={5}
-            style={mobileEditTextareaStyle}
-          />
-        </label>
-
-        <button
-          type="button"
-          onClick={() => void save()}
-          disabled={saving}
-          style={mobileEditSaveButtonStyle}
-        >
-          {saving ? t.saving : t.save}
-        </button>
-
-        <div style={mobileEditDeleteWrapStyle}>
-          {onDeleteRequest ? (
-            <button
-              type="button"
-              onClick={onDeleteRequest}
-              style={mobileEditDeleteButtonStyle}
-            >
-              {copy.delete_local_record_title}
-            </button>
-          ) : (
-            <DeleteRecordButton
-              id={item.id}
-              onDeleted={onRecordDeleted}
-              style={mobileEditDeleteButtonStyle}
-            />
-          )}
-        </div>
+            {contentField}
+            {saveButton}
+            <div style={mobileEditDeleteWrapStyle}>
+              {onDeleteRequest ? (
+                <button
+                  type="button"
+                  onClick={onDeleteRequest}
+                  style={mobileEditDeleteButtonStyle}
+                >
+                  {copy.delete_local_record_title}
+                </button>
+              ) : (
+                <DeleteRecordButton
+                  id={item.id}
+                  onDeleted={onRecordDeleted}
+                  style={mobileEditDeleteButtonStyle}
+                />
+              )}
+            </div>
+          </>
+        )}
       </section>
     </div>
   );
@@ -1995,6 +2045,8 @@ const mobileRecordAddTagButtonStyle = {
   fontSize: 12,
   cursor: "pointer",
 } as const;
+
+const androidAddTagStyle = { ...mobileRecordAddTagButtonStyle, color: "#41633e" };
 
 const mobileRecordMetaTextStyle = {
   color: "#7c8878",

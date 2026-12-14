@@ -330,3 +330,68 @@ button.visibility:focus-visible { outline: 2px solid #6f9b68; outline-offset: 2p
   font-size: 11px;
   line-height: 1.15;
 }
+
+/* The Android owner card follows the existing cover track at each viewport. */
+.card[data-compact-owner-header] .body[data-app-owner] {
+  min-height: 0;
+  padding-block: 0;
+  gap: 2px;
+}
+.card .body[data-app-owner] .compactTitleGrid {
+  grid-template-rows: minmax(24px, auto);
+}
+.ownerActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ownerActions .visibility { margin-inline-start: 0; }
+.ownerEnded {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  color: white;
+  background: rgba(35, 38, 35, .68);
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-size: 12px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.body[data-app-owner] .update { block-size: 2.5em; overflow: hidden; }
+.body[data-app-owner] .classification {
+  margin-top: auto;
+  padding: 0;
+  flex-shrink: 0;
+}
+.body[data-app-owner] .classificationSlot { flex: 1; }
+.body[data-app-owner] .classificationSlot > span { flex-wrap: nowrap !important; }
+.body[data-app-owner] .classificationSlot button {
+  min-height: 0 !important;
+  margin: 0;
+  padding-block: 0 !important;
+}
+.body[data-app-owner] .classificationSlot button > span,
+.body[data-app-owner] .classificationText,
+.body[data-app-owner] .storage {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.body[data-app-owner] .storage { flex-shrink: 0; max-width: 58%; }
+.body[data-app-owner] .footer { margin-top: 0; flex-wrap: nowrap; gap: 2px; flex-shrink: 0; }
+.body[data-app-owner] .stats { overflow-x: auto; scrollbar-width: none; }
+.body[data-app-owner] .stats > span { gap: 0 clamp(2px, 1vw, 8px) !important; }
+.body[data-app-owner] .stats > span > span { gap: 2px !important; }
+.ownerHelp { display: inline-flex; flex: none; margin-inline-start: auto; }
+
+.card .body[data-app-owner],
+.card .body:has([data-app-summary]) {
+  position: relative;
+  justify-content: space-between;
+  gap: 0;
+  padding-block: 0;
+}
+.body [data-summary-measure] { left: 1px; width: calc(100% - 2px); }
+.card .body:has([data-app-summary]) :is(.classification, .footer) { margin-top: 0; }
+.card .body:has([data-app-summary]) .classification:empty { display: none; }

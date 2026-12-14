@@ -1,3 +1,7 @@
+import { useContext } from "react";
+import { AppCardContext, compactCategory } from "@/components/ui/AppCardContext";
+import UiIcon from "@/components/ui/UiIcon";
+import { HelpButton, useWeb } from "@/components/ui/WebCards";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import type { FilterMode, FilterOption } from "@/lib/discover-types";
 import filterStyles from "@/components/ui/CategoryFilterRow.module.css";
@@ -15,6 +19,8 @@ export function DiscoverFilterBar({
   onChange: (mode: FilterMode) => void;
   compactMobile?: boolean;
 }) {
+  const web = useWeb();
+  const app = useContext(AppCardContext);
   const categoryOptions = options.filter((option) => option.value !== "help");
   const helpOption = options.find((option) => option.value === "help");
 
@@ -31,18 +37,18 @@ export function DiscoverFilterBar({
                 aria-pressed={active}
                 className={filterStyles.button}
               >
-                <CategoryLabel label={option.label} discovery />
+                <CategoryLabel label={app || web ? compactCategory(option.label) : option.label} discovery />
               </button>
             );
           })}
-        {helpOption ? (
+        {web && helpOption ? <HelpButton active={helpOnly} toggle={() => onChange("help")} /> : helpOption ? (
             <button
               type="button"
               aria-pressed={helpOnly}
               onClick={() => onChange("help")}
               className={`${filterStyles.button} ${filterStyles.help}`}
             >
-              {helpOption.label}
+              {app ? <><UiIcon name="help-circle" size={15} />{helpOption.label === "仅求助" ? "求助" : helpOption.label}</> : helpOption.label}
             </button>
         ) : null}
       </div>
@@ -63,6 +69,7 @@ export function DiscoverFilterBar({
     >
       {options.map((option) => {
         const isHelpFilter = option.value === "help";
+        if (web && isHelpFilter) return <HelpButton key="help" active={helpOnly} toggle={() => onChange("help")} />;
         const active = isHelpFilter ? helpOnly : activeMode === option.value;
 
         return (
@@ -100,7 +107,7 @@ export function DiscoverFilterBar({
               fontWeight: isHelpFilter || active ? 600 : 400,
             }}
           >
-            {option.label}
+            {web ? compactCategory(option.label) : option.label}
           </button>
         );
       })}

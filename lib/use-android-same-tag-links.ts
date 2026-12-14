@@ -34,6 +34,8 @@ export function useAndroidSameTagLinks(archive: ArchiveDetailArchive | null | un
       const count = loaded.rows.filter(row => row.id !== record.id && row.record_tags?.some(value => value.tag === tag && value.tag_type === "behavior" && value.is_active !== false)).length;
       if (!count) return [];
       const params = new URLSearchParams({ type: "records", tag, fromRecord: record.id, fromArchive: archive.id, fromTitle: archive.title || archive.system_name || archive.species_name_snapshot || "" });
+      const guide = archive.category === "plant" ? archive.species_name_snapshot || archive.system_name : archive.system_name;
+      if (guide) params.set("guide", guide);
       if (archive.category === "plant" && archive.species_id) params.set("species", archive.species_id);
       else {
         const name = archive.category === "plant" ? archive.species_name_snapshot : archive.system_name;

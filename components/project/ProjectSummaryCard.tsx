@@ -13,6 +13,8 @@ import {
 } from "react";
 import LocalBlobImage from "@/components/local/LocalBlobImage";
 import ProjectMetaLine from "@/components/ui/ProjectMetaLine";
+import { HelpMark, useWeb } from "@/components/ui/WebCards";
+import { compactCategory } from "@/components/ui/AppCardContext";
 import InlineRecordSummary from "@/components/ui/InlineRecordSummary";
 import UiIcon, { type UiIconName } from "@/components/ui/UiIcon";
 import MobileArchiveTaxonomyInline from "@/components/archive/MobileArchiveTaxonomyInline";
@@ -41,7 +43,13 @@ type InlineTaxonomyActionProps = {
   onChangeGroup: (value: string) => void;
 };
 
+export type AndroidOwnerPresentation = {
+  privateLabel: string | null;
+  help?: string | null;
+};
+
 type Props = {
+  androidOwner?: AndroidOwnerPresentation;
   href?: string;
   onOpen?: () => void;
   ariaLabel: string;
@@ -53,10 +61,12 @@ type Props = {
   title: string;
   systemName?: string | null;
   locationText?: string | null;
+  webHelp?: string | null;
   helpLabel?: string | null;
   endedLabel?: string | null;
   ended?: boolean;
   unread?: boolean;
+  reserveEmptyLine?: boolean;
   latestText?: string | null;
   latestTime?: string | null;
   visibilityLabel?: string | null;
@@ -76,7 +86,12 @@ type Props = {
 };
 
 export default function ProjectSummaryCard(props: Props) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const web = useWeb();
+  const webHelp = props.webHelp ?? (props.helpLabel === t.archive_workspace.help_resolved ? "resolved" : props.helpLabel ? "open" : null);
+  const owner = props.androidOwner;
+  const help = owner?.help;
+  const visibility = owner ? owner.privateLabel : props.visibilityLabel;
   const taxonomyAction = getInlineTaxonomyAction(props.actionSlot);
   const displayActionSlot = taxonomyAction && isValidElement(props.actionSlot)
     ? cloneElement(
@@ -87,6 +102,7 @@ export default function ProjectSummaryCard(props: Props) {
   const inlineTaxonomy = taxonomyAction ? (
     <>
       <MobileArchiveTaxonomyInline
+        androidOwner={Boolean(owner)}
         category={taxonomyAction.category}
         subTagId={taxonomyAction.subTagId}
         groupTagId={taxonomyAction.groupTagId}
@@ -104,7 +120,7 @@ export default function ProjectSummaryCard(props: Props) {
     props.classificationText || effectiveClassificationSlot,
   );
   const stats = (
-    <span className={styles.stats}>
+    <span className={styles.stats} data-web-stats={web || undefined}>
       <ProjectMetaLine
         followerCount={props.followerCount}
         recordCount={props.recordCount}
@@ -113,17 +129,18 @@ export default function ProjectSummaryCard(props: Props) {
         order={["follow", "record", "duration"]}
         style={{ flexWrap: "nowrap", gap: "3px 8px", fontSize: 11.5 }}
       />
+      {web && <HelpMark state={webHelp} />}
     </span>
   );
 
-  const visibilityNode = props.visibilityLabel ? (
+  const visibilityNode = visibility ? (
     taxonomyAction?.onTogglePublic ? (
       <button type="button" className={styles.visibility} data-no-card-nav="true"
         aria-label={taxonomyAction.isPublic ? t.archive_workspace.set_private : t.archive_workspace.set_public}
         onClick={(event) => { event.preventDefault(); event.stopPropagation(); taxonomyAction.onTogglePublic?.(); }}>
-        {props.visibilityLabel}
+        {visibility}
       </button>
-    ) : <span className={styles.visibility}>{props.visibilityLabel}</span>
+    ) : <span className={styles.visibility}>{visibility}</span>
   ) : null;
   const storageNode = props.storageLabel ? <span className={styles.storage}>{props.storageLabel}</span> : null;
   const actionNode = displayActionSlot ? (
@@ -152,13 +169,31 @@ export default function ProjectSummaryCard(props: Props) {
         ) : (
           <UiIcon name={props.fallbackIcon} size={29} strokeWidth={1.6} />
         )}
+        {owner && props.ended && props.endedLabel ? (
+          <span className={styles.ownerEnded}>{props.endedLabel}</span>
+        ) : null}
+        {web && !owner && props.ended && props.endedLabel && <span className="web-ended">{props.endedLabel}</span>}
         {props.showCategoryBadge !== false ? (
-          <span className={styles.category}>{props.categoryLabel}</span>
+          <span className={styles.category}>{web ? compactCategory(props.categoryLabel) : props.categoryLabel}</span>
         ) : null}
       </span>
 
-      <span className={styles.body}>
-        {props.compactOwnerHeader ? (
+      <span className={styles.body} data-app-owner={owner ? "true" : undefined}>
+        {owner ? (
+          <span className={styles.compactTitleGrid} data-project-owner-compact-header="true">
+            <strong className={styles.title} title={props.title}>{props.title}</strong>
+            <span className={styles.ownerActions}>
+              {props.unread && <span className={styles.unread} aria-hidden="true" />}
+              {visibilityNode}
+              {actionNode}
+            </span>
+          </span>
+        ) : web && Boolean(props.compactOwnerHeader) ? (
+          <span className="web-compact-title">
+            <strong className={styles.title} title={props.title}>{props.title}</strong>
+            {visibilityNode}{storageNode}{actionNode}
+          </span>
+        ) : props.compactOwnerHeader ? (
           <span className={styles.compactTitleGrid} data-project-owner-compact-header="true">
             <strong className={styles.title} title={props.title}>{props.title}</strong>
             {actionNode}
@@ -179,7 +214,7 @@ export default function ProjectSummaryCard(props: Props) {
               {storageNode}
             </span>
             <span className={styles.titleActions}>
-              {props.helpLabel ? <span className={styles.help}>{props.helpLabel}</span> : null}
+              {!web && props.helpLabel ? <span className={styles.help}>{props.helpLabel}</span> : null}
               {props.unread ? <span className={styles.unread} aria-hidden="true" /> : null}
               {actionNode}
             </span>
@@ -187,9 +222,10 @@ export default function ProjectSummaryCard(props: Props) {
         )}
 
         {props.locationText?.trim() ? <span className={styles.location}>{props.locationText.trim()}</span> : null}
-        <InlineRecordSummary text={props.latestText} time={props.latestTime} className={styles.update} />
+        <InlineRecordSummary text={props.latestText} time={props.latestTime}
+          ownerDate={Boolean(owner)} reserveEmptyLine={Boolean(owner || props.reserveEmptyLine)} className={styles.update} />
 
-        {hasClassification ? (
+        {owner || hasClassification ? (
           <span className={styles.classification}>
             {effectiveClassificationSlot ? (
               <span
@@ -209,14 +245,24 @@ export default function ProjectSummaryCard(props: Props) {
                 ) : null}
               </>
             )}
+            {owner && storageNode}
           </span>
         ) : (
           stats
         )}
 
         <span className={styles.footer}>
-          {hasClassification ? stats : <span className={styles.owner}>{props.ownerLine}</span>}
-          {props.ended && props.endedLabel ? (
+          {owner || hasClassification ? stats : <span className={styles.owner}>{props.ownerLine}</span>}
+          {help === "open" || help === "resolved" ? (
+            <span role="img" className={styles.ownerHelp}
+              aria-label={props.helpLabel || (help === "open"
+                ? (language === "zh" ? "求助中" : "Help requested")
+                : (language === "zh" ? "已解决" : "Resolved"))}
+              style={{color: help === "open" ? "#D97718" : "#52794C"}}>
+              <UiIcon name={help === "open" ? "help-circle" : "check-circle"} size={16} />
+            </span>
+          ) : null}
+          {!web && !owner && props.ended && props.endedLabel ? (
             <span className={styles.ended}>{props.endedLabel}</span>
           ) : null}
         </span>

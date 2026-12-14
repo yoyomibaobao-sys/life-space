@@ -1,10 +1,13 @@
+import { useReview } from "@/components/ui/Moderation";
 import type { RefObject } from "react";
 import type { DiscoveryProjectFeedItem } from "@/lib/discover-project-types";
+import { useResolvedProjects } from "@/components/ui/WebCards";
 import { DiscoverProjectCard } from "@/components/discover/DiscoverProjectCard";
 import styles from "@/components/discover/DiscoverProjectFeed.module.css";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
 type Props = {
+  category?: string;
   items: DiscoveryProjectFeedItem[];
   helpOnly: boolean;
   showCategoryBadge?: boolean;
@@ -44,7 +47,8 @@ function SkeletonGrid({ count }: { count: number }) {
 }
 
 export function DiscoverProjectGrid({
-  items,
+  items: original,
+  category,
   helpOnly,
   showCategoryBadge = true,
   initialLoading,
@@ -58,6 +62,14 @@ export function DiscoverProjectGrid({
   onOpenProject,
 }: Props) {
   const { t } = useLanguage();
+  const { review, extra } = useReview(original.map(x => x.latest_public_record_id));
+  const known = new Set(original.map(x => x.latest_public_record_id));
+  const hidden = extra.filter(x => !known.has(x.latest_public_record_id)
+    && (!category || category === "all" || category === "help" || x.category === category)
+    && (!helpOnly || x.has_public_help));
+  const items = hidden.length ? [...original,...hidden].sort((a,b) =>
+    Date.parse(b.public_activity_at || "") - Date.parse(a.public_activity_at || "")) : original;
+  const resolved = useResolvedProjects(items);
 
   if (initialLoading && items.length === 0) {
     return (
@@ -95,8 +107,10 @@ export function DiscoverProjectGrid({
       <div className={styles.grid}>
         {items.map((item, index) => (
           <DiscoverProjectCard
-            key={item.archive_id}
+            key={item.latest_public_record_id}
+            review={review(item.latest_public_record_id)}
             item={item}
+            resolved={resolved?.has(item.archive_id)}
             eager={index < 4}
             showCategoryBadge={showCategoryBadge}
             onOpen={onOpenProject ? () => onOpenProject(item) : undefined}

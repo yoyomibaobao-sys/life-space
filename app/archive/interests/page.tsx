@@ -13,6 +13,8 @@ import type { PlantInterestRow } from "@/lib/domain-types";
 import { buildLoginHref, getCurrentInternalPath } from "@/lib/auth-return";
 import ArchivePlantEmptyState from "@/components/archive-plant/ArchivePlantEmptyState";
 import { categoryLabel, plantDisplayName } from "@/lib/archive-plant-shared";
+import { appCardDate } from "@/components/ui/AppCardContext";
+import { useWeb } from "@/components/ui/WebCards";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { formatCardDate } from "@/lib/date-time";
 import GuideCategoryTabs from "@/components/plant/GuideCategoryTabs";
@@ -77,6 +79,7 @@ export function PlantInterestsContent({
   onCategoryChange?: (category: ArchiveCategory) => void;
 }) {
   const { language, t } = useLanguage();
+  const web = useWeb();
   const [userId, setUserId] = useState("");
   const [interests, setInterests] = useState<PlantInterestRow[]>([]);
   const [guideInterests, setGuideInterests] = useState<GuideInterestRow[]>([]);
@@ -237,7 +240,7 @@ export function PlantInterestsContent({
                     <div style={categoryStyle}>{item.categoryText}</div>
                     {item.createdAt ? (
                       <div style={savedDateStyle}>
-                        {formatCardDate(item.createdAt)}
+                        {web ? appCardDate(formatCardDate(item.createdAt)) : formatCardDate(item.createdAt)}
                       </div>
                     ) : null}
                   </div>
@@ -245,7 +248,7 @@ export function PlantInterestsContent({
                     <summary style={moreSummaryStyle} aria-label={t.nav.more_actions}>
                       <UiIcon name="more" size={18} />
                     </summary>
-                    <button type="button" onClick={() => setRemoveTarget(item)} style={removeButtonStyle}>
+                    <button data-ls-dropdown={web ? "favorite" : undefined} type="button" onClick={() => setRemoveTarget(item)} style={removeButtonStyle}>
                       {t.plant_lists.remove}
                     </button>
                   </details>

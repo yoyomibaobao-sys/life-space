@@ -115,7 +115,9 @@ test("help state stays visible on project cards and editable in record propertie
   assert.match(recordCard, /mobileRecordHelpActionRowStyle[\s\S]*onSetHelpStatus\("resolved"\)[\s\S]*copy\.resolved[\s\S]*onSetHelpStatus\(null\)[\s\S]*copy\.cancel_help/);
   assert.doesNotMatch(archiveActions, /onSetHelpStatus|mark_resolved|cancel_help/);
   assert.doesNotMatch(shell, /helpStatusConfirm|updateHelpStatus\s*=/);
-  assert.match(cloudDetail, /statusBadge=\{archive\.help_status === "open"[\s\S]*recordCopy\.help_in_progress[\s\S]*recordCopy\.resolved/);
+  assert.doesNotMatch(cloudDetail, /statusBadge=\{archive\.help_status/);
+  assert.match(recordCard, /trailingAction=\{androidAppMode[\s\S]*?mobileRecordInlineStatusStyle\(statusBadge.kind\), fontSize: 13[\s\S]*?statusBadge.label[\s\S]*?\{recordMoreMenu\}/);
+  assert.match(cloudDetail, /help_status: aggregate/);
 });
 
 test("guide online and offline keep the PlantPage presentation and swap data", () => {

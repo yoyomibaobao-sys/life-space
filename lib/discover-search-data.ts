@@ -270,7 +270,7 @@ export async function fetchDiscoverSearchResults(filters: SearchFilters, related
 }
 
 export async function fetchDiscoverProjectSearchResults(
-  filters: SearchFilters
+  filters: SearchFilters, webHelp = false
 ): Promise<DiscoveryProjectFeedItem[]> {
   const textTerm = sanitizeOrSearchText(filters.textQuery || filters.name);
   let userFilterIds: string[] | null = null;
@@ -298,6 +298,7 @@ export async function fetchDiscoverProjectSearchResults(
     .limit(SEARCH_BATCH_SIZE);
 
   if (filters.category !== "all") query = query.eq("category", filters.category);
+  if (webHelp && filters.helpOnly) query = query.eq("has_public_help", true);
   if (userFilterIds?.length) query = query.in("owner_user_id", userFilterIds);
   if (filters.locationQuery?.trim()) {
     const locationTerm = sanitizeOrSearchText(filters.locationQuery);

@@ -14,6 +14,7 @@ import {
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { getBehaviorTagLabel } from "@/lib/record-tags";
 import type { ActivitySearchScope } from "@/components/discover-search/DiscoverSearchTabs";
+import { HelpButton, useWeb } from "@/components/ui/WebCards";
 import MobileSearchField from "@/components/search/MobileSearchField";
 
 type Props = {
@@ -23,6 +24,86 @@ type Props = {
   onSearchKindChange: (next: ActivitySearchScope) => void;
 };
 
+export function SearchRegionFields({ filters, patch }: {
+  filters: SearchFilters;
+  patch: (next: Partial<SearchFilters>) => void;
+}) {
+  const { language, t } = useLanguage();
+  const regionOptions = getRegionOptions(filters.countryCode, language);
+  const useRegionSelect = hasPresetRegions(filters.countryCode);
+  const customCountry = filters.countryCode === "OTHER";
+
+  return (
+    <>
+        <label style={fieldLabelStyle}>
+          {t.discover.search_ui.country_region}
+          <select
+            value={filters.countryCode}
+            onChange={(e) =>
+              patch({
+                countryCode: e.target.value,
+                countryName: getCountryName(e.target.value, filters.countryName, language),
+                region: "",
+                city: filters.city,
+              })
+            }
+            style={inputStyle}
+          >
+            <option value="">{t.discover.search_ui.all_regions}</option>
+            {getLocalizedCountryOptions(language).map((item) => (
+              <option key={item.code} value={item.code}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {customCountry ? (
+          <label style={fieldLabelStyle}>
+            {t.discover.search_ui.custom_country_region}
+            <input
+              value={filters.countryName}
+              onChange={(e) => patch({ countryName: e.target.value })}
+              placeholder={t.discover.search_ui.country_example}
+              style={inputStyle}
+            />
+          </label>
+        ) : (
+          <label style={fieldLabelStyle}>
+            {t.discover.search_ui.region}
+            {useRegionSelect ? (
+              <select value={filters.region} onChange={(e) => patch({ region: e.target.value })} style={inputStyle}>
+                <option value="">{t.discover.search_ui.all}</option>
+                {regionOptions.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                value={filters.region}
+                onChange={(e) => patch({ region: e.target.value })}
+                placeholder={t.discover.search_ui.region_example}
+                style={inputStyle}
+              />
+            )}
+          </label>
+        )}
+
+        <label style={fieldLabelStyle}>
+          {t.discover.search_ui.city}
+          <input
+            value={filters.city}
+            onChange={(e) => patch({ city: e.target.value })}
+            placeholder={t.discover.search_ui.city_example}
+            style={inputStyle}
+          />
+        </label>
+    </>
+  );
+}
+
 export default function DiscoverSearchForm({
   searchKind,
   filters,
@@ -31,6 +112,8 @@ export default function DiscoverSearchForm({
 }: Props) {
   const { language, t } = useLanguage();
   const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const web = useWeb();
+  const helpButton = <HelpButton active={filters.helpOnly} toggle={() => patch({helpOnly:!filters.helpOnly})} />;
   const isRecordSearch = searchKind === "records";
   const keywordLabel =
           searchKind === "all"
@@ -58,10 +141,6 @@ export default function DiscoverSearchForm({
         : t.discover.search_ui.record_short_placeholder;
   const hasCustomTag =
     filters.tag.trim() && !commonSearchTags.includes(filters.tag.trim() as (typeof commonSearchTags)[number]);
-
-  const regionOptions = getRegionOptions(filters.countryCode, language);
-  const useRegionSelect = hasPresetRegions(filters.countryCode);
-  const customCountry = filters.countryCode === "OTHER";
 
   function patch(next: Partial<SearchFilters>) {
     onFiltersChange({ ...filters, ...next });
@@ -92,7 +171,7 @@ export default function DiscoverSearchForm({
         <summary style={mobile ? mobileKindSummaryStyle : kindSummaryStyle}>
           {searchKindLabel}
         </summary>
-        <div style={mobile ? mobileKindMenuStyle : kindMenuStyle}>
+        <div data-ls-dropdown="scope" style={mobile ? mobileKindMenuStyle : kindMenuStyle}>
           <label style={kindOptionStyle}>
             <input
               type="checkbox"
@@ -205,16 +284,16 @@ export default function DiscoverSearchForm({
                 ))}
               </select>
             </label>
-            <label style={mobileHelpOnlyStyle}>
+            {web ? helpButton : <label style={mobileHelpOnlyStyle}>
               <input
                 type="checkbox"
                 checked={filters.helpOnly}
                 onChange={(event) => patch({ helpOnly: event.target.checked })}
               />
               {t.discover.search_ui.help_only}
-            </label>
+            </label>}
           </div>
-        ) : null}
+        ) : web ? helpButton : null}
 
       </form>
     );
@@ -250,71 +329,7 @@ export default function DiscoverSearchForm({
           gap: 8,
         }}
       >
-        <label style={fieldLabelStyle}>
-          {t.discover.search_ui.country_region}
-          <select
-            value={filters.countryCode}
-            onChange={(e) =>
-              patch({
-                countryCode: e.target.value,
-                countryName: getCountryName(e.target.value, filters.countryName, language),
-                region: "",
-                city: filters.city,
-              })
-            }
-            style={inputStyle}
-          >
-            <option value="">{t.discover.search_ui.all_regions}</option>
-            {getLocalizedCountryOptions(language).map((item) => (
-              <option key={item.code} value={item.code}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        {customCountry ? (
-          <label style={fieldLabelStyle}>
-            {t.discover.search_ui.custom_country_region}
-            <input
-              value={filters.countryName}
-              onChange={(e) => patch({ countryName: e.target.value })}
-              placeholder={t.discover.search_ui.country_example}
-              style={inputStyle}
-            />
-          </label>
-        ) : (
-          <label style={fieldLabelStyle}>
-            {t.discover.search_ui.region}
-            {useRegionSelect ? (
-              <select value={filters.region} onChange={(e) => patch({ region: e.target.value })} style={inputStyle}>
-                <option value="">{t.discover.search_ui.all}</option>
-                {regionOptions.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                value={filters.region}
-                onChange={(e) => patch({ region: e.target.value })}
-                placeholder={t.discover.search_ui.region_example}
-                style={inputStyle}
-              />
-            )}
-          </label>
-        )}
-
-        <label style={fieldLabelStyle}>
-          {t.discover.search_ui.city}
-          <input
-            value={filters.city}
-            onChange={(e) => patch({ city: e.target.value })}
-            placeholder={t.discover.search_ui.city_example}
-            style={inputStyle}
-          />
-        </label>
+        <SearchRegionFields filters={filters} patch={patch} />
 
         {renderSearchKindControl(false)}
 
@@ -363,7 +378,7 @@ export default function DiscoverSearchForm({
         ) : null}
       </div>
 
-      {isRecordSearch ? (
+      {web ? helpButton : isRecordSearch ? (
         <div style={{ marginTop: 10 }}>
           <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "#374737", cursor: "pointer" }}>
             <input type="checkbox" checked={filters.helpOnly} onChange={(e) => patch({ helpOnly: e.target.checked })} />
