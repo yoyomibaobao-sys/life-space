@@ -226,8 +226,8 @@ end;
 $other_tag_checks$;
 reset role;
 
--- Administrators can review active private and owner-hidden content,
--- while original record/project edits remain owner-only.
+-- Administrators may review eligible public content, but cannot inspect
+-- private projects, private records, or owner-hidden records.
 insert into public.app_admins(user_id)
 select viewer from r03_community_fixture;
 select set_config('request.jwt.claim.sub',(select viewer::text from r03_community_fixture),true);
@@ -239,12 +239,16 @@ declare
   affected integer;
 begin
   select * into c from r03_community_fixture;
-  if not public.can_access_record(c.private_record) or not public.can_access_record(c.hidden_record)
-     or not public.admin_can_read_record(c.private_record) or not public.admin_can_read_record(c.hidden_record)
-     or public.admin_reviewable_record(c.private_record) or public.admin_reviewable_record(c.hidden_record)
-     or (select count(*) from public.records where id in (c.private_record,c.hidden_record)) <> 2
-     or not exists(select 1 from public.archives where id=c.private_archive) then
-    raise exception 'Administrator read/review scopes are not separated correctly';
+  if public.can_access_record(c.private_record)
+     or public.can_access_record(c.hidden_record)
+     or public.admin_reviewable_record(c.private_record)
+     or public.admin_reviewable_record(c.hidden_record)
+     or (select count(*) from public.records where id in (c.private_record,c.hidden_record)) <> 0
+     or exists(select 1 from public.archives where id=c.private_archive)
+     or not public.can_access_record(c.record_one)
+     or not public.admin_reviewable_record(c.record_one)
+     or (select count(*) from public.records where id in (c.record_one,c.record_two)) <> 2 then
+    raise exception 'Administrator private-data isolation or public review scope is incorrect';
   end if;
   begin
     update public.records set note='Forbidden administrator edit' where id=c.record_one;

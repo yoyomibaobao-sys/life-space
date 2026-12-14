@@ -327,6 +327,7 @@ test("ADM migration installs in an isolated ephemeral PostgreSQL instance and en
     await db.exec(read("supabase/migrations/20261214100227_project_moderation.sql"));
     await db.exec(read("supabase/migrations/20261214111332_admin_private_record_review_access.sql"));
     await db.exec(read("supabase/migrations/20261214112834_admin_read_review_scope_separation.sql"));
+    await db.exec(read("supabase/migrations/20261214113542_admin_private_data_access_denied.sql"));
 
     await db.query(
       "insert into public.archives (id, user_id, is_public, title, cover_image_path) values ($1, $2, true, 'A', 'records/a/main.jpg')",
@@ -548,7 +549,6 @@ test("ADM migration installs in an isolated ephemeral PostgreSQL instance and en
 
     await setAuth(db, ids.admin);
     assert.equal(await scalar(db, "select public.can_access_record($1) as value", [ids.recordA]), true);
-    assert.equal(await scalar(db, "select public.admin_can_read_record($1) as value", [ids.recordA]), true);
     assert.equal(await scalar(db, "select public.admin_reviewable_record($1) as value", [ids.recordA]), true);
     assert.equal(
       await scalar(db, "select public.can_read_public_record_media_object('records/a/main.jpg') as value"),
@@ -1401,6 +1401,7 @@ test("Independent project and record review retains author access and never noti
     await db.exec(read("supabase/migrations/20261214100227_project_moderation.sql"));
     await db.exec(read("supabase/migrations/20261214111332_admin_private_record_review_access.sql"));
     await db.exec(read("supabase/migrations/20261214112834_admin_read_review_scope_separation.sql"));
+    await db.exec(read("supabase/migrations/20261214113542_admin_private_data_access_denied.sql"));
     const {archiveA:a,recordA:r,owner,admin,reporter} = ids;
     await db.query("insert into public.archives(id,user_id,title) values ($1,$2,'A')",[a,owner]);
     await db.query("insert into public.records(id,archive_id,user_id,note) values ($1,$2,$3,'visible'),(gen_random_uuid(),$2,$3,'other')",[r,a,owner]);
