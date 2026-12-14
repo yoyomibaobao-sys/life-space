@@ -100,8 +100,8 @@ declare
   result jsonb;
 begin
   select * into c from r03_community_fixture;
-  if public.admin_can_read_record(c.private_record)
-     or public.admin_can_read_record(c.hidden_record)
+  if public.can_access_record(c.private_record)
+     or public.can_access_record(c.hidden_record)
      or exists(select 1 from public.records where id in (c.private_record,c.hidden_record))
      or exists(select 1 from public.archives where id=c.private_archive) then
     raise exception 'Unrelated registered user read another owner private or hidden data';
