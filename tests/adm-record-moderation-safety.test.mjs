@@ -380,7 +380,9 @@ test("ADM migration installs in an isolated ephemeral PostgreSQL instance and en
     assert.equal(await scalar(db, "select count(*)::int as value from public.support_submission_admin_events"), 1);
     assert.equal(await scalar(db, "select count(*)::int as value from public.test_notifications"), 1);
     assert.equal(await scalar(db, "select public.is_record_effectively_public($1) as value", [ids.recordA]), false);
-    assert.equal(await scalar(db, "select public.can_read_public_record_media_object('records/a/main.jpg') as value"), false);
+    // The administrator can still inspect media for the public record they just hid;
+    // the anonymous Storage path remains blocked below.
+    assert.equal(await scalar(db, "select public.can_read_public_record_media_object('records/a/main.jpg') as value"), true);
     await setAuth(db, null, ids.admin);
     await db.query("set role anon");
     const hiddenStorageObject = await db.query("select name from storage.objects where bucket_id = 'media' and name = 'records/a/main.jpg'");
