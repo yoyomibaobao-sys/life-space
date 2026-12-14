@@ -324,6 +324,8 @@ test("ADM migration installs in an isolated ephemeral PostgreSQL instance and en
     await db.exec(setupSql);
 
     await db.exec(migrationForPglite);
+    await db.exec(read("supabase/migrations/20261214100227_project_moderation.sql"));
+    await db.exec(read("supabase/migrations/20261214113000_admin_private_record_review_access.sql"));
 
     await db.query(
       "insert into public.archives (id, user_id, is_public, title, cover_image_path) values ($1, $2, true, 'A', 'records/a/main.jpg')",

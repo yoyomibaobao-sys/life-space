@@ -100,6 +100,10 @@ declare
   result jsonb;
 begin
   select * into c from r03_community_fixture;
+  if exists(select 1 from public.records where id in (c.private_record,c.hidden_record))
+     or exists(select 1 from public.archives where id=c.private_archive) then
+    raise exception 'Unrelated registered user read another owner private or hidden data';
+  end if;
   insert into public.archive_follows (archive_id,user_id) values (c.public_archive,c.viewer);
   if not exists(select 1 from public.archive_follows where archive_id=c.public_archive and user_id=c.viewer) then
     raise exception 'Free user cannot follow public project';
