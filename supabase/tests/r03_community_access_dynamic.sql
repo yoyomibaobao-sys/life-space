@@ -100,7 +100,9 @@ declare
   result jsonb;
 begin
   select * into c from r03_community_fixture;
-  if exists(select 1 from public.records where id in (c.private_record,c.hidden_record))
+  if public.admin_can_read_record(c.private_record)
+     or public.admin_can_read_record(c.hidden_record)
+     or exists(select 1 from public.records where id in (c.private_record,c.hidden_record))
      or exists(select 1 from public.archives where id=c.private_archive) then
     raise exception 'Unrelated registered user read another owner private or hidden data';
   end if;
@@ -238,9 +240,11 @@ declare
 begin
   select * into c from r03_community_fixture;
   if not public.can_access_record(c.private_record) or not public.can_access_record(c.hidden_record)
+     or not public.admin_can_read_record(c.private_record) or not public.admin_can_read_record(c.hidden_record)
+     or public.admin_reviewable_record(c.private_record) or public.admin_reviewable_record(c.hidden_record)
      or (select count(*) from public.records where id in (c.private_record,c.hidden_record)) <> 2
      or not exists(select 1 from public.archives where id=c.private_archive) then
-    raise exception 'Administrator could not review another owner private or hidden data';
+    raise exception 'Administrator read/review scopes are not separated correctly';
   end if;
   begin
     update public.records set note='Forbidden administrator edit' where id=c.record_one;
