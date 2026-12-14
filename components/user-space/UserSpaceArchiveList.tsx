@@ -11,6 +11,7 @@ import { getDurationDays } from "@/lib/follow-utils";
 import type { ArchiveStat, UserSpaceArchive, UserSpaceTag } from "@/lib/user-space-types";
 import { getGroupTagName, getSubTagName } from "@/lib/user-space-utils";
 import { getArchiveDisplayName } from "@/lib/social-space-shared";
+import { useWeb } from "@/components/ui/WebCards";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { formatPlantingRegion } from "@/lib/planting-region";
 import {
@@ -22,7 +23,7 @@ type Props = {
   archives: UserSpaceArchive[];
   subTags: UserSpaceTag[];
   groupTags: UserSpaceTag[];
-  statsMap: Record<string, ArchiveStat>;
+  statsMap: Record<string, ArchiveStat & {hasResolved?: boolean}>;
   coverMap: Record<string, string>;
   archiveFollowerCounts: Record<string, number>;
   categoryDepths: ArchiveCategoryDepths;
@@ -38,6 +39,7 @@ export default function UserSpaceArchiveList({
   categoryDepths,
 }: Props) {
   const { language, t } = useLanguage();
+  const web = useWeb();
 
   if (archives.length === 0) {
     return <div style={emptyStyle}>{t.profile.space.no_public_projects}</div>;
@@ -79,7 +81,7 @@ export default function UserSpaceArchiveList({
           recordCount: stat?.count || archive.record_count || 0,
           durationDays: getDurationDays(archive.created_at, archive.ended_at),
           followerCount: archiveFollowerCounts[archive.id] || 0,
-          helpLabel: stat?.hasHelp ? t.profile.space.help : null,
+          helpLabel: stat?.hasHelp ? t.profile.space.help : web && stat?.hasResolved ? t.archive_workspace.help_resolved : null,
           statusLabel: isEnded ? t.profile.space.ended : null,
           ended: isEnded,
           // Keep the public-space card on the same five-row structure as the

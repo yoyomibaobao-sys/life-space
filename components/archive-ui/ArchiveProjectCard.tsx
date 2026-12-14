@@ -4,11 +4,14 @@ import Link from "next/link";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import LocalBlobImage from "@/components/local/LocalBlobImage";
 import type { ArchiveProjectView } from "@/components/archive-ui/types";
+import { HelpMark, useWeb } from "@/components/ui/WebCards";
+import { compactCategory } from "@/components/ui/AppCardContext";
+import InlineRecordSummary from "@/components/ui/InlineRecordSummary";
 import CompactActivityTime from "@/components/ui/CompactActivityTime";
 import ProjectMetaLine from "@/components/ui/ProjectMetaLine";
 import UiIcon from "@/components/ui/UiIcon";
 import { useLanguage } from "@/lib/i18n/useLanguage";
-import ProjectSummaryCard from "@/components/project/ProjectSummaryCard";
+import ProjectSummaryCard, { type AndroidOwnerPresentation } from "@/components/project/ProjectSummaryCard";
 
 type Props = {
   project: ArchiveProjectView;
@@ -18,6 +21,7 @@ type Props = {
   actionRailSlot?: ReactNode;
   mobileMode?: boolean;
   compactOwnerHeader?: boolean;
+  androidOwner?: AndroidOwnerPresentation;
   stableCover?: boolean;
   mobileClassificationSlot?: ReactNode;
   mobileShowCategoryBadge?: boolean;
@@ -35,6 +39,7 @@ export default function ArchiveProjectCard({
   actionRailSlot,
   mobileMode = true,
   compactOwnerHeader = false,
+  androidOwner,
   stableCover = false,
   mobileClassificationSlot,
   mobileShowCategoryBadge = true,
@@ -44,6 +49,7 @@ export default function ArchiveProjectCard({
   systemNameEditorSlot,
 }: Props) {
   const { t } = useLanguage();
+  const web = useWeb();
   const visibleSystemName = project.systemName.trim() === project.title.trim() && !onEditSystemName && !systemNameEditorSlot
     ? ""
     : project.systemName;
@@ -105,7 +111,7 @@ export default function ArchiveProjectCard({
 
   if (mobileMode) {
     const classificationText = [...new Set([
-      project.subcategoryLabel || project.categoryLabel,
+      project.subcategoryLabel || (web ? compactCategory(project.categoryLabel) : project.categoryLabel),
       project.groupLabel,
     ].map(label => label?.trim()).filter(Boolean))].join(" · ");
 
@@ -121,6 +127,7 @@ export default function ArchiveProjectCard({
         showCategoryBadge={mobileShowCategoryBadge}
         title={project.title}
         compactOwnerHeader={compactOwnerHeader}
+        androidOwner={androidOwner}
         stableCover={stableCover}
         systemName={visibleSystemName}
         locationText={project.locationText}
@@ -145,11 +152,14 @@ export default function ArchiveProjectCard({
 
   const content = (
     <>
-      <ArchiveProjectCover project={project} mobileMode={mobileMode} />
+      {web ? <div className="web-project-cover">
+        <ArchiveProjectCover project={project} mobileMode={mobileMode} />
+        {project.ended && <span className="web-ended">{project.statusLabel || t.archive_workspace.ended}</span>}
+      </div> : <ArchiveProjectCover project={project} mobileMode={mobileMode} />}
 
-      <div style={bodyStyle}>
+      <div style={web ? {...bodyStyle,position:"relative",alignSelf:"stretch",justifyContent:"space-between",gap:0} : bodyStyle}>
         <div style={titleRowStyle}>
-          <span style={categoryPillStyle(project.category)}>{project.categoryLabel}</span>
+          <span style={categoryPillStyle(project.category)}>{web ? compactCategory(project.categoryLabel) : project.categoryLabel}</span>
           {titleContent}
           {actionSlot}
         </div>
@@ -182,7 +192,7 @@ export default function ArchiveProjectCard({
           ) : null}
         </div>
 
-        {project.latestText ? (
+        {web ? <InlineRecordSummary text={project.latestText} time={project.latestTime} className="web-project-note"/> : project.latestText ? (
           <div style={latestTextStyle} title={project.latestText}>
             {project.latestText}
             {project.latestTime ? (
@@ -208,7 +218,8 @@ export default function ArchiveProjectCard({
           ) : (
             <span style={statusLineStyle}>{project.activityText || ""}</span>
           )}
-          {project.statusLabel ? (
+          {web && <HelpMark state={project.helpLabel === t.archive_workspace.help_resolved ? "resolved" : project.helpLabel ? "open" : null}/>}
+          {project.statusLabel && !(web && project.ended) ? (
             <span style={endedStyle}>{project.statusLabel}</span>
           ) : null}
         </div>

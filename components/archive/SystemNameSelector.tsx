@@ -247,7 +247,7 @@ export default function SystemNameSelector({
       {suggestionsOpen ? (
         <div
           id={listId}
-          role="listbox"
+          data-ls-dropdown="suggestions" role="listbox"
           onMouseDown={(event) => event.preventDefault()}
           style={{ ...defaultPanelStyle, ...panelStyle }}
         >

@@ -47,11 +47,12 @@ type Detail = NonNullable<Awaited<ReturnType<typeof loadCloudArchiveDetail>>>;
 
 // Android's live owner controller shares the website timeline loader and the
 // single detail presentation. Offline cache is rendered by DeviceOwnedProjectDetail.
-export default function CloudArchiveDetailController({ archiveId, userId, onBack, onCacheChanged, initialFiles, initialCapturedAt, initialNote, initialTimeMode, initialRecordTime, initialCustomTime, initialVisibility, initialSplitByDate, initialQualities, autoSubmit = false, hideCycleSelection = false, forceUnassignedCycle = false, onRecordCreated, onRecordCancelled, addRecordRequest = 0, showFloatingAdd = true, suspended = false, androidCompactChrome = false, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, onCancelPendingRecord }: {
+export default function CloudArchiveDetailController({ archiveId, userId, onBack, onCacheChanged, onStatusChanged, initialFiles, initialCapturedAt, initialNote, initialTimeMode, initialRecordTime, initialCustomTime, initialVisibility, initialSplitByDate, initialQualities, autoSubmit = false, hideCycleSelection = false, forceUnassignedCycle = false, onRecordCreated, onRecordCancelled, addRecordRequest = 0, showFloatingAdd = true, suspended = false, androidCompactChrome = false, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, onCancelPendingRecord }: {
   archiveId: string;
   userId: string;
   onBack: () => void;
   onCacheChanged: () => Promise<void>;
+  onStatusChanged: (help: string, isPublic: boolean) => void;
   initialFiles?: File[];
   initialCapturedAt?: (string | null)[];
   initialNote?: string;
@@ -338,12 +339,20 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     setAddOpen(true);
   }, [addRecordRequest, suspended, auth, hasLiveAccess]);
 
-  async function change(work: () => Promise<unknown>, requiresCloudWrite: boolean | "record-edit" = true, reportToEditor = false) {
+  type RecordStatusChange = {
+    recordId: string;
+    patch: { status_tag?: "help" | "resolved" | null; visibility?: "public" | "private" };
+    publish?: boolean;
+  };
+
+  async function change(work: (() => Promise<unknown>) | RecordStatusChange, requiresCloudWrite: boolean | "record-edit" = true, reportToEditor = false) {
     const failure = language === "zh" ? "未能保存，请确认网络与账号状态后重试。" : "Could not save. Check your network and account, then retry.";
     if (!hasLiveAccess() || busy || (requiresCloudWrite === true && !hasPublicationAccess()) || (requiresCloudWrite === "record-edit" && !hasRecordEditAccess())) {
+      if (typeof work !== "function") showToast(failure);
       if (reportToEditor) throw new Error(failure);
       return;
     }
+    if (typeof work !== "function") return updateStatus(work);
     setBusy(true);
     setError("");
     try { await work(); if (!hasLiveAccess()) return; await reload(); if (hasLiveAccess()) await onCacheChanged(); }
@@ -455,8 +464,66 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     }
     finishEditorClose();
   }
+  async function updateStatus({ recordId, patch, publish = false }: RecordStatusChange) {
+    const failure = language === "zh" ? "记录状态更新失败，请重试。" : "Could not update record. Please retry.";
+    const scope = decisionScope();
+    const current = () => hasLiveAccess() && scope.epoch === access.current.epoch &&
+      scope.authority === getAndroidAuthSnapshot() && scope.readRevision === latestRead.current;
+    const allowed = () => current() && (!("status_tag" in patch) || hasPublicationAccess());
+    if (busy || !allowed() || !records.some(row => row.id === recordId)) {
+      showToast(failure);
+      return;
+    }
+    const publishProject = publish && !archive.is_public;
+    let projectPublished = false;
+    const publicRows = (rows: Detail["records"]) => rows.map(row => ({ ...row, visibility: "public" as const }));
+    setBusy(true);
+    try {
+      if (publishProject) {
+        const result = await supabase.rpc("make_my_archive_public", { p_archive_id: archiveId });
+        if (result.error || result.data !== true) throw result.error || new Error(recordCopy.publish_shell_failed);
+        // The existing, explicitly confirmed RPC publishes every active record.
+        projectPublished = true;
+      }
+      if (!allowed()) throw new Error(failure);
+      if (patch.visibility === "private") {
+        const result = await supabase.rpc("make_my_record_private", { p_record_id: recordId });
+        if (result.error || result.data !== true) throw result.error || new Error(failure);
+      } else {
+        const result = await supabase.from("records").update(patch).eq("id", recordId)
+          .eq("archive_id", archiveId).eq("user_id", userId).is("trashed_at", null).select("id").single();
+        if (result.error || !result.data) throw result.error || new Error(failure);
+      }
+      if (!current()) return;
+      // The database trigger performs the durable aggregation in the record transaction.
+      const updated = (projectPublished ? publicRows(records) : records)
+        .map(row => row.id === recordId ? { ...row, ...patch } : row);
+      const aggregate = updated.some(row => row.status_tag === "help") ? "open"
+        : updated.some(row => row.status_tag === "resolved") ? "resolved" : "none";
+      const isPublic = publish || Boolean(archive.is_public);
+      setDetail(previous => previous && ({
+        ...previous, records: updated, archive: { ...previous.archive, is_public: isPublic, help_status: aggregate,
+          ...(projectPublished ? { default_record_visibility: "public" } : {}) },
+      }));
+      onStatusChanged(aggregate, isPublic);
+    } catch (cause) {
+      if (!current()) return;
+      if (projectPublished) {
+        setDetail(previous => previous && ({ ...previous, records: publicRows(previous.records),
+          archive: { ...previous.archive, is_public: true, default_record_visibility: "public" } }));
+        onStatusChanged(archive.help_status || "none", true);
+        showToast(language === "zh" ? "项目已公开，求助状态更新失败，请重试。" : "Project published. Help update failed. Please retry.");
+      } else showToast(getBehaviorRestrictionErrorText(cause, language) || failure);
+    } finally {
+      if (mounted.current) setBusy(false);
+    }
+  }
+
   async function applyHelpStatus(recordId: string, status: "help" | "resolved" | null, approved = false) {
-    if (!hasPublicationAccess() || busy) return;
+    if (!hasPublicationAccess() || busy) {
+      showToast(language === "zh" ? "暂时无法更新求助状态，请重试。" : "Cannot update help status. Please retry.");
+      return;
+    }
     const target = records.find((record) => record.id === recordId);
     if (!target) return;
     const publish = status === "help" && (!archive.is_public || target.visibility !== "public");
@@ -464,27 +531,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       setPendingDecision({ kind: "help", recordId, ...decisionScope() });
       return;
     }
-    await change(async () => {
-          if (publish && !archive.is_public) {
-            const madePublic = await supabase.rpc("make_my_archive_public", { p_archive_id: archiveId });
-            if (madePublic.error || madePublic.data !== true) throw madePublic.error || new Error(recordCopy.publish_shell_failed);
-          }
-          const result = await supabase.from("records")
-            .update({ status_tag: status, ...(publish ? { visibility: "public" } : {}) })
-            .eq("id", recordId).eq("archive_id", archiveId);
-          if (result.error) throw result.error;
-          const updated = records.map((record) => record.id === recordId ? { ...record, status_tag: status } : record);
-          const aggregate = updated.some((record) => record.status_tag === "help") ? "open"
-            : updated.some((record) => record.status_tag === "resolved") ? "resolved" : "none";
-          const now = new Date().toISOString();
-          const archiveResult = await supabase.from("archives").update({
-            help_status: aggregate, help_updated_at: now,
-            ...(aggregate === "open" ? { help_opened_at: archive.help_opened_at || now, help_resolved_at: null }
-              : aggregate === "resolved" ? { help_resolved_at: now }
-                : { help_opened_at: null, help_resolved_at: null }),
-          }).eq("id", archiveId).eq("user_id", userId);
-          if (archiveResult.error) throw archiveResult.error;
-    });
+    await change({ recordId, patch: { status_tag: status, ...(publish ? { visibility: "public" } : {}) }, publish });
   }
 
   function confirmDecision() {
@@ -514,8 +561,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     onSubmitCapture={(event) => { if (!hasVerifiedOwner()) { event.preventDefault(); event.stopPropagation(); } }}>
     {error ? <p role="alert" style={{ color: "#a33622", padding: "8px 16px" }}>{error}</p> : null}
     <ArchiveProjectDetailView
-      statusBadge={archive.help_status === "open" ? recordCopy.help_in_progress :
-        archive.help_status === "resolved" ? recordCopy.resolved : undefined}
       statusNotice={peekCloudPickerResume(userId, archiveId)?.phase === "reconcile-only" ? (
         <p role="status" style={{ margin: "4px 8px", fontSize: 13, lineHeight: 1.4, color: "#805d26" }}>
           {publicationReconciliationState === "checking"
@@ -528,7 +573,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       archive={archive} records={timeline.records} cycles={cycles} cycleEnabled={Boolean(archive.cycle_enabled)}
       mode="owner" capabilities={{ canWriteArchive: canWrite, canAddRecord: canWrite, retainRecordComposer: addOpen && editorAuthorized.current && membershipState !== "denied", canManageCycle: canWrite && Boolean(archive.cycle_enabled), canDeleteArchive: true, canToggleVisibility: true }}
       isMobileViewport stickyMobileChrome={androidCompactChrome} language={language} copy={copy} username={detail.username || ""}
-      profileExtra={archive.user_id && detail.username ? <InternalLink href={`/user/${archive.user_id}`}>{detail.username}</InternalLink> : undefined}
+      profileExtra={archive.user_id && detail.username ? <InternalLink href={`/user/${archive.user_id}`} style={{ color: "#285637", textDecoration: "none" }}>{detail.username}</InternalLink> : undefined}
       archiveDisplayName={archive.system_name || archive.species_name_snapshot || ""}
       archiveCategoryLabel={getArchiveCategoryLabel(category, language)}
       archiveSubcategoryLabel={depths[category] >= 2 ? subTag?.name : null}
@@ -626,18 +671,16 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
           if (!hasLiveAccess() || !await requestCloudTrash("media", mediaId)) throw new Error(recordCopy.delete_failed);
           await reload();
         }}
-        onAddMedia={(recordId, files) => change(async () => { await uploadCloudRecordImages({ recordId, files, userId }); })}
+        plusPhotos={canCreateExperience && canWrite}
+        onAddMedia={(recordId, files, options) => change(async () => {
+          await uploadCloudRecordImages({ recordId, files, userId, quality: options?.quality });
+        })}
         onReplaceMedia={(recordId, mediaId, files) => change(async () => {
           const uploaded = await uploadCloudRecordImages({ recordId, files: files.slice(0, 1), userId });
           if (uploaded.length && !await requestCloudTrash("media", mediaId)) throw new Error(recordCopy.delete_failed);
         })}
-        onVisibilityChange={(recordId, visibility) => change(async () => {
-          const result = visibility === "private"
-            ? await supabase.rpc("make_my_record_private", { p_record_id: recordId })
-            : await supabase.from("records").update({ visibility }).eq("id", recordId).eq("archive_id", archiveId).eq("user_id", userId).select("id").single();
-          if (result.error || (visibility === "private" && result.data !== true)) {
-            throw result.error || new Error(recordCopy.visibility_update_failed);
-          }
+        onVisibilityChange={(recordId, visibility) => change({
+          recordId, patch: { visibility: visibility === "public" ? "public" : "private" },
         }, false)}
         onSetHelpStatus={(recordId, status) => applyHelpStatus(recordId, status)}
         onRemoveTag={(recordId, tag) => void change(async () => {

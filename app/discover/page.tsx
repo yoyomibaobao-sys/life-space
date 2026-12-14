@@ -758,7 +758,7 @@ export default function DiscoverPage() {
             compactMobile={isMobileViewport}
           />
 
-          <DiscoverProjectGrid
+          <DiscoverProjectGrid category={filterMode}
             items={items}
             helpOnly={helpOnly}
             showCategoryBadge={filterMode === "all"}

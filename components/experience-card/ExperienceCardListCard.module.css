@@ -204,3 +204,10 @@
 :global([data-mine-only="true"]) .sourceRow { flex-wrap: wrap; }
 :global([data-mine-only="true"]) .source { flex: 1 1 48px; }
 :global([data-mine-only="true"]) .interactionMeta { flex-wrap: wrap; }
+
+:global(.offline-shell [data-mine-only="true"]) .card .content {
+  justify-content: space-between;
+  gap: 0;
+}
+:global(.offline-shell [data-mine-only="true"]) .card .headerRow { display: contents; }
+:global(.offline-shell [data-mine-only="true"]) .card .actionsRow { margin-top: 0; }

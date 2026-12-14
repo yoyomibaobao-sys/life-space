@@ -1,4 +1,5 @@
 "use client";
+import {compactCategory} from "@/components/ui/AppCardContext";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -43,7 +44,7 @@ export default function ArchiveCategoryDropdown({ value, subTags, onChange, comp
   const currentLabel = useMemo(() => {
     const subTag = subTags.find((tag) => tag.id === value);
     if (subTag) return subTag.name;
-    return getArchiveCategoryLabel(value, language);
+    return compactCategory(getArchiveCategoryLabel(value, language));
   }, [language, subTags, value]);
 
   return (
@@ -92,7 +93,7 @@ export default function ArchiveCategoryDropdown({ value, subTags, onChange, comp
       </button>
 
       {open ? (
-        <div
+        <div data-ls-dropdown="classification"
           onClick={(event) => event.stopPropagation()}
           style={{
             position: "absolute",
@@ -136,7 +137,7 @@ export default function ArchiveCategoryDropdown({ value, subTags, onChange, comp
                     lineHeight: 1.15,
                   }}
                 >
-                  {getArchiveCategoryLabel(category.value, language)}
+                  {compactCategory(getArchiveCategoryLabel(category.value, language))}
                 </button>
 
                 {categoryTags.length > 0 ? (

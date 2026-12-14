@@ -1,6 +1,7 @@
 import type { CSSProperties, SVGProps } from "react";
 
 export type UiIconName =
+  | "shield-ban"
   | "location"
   | "arrow-left"
   | "arrow-right"
@@ -9,6 +10,8 @@ export type UiIconName =
   | "bookmark-filled"
   | "calendar"
   | "check"
+  | "help-circle"
+  | "check-circle"
   | "chevron-down"
   | "chevron-up"
   | "chevron-left"
@@ -65,6 +68,8 @@ type UiIconProps = Omit<SVGProps<SVGSVGElement>, "name"> & {
 
 function IconPaths({ name }: { name: UiIconName }) {
   switch (name) {
+    case "shield-ban":
+      return <path d="M12 2 4 5v7q0 6 8 10 8-4 8-10V5zM5 6l13 12"/>;
     case "location":
       return <><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.6" /></>;
     case "arrow-left":
@@ -78,6 +83,10 @@ function IconPaths({ name }: { name: UiIconName }) {
       return <path d="M6 4.5A2.5 2.5 0 0 1 8.5 2h7A2.5 2.5 0 0 1 18 4.5V21l-6-3.7L6 21Z" fill={name === "bookmark-filled" ? "currentColor" : "none"} />;
     case "calendar":
       return <><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M8 2.5v5M16 2.5v5M3.5 9.5h17" /></>;
+    case "help-circle":
+      return <><circle cx="12" cy="12" r="9" /><path d="M9.4 9a2.7 2.7 0 1 1 4.1 2.3C12.5 12 12 12.5 12 14M12 17h.01" /></>;
+    case "check-circle":
+      return <><circle cx="12" cy="12" r="9" /><path d="m7.8 12 2.8 2.8 5.8-6" /></>;
     case "check":
       return <path d="m5 12.5 4.2 4L19 7" />;
     case "chevron-down":

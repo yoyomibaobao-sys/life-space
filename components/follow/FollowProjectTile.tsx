@@ -1,8 +1,11 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import InternalLink from "@/components/navigation/InternalLink";
 import ProjectMetaLine from "@/components/ui/ProjectMetaLine";
 import UiIcon, { type UiIconName } from "@/components/ui/UiIcon";
+import { AppCardContext, compactCategory } from "@/components/ui/AppCardContext";
+import { useLanguage } from "@/lib/i18n/useLanguage";
+import { HelpMark, useWeb } from "@/components/ui/WebCards";
 import InlineRecordSummary from "@/components/ui/InlineRecordSummary";
 import vertical from "@/components/ui/VerticalFeedCard.module.css";
 import feed from "@/components/discover/DiscoverProjectFeed.module.css";
@@ -21,6 +24,7 @@ type Project = {
   recordCount: number;
   durationDays: number;
   followerCount: number;
+  ended?: boolean;
   statusLabel: string;
   statusKind: "normal" | "resolved" | "help" | "ended";
   displaySystemName: string;
@@ -40,6 +44,9 @@ export default function FollowProjectTile({
   onOpen: () => void;
   actions?: ReactNode;
 }) {
+  const endLabel = useLanguage().t.archive_workspace.ended;
+  const web = useWeb();
+  const app = useContext(AppCardContext);
   const [failed, setFailed] = useState<string | null>(null);
   const url = item.thumbnailUrl || item.coverUrl;
   const context = [item.displaySystemName, item.subTagName, item.groupTagName]
@@ -56,7 +63,7 @@ export default function FollowProjectTile({
           event.currentTarget.querySelector("a")?.click();
       }}
     >
-      <div className={feed.card + " " + vertical.card}>
+      <div data-web-feed={web || undefined} data-app-feed={app || undefined} className={feed.card + " " + vertical.card}>
         <InternalLink
           href={"/archive/" + item.id}
           aria-label={[item.title, context].filter(Boolean).join(" · ")}
@@ -82,11 +89,12 @@ export default function FollowProjectTile({
             </div>
           )}
           <div className={feed.imageMeta}>
-            <span className={feed.categoryChip}>{item.categoryLabel}</span>
-            {item.statusKind !== "normal" && (
+            <span className={feed.categoryChip}>{app || web ? compactCategory(item.categoryLabel) : item.categoryLabel}</span>
+            {web && (item.ended || item.statusKind === "ended") && <span className={feed.endedChip}>{endLabel}</span>}
+            {!web && item.statusKind !== "normal" && (
               <span
                 className={
-                  item.statusKind === "help" ? feed.helpChip : feed.categoryChip
+                  item.statusKind === "help" ? feed.helpChip : app && item.statusKind === "ended" ? feed.endedChip : feed.categoryChip
                 }
               >
                 {item.statusLabel}
@@ -107,6 +115,7 @@ export default function FollowProjectTile({
               className={feed.summary}
             />
           </div>
+        <div className="web-feed-stats" style={web ? undefined : {display:"contents"}}>
           <ProjectMetaLine
             recordCount={item.recordCount}
             durationDays={item.durationDays}
@@ -117,6 +126,8 @@ export default function FollowProjectTile({
             style={{ flexWrap: "nowrap", gap: 8 }}
             className={feed.projectMeta}
           />
+          {web && <HelpMark state={item.statusKind} />}
+        </div>
           <div className={feed.ownerRow} style={{ paddingRight: 40 }}>
             <InternalLink
               className={feed.owner}

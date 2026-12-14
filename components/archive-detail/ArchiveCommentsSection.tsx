@@ -32,6 +32,7 @@ export default function ArchiveCommentsSection({
   onCommentCountChange,
   showStatusHint = true,
   compactMobile = false,
+  androidDetail = false,
   trailingAction,
 }: {
   recordId: string;
@@ -42,6 +43,7 @@ export default function ArchiveCommentsSection({
   onCommentCountChange?: (count: number) => void;
   showStatusHint?: boolean;
   compactMobile?: boolean;
+  androidDetail?: boolean;
   trailingAction?: ReactNode;
 }) {
   const { t, language } = useLanguage();
@@ -389,11 +391,7 @@ export default function ArchiveCommentsSection({
               <div style={{ fontSize: 12, color: "#7c8878" }}>
                 {t.archive_comments.comments_loading}
               </div>
-            ) : comments.length === 0 ? (
-              <div style={{ fontSize: 12, color: "#8b9688" }}>
-                {t.archive_comments.no_comments}
-              </div>
-            ) : (
+            ) : comments.length === 0 ? null : (
               comments.map((comment) => {
                 const adoptedByMe = Boolean(comment.myFlower && !comment.myFlower.revoked_at);
                 const username = comment.profile?.username || t.archive_comments.default_user;
@@ -441,7 +439,7 @@ export default function ArchiveCommentsSection({
                       <InternalLink
                         href={`/user/${comment.user_id}/profile`}
                         style={{
-                          color: "#7d8a78",
+                          color: androidDetail ? "#7d8a78" : "#285637",
                           fontWeight: 400,
                           textDecoration: "none",
                         }}
@@ -539,16 +537,11 @@ export default function ArchiveCommentsSection({
                       flexWrap: "wrap",
                     }}
                   >
-                    <div style={{ fontSize: 11, color: "#7b8776" }}>
-                      {t.archive_comments.trace_prefix}{" "}
-                      <InternalLink
-                        href="/profile/helpful"
-                        style={{ color: "#4c7b3f" }}
-                      >
-                        {t.archive_comments.trace_link}
-                      </InternalLink>{" "}
-                      {t.archive_comments.trace_suffix}
-                    </div>
+                      <InternalLink href="/profile/helpful" aria-label={t.archive_comments.trace_link}
+                        title={t.archive_comments.trace_link}
+                        style={{display:"inline-flex", alignItems:"center", color:"#4c7b3f", padding:"4px 6px"}}>
+                        <UiIcon name="helpful" size={16} />
+                      </InternalLink>
                     <div style={{ display: "flex", gap: 8 }}>
                       <button
                         type="button"

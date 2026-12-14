@@ -776,34 +776,6 @@ saveRecentArchiveBrowse({
     );
   }
 
-  async function updateArchiveHelpState(nextStatus: "open" | "resolved" | "none") {
-    if (!requireCloudWriteAccess()) return;
-    const now = new Date().toISOString();
-    const patch: Partial<ArchiveDetailArchive> =
-      nextStatus === "open"
-        ? {
-            help_status: "open",
-            help_opened_at: activeArchive.help_opened_at || now,
-            help_resolved_at: null,
-            help_updated_at: now,
-          }
-        : nextStatus === "resolved"
-        ? {
-            help_status: "resolved",
-            help_resolved_at: now,
-            help_updated_at: now,
-          }
-        : {
-            help_status: "none",
-            help_opened_at: null,
-            help_resolved_at: null,
-            help_updated_at: now,
-          };
-
-    await supabase.from("archives").update(patch).eq("id", activeArchive.id);
-    setArchive((prev) => (prev ? { ...prev, ...patch } : prev));
-  }
-
   const helpTargetCurrent = Boolean(helpTarget && canWriteCloud && me && helpTarget.ownerId === me &&
     helpTarget.archiveId === id && helpTarget.archiveId === activeArchive.id &&
     helpTarget.reloadKey === reloadKey && records.some((record) => record.id === helpTarget.recordId));
@@ -858,25 +830,21 @@ saveRecentArchiveBrowse({
       .from("records")
       .update(recordPatch)
       .eq("id", recordId)
-      .eq("archive_id", activeArchive.id);
+      .eq("archive_id", activeArchive.id)
+      .eq("user_id", me)
+      .is("trashed_at", null)
+      .select("id").single();
 
     if (error) {
       showToast(recordCopy.help_status_update_failed);
       return;
     }
 
-    const nextRecords = records.map((record) =>
-      record.id === recordId
-        ? { ...record, status_tag: nextStatus, ...(recordPatch.visibility ? { visibility: "public" } : {}) }
-        : record
-    );
-
-    setRecords(nextRecords);
-
-    const hasOpenHelp = nextRecords.some((record) => record.status_tag === "help");
-    const hasResolvedHelp = nextRecords.some((record) => record.status_tag === "resolved");
-
-    await updateArchiveHelpState(hasOpenHelp ? "open" : hasResolvedHelp ? "resolved" : "none");
+    // The existing database trigger updates the archive in the same transaction.
+    // Merge with current state so simultaneous comments and confirmed publication survive.
+    setRecords(current => current.map(row =>
+      row.id === recordId ? { ...row, ...recordPatch } : row
+    ));
 
     showToast(
       nextStatus === "help"
@@ -1313,7 +1281,7 @@ saveRecentArchiveBrowse({
 
   function getSameTagSearchHref(tag: string, recordId: string) {
     const encodedTag = encodeURIComponent(tag);
-    const fromParams = `fromRecord=${encodeURIComponent(recordId)}&fromArchive=${encodeURIComponent(activeArchive.id)}&fromTitle=${encodeURIComponent(
+    const fromParams = `guide=${encodeURIComponent(relatedGuideName)}&fromRecord=${encodeURIComponent(recordId)}&fromArchive=${encodeURIComponent(activeArchive.id)}&fromTitle=${encodeURIComponent(
       activeArchive.title || archiveDisplayName
     )}`;
 
@@ -1393,7 +1361,7 @@ saveRecentArchiveBrowse({
   async function handleAddMediaToRecord(
     recordId: string,
     files: File[],
-    options: { successMessage?: string | null; emptyMessage?: string | null } = {},
+    options: { successMessage?: string | null; emptyMessage?: string | null; quality?: import("@/lib/record-photo-quality").PhotoQuality } = {},
   ): Promise<MediaItem[]> {
     if (!files.length) return [];
     if (!requireCloudWriteAccess()) return [];
@@ -1434,7 +1402,7 @@ saveRecentArchiveBrowse({
     const preparedFiles = await Promise.all(
       acceptedFiles.map(async (originalFile) => {
         const capturedAt = await readImageCapturedAt(originalFile);
-        const compressed = await standardizeRecordPhotoFile(originalFile, { requireSanitized: true });
+        const compressed = await standardizeRecordPhotoFile(originalFile, { requireSanitized: true, quality: hasActivePlus(membership) ? options.quality : "standard" });
         const file = compressed.file;
         const thumbnail = await createImageThumbnailFile(file);
         const thumbFile = thumbnail.wasGenerated ? thumbnail.file : null;
@@ -2208,6 +2176,7 @@ saveRecentArchiveBrowse({
             mode={mode}
             cloudWritable={canWriteCloud}
             cloudRecordEditable={canEditExistingRecord}
+            plusPhotos={canWriteCloud && hasActivePlus(ownerMembership)}
             cloudMarketForwardAllowed={isOwner && hasActivePlus(ownerMembership)}
             startTime={startTime}
             isHighlighted={highlightedRecordId === item.id}

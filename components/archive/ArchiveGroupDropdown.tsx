@@ -86,7 +86,7 @@ export default function ArchiveGroupDropdown({ value, groupTags, onChange, compa
       </button>
 
       {open ? (
-        <div
+        <div data-ls-dropdown="classification"
           onClick={(event) => event.stopPropagation()}
           style={{
             position: "absolute",

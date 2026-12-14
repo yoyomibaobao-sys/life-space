@@ -5,14 +5,16 @@ import { limitRecordPhotoBatch } from "@/lib/record-photo-batches";
 import { uploadMediaStorageObject, assertRecordPhotoAttachmentsVerified } from "@/lib/media-storage-upload";
 import { mirrorCommittedRecordMedia } from "@/lib/r2-business-media-mirror";
 import { isStorageUploadMaintenance } from "@/lib/storage-upload-maintenance";
-import { canCreateMembershipContent, normalizeMembershipRpcResult } from "@/lib/membership";
+import type { PhotoQuality } from "@/lib/record-photo-quality";
+import { hasActivePlus, canCreateMembershipContent, normalizeMembershipRpcResult } from "@/lib/membership";
 import { reserveStorageUpload, cancelStorageUploadReservation, settleStorageUploadReservation, reconcileMediaUploadCommit } from "@/lib/storage-usage";
 import { isMissingDatabaseColumn, withoutCapturedAt } from "@/lib/supabase-schema-compat";
 import type { MediaItem } from "@/lib/domain-types";
 
 // Existing-record uploads use the same reservation and reconciliation sequence
 // as the website controller. Fail closed: never remove an uncertain upload.
-export async function uploadCloudRecordImages({ recordId, files, userId }: {
+export async function uploadCloudRecordImages({ recordId, files, userId, quality }: {
+  quality?: PhotoQuality;
   recordId: string;
   files: File[];
   userId: string;
@@ -28,7 +30,8 @@ export async function uploadCloudRecordImages({ recordId, files, userId }: {
     throw new Error("not_record_owner");
   }
   const membership = await supabase.rpc("get_my_membership");
-  if (membership.error || !canCreateMembershipContent(normalizeMembershipRpcResult(membership.data))) {
+  const entitlement = membership.error ? null : normalizeMembershipRpcResult(membership.data);
+  if (membership.error || !canCreateMembershipContent(entitlement)) {
     throw new Error("cloud_membership_read_only");
   }
   if (await isStorageUploadMaintenance()) throw new Error("upload_maintenance");
@@ -38,7 +41,9 @@ export async function uploadCloudRecordImages({ recordId, files, userId }: {
   const uploaded: MediaItem[] = [];
   for (const [index, original] of accepted.entries()) {
     const capturedAt = await readImageCapturedAt(original);
-    const standardized = await standardizeRecordPhotoFile(original, { requireSanitized: true });
+    const standardized = await standardizeRecordPhotoFile(original, {
+      requireSanitized: true, quality: hasActivePlus(entitlement) ? quality : "standard",
+    });
     const file = standardized.file;
     const thumbnail = await createImageThumbnailFile(file);
     const thumb = thumbnail.wasGenerated ? thumbnail.file : null;

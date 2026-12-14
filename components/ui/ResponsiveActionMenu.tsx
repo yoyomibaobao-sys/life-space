@@ -52,7 +52,7 @@ export default function ResponsiveActionMenu({
           <UiIcon name="more" size={16} />
         </button>
         {open ? (
-          <div className={styles.menu} onClick={() => setOpen(false)}>
+          <div data-ls-dropdown="actions" className={styles.menu} onClick={() => setOpen(false)}>
             {children}
           </div>
         ) : null}

@@ -1371,12 +1371,8 @@ test("seven-file UI scope uses the public projection and combined moderation RPC
   assert.match(support, /resolution === "action_taken"/);
   assert.match(support, /const canTakeReportAction =[\s\S]*?group\.target_type === "record"/);
   assert.match(audit, /admin_list_record_moderation_events/);
-  assert.match(card, /get_my_record_moderation_status/);
-  assert.match(card, /recordModerationLookup\?\.recordId === item\.id/);
-  assert.match(card, /typeof row\?\.is_hidden !== "boolean"/);
-  assert.match(card, /status: "unknown"/);
-  assert.match(card, /mode === "owner"/);
-  assert.match(card, /!localStatusLabel/);
+  assert.doesNotMatch(card, /get_my_record_moderation_status|recordModerationLookup|平台管理限制/);
+  assert.match(card, /mode === "viewer" && <RecordReview/);
   assert.match(plant, /public_guide_record_projection/);
   assert.match(plant, /recordScope === "all"/);
   assert.match(plant, /from\("records"\)/);
@@ -1384,3 +1380,68 @@ test("seven-file UI scope uses the public projection and combined moderation RPC
   assert.doesNotMatch(guide, /\.from\("records"\)/);
 });
 
+
+test("Independent project and record review retains author access and never notifies", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(setupSql);
+    await db.exec(migrationForPglite);
+    await db.exec(read("supabase/migrations/20261202090000_restore_guest_public_record_browsing.sql"));
+    await db.exec("alter table public.archives enable row level security; create policy originals on public.archives for select using(is_public or user_id=auth.uid())");
+    await db.exec(read("supabase/migrations/20261214120000_project_moderation.sql"));
+    const {archiveA:a,recordA:r,owner,admin,reporter} = ids;
+    await db.query("insert into public.archives(id,user_id,title) values ($1,$2,'A')",[a,owner]);
+    await db.query("insert into public.records(id,archive_id,user_id,note) values ($1,$2,$3,'visible'),(gen_random_uuid(),$2,$3,'other')",[r,a,owner]);
+    const as = async id => {
+      await db.exec("reset role");
+      await setAuth(db,id);
+      await db.exec(id ? "set role authenticated" : "set role anon");
+    };
+    const count = t=>scalar(db,"select count(*)::int as value from public."+t);
+    const project = (hide,v)=>scalar(db,"select public.admin_moderate_archive($1,$2,$3) as value",[a,hide,v]);
+    const record = (act,v)=>scalar(db,"select public.admin_moderate_record($1,$2,'other_severe',null,gen_random_uuid(),$3) as value",[r,act,v]);
+    await as(null);
+    await assert.rejects(project(true,0));
+    await assert.rejects(record("hide",0));
+    await as(reporter);
+    await assert.rejects(project(true,0));
+    assert.equal((await record("hide",0)).ok,false);
+    await as(admin);
+    assert.equal((await record("hide",0)).ok,true);
+    assert.equal(await count("admin_review_feed"),1);
+    assert.equal((await scalar(db,"select public.admin_review_status($1,array[$2::uuid]) as value",[a,r])).records[r].is_hidden,true);
+    await as(reporter);
+    assert.equal(await count("records"),1);
+    assert.equal(await count("admin_review_feed"),0);
+    await as(admin);
+    assert.equal((await project(true,0)).ok,true);
+    await assert.rejects(project(false,0));
+    assert.equal(await count("admin_review_feed"),2);
+    for(const id of [null,reporter]){
+      await as(id);
+      assert.equal(await count("archives"),0);
+      assert.equal(await count("records"),0);
+    }
+    await as(owner);
+    assert.equal(await count("archives"),1);
+    assert.equal(await count("records"),2);
+    await assert.rejects(db.query("select public.get_my_record_moderation_status($1)",[r]));
+    await as(admin);
+    assert.equal((await project(false,1)).ok,true);
+    await as(null);
+    assert.equal(await count("records"),1);
+    await as(admin);
+    await project(true,2);
+    assert.equal((await record("restore",1)).ok,true);
+    await as(null);
+    assert.equal(await count("records"),0);
+    await as(admin);
+    await project(false,3);
+    await as(null);
+    assert.equal(await count("records"),2);
+    await db.exec("reset role");
+    assert.equal(await count("test_notifications"),0);
+    assert.equal(await count("archive_moderation_events"),4);
+    assert.equal(await count("record_moderation_events"),2);
+  } finally { await db.close(); }
+});

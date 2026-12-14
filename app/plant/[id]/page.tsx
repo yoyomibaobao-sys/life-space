@@ -31,6 +31,8 @@ import { isStrongSystemNameAliasRelationType } from "@/lib/system-name-candidate
 import { readMemberGuideDetail, rememberMemberGuideDetail } from "@/lib/member-guide-cache";
 import { getOfflinePlantCategory, getOfflineGuideOverview, rememberGuideDirectory, type OfflineGuideDirectoryEntry } from "@/lib/offline-guide-directory";
 import type { TranslationDictionary } from "@/lib/i18n";
+import { appCardDate } from "@/components/ui/AppCardContext";
+import { useWeb } from "@/components/ui/WebCards";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { buildLoginHref, getCurrentInternalPath } from "@/lib/auth-return";
 import { GUIDE_INTERESTS_CHANGED } from "@/lib/guide-interests";
@@ -843,6 +845,7 @@ function PlantArchiveList({
   showVisibility?: boolean;
   copy: PlantDetailCopy;
 }) {
+  const web = useWeb();
   if (archives.length === 0) {
     return (
       <div
@@ -865,7 +868,8 @@ function PlantArchiveList({
         const imageUrl =
           archive.display_cover_image_url ||
           archive.display_last_public_record_image_url;
-        const latestDate = formatShortDate(archive.last_public_record_time);
+        const date = formatShortDate(archive.last_public_record_time);
+        const latestDate = web && date ? appCardDate(date) : date;
         const metaParts = [
           showVisibility
             ? archive.archive_is_public
@@ -906,7 +910,7 @@ function PlantArchiveList({
               />
             ) : null}
 
-            <div style={{ minWidth: 0 }}>
+            <div className={web ? "web-guide-project" : undefined} style={{ minWidth: 0 }}>
               <div
                 style={{
                   display: "flex",

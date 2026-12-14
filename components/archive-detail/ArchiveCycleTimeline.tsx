@@ -188,7 +188,7 @@ export default function ArchiveCycleTimeline({
                 </span>
                 {canManage && <details style={{ ...cycleMoreStyle, marginLeft: "auto" }}>
                   <summary style={cycleMoreSummaryStyle} aria-label={t.nav.more_actions}><UiIcon name="more" size={20} /></summary>
-                  <div style={{ position: "absolute", right: 0, zIndex: 3, display: "grid", gap: 6, background: "white", padding: 8, width: "max-content", borderRadius: 8 }}>
+                  <div data-ls-dropdown="cycle" style={{ position: "absolute", right: 0, zIndex: 3, display: "grid", gap: 6, background: "white", padding: 8, width: "max-content", borderRadius: 8 }}>
                     {onRenameCycle && <button type="button" style={adjustDateButtonStyle} disabled={busy} onClick={e => { e.currentTarget.closest("details")?.removeAttribute("open"); openRenameDialog(cycle); }}>{copy.rename_cycle}</button>}
                     {onUpdateCycleDates && <button type="button" style={adjustDateButtonStyle} disabled={busy} onClick={e => { e.currentTarget.closest("details")?.removeAttribute("open"); openAdjustDialog(cycle); }}>{copy.adjust_date}</button>}
                     {cycle.status === "active" && onEndCycle && <button type="button" style={adjustDateButtonStyle} disabled={busy} onClick={e => { e.currentTarget.closest("details")?.removeAttribute("open"); openEndDialog(cycle); }}>{terminology.endAction}</button>}

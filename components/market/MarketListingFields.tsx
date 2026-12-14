@@ -60,7 +60,7 @@ export function MarketTransactionFields({ methods, place, setMethods, setPlace, 
         <summary onClick={event => { event.preventDefault(); setOpen(value => !value); }} style={{ ...inputStyle, cursor: "pointer", minHeight: 36, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} aria-label={t.market.transaction_method}>
           {formatMarketTransactionMethods(methods, language) || (language === "zh" ? "选择交货方式" : "Select delivery method")}
         </summary>
-        <div style={{ position: "absolute", top: "100%", left: 0, zIndex: 10, minWidth: "100%", width: "max-content", maxWidth: "calc(100vw - 40px)", background: "#fff", padding: 8, border: "1px solid #d8e3d3", borderRadius: 8, boxShadow: "0 3px 12px #0002", display: "grid", gap: 8 }}>
+        <div data-ls-dropdown="delivery" style={{ position: "absolute", top: "100%", left: 0, zIndex: 10, minWidth: "100%", width: "max-content", maxWidth: "calc(100vw - 40px)", background: "#fff", padding: 8, border: "1px solid #d8e3d3", borderRadius: 8, boxShadow: "0 3px 12px #0002", display: "grid", gap: 8 }}>
           {getMarketTransactionMethodOptions(language).map(option => <label key={option.value} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}>
             <input type="checkbox" checked={methods.includes(option.value)} onChange={e => setMethods(e.target.checked ? [...methods, option.value] : methods.filter(value => value !== option.value))} />
             {option.label}

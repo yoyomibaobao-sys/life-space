@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   archiveCategoryOptions,
@@ -9,9 +9,11 @@ import {
 } from "@/lib/archive-categories";
 import type { GroupTagItem, SubTagItem } from "@/lib/archive-page-types";
 import { useLanguage } from "@/lib/i18n/useLanguage";
+import { useWeb } from "@/components/ui/WebCards";
 import UiIcon from "@/components/ui/UiIcon";
 
 type Props = {
+  androidOwner?: boolean;
   category: ArchiveCategory;
   subTagId?: string | null;
   groupTagId?: string | null;
@@ -23,6 +25,7 @@ type Props = {
 };
 
 export default function MobileArchiveTaxonomyInline({
+  androidOwner = false,
   category,
   subTagId,
   groupTagId,
@@ -33,6 +36,14 @@ export default function MobileArchiveTaxonomyInline({
   onChangeGroup,
 }: Props) {
   const { language, t } = useLanguage();
+  const web = useWeb();
+  function categoryLabel(value: ArchiveCategory) {
+    if ((androidOwner || web) && language === "zh") {
+      if (value === "system") return "农设";
+      if (value === "insect_fish") return "虫鱼";
+    }
+    return getArchiveCategoryLabel(value, language);
+  }
   const availableSubTags = subTags.filter((tag) => tag.category === category);
   const selectedSubTag = availableSubTags.find((tag) => tag.id === subTagId) || null;
   const availableGroups = selectedSubTag
@@ -42,20 +53,20 @@ export default function MobileArchiveTaxonomyInline({
 
   return (
     <span style={language === "en" ? { ...rowStyle, flexWrap: "wrap", gap: "2px 6px" } : rowStyle} data-no-card-nav="true">
-      <InlineSelect
+      <InlineSelect compact={androidOwner}
         naturalWordWrap={language === "en"}
-        label={getArchiveCategoryLabel(category, language)}
+        label={categoryLabel(category)}
         ariaLabel={t.archive_workspace.main_category}
         value={category}
         onChange={onChangeCategory}
         options={archiveCategoryOptions.map((option) => ({
           value: option.value,
-          label: getArchiveCategoryLabel(option.value, language),
+          label: categoryLabel(option.value),
         }))}
       />
 
       {maxDepth >= 2 && availableSubTags.length > 0 ? (
-        <InlineSelect
+        <InlineSelect compact={androidOwner}
           naturalWordWrap={language === "en"}
           label={selectedSubTag?.name || t.archive_workspace.subcategory}
           ariaLabel={t.archive_workspace.subcategory}
@@ -69,7 +80,7 @@ export default function MobileArchiveTaxonomyInline({
         />
       ) : null}
       {maxDepth >= 3 && selectedSubTag && availableGroups.length > 0 ? (
-        <InlineSelect
+        <InlineSelect compact={androidOwner}
           naturalWordWrap={language === "en"}
           label={selectedGroup?.name || t.archive_workspace.group}
           ariaLabel={t.archive_workspace.group}
@@ -87,6 +98,7 @@ export default function MobileArchiveTaxonomyInline({
 }
 
 function InlineSelect({
+  compact,
   label,
   ariaLabel,
   value,
@@ -95,6 +107,7 @@ function InlineSelect({
   sectionLabel,
   naturalWordWrap = false,
 }: {
+  compact: boolean;
   label: string;
   ariaLabel: string;
   value: string;
@@ -112,7 +125,9 @@ function InlineSelect({
     maxHeight: number;
   } | null>(null);
 
-  useEffect(() => {
+  const menu = useRef<HTMLDivElement | null>(null);
+  const panelMounted = compact && panelPosition !== null;
+  useLayoutEffect(() => {
     if (!open) return;
 
     function updatePosition() {
@@ -123,11 +138,34 @@ function InlineSelect({
       const gap = 6;
       const viewportWidth = window.innerWidth;
       const viewportHeight = window.innerHeight;
-      const width = Math.min(228, Math.max(150, rect.width + 28));
+      const width = compact
+        ? Math.min(viewportWidth - 2 * margin, 180, Math.max(naturalWordWrap ? 140 : 116, rect.width + 20))
+        : Math.min(228, Math.max(150, rect.width + 28));
       const left = Math.max(
         margin,
         Math.min(rect.left, viewportWidth - width - margin),
       );
+      if (compact) {
+        const controls = document.querySelector(".ls-sticky-workspace-controls");
+        const nav = document.querySelector('[data-mobile-bottom-nav="true"]');
+        const upper = Math.max(0, controls?.getBoundingClientRect().bottom ?? 0) + margin;
+        const navTop = nav && nav.getBoundingClientRect().height
+          ? Math.min(nav.getBoundingClientRect().top, ...Array.from(nav.children, child =>
+              child.getBoundingClientRect().height ? child.getBoundingClientRect().top : viewportHeight))
+          : viewportHeight;
+        const lower = Math.min(viewportHeight, navTop) - margin;
+        const start = Math.max(upper, rect.bottom + gap);
+        const end = Math.min(lower, rect.top - gap);
+        const below = lower - start;
+        const above = end - upper;
+        const height = Math.min(240, (menu.current?.offsetHeight ?? options.length * 32) + 12);
+        const down = below >= height || below >= above;
+        // On short screens let the menu overlap its trigger, never the navigation.
+        const maxHeight = Math.max(0, Math.min(height, lower - upper));
+        const top = Math.max(upper, Math.min(down ? start : end - maxHeight, lower - maxHeight));
+        setPanelPosition({ top, left, width, maxHeight });
+        return;
+      }
       const below = viewportHeight - rect.bottom - margin - gap;
       const above = rect.top - margin - gap;
       const openBelow = below >= 132 || below >= above;
@@ -140,13 +178,19 @@ function InlineSelect({
     }
 
     updatePosition();
+    const observer = panelMounted && menu.current ? new ResizeObserver(updatePosition) : null;
+    if (observer && menu.current) {
+      observer.observe(menu.current);
+      document.querySelectorAll('.ls-sticky-workspace-controls, [data-mobile-bottom-nav="true"]').forEach(el => observer.observe(el));
+    }
     window.addEventListener("resize", updatePosition);
     window.addEventListener("scroll", updatePosition, true);
     return () => {
+      observer?.disconnect();
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
     };
-  }, [open]);
+  }, [open, compact, naturalWordWrap, options.length, panelMounted]);
 
   useEffect(() => {
     if (!open) return;
@@ -192,6 +236,7 @@ function InlineSelect({
             >
               <div
                 role="dialog"
+                data-web-dropdown="taxonomy"
                 aria-label={ariaLabel}
                 style={{
                   ...popoverStyle,
@@ -202,7 +247,7 @@ function InlineSelect({
                 }}
                 onClick={stopCardNavigation}
               >
-                  <div role="listbox" aria-label={sectionLabel || ariaLabel}>
+                  <div ref={menu} role="listbox" aria-label={sectionLabel || ariaLabel}>
                     {sectionLabel ? <div style={sectionHeadingStyle}>{sectionLabel}</div> : null}
                     {options.map((option) => {
                       const selected = option.value === value;
@@ -212,7 +257,7 @@ function InlineSelect({
                           type="button"
                           role="option"
                           aria-selected={selected}
-                          style={popoverOptionStyle(selected)}
+                          style={popoverOptionStyle(selected, compact)}
                           onClick={(event) => {
                             stopCardNavigation(event);
                             setOpen(false);
@@ -299,15 +344,16 @@ const popoverStyle: CSSProperties = {
   boxShadow: "0 12px 30px rgba(30, 48, 29, 0.16)",
 };
 
-function popoverOptionStyle(selected: boolean): CSSProperties {
+function popoverOptionStyle(selected: boolean, compact: boolean): CSSProperties {
   return {
     width: "100%",
-    minHeight: 38,
+    minHeight: compact ? 32 : 38,
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
-    padding: "7px 9px",
+    padding: compact ? "4px 9px" : "7px 9px",
+    ...(compact ? { overflowWrap: "anywhere" } : {}),
     border: selected ? "1px solid #b9d4b3" : "1px solid transparent",
     borderRadius: 9,
     background: selected ? "#f1f8ee" : "transparent",

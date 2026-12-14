@@ -22,7 +22,7 @@ export default function ArchiveProjectDetailTabs({
   };
 }) {
   return (
-    <nav style={archiveProjectDetailTabWrapStyle} aria-label={ariaLabel}>
+    <nav data-project-detail-tabs="" style={archiveProjectDetailTabWrapStyle} aria-label={ariaLabel}>
       <button
         type="button"
         onClick={() => onChange("records")}

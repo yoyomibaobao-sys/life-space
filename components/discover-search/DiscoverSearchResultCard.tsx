@@ -3,11 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
+import InlineRecordSummary from "@/components/ui/InlineRecordSummary";
 import CompactActivityTime from "@/components/ui/CompactActivityTime";
 import UiIcon, { type UiIconName } from "@/components/ui/UiIcon";
 import styles from "@/components/discover-search/DiscoverSearchResultCard.module.css";
 
 type DiscoverSearchResultCardProps = {
+  recordResult?: boolean;
+  androidRecord?: "search" | "similar";
   href: string;
   ariaLabel: string;
   title: string;
@@ -25,6 +28,8 @@ type DiscoverSearchResultCardProps = {
 };
 
 export default function DiscoverSearchResultCard({
+  recordResult,
+  androidRecord,
   href,
   ariaLabel,
   title,
@@ -44,7 +49,7 @@ export default function DiscoverSearchResultCard({
   const showImage = Boolean(imageUrl) && !imageFailed;
 
   return (
-    <Link href={href} aria-label={ariaLabel} className={styles.card}>
+    <Link data-app-result={androidRecord} href={href} aria-label={ariaLabel} className={styles.card}>
       <div className={styles.media}>
         {showImage ? (
           <Image
@@ -65,12 +70,23 @@ export default function DiscoverSearchResultCard({
         <div className={styles.mediaCategory}>{category}</div>
       </div>
 
-      <div className={styles.content}>
+      {androidRecord ? (
+        <div className="app-result-body">
+          <h2 className={styles.title}>
+            <span>{title}</span>
+            {androidRecord === "search" && secondaryTitle && <span className={styles.secondaryTitle}> · {secondaryTitle}</span>}
+          </h2>
+          <InlineRecordSummary text={typeof summary === "string" ? summary : ""} time={dateValue}
+            ownerDate className="app-result-note" />
+          <div className="app-result-footer">{meta}<div className={styles.author}>{author}</div></div>
+        </div>
+      ) : (
+      <div data-web-record={recordResult || undefined} className={styles.content}>
         <div className={styles.topRow}>
           <div className={styles.badges}>
             {status}
           </div>
-          {dateValue ? (
+          {!recordResult && dateValue ? (
             <CompactActivityTime value={dateValue} className={styles.date} />
           ) : null}
         </div>
@@ -82,11 +98,11 @@ export default function DiscoverSearchResultCard({
           ) : null}
         </h2>
         {detail ? <div className={styles.detail}>{detail}</div> : null}
-        {summary ? (
+        {recordResult ? <InlineRecordSummary text={typeof summary === "string" ? summary : ""} time={dateValue} className={styles.summary} /> : summary ? (
           <div className={`${styles.summary} ${styles.desktopSummary}`}>{summary}</div>
         ) : null}
 
-        {summary || dateValue ? (
+        {!recordResult && (summary || dateValue) ? (
           <div className={styles.mobileUpdateRow}>
             {summary ? <span className={styles.mobileSummary}>{summary}</span> : null}
             {summary && dateValue ? <span aria-hidden="true">·</span> : null}
@@ -101,6 +117,7 @@ export default function DiscoverSearchResultCard({
           </div>
         ) : null}
       </div>
+      )}
     </Link>
   );
 }

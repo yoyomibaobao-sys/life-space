@@ -389,6 +389,7 @@ function AnchoredPanel({
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel}
+        data-ls-dropdown="archive"
         style={{ ...panelStyle, ...position }}
         onClick={(event) => {
           event.stopPropagation();

@@ -84,6 +84,7 @@ type UserSpaceArchiveStats = {
   count: number;
   latest: UserSpaceRecord;
   hasHelp: boolean;
+  hasResolved?: boolean;
 };
 
 function getMediaUrl(media?: MediaItem | null) {
@@ -357,6 +358,7 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
 
       map[record.archive_id].count += 1;
 
+      if (record.status_tag === "resolved") map[record.archive_id].hasResolved = true;
       if (record.status_tag === "help" || record.status === "help") {
         map[record.archive_id].hasHelp = true;
       }

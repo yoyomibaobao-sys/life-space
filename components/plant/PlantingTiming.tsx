@@ -54,15 +54,28 @@ export default function PlantingTiming({
     const node = host.current;
     if (!node) return;
     const root = node.shadowRoot ?? node.attachShadow({ mode: "open" });
-    return mountTiming(
-      root,
-      (input: unknown) => evaluate(input, Boolean(navigate)),
-      (id: string) =>
-        actions.current.onOpen(
-          "/plant/" + encodeURIComponent(id) + "?from=planting-timing",
-        ),
-      () => actions.current.onBack(),
-    );
+    let dispose: (() => void) | undefined;
+    let active: string | undefined;
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      const account = session?.user.id ?? "guest";
+      if (active === account) return;
+      dispose?.();
+      active = account;
+      dispose = mountTiming(
+        root,
+        (input: unknown) => evaluate(input, Boolean(navigate)),
+        (id: string) =>
+          actions.current.onOpen(
+            "/plant/" + encodeURIComponent(id) + "?from=planting-timing",
+          ),
+        () => actions.current.onBack(),
+        account,
+      );
+    });
+    return () => {
+      data.subscription.unsubscribe();
+      dispose?.();
+    };
   }, [navigate]);
   return <div ref={host} data-planting-timing="" data-native={navigate ? "true" : undefined} />;
 }

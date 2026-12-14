@@ -155,7 +155,7 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, cu
   const relatedGuideName = archive.system_name || archive.species_name_snapshot || item.system_name || "";
   const relatedPlant = archive.category === "plant" && relatedGuideName ? findOfflineGuideEntry(loadOfflineGuideDirectory().filter(entry => entry.category === "plant"), encodeURIComponent(relatedGuideName)) : undefined;
   const userSpaceLink = archive.user_id && currentUserId !== archive.user_id ? (
-    <InternalLink href={`/user/${archive.user_id}`} onClick={() => window.history.replaceState({...window.history.state, projectReturn: {scope: followScope, tab, y: window.scrollY}}, "")} style={{ display: "inline-block", marginInlineStart: "auto", color: "#416b42", fontSize: 13, textDecoration: "none" }}>
+    <InternalLink href={`/user/${archive.user_id}`} onClick={() => window.history.replaceState({...window.history.state, projectReturn: {scope: followScope, tab, y: window.scrollY}}, "")} style={{ display: "inline-block", marginInlineStart: "auto", color: androidCompactChrome ? "#285637" : "#416b42", fontSize: 13, textDecoration: "none" }}>
       {displayUsername}
     </InternalLink>
   ) : null;
