@@ -544,17 +544,22 @@ test("ADM migration installs in an isolated ephemeral PostgreSQL instance and en
     );
 
     await setAuth(db, ids.admin);
-    assert.equal(await scalar(db, "select public.can_access_record($1) as value", [ids.recordA]), false);
+    assert.equal(await scalar(db, "select public.can_access_record($1) as value", [ids.recordA]), true);
     assert.equal(
       await scalar(db, "select public.can_read_public_record_media_object('records/a/main.jpg') as value"),
-      false
+      true
     );
     await db.query("set role authenticated");
-    const adminCannotReadHiddenRecord = await db.query(
+    const adminCanReadHiddenRecord = await db.query(
       "select id from public.records where id = $1",
       [ids.recordA]
     );
-    assert.equal(adminCannotReadHiddenRecord.rows.length, 0);
+    assert.equal(adminCanReadHiddenRecord.rows.length, 1);
+    const adminCanReadHiddenMedia = await db.query(
+      "select id from public.media where id = $1",
+      [ids.mediaA]
+    );
+    assert.equal(adminCanReadHiddenMedia.rows.length, 1);
     await db.query("reset role");
 
     await setAuth(db, ids.owner);
@@ -1389,6 +1394,7 @@ test("Independent project and record review retains author access and never noti
     await db.exec(read("supabase/migrations/20261202090000_restore_guest_public_record_browsing.sql"));
     await db.exec("alter table public.archives enable row level security; create policy originals on public.archives for select using(is_public or user_id=auth.uid())");
     await db.exec(read("supabase/migrations/20261214100227_project_moderation.sql"));
+    await db.exec(read("supabase/migrations/20261214113000_admin_private_record_review_access.sql"));
     const {archiveA:a,recordA:r,owner,admin,reporter} = ids;
     await db.query("insert into public.archives(id,user_id,title) values ($1,$2,'A')",[a,owner]);
     await db.query("insert into public.records(id,archive_id,user_id,note) values ($1,$2,$3,'visible'),(gen_random_uuid(),$2,$3,'other')",[r,a,owner]);

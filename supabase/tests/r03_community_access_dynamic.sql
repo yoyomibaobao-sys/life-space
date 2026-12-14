@@ -220,22 +220,23 @@ end;
 $other_tag_checks$;
 reset role;
 
--- Administrator identity does not grant private-data reads or record edits.
+-- Administrators can review active private and owner-hidden content,
+-- while original record/project edits remain owner-only.
 insert into public.app_admins(user_id)
 select viewer from r03_community_fixture;
 select set_config('request.jwt.claim.sub',(select viewer::text from r03_community_fixture),true);
 select set_config('request.jwt.claim.role','authenticated',true);
 set local role authenticated;
-do $$
+do $
 declare
   c r03_community_fixture%rowtype;
   affected integer;
 begin
   select * into c from r03_community_fixture;
-  if public.can_access_record(c.private_record) or public.can_access_record(c.hidden_record)
-     or exists(select 1 from public.records where id in (c.private_record,c.hidden_record))
-     or exists(select 1 from public.archives where id=c.private_archive) then
-    raise exception 'Administrator read another owner private or hidden data';
+  if not public.can_access_record(c.private_record) or not public.can_access_record(c.hidden_record)
+     or (select count(*) from public.records where id in (c.private_record,c.hidden_record)) <> 2
+     or not exists(select 1 from public.archives where id=c.private_archive) then
+    raise exception 'Administrator could not review another owner private or hidden data';
   end if;
   begin
     update public.records set note='Forbidden administrator edit' where id=c.record_one;
