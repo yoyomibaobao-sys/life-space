@@ -964,14 +964,6 @@ export default function FollowPage() {
             categories={followedCategories.filter(category => category.scope === "records")}
             selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("records", item.id)] || null}
             language={language}
-            extra={<>
-              <button type="button" style={ghostButtonStyle} onClick={() => {
-                markRead(`project:${item.id}`,item.latestRecordTime);
-                navigate(`/archive/${item.id}`);
-              }}>{followT.view_records}</button>
-              <InternalLink style={textLinkStyle} href={`/user/${item.ownerId}`}>{followT.enter_space}</InternalLink>
-              <button type="button" style={ghostButtonStyle} onClick={() => setProjectConfirmId(item.id)}>{followT.unfollow}</button>
-            </>}
             onAssign={categoryId => assignFollowedCategory("records", item.id, categoryId)} />}
         />
       ))}
