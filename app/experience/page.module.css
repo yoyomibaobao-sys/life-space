@@ -53,3 +53,8 @@
   border-color: #a9c5a2;
   box-shadow: none;
 }
+
+.inlineSearchField.inlineSearchField input:focus-visible {
+  outline: none !important;
+  outline-offset: 0;
+}
