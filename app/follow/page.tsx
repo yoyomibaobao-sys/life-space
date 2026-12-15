@@ -933,7 +933,7 @@ export default function FollowPage() {
         title={language === "zh" ? "还没有关注的媒体条目" : "No followed media items yet"}
         description={language === "zh" ? "关注媒体条目后，可以在这里查看。" : "Media library you follow will appear here."} />
     : <PublicVideoCardGallery viewerId={currentUserId} language={language} followedList items={videos.items.filter(item => (selectedVideoCategoryId === "all" || followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] === selectedVideoCategoryId) && item.title.toLowerCase().includes(keyword.trim().toLowerCase()))}
-        categoryAction={item => <FollowedCategoryAssignmentMenu categories={followedCategories.filter(category => category.scope === "video_cards")} selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] || null} language={language} onAssign={categoryId => assignFollowedCategory("video_cards", item.id, categoryId)} />}
+        categoryAction={item => <FollowedCategoryAssignmentMenu web={web} categories={followedCategories.filter(category => category.scope === "video_cards")} selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] || null} language={language} onAssign={categoryId => assignFollowedCategory("video_cards", item.id, categoryId)} />}
         onRemoved={id => { videoCache.clear(); setVideos(prev => prev && ({ ...prev, items: prev.items.filter(item => item.id !== id) })); }} />;
   function replaceFollowedCategories(
     scope: FollowedContentCategoryScope,
@@ -960,7 +960,15 @@ export default function FollowPage() {
         <FollowProjectTile key={item.id} item={item}
           unread={hasUnread(`project:${item.id}`,item.latestRecordTime,item.followedAt)}
           onOpen={() => markRead(`project:${item.id}`, item.latestRecordTime)}
-          actions={<FollowedCategoryAssignmentMenu
+          actions={<FollowedCategoryAssignmentMenu web={web}
+            extra={!web ? <>
+              <button type="button" style={ghostButtonStyle} onClick={() => {
+                markRead(`project:${item.id}`,item.latestRecordTime);
+                navigate(`/archive/${item.id}`);
+              }}>{followT.view_records}</button>
+              <InternalLink style={textLinkStyle} href={`/user/${item.ownerId}`}>{followT.enter_space}</InternalLink>
+              <button type="button" style={ghostButtonStyle} onClick={() => setProjectConfirmId(item.id)}>{followT.unfollow}</button>
+            </> : undefined}
             categories={followedCategories.filter(category => category.scope === "records")}
             selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("records", item.id)] || null}
             language={language}
@@ -1079,7 +1087,7 @@ export default function FollowPage() {
         {!guestActions && !loading && online && activeTab === "projects" ? (
           <FollowedCategoryControls userId={currentUserId} scope="records"
             categories={followedCategories.filter((item) => item.scope === "records")}
-            selectedCategoryId={selectedRecordCategoryId} language={language}
+            selectedCategoryId={selectedRecordCategoryId} language={language} web={web}
             onSelectCategory={setSelectedRecordCategoryId}
             onCategoriesChange={(next) => replaceFollowedCategories("records", next)} />
         ) : null}
@@ -1089,14 +1097,14 @@ export default function FollowPage() {
         {!guestActions && !loading && online && activeTab === "experience" && resourceKind === "experience" ? (
           <FollowedCategoryControls userId={currentUserId} scope="experience_cards"
             categories={followedCategories.filter((item) => item.scope === "experience_cards")}
-            selectedCategoryId={selectedExperienceCategoryId} language={language}
+            selectedCategoryId={selectedExperienceCategoryId} language={language} web={web}
             onSelectCategory={setSelectedExperienceCategoryId}
             onCategoriesChange={(next) => replaceFollowedCategories("experience_cards", next)} />
         ) : null}
         {!guestActions && !loading && online && activeTab === "experience" && resourceKind === "videos" ? (
           <FollowedCategoryControls userId={currentUserId} scope="video_cards"
             categories={followedCategories.filter(item => item.scope === "video_cards")}
-            selectedCategoryId={selectedVideoCategoryId} language={language}
+            selectedCategoryId={selectedVideoCategoryId} language={language} web={web}
             onSelectCategory={setSelectedVideoCategoryId}
             onCategoriesChange={next => replaceFollowedCategories("video_cards", next)} />
         ) : null}
