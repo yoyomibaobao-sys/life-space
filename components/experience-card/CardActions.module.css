@@ -54,3 +54,18 @@
   background: #e8f3e5 !important;
   color: #2f673a !important;
 }
+
+.panel.categoryAssignment {
+  gap: 2px;
+}
+.panel.categoryAssignment > * {
+  min-height: 0;
+}
+.panel.categoryAssignment > [role="radiogroup"] {
+  gap: 2px !important;
+}
+.panel.categoryAssignment [role="radio"] {
+  min-height: 38px;
+  padding: 6px 10px;
+  line-height: 1.3;
+}
