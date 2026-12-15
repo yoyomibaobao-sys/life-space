@@ -1379,6 +1379,9 @@ function SwipeHelpOutcomeControl({
         suppressClick.current = false;
         drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY,
           max: Math.max(24, (event.currentTarget.clientWidth - 38) / 2), moved: false };
+        // Capture on the original target so a normal click still reaches its
+        // button, and a touch gesture cannot lose capture when it starts moving.
+        if (event.target instanceof Element) event.target.setPointerCapture(event.pointerId);
       }}
       onPointerMove={(event) => {
         const state = drag.current;
@@ -1389,7 +1392,6 @@ function SwipeHelpOutcomeControl({
         if (!state.moved) {
           state.moved = true;
           suppressClick.current = true;
-          event.currentTarget.setPointerCapture(event.pointerId);
         }
         setOffset(Math.max(-state.max, Math.min(state.max, distance)));
       }}
@@ -1404,10 +1406,14 @@ function SwipeHelpOutcomeControl({
           if (Math.abs(distance) >= 24) void choose(distance < 0 ? "resolved" : null);
         }
       }}
-      onPointerCancel={() => { drag.current = null; setOffset(0); }}
-      onLostPointerCapture={() => { drag.current = null; setOffset(0); }}
+      onPointerCancel={(event) => {
+        if (drag.current?.id === event.pointerId) { drag.current = null; setOffset(0); }
+      }}
+      onLostPointerCapture={(event) => {
+        if (drag.current?.id === event.pointerId) { drag.current = null; setOffset(0); }
+      }}
     >
-      <button type="button" onClick={() => { if (!suppressClick.current) void choose("resolved"); }} style={helpSwipeOptionStyle}>
+      <button type="button" onClick={(event) => { if (event.detail === 0 || !suppressClick.current) void choose("resolved"); }} style={helpSwipeOptionStyle}>
         {resolvedLabel}
       </button>
       <button type="button"
@@ -1421,7 +1427,7 @@ function SwipeHelpOutcomeControl({
         style={{ ...helpSwipeThumbStyle, transform: `translateX(${offset}px)`, transition: offset === 0 ? "transform 160ms ease" : "none" }}>
         ↔
       </button>
-      <button type="button" onClick={() => { if (!suppressClick.current) void choose(null); }} style={helpSwipeOptionStyle}>
+      <button type="button" onClick={(event) => { if (event.detail === 0 || !suppressClick.current) void choose(null); }} style={helpSwipeOptionStyle}>
         {cancelLabel}
       </button>
     </div>
