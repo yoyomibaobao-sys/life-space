@@ -73,7 +73,7 @@ test("web Follow tabs use the shared lightweight search field while app input st
   assert.match(page, /\{web \? \(/);
   assert.match(page, /<MobileSearchField/);
   assert.match(page, /onChange=\{setKeyword\}/);
-  assert.match(page, /onClear=\{\(\) => setKeyword\("\"?\)\}/);
+  assert.ok(page.includes('onClear={() => setKeyword("")}'));
   assert.match(page, /: \(\s*<input/);
   assert.match(page, /activeTab === "projects"/);
   assert.match(page, /resourceKind === "videos"/);
