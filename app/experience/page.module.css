@@ -40,3 +40,17 @@
     padding: 8px 8px 90px;
   }
 }
+
+
+.inlineSearchField.inlineSearchField {
+  border: 0;
+  border-bottom: 1px solid #dce5d9;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.inlineSearchField.inlineSearchField:focus-within {
+  border-bottom-color: #8eae86;
+  box-shadow: none;
+}
