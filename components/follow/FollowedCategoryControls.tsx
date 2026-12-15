@@ -21,6 +21,7 @@ export function FollowedCategoryControls({
   language,
   onSelectCategory,
   onCategoriesChange,
+  web = false,
 }: {
   userId: string | null;
   scope: FollowedContentCategoryScope;
@@ -29,6 +30,7 @@ export function FollowedCategoryControls({
   language: string;
   onSelectCategory: (categoryId: string) => void;
   onCategoriesChange: (categories: FollowedContentCategory[]) => void;
+  web?: boolean;
 }) {
   const english = language === "en";
   const [busy, setBusy] = useState(false);
@@ -123,7 +125,7 @@ export function FollowedCategoryControls({
   return (
     <>
       <div data-no-card-nav="true" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
-        <FlatCategoryRail categories={categories} selected={selectedCategoryId} language={language} createLabel={copy.newCategory}
+        <FlatCategoryRail categories={categories} selected={selectedCategoryId} language={language} createLabel={web ? copy.newCategory : undefined}
           onSelect={onSelectCategory} onCreate={userId ? addCategory : undefined}
           onRename={userId ? async (id, name) => {
             const category = categories.find(c => c.id === id);
@@ -144,11 +146,15 @@ export function FollowedCategoryAssignmentMenu({
   selectedCategoryId,
   language,
   onAssign,
+  extra,
+  web = false,
 }: {
   categories: FollowedContentCategory[];
   selectedCategoryId: string | null;
   language: string;
   onAssign: (categoryId: string | null) => Promise<void>;
+  extra?: React.ReactNode;
+  web?: boolean;
 }) {
   const english = language === "en";
   const [busy, setBusy] = useState(false);
@@ -166,14 +172,15 @@ export function FollowedCategoryAssignmentMenu({
   }
 
   return (
-    <CardActions label={english ? "Assign category" : "归入分类"} panelClassName="categoryAssignment">
+    <CardActions label={english ? "Assign category" : "归入分类"} panelClassName={web ? "categoryAssignment" : undefined}>
+      {extra}
       <span style={menuHeadingStyle}>{english ? "Category" : "归入分类"}</span>
-      <div role="radiogroup" aria-label={english ? "Category" : "归入分类"} style={{display:"grid",gap:2}}>
+      <div role="radiogroup" aria-label={english ? "Category" : "归入分类"} style={{display:"grid",gap:web ? 2 : 3}}>
         <button type="button" role="radio" aria-checked={!selectedCategoryId} disabled={busy}
-          style={menuItemStyle} onClick={() => void choose(null)}>{english ? "Unclassified" : "未分类"}</button>
+          style={web ? compactMenuItemStyle : menuItemStyle} onClick={() => void choose(null)}>{english ? "Unclassified" : "未分类"}</button>
         {categories.map(category => (
           <button key={category.id} type="button" role="radio" aria-checked={category.id === selectedCategoryId}
-            disabled={busy} style={menuItemStyle} onClick={() => void choose(category.id)}>{category.name}</button>
+            disabled={busy} style={web ? compactMenuItemStyle : menuItemStyle} onClick={() => void choose(category.id)}>{category.name}</button>
         ))}
       </div>
     </CardActions>
@@ -191,4 +198,5 @@ const categoryRowStyle: React.CSSProperties = { display: "flex", alignItems: "ce
 const managerActionsStyle: React.CSSProperties = { display: "inline-flex", alignItems: "center", gap: 10 };
 const errorStyle: React.CSSProperties = { margin: 0, color: "#a63d32", fontSize: 12 };
 const menuHeadingStyle: React.CSSProperties = { margin: "2px 8px 5px", color: "#71806e", fontSize: 11, fontWeight: 700 };
-const menuItemStyle: React.CSSProperties = { minHeight: 38, padding: "6px 8px", border: 0, borderRadius: 7, background: "transparent", color: "#2e392d", textAlign: "left", fontSize: 13, lineHeight: 1.3, cursor: "pointer" };
+const menuItemStyle: React.CSSProperties = { padding: "8px", border: 0, borderRadius: 7, background: "transparent", color: "#2e392d", textAlign: "left", fontSize: 13, cursor: "pointer" };
+const compactMenuItemStyle: React.CSSProperties = { ...menuItemStyle, minHeight: 38, padding: "6px 8px", lineHeight: 1.3 };
