@@ -30,6 +30,8 @@
   color: #5d7059;
   font-size: 13px;
   font-weight: 750;
+  font-family: inherit;
+  cursor: pointer;
   text-decoration: none;
 }
 
