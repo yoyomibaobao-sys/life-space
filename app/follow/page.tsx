@@ -36,6 +36,8 @@ import { resolveMediaDisplayPairs } from "@/lib/media-urls";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { buildLoginHref, getCurrentInternalPath } from "@/lib/auth-return";
 import MobileContentTopBar from "@/components/mobile/MobileContentTopBar";
+import MobileSearchField from "@/components/search/MobileSearchField";
+import followSearchStyles from "@/components/follow/FollowSearchField.module.css";
 import MobileNetworkUnavailableState from "@/components/mobile/MobileNetworkUnavailableState";
 import { fetchFollowedPublicProjects } from "@/lib/followed-public-project-feed";
 import { hydrateExperienceCardListItems } from "@/lib/experience-cards";
@@ -1052,18 +1054,44 @@ export default function FollowPage() {
         </div> : null}
 
         {!isMobileViewport ? <div style={toolbarStyle}>
-          <input
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder={
-              activeTab === "projects"
-                ? followT.search_projects
-                : activeTab === "experience"
-                  ? resourceKind === "videos" ? (language === "zh" ? "搜索视频" : "Search videos") : followT.search_experience_cards
-                  : followT.search_users
-            }
-            style={searchInputStyle}
-          />
+          {web ? (
+            <div className={followSearchStyles.searchWrap}>
+              <MobileSearchField
+                value={keyword}
+                onChange={setKeyword}
+                placeholder={
+                  activeTab === "projects"
+                    ? followT.search_projects
+                    : activeTab === "experience"
+                      ? resourceKind === "videos" ? (language === "zh" ? "搜索视频" : "Search videos") : followT.search_experience_cards
+                      : followT.search_users
+                }
+                ariaLabel={
+                  activeTab === "projects"
+                    ? followT.search_projects
+                    : activeTab === "experience"
+                      ? resourceKind === "videos" ? (language === "zh" ? "搜索视频" : "Search videos") : followT.search_experience_cards
+                      : followT.search_users
+                }
+                clearAriaLabel={language === "zh" ? "清除搜索" : "Clear search"}
+                onClear={() => setKeyword("")}
+                className={followSearchStyles.field}
+              />
+            </div>
+          ) : (
+            <input
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder={
+                activeTab === "projects"
+                  ? followT.search_projects
+                  : activeTab === "experience"
+                    ? resourceKind === "videos" ? (language === "zh" ? "搜索视频" : "Search videos") : followT.search_experience_cards
+                    : followT.search_users
+              }
+              style={searchInputStyle}
+            />
+          )}
 
           {activeTab === "projects" ? (
             <>
