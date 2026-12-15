@@ -55,11 +55,12 @@ test("public experience web search submits on Enter and only the original search
   assert.match(page, /onClick=\{\(\) => setSearchOpen\(\(open\) => !open\)\}/);
   assert.match(field, /className\?: string/);
   assert.match(page, /className=\{styles\.inlineSearchField\}/);
-  assert.match(styles, /\.inlineSearchField\.inlineSearchField/);
+  assert.match(styles, /\.field\.inlineSearchField/);
+  assert.doesNotMatch(styles, /\.inlineSearchField\.inlineSearchField/);
   assert.match(styles, /border: 1px solid #dce5d9/);
   assert.ok(styles.includes(":focus-within {"));
   assert.ok(styles.includes("box-shadow: none;"));
-  const inputFocusRule = styles.split(".inlineSearchField.inlineSearchField input:focus-visible {")[1]?.split("}")[0] || "";
+  const inputFocusRule = styles.split(".field.inlineSearchField input:focus-visible {")[1]?.split("}")[0] || "";
   assert.ok(inputFocusRule.includes("outline: none !important;"));
   assert.ok(inputFocusRule.includes("outline-offset: 0;"));
   assert.match(recordsPage, /window\.location\.href = "\/discover\/search"/);
