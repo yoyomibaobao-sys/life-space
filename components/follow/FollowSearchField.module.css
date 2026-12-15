@@ -2,22 +2,3 @@
   flex: 1;
   min-width: 240px;
 }
-
-/* The wrapper and field are distinct CSS-module classes.
-   Target both so these overrides actually reach MobileSearchField. */
-.searchWrap .field {
-  border: 1px solid #dce5d9;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: none;
-}
-
-.searchWrap .field:focus-within {
-  border-color: #a9c5a2;
-  box-shadow: none;
-}
-
-.searchWrap .field input:focus-visible {
-  outline: none !important;
-  outline-offset: 0;
-}
