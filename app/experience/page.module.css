@@ -41,20 +41,3 @@
   }
 }
 
-/* MobileSearchField renders both its own .field class and this page class. */
-.field.inlineSearchField {
-  border: 1px solid #dce5d9;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: none;
-}
-
-.field.inlineSearchField:focus-within {
-  border-color: #a9c5a2;
-  box-shadow: none;
-}
-
-.field.inlineSearchField input:focus-visible {
-  outline: none !important;
-  outline-offset: 0;
-}
