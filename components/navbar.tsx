@@ -434,11 +434,9 @@ export default function Navbar() {
           <Link href="/profile" style={getProfileLinkStyle(isCompact)} aria-label={t.profile.settings_title} title={t.profile.settings_title}>
             <UiIcon name="user" size={18} />
           </Link>
-          {!pathname.startsWith("/user/") && (
-            <Link href="/profile" style={{ ...getProfileLinkStyle(isCompact), position: "relative", pointerEvents: "auto", zIndex: 1 }}>
-              {username || t.nav.username_unset}
-            </Link>
-          )}
+          <Link href="/profile" style={{ ...getProfileLinkStyle(isCompact), position: "relative", pointerEvents: "auto", zIndex: 1 }}>
+            {username || t.nav.username_unset}
+          </Link>
 
           <button
             type="button"
