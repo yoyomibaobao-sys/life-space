@@ -244,14 +244,6 @@ export default function FollowPage() {
     const stop = shellNavigate ? listenForRefresh("following", refreshVideos) : undefined;
     return () => { active = false; stop?.(); };
   }, [currentUserId, online, resourceKind, tab, visible]);
-  const followedVideos = !videos || videos.user !== currentUserId ? <p role="status">{language === "zh" ? "正在读取视频…" : "Loading videos…"}</p>
-    : videos.error ? <p role="alert">{language === "zh" ? "读取关注的视频失败。" : "Could not load followed videos."}</p>
-    : !videos.items.length ? <EmptyState
-        title={language === "zh" ? "还没有关注的媒体条目" : "No followed media items yet"}
-        description={language === "zh" ? "关注媒体条目后，可以在这里查看。" : "Media library you follow will appear here."} />
-    : <PublicVideoCardGallery viewerId={currentUserId} language={language} followedList items={videos.items.filter(item => (selectedVideoCategoryId === "all" || followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] === selectedVideoCategoryId) && item.title.toLowerCase().includes(keyword.trim().toLowerCase()))}
-        categoryAction={item => <FollowedCategoryAssignmentMenu categories={followedCategories.filter(category => category.scope === "video_cards")} selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] || null} language={language} onAssign={categoryId => assignFollowedCategory("video_cards", item.id, categoryId)} />}
-        onRemoved={id => { videoCache.clear(); setVideos(prev => prev && ({ ...prev, items: prev.items.filter(item => item.id !== id) })); }} />;
   const [userMenuTargetId, setUserMenuTargetId] = useState<string | null>(null);
   const [pinnedUserIds, setPinnedUserIds] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
@@ -935,6 +927,14 @@ export default function FollowPage() {
     });
   }
 
+  const followedVideos = !videos || videos.user !== currentUserId ? <p role="status">{language === "zh" ? "正在读取视频…" : "Loading videos…"}</p>
+    : videos.error ? <p role="alert">{language === "zh" ? "读取关注的视频失败。" : "Could not load followed videos."}</p>
+    : !videos.items.length ? <EmptyState
+        title={language === "zh" ? "还没有关注的媒体条目" : "No followed media items yet"}
+        description={language === "zh" ? "关注媒体条目后，可以在这里查看。" : "Media library you follow will appear here."} />
+    : <PublicVideoCardGallery viewerId={currentUserId} language={language} followedList items={videos.items.filter(item => (selectedVideoCategoryId === "all" || followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] === selectedVideoCategoryId) && item.title.toLowerCase().includes(keyword.trim().toLowerCase()))}
+        categoryAction={item => <FollowedCategoryAssignmentMenu categories={followedCategories.filter(category => category.scope === "video_cards")} selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] || null} language={language} onAssign={categoryId => assignFollowedCategory("video_cards", item.id, categoryId)} />}
+        onRemoved={id => { videoCache.clear(); setVideos(prev => prev && ({ ...prev, items: prev.items.filter(item => item.id !== id) })); }} />;
   function replaceFollowedCategories(
     scope: FollowedContentCategoryScope,
     next: FollowedContentCategory[],
