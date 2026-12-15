@@ -86,15 +86,26 @@ export default function PublicExperiencePage() {
         <header className={`${styles.header} mobile-app-desktop-only`}>
           <PublicDiscoverTabs active="experience" />
           {web ? (
-            <button
-              type="button"
-              className={styles.searchLink}
-              aria-label={t.experience.search_title}
-              aria-expanded={searchOpen}
-              onClick={() => setSearchOpen((open) => !open)}
-            >
-              <UiIcon name="search" size={15} /> {t.nav.search}
-            </button>
+            <form onSubmit={submitSearch} style={searchRowStyle}>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <MobileSearchField
+                  value={query}
+                  onChange={setQuery}
+                  placeholder={t.experience.search_placeholder}
+                  ariaLabel={t.experience.search_title}
+                  clearAriaLabel={t.plant.clear_search}
+                  onClear={() => {
+                    setQuery("");
+                    setSubmittedQuery("");
+                    setSearchVersion((version) => version + 1);
+                  }}
+                  variant="web"
+                />
+              </div>
+              <button type="submit" className={styles.searchLink}>
+                <UiIcon name="search" size={15} /> {t.nav.search}
+              </button>
+            </form>
           ) : (
             <Link href="/experience/search" className={styles.searchLink} aria-label={t.experience.search_title}>
               <UiIcon name="search" size={15} /> {t.nav.search}
@@ -132,35 +143,18 @@ export default function PublicExperiencePage() {
           </div>
         </section>
 
-        {searchOpen ? (
-          web ? (
-            <form onSubmit={submitSearch} style={searchRowStyle}>
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <MobileSearchField
-                  autoFocus
-                  value={query}
-                  onChange={setQuery}
-                  placeholder={t.experience.search_placeholder}
-                  ariaLabel={t.experience.search_title}
-                  clearAriaLabel={t.plant.clear_search}
-                  onClear={() => setQuery("")}
-                  variant="web"
-                />
-              </div>
-            </form>
-          ) : (
-            <div style={searchRowStyle}>
-              <MobileSearchField
-                autoFocus
-                value={query}
-                onChange={setQuery}
-                placeholder={t.experience.search_placeholder}
-                ariaLabel={t.experience.search_title}
-                clearAriaLabel={t.plant.clear_search}
-                onClear={() => setQuery("")}
-              />
-            </div>
-          )
+        {!web && searchOpen ? (
+          <div style={searchRowStyle}>
+            <MobileSearchField
+              autoFocus
+              value={query}
+              onChange={setQuery}
+              placeholder={t.experience.search_placeholder}
+              ariaLabel={t.experience.search_title}
+              clearAriaLabel={t.plant.clear_search}
+              onClear={() => setQuery("")}
+            />
+          </div>
         ) : null}
         {loading ? (
             <section style={emptyStyle}>{t.experience.reading}</section>
@@ -188,8 +182,15 @@ const categoryRailStyle: CSSProperties = {
 };
 
 const searchRowStyle: CSSProperties = {
-  marginBottom: 7,
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  flex: "0 1 440px",
+  minWidth: 280,
+  marginLeft: "auto",
 };
+
+
 
 const emptyStyle: CSSProperties = {
   padding: "36px 14px",
