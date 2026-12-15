@@ -435,9 +435,9 @@ export default function Navbar() {
             <UiIcon name="user" size={18} />
           </Link>
           {!pathname.startsWith("/user/") && (
-            <a href="/archive" style={{ ...getProfileLinkStyle(isCompact), position: "relative", pointerEvents: "auto", zIndex: 1 }}>
+            <Link href="/profile" style={{ ...getProfileLinkStyle(isCompact), position: "relative", pointerEvents: "auto", zIndex: 1 }}>
               {username || t.nav.username_unset}
-            </a>
+            </Link>
           )}
 
           <button
