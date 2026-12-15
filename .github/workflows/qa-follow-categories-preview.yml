@@ -15,6 +15,7 @@ on:
       - "components/experience-card/CardActions.tsx"
       - "components/experience-card/CardActions.module.css"
       - "components/follow/FollowedCategoryControls.tsx"
+      - "components/follow/FollowSearchField.module.css"
       - "tests/followed-category-controls.test.mjs"
 
 permissions:
