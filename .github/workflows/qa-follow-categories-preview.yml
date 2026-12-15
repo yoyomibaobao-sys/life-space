@@ -11,6 +11,7 @@ on:
       - "app/experience/page.tsx"
       - "app/experience/page.module.css"
       - "components/search/MobileSearchField.tsx"
+      - "components/search/MobileSearchField.module.css"
       - "components/archive-ui/ArchiveTaxonomyPanel.tsx"
       - "components/archive-ui/FlatCategoryRail.tsx"
       - "components/experience-card/CardActions.tsx"
