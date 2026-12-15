@@ -25,15 +25,21 @@ test("Android cloud record menu has the five agreed actions in order and no medi
   assert.match(controller, /sameTagLinks=\{sameTagLinksFor\(item\)\} linkTagsOnMobile androidAppMode/);
 });
 
-test("website mobile record menu and metadata retain their existing behavior", () => {
+test("website record menu adds images only, keeps quality and camera/file choices together, and removes text edit", () => {
   const webMenu = card.slice(
     card.indexOf("function MobileRecordWebMenu({"),
     card.indexOf("function MobileRecordLocalMenu({"),
   );
+  assert.match(webMenu, /copy\.add_photos/);
+  assert.match(webMenu, /addMediaPanelOpen/);
+  assert.match(webMenu, /qualityControl/);
   assert.match(webMenu, /copy\.take_photo/);
-  assert.match(webMenu, /copy\.add_from_album/);
+  assert.match(webMenu, /选择文件/);
+  assert.match(webMenu, /SwipeHelpOutcomeControl/);
+  assert.match(webMenu, /RecordVisibilitySwitch/);
   assert.match(webMenu, /onSetVisibility/);
   assert.match(webMenu, /copy\.forward_to_market/);
+  assert.doesNotMatch(webMenu, /onEdit|copy\.edit|MobileRecordEditPanel/);
 
   const webMeta = card.slice(
     card.indexOf("function MobileRecordWebMetaRow({"),
@@ -42,6 +48,25 @@ test("website mobile record menu and metadata retain their existing behavior", (
   assert.match(webMeta, /mobileRecordHelpSelectStyle/);
   assert.match(webMeta, /copy\.private_only/);
   assert.match(card, /!androidAppMode && canEditRecord && cycleOptions\.length > 0/);
+});
+
+test("website record visibility is a switch and active help outcomes support left/right swipe", () => {
+  const visibility = card.slice(
+    card.indexOf("function RecordVisibilitySwitch({"),
+    card.indexOf("function SwipeHelpOutcomeControl({"),
+  );
+  assert.match(visibility, /role="switch"/);
+  assert.match(visibility, /aria-checked=\{isPublic\}/);
+  const help = card.slice(
+    card.indexOf("function SwipeHelpOutcomeControl({"),
+    card.indexOf("function MobileRecordLocalMenu({"),
+  );
+  assert.match(help, /onPointerDown/);
+  assert.match(help, /onPointerUp/);
+  assert.match(help, /distance < 0 \? "resolved" : null/);
+  assert.match(help, /Math\.abs\(distance\) < 24/);
+  assert.match(help, /resolvedLabel/);
+  assert.match(help, /cancelLabel/);
 });
 
 test("Android photo and album entry points remain available inside the edit panel", () => {
