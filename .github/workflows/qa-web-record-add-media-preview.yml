@@ -181,7 +181,7 @@ jobs:
           assert.notEqual(latest.id, before.id, "qa_worker_deployment_not_updated");
           assert.equal(latest.versions?.length, 1);
           assert.equal(latest.versions[0]?.percentage, 100);
-          assert.match(latest.annotations?.["workers/message"] || "", /QA preview web record add-media menu/);
+          assert.match(latest.annotations?.["workers/message"] || "", /QA preview integrated web record add-media menu/);
           const bindings = settings.bindings || [];
           const value = name => bindings.find(item => item.name === name)?.text;
           assert.equal(value("SUPABASE_URL"), process.env.QA_SUPABASE_URL);
