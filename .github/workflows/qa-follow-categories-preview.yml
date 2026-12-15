@@ -8,6 +8,7 @@ on:
       - ".github/workflows/qa-follow-categories-preview.yml"
       - "app/follow/page.tsx"
       - "app/experience/page.tsx"
+      - "app/experience/page.module.css"
       - "components/archive-ui/ArchiveTaxonomyPanel.tsx"
       - "components/archive-ui/FlatCategoryRail.tsx"
       - "components/experience-card/CardActions.tsx"
