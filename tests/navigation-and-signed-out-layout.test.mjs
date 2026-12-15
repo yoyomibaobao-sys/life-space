@@ -47,9 +47,10 @@ test("profile uses an editable identity card and explicit account entries", asyn
 
 test("desktop navbar username opens the signed-in account information page", async () => {
   const navbar = await source("components/navbar.tsx");
-  assert.ok(navbar.includes('<Link href="/profile" style={{ ...getProfileLinkStyle(isCompact), position: "relative", pointerEvents: "auto", zIndex: 1 }}>'));
-  assert.ok(navbar.includes("{username || t.nav.username_unset}"));
-  assert.ok(navbar.includes("</Link>"));
+  const usernameLinkStart = navbar.indexOf('<Link href="/profile" style={{ ...getProfileLinkStyle(isCompact), position: "relative", pointerEvents: "auto", zIndex: 1 }}>');
+  const usernameText = navbar.indexOf("{username || t.nav.username_unset}", usernameLinkStart);
+  const usernameLinkEnd = navbar.indexOf("</Link>", usernameText);
+  assert.ok(usernameLinkStart >= 0 && usernameText > usernameLinkStart && usernameLinkEnd > usernameText);
   assert.ok(!navbar.includes('<a href="/archive" style={{ ...getProfileLinkStyle(isCompact), position: "relative", pointerEvents: "auto", zIndex: 1 }}>'));
 });
 
