@@ -20,6 +20,7 @@ import {
   type ArchiveCategory,
 } from "@/lib/archive-categories";
 import { useLanguage } from "@/lib/i18n/useLanguage";
+import { useWeb } from "@/components/ui/WebCards";
 import styles from "./page.module.css";
 import filterStyles from "@/components/ui/CategoryFilterRow.module.css";
 
@@ -28,10 +29,14 @@ type ExperienceSortMode = "time" | "heat";
 
 export default function PublicExperiencePage() {
   const { language, t } = useLanguage();
+  const web = useWeb();
   const [items, setItems] = useState<ExperienceCardListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
+  const [searchVersion, setSearchVersion] = useState(0);
+  const activeQuery = web ? submittedQuery : query;
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [sortMode, setSortMode] = useState<ExperienceSortMode>("time");
 
@@ -41,19 +46,26 @@ export default function PublicExperiencePage() {
       setLoading(true);
       void fetchDiscoverExperienceCardSearchResults({
         ...emptySearchFilters,
-        textQuery: query.trim(),
+        textQuery: activeQuery.trim(),
       }).then((rows) => {
         if (cancelled) return;
         setItems(rows);
         setLoading(false);
       });
-    }, query ? 260 : 0);
+    }, activeQuery ? 260 : 0);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [query]);
+  }, [activeQuery, searchVersion]);
 
+
+  function submitSearch(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmittedQuery(query.trim());
+    setSearchVersion((version) => version + 1);
+    setSearchOpen(false);
+  }
 
   const filteredItems = useMemo(() => {
     const filtered = categoryFilter === "all"
@@ -110,17 +122,36 @@ export default function PublicExperiencePage() {
         </section>
 
         {searchOpen ? (
-          <div style={searchRowStyle}>
-            <MobileSearchField
-              autoFocus
-              value={query}
-              onChange={setQuery}
-              placeholder={t.experience.search_placeholder}
-              ariaLabel={t.experience.search_title}
-              clearAriaLabel={t.plant.clear_search}
-              onClear={() => setQuery("")}
-            />
-          </div>
+          web ? (
+            <form onSubmit={submitSearch} style={searchRowStyle}>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <MobileSearchField
+                  autoFocus
+                  value={query}
+                  onChange={setQuery}
+                  placeholder={t.experience.search_placeholder}
+                  ariaLabel={t.experience.search_title}
+                  clearAriaLabel={t.plant.clear_search}
+                  onClear={() => setQuery("")}
+                />
+              </div>
+              <button type="submit" style={searchButtonStyle}>
+                <UiIcon name="search" size={16} /> {t.nav.search}
+              </button>
+            </form>
+          ) : (
+            <div style={searchRowStyle}>
+              <MobileSearchField
+                autoFocus
+                value={query}
+                onChange={setQuery}
+                placeholder={t.experience.search_placeholder}
+                ariaLabel={t.experience.search_title}
+                clearAriaLabel={t.plant.clear_search}
+                onClear={() => setQuery("")}
+              />
+            </div>
+          )
         ) : null}
         {loading ? (
             <section style={emptyStyle}>{t.experience.reading}</section>
