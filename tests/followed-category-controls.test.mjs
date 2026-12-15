@@ -39,7 +39,7 @@ test("category assignment menu uses compact spacing on web and preserves app spa
   assert.match(css, /min-height: 38px/);
 });
 
-test("public experience web search submits on Enter and only the original search toggle closes it", () => {
+test("public experience web search stays visible and submits on Enter or button click", () => {
   const page = read("app/experience/page.tsx");
   const recordsPage = read("app/discover/page.tsx");
   const field = read("components/search/MobileSearchField.tsx");
@@ -48,12 +48,10 @@ test("public experience web search submits on Enter and only the original search
   assert.match(page, /const web = useWeb\(\)/);
   assert.match(page, /const activeQuery = web \? submittedQuery : query/);
   assert.match(page, /<form onSubmit=\{submitSearch\} style=\{searchRowStyle\}>/);
+  assert.match(page, /button type="submit" className=\{styles\.searchLink\}/);
   assert.match(page, /setSubmittedQuery\(query\.trim\(\)\)/);
-  assert.doesNotMatch(page, /setSearchOpen\(false\)/);
-  assert.doesNotMatch(page, /searchButtonStyle|searchFormStyle|type="submit"/);
+  assert.match(page, /!web && searchOpen/);
   assert.match(page, /onSearch=\{\(\) => setSearchOpen\(\(open\) => !open\)\}/);
-  assert.match(page, /aria-expanded=\{searchOpen\}/);
-  assert.match(page, /onClick=\{\(\) => setSearchOpen\(\(open\) => !open\)\}/);
   assert.match(field, /variant\?: "default" \| "web"/);
   assert.match(page, /variant="web"/);
   assert.match(styles, /\.webField\.webField:focus-within/);
@@ -65,27 +63,38 @@ test("public experience web search submits on Enter and only the original search
 });
 
 
-test("web Follow search matches public experience toggle and submits filtering on Enter", () => {
+test("web Follow search is always visible and independently submits each section", () => {
   const page = read("app/follow/page.tsx");
   const sharedField = read("components/search/MobileSearchField.tsx");
-  assert.doesNotMatch(page, /followSearchStyles/);
   const sharedStyles = read("components/search/MobileSearchField.module.css");
-  assert.match(page, /const \[searchOpen, setSearchOpen\] = useState\(false\)/);
-  assert.match(page, /aria-expanded=\{searchOpen\}/);
-  assert.match(page, /onClick=\{\(\) => setSearchOpen\(\(open\) => !open\)\}/);
-  assert.match(page, /web && !isMobileViewport && searchOpen/);
-  assert.match(page, /<form[\s\S]*?onSubmit=\{\(event: FormEvent<HTMLFormElement>\) =>/);
-  assert.match(page, /setSubmittedKeyword\(keyword\.trim\(\)\)/);
-  assert.match(page, /const activeSearchKeyword = web \? submittedKeyword : keyword/);
+  assert.match(page, /type FollowSearchScope = "projects" \| "experience" \| "videos" \| "users"/);
+  assert.match(page, /webSearchDrafts: setWebSearchDrafts/);
+  assert.match(page, /webSubmittedSearches: setWebSubmittedSearches/);
+  assert.match(page, /const searchScope: FollowSearchScope/);
+  assert.match(page, /const activeSearchKeyword = web \? webSubmittedSearches\[searchScope\] : keyword/);
+  assert.match(page, /const activeSearchDraft = web \? webSearchDrafts\[searchScope\] : keyword/);
+  assert.match(page, /style=\{searchFormStyle\}/);
+  assert.match(page, /setWebSubmittedSearches\(\(current\) => \(/);
+  assert.match(page, /button type="submit" style=\{searchSubmitButtonStyle\}/);
   assert.match(page, /variant="web"/);
-  assert.match(page, /onChange=\{setKeyword\}/);
-  assert.match(page, /activeSearchKeyword\.trim\(\)\.toLowerCase\(\)/);
-  assert.doesNotMatch(page, /keyword\.trim\(\)\.toLowerCase\(\)/);
-  assert.match(page, /items=\{videos\.items\.filter[\s\S]*?activeSearchKeyword\.trim\(\)/);
-  assert.match(page, /activeTab === "projects"/);
-  assert.match(page, /resourceKind === "videos"/);
+  assert.doesNotMatch(page, /searchOpen|searchToggleStyle|followSearchRowStyle/);
+  assert.match(page, /trailingSlot=\{web \? <HelpButton/);
   assert.match(sharedField, /variant === "web" \? styles\.webField/);
   assert.match(sharedStyles, /\.webField\.webField:focus-within/);
   assert.match(sharedStyles, /\.webField\.webField input:focus-visible/);
   assert.match(sharedStyles, /outline: none !important/);
+});
+
+test("web Follow category rail hides All, lets the selected chip reset, and places Help at row end", () => {
+  const controls = read("components/follow/FollowedCategoryControls.tsx");
+  const rail = read("components/archive-ui/FlatCategoryRail.tsx");
+  const taxonomy = read("components/archive-ui/ArchiveTaxonomyPanel.tsx");
+  const page = read("app/follow/page.tsx");
+  assert.match(controls, /hideAllLabel=\{web\} trailingSlot=\{trailingSlot\}/);
+  assert.match(rail, /hideFlatCategoryLabel=\{hideAllLabel\}/);
+  assert.match(rail, /selected === c\.id \? "all" : c\.id/);
+  assert.match(taxonomy, /!hideFlatCategoryLabel \?/);
+  assert.match(taxonomy, /marginLeft: "auto", flex: "0 0 auto"/);
+  assert.match(page, /trailingSlot=\{web \? <HelpButton/);
+  assert.doesNotMatch(page, /web && <HelpButton active=\{projectStatus/);
 });
