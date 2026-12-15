@@ -1755,6 +1755,7 @@ const mobilePanelStyle: React.CSSProperties = {
 
 const tabRowStyle: React.CSSProperties = {
   display: "flex",
+  alignItems: "center",
   gap: 8,
   flexWrap: "wrap",
 };
