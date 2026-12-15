@@ -13,6 +13,7 @@ export default function MobileSearchField({
   autoFocus = false,
   onClear,
   className,
+  variant = "default",
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -22,13 +23,18 @@ export default function MobileSearchField({
   autoFocus?: boolean;
   onClear?: () => void;
   className?: string;
+  variant?: "default" | "web";
 }) {
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     onChange(event.target.value);
   }
 
+  const fieldClassName = [styles.field, variant === "web" ? styles.webField : "", className]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <label className={className ? `${styles.field} ${className}` : styles.field}>
+    <label className={fieldClassName}>
       <UiIcon name="search" size={16} strokeWidth={1.8} />
       <input
         type="text"
