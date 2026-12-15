@@ -38,3 +38,17 @@ test("category assignment menu uses compact spacing on web and preserves app spa
   assert.match(css, /\.panel\.categoryAssignment \[role="radio"\]/);
   assert.match(css, /min-height: 38px/);
 });
+
+test("public experience web search submits inline and leaves public record search separate", () => {
+  const page = read("app/experience/page.tsx");
+  const recordsPage = read("app/discover/page.tsx");
+  assert.match(page, /const web = useWeb\(\)/);
+  assert.match(page, /const activeQuery = web \? submittedQuery : query/);
+  assert.match(page, /<form onSubmit=\{submitSearch\}/);
+  assert.match(page, /setSearchOpen\(false\)/);
+  assert.match(page, /type="submit"/);
+  assert.match(page, /aria-expanded=\{searchOpen\}/);
+  assert.match(page, /onClick=\{\(\) => setSearchOpen\(\(open\) => !open\)\}/);
+  assert.match(page, /href="\/experience\/search"/);
+  assert.match(recordsPage, /window\.location\.href = "\/discover\/search"/);
+});
