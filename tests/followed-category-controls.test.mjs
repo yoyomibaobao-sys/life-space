@@ -11,7 +11,7 @@ test("followed records three-dot menu only assigns categories", () => {
   assert.ok(start >= 0 && end > start);
   const menu = page.slice(start, end);
   assert.match(menu, /<FollowedCategoryAssignmentMenu/);
-  assert.doesNotMatch(menu, /extra=|view_records|enter_space|followT\.unfollow/);
+  assert.match(menu, /extra=\{!web \?/);\n  assert.match(menu, /followT\.view_records/);\n  assert.match(menu, /followT\.enter_space/);\n  assert.match(menu, /followT\.unfollow/);
 });
 
 test("all three followed-content lists use the New category label", () => {
@@ -19,7 +19,7 @@ test("all three followed-content lists use the New category label", () => {
   const rail = read("components/archive-ui/FlatCategoryRail.tsx");
   const taxonomy = read("components/archive-ui/ArchiveTaxonomyPanel.tsx");
   assert.match(controls, /newCategory: english \? "New category" : "新建分类"/);
-  assert.match(controls, /createLabel=\{copy\.newCategory\}/);
+  assert.match(controls, /createLabel=\{web \? copy\.newCategory : undefined\}/);
   assert.match(rail, /createFlatCategoryLabel=\{createLabel\}/);
   assert.match(taxonomy, /createFlatCategoryLabel \|\| t\.archive_workspace\.add_subcategory/);
 });
@@ -28,7 +28,7 @@ test("category assignment menu uses compact, consistent vertical spacing", () =>
   const controls = read("components/follow/FollowedCategoryControls.tsx");
   const actions = read("components/experience-card/CardActions.tsx");
   const css = read("components/experience-card/CardActions.module.css");
-  assert.match(controls, /panelClassName=\\{web \\? "categoryAssignment" : undefined\\}/);
+  assert.match(controls, /panelClassName=\{web \? "categoryAssignment" : undefined\}/);
   assert.match(controls, /web \\? compactMenuItemStyle : menuItemStyle/);
   assert.match(controls, /minHeight: 38/);
   assert.match(actions, /panelClassName\?: "categoryAssignment"/);
