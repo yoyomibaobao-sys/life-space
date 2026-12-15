@@ -25,62 +25,51 @@ test("Android cloud record menu has the five agreed actions in order and no medi
   assert.match(controller, /sameTagLinks=\{sameTagLinksFor\(item\)\} linkTagsOnMobile androidAppMode/);
 });
 
-test("website record menu adds images only, keeps quality and camera/file choices together, and removes text edit", () => {
-  const webMenu = card.slice(
-    card.indexOf("function MobileRecordWebMenu({"),
-    card.indexOf("function MobileRecordLocalMenu({"),
-  );
-  assert.match(webMenu, /copy\.add_photos/);
-  assert.match(webMenu, /addMediaPanelOpen/);
-  assert.match(webMenu, /qualityControl/);
-  assert.match(webMenu, /copy\.take_photo/);
-  assert.match(webMenu, /选择文件/);
-  assert.match(webMenu, /SwipeHelpOutcomeControl/);
-  assert.match(webMenu, /RecordVisibilitySwitch/);
-  assert.match(webMenu, /onSetVisibility/);
-  assert.match(webMenu, /copy\.forward_to_market/);
-  assert.doesNotMatch(webMenu, /onEdit|copy\.edit|MobileRecordEditPanel/);
-
-  const webMeta = card.slice(
-    card.indexOf("function MobileRecordWebMetaRow({"),
-    card.indexOf("function MobileSameTagLinks({"),
-  );
-  assert.match(webMeta, /mobileRecordHelpSelectStyle/);
-  assert.match(webMeta, /copy\.private_only/);
+test("website menus retain state actions and do not expose image or text editing", () => {
+  const webMenu = card.slice(card.indexOf("function MobileRecordWebMenu({"), card.indexOf("function RecordVisibilitySwitch({"));
+  const desktop = card.slice(card.indexOf("function DesktopAndMobileRecordActions({"), card.indexOf("function DesktopLocalRecordActions("));
+  for (const menu of [webMenu, desktop]) {
+    assert.match(menu, /RecordVisibilitySwitch/);
+    assert.match(menu, /SwipeHelpOutcomeControl/);
+    assert.doesNotMatch(menu, /copy\.add_photos|copy\.take_photo|qualityControl|onEdit|copy\.edit|type="file"/);
+  }
+  const desktopTags = card.slice(card.indexOf("function DesktopRecordTags({"), card.indexOf("function DesktopSameTagLinks({"));
+  const mobileTags = card.slice(card.indexOf("function MobileRecordWebMetaRow({"), card.indexOf("function MobileSameTagLinks({"));
+  assert.ok(desktopTags.indexOf("{addPhotosAction}") < desktopTags.indexOf("t.record.add_tag"));
+  assert.ok(mobileTags.indexOf("{addPhotosAction}") < mobileTags.indexOf("copy.add_tag"));
+  assert.match(card, /const addPhotosAction = !androidAppMode && canUploadOrHelp && onAddMedia/);
+  assert.match(card, /onUpload=\{\(files, quality\) => onAddMedia\(item.id, files, \{ quality \}\)\}/);
+  assert.match(mobileTags, /mobileRecordHelpSelectStyle/);
+  assert.match(mobileTags, /copy\.private_only/);
   assert.match(card, /!androidAppMode && canEditRecord && cycleOptions\.length > 0/);
 });
 
-test("desktop website record actions use the same add-only image and state controls as the web menu", () => {
-  const desktopActions = card.slice(
-    card.indexOf("function DesktopAndMobileRecordActions({"),
-    card.indexOf("function DesktopLocalRecordActions("),
-  );
-  assert.match(desktopActions, /RecordVisibilitySwitch/);
-  assert.match(desktopActions, /SwipeHelpOutcomeControl/);
-  assert.match(desktopActions, /addMediaPanelOpen/);
-  assert.match(desktopActions, /copy\.add_photos/);
-  assert.match(desktopActions, /qualityControl/);
-  assert.match(desktopActions, /选择文件/);
-  assert.match(desktopActions, /copy\.take_photo/);
-  assert.match(desktopActions, /aria-expanded=\{addMediaPanelOpen\}/);
-  assert.doesNotMatch(desktopActions, /<select|onEdit|copy\.edit/);
+test("website add-photo page stages only new photos and offers an optional quality change", () => {
+  const page = card.slice(card.indexOf("function WebRecordAddPhotosPage({"), card.indexOf("function MobileRecordLocalMenu({"));
+  assert.match(page, /<dialog/);
+  assert.match(page, /el\.showModal\(\)/);
+  assert.match(page, /accept="image\/\*" multiple hidden/);
+  assert.match(page, /capture="environment"/);
+  assert.match(page, /type="checkbox" checked=\{changeQuality\}/);
+  assert.match(page, /canChangeQuality && changeQuality \? quality : defaultQuality/);
+  assert.match(page, /await onUpload\(files,/);
+  assert.doesNotMatch(page, /onReplaceMedia|onDeleteMedia|saveRecordPatch|EditRecord/);
 });
 
-test("website record visibility is a switch and active help outcomes support left/right swipe", () => {
-  const visibility = card.slice(
-    card.indexOf("function RecordVisibilitySwitch({"),
-    card.indexOf("function SwipeHelpOutcomeControl({"),
-  );
+test("website record visibility is a switch and help outcome thumb follows pointer and commits once", () => {
+  const visibility = card.slice(card.indexOf("function RecordVisibilitySwitch({"), card.indexOf("function SwipeHelpOutcomeControl({"));
   assert.match(visibility, /role="switch"/);
   assert.match(visibility, /aria-checked=\{isPublic\}/);
-  const help = card.slice(
-    card.indexOf("function SwipeHelpOutcomeControl({"),
-    card.indexOf("function MobileRecordLocalMenu({"),
-  );
+  const help = card.slice(card.indexOf("function SwipeHelpOutcomeControl({"), card.indexOf("function WebRecordAddPhotosPage({"));
   assert.match(help, /onPointerDown/);
+  assert.match(help, /onPointerMove/);
   assert.match(help, /onPointerUp/);
+  assert.match(help, /setPointerCapture/);
+  assert.match(help, /translateX\(/);
   assert.match(help, /distance < 0 \? "resolved" : null/);
-  assert.match(help, /Math\.abs\(distance\) < 24/);
+  assert.match(help, /Math\.abs\(distance\) >= 24/);
+  assert.match(help, /if \(choosing.current\) return/);
+  assert.match(help, /onPointerCancel/);
   assert.match(help, /resolvedLabel/);
   assert.match(help, /cancelLabel/);
 });

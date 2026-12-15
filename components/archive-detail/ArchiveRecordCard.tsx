@@ -148,6 +148,7 @@ export default function ArchiveRecordCard({
   const [editQuality, setEditQuality] = useState<PhotoQuality>(() =>
     web && plusPhotos && currentUserId ? defaultPhotoQuality(currentUserId) : "standard");
   const [addingMedia, setAddingMedia] = useState(false);
+  const [addPhotosOpen, setAddPhotosOpen] = useState(false);
   const [replacingMedia, setReplacingMedia] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [tagEditorOpen, setTagEditorOpen] = useState(false);
@@ -255,12 +256,10 @@ export default function ArchiveRecordCard({
       {statusBadge && <span style={mobileRecordInlineStatusStyle(statusBadge.kind)}>{statusBadge.label}</span>}
     </span>
   );
-  const qualityControl = web && plusPhotos && canUploadOrHelp ? (
-    <select aria-label={language === "zh" ? "照片画质" : "Photo quality"} value={editQuality}
-      style={photoQualitySelectStyle}
-      disabled={addingMedia} onChange={e=>setEditQuality(e.target.value as PhotoQuality)}>
-      {photoQualities.map(q=><option key={q} value={q}>{shortPhotoQualityLabel(q,language)}</option>)}
-    </select>
+  const addPhotosAction = !androidAppMode && canUploadOrHelp && onAddMedia ? (
+    <button type="button" onClick={() => setAddPhotosOpen(true)} style={webAddPhotosButtonStyle}>
+      {copy.add_photos}
+    </button>
   ) : null;
 
   const recordMoreMenu = mode === "owner" || pendingActions ? (
@@ -325,19 +324,10 @@ export default function ArchiveRecordCard({
                   ) : null}
                   {menuOpen && !isLocalMode && !pendingActions && !androidAppMode ? (
                     <MobileRecordWebMenu
-                      qualityControl={qualityControl}
                       archive={archive}
                       item={item}
                       canUploadOrHelp={canUploadOrHelp}
                       canForwardToMarket={canForwardToMarket}
-                      onCamera={() => {
-                        setMenuOpen(false);
-                        cameraInputRef.current?.click();
-                      }}
-                      onAlbum={() => {
-                        setMenuOpen(false);
-                        chooseInputRef.current?.click();
-                      }}
                       onSetHelpStatus={async (nextStatus) => {
                         await onSetHelpStatus(item.id, nextStatus);
                         setMenuOpen(false);
@@ -458,6 +448,7 @@ export default function ArchiveRecordCard({
                     statusBadge={statusBadge}
                     canEdit={canEditRecord}
                     canChangeHelp={canUploadOrHelp}
+                    addPhotosAction={addPhotosAction}
                     tagEditorOpen={tagEditorOpen}
                     onToggleTagEditor={() => setTagEditorOpen((value) => !value)}
                     onRemoveTag={onRemoveTag}
@@ -585,18 +576,13 @@ export default function ArchiveRecordCard({
               <div className="web-record-tools">
               {webStatus}
               <DesktopAndMobileRecordActions
-                qualityControl={qualityControl}
                 archive={archive}
                 item={item}
                 readOnly={!canUploadOrHelp}
                 canForwardToMarket={canForwardToMarket}
                 isMobileViewport={isMobileViewport}
-                addingMedia={addingMedia}
-                chooseInputRef={chooseInputRef}
-                cameraInputRef={cameraInputRef}
                 onSetHelpStatus={onSetHelpStatus}
                 onVisibilityChange={onVisibilityChange}
-                onAddMediaFiles={handleAddMediaFiles}
                 onRecordDeleted={onRecordDeleted}
               />
               </div>
@@ -608,8 +594,9 @@ export default function ArchiveRecordCard({
                 mode={canEditRecord ? "owner" : "viewer"}
                 onRemoveTag={onRemoveTag}
                 onAddTag={onAddTag}
+                addPhotosAction={addPhotosAction}
               />
-            ) : null}
+            ) : addPhotosAction ? <div style={{ marginTop: 4 }}>{addPhotosAction}</div> : null}
 
             {!isLocalMode ? (
               <ArchiveCommentsSection
@@ -630,6 +617,14 @@ export default function ArchiveRecordCard({
             ) : null}
           </>
         )}
+        {addPhotosOpen && !androidAppMode && canUploadOrHelp && onAddMedia ? (
+          <WebRecordAddPhotosPage
+            defaultQuality={plusPhotos ? editQuality : "standard"}
+            canChangeQuality={plusPhotos}
+            onClose={() => setAddPhotosOpen(false)}
+            onUpload={(files, quality) => onAddMedia(item.id, files, { quality })}
+          />
+        ) : null}
     </ArchiveRecordCardShell>
   );
 }
@@ -688,29 +683,20 @@ const recordCycleSelectStyle = {
 } as const;
 
 function DesktopAndMobileRecordActions({
-  qualityControl,
   archive,
   item,
   readOnly,
   canForwardToMarket,
   isMobileViewport,
-  addingMedia,
-  chooseInputRef,
-  cameraInputRef,
   onSetHelpStatus,
   onVisibilityChange,
-  onAddMediaFiles,
   onRecordDeleted,
 }: {
-  qualityControl: React.ReactNode;
   archive: ArchiveDetailArchive;
   item: RecordItem;
   readOnly: boolean;
   canForwardToMarket: boolean;
   isMobileViewport: boolean;
-  addingMedia: boolean;
-  chooseInputRef: RefObject<HTMLInputElement | null>;
-  cameraInputRef: RefObject<HTMLInputElement | null>;
   onSetHelpStatus: (
     recordId: string,
     nextStatus: "help" | "resolved" | null,
@@ -719,7 +705,6 @@ function DesktopAndMobileRecordActions({
     recordId: string,
     nextVisibility: string,
   ) => Promise<void>;
-  onAddMediaFiles: (fileList: FileList | null) => Promise<void>;
   onRecordDeleted?: (recordId: string) => void;
 }) {
   const { t, language } = useLanguage();
@@ -727,7 +712,6 @@ function DesktopAndMobileRecordActions({
 
   const actions = useRef<HTMLDetailsElement>(null);
   const [expanded, setExpanded] = useState(false);
-  const [addMediaPanelOpen, setAddMediaPanelOpen] = useState(false);
   const visibility =
     item.visibility === "private" || !archive.is_public ? "private" : "public";
 
@@ -800,58 +784,7 @@ function DesktopAndMobileRecordActions({
             </>
           )}
 
-          <input
-            ref={chooseInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            style={{ display: "none" }}
-            onChange={(event) => void onAddMediaFiles(event.target.files)}
-          />
-          <input
-            ref={cameraInputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            style={{ display: "none" }}
-            onChange={(event) => void onAddMediaFiles(event.target.files)}
-          />
-          <button
-            type="button"
-            aria-expanded={addMediaPanelOpen}
-            onClick={() => setAddMediaPanelOpen((open) => !open)}
-            disabled={addingMedia}
-            style={mobileRecordMenuItemStyle}
-          >
-            <span>{addingMedia ? copy.adding : copy.add_photos}</span>
-            <UiIcon name={addMediaPanelOpen ? "chevron-up" : "chevron-down"} size={14} />
-          </button>
-          {addMediaPanelOpen ? (
-            <div style={webRecordAddMediaPanelStyle}>
-              {qualityControl ? (
-                <label style={webRecordPhotoQualityRowStyle}>
-                  <span>{language === "zh" ? "照片画质" : "Photo quality"}</span>
-                  {qualityControl}
-                </label>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => chooseInputRef.current?.click()}
-                disabled={addingMedia}
-                style={webRecordSubActionStyle}
-              >
-                {language === "zh" ? "选择文件" : "Choose files"}
-              </button>
-              <button
-                type="button"
-                onClick={() => cameraInputRef.current?.click()}
-                disabled={addingMedia}
-                style={webRecordSubActionStyle}
-              >
-                {copy.take_photo}
-              </button>
-            </div>
-          ) : null}
+
         </>
       ) : null}
 
@@ -913,9 +846,11 @@ function DesktopRecordTags({
   mode,
   onRemoveTag,
   onAddTag,
+  addPhotosAction,
 }: {
   item: RecordItem;
   mode: ArchiveMode;
+  addPhotosAction?: React.ReactNode;
   onRemoveTag: (recordId: string, tag: string) => void;
   onAddTag: (recordId: string, tag: string) => Promise<void>;
 }) {
@@ -939,6 +874,7 @@ function DesktopRecordTags({
         onChange={(tag) => onRemoveTag(item.id, tag)}
       />
 
+      {addPhotosAction}
       {mode === "owner" ? (
         <select
           onChange={async (event) => {
@@ -1305,31 +1241,24 @@ function MobileRecordMoreMenu({
 }
 
 function MobileRecordWebMenu({
-  qualityControl,
   archive,
   item,
   canUploadOrHelp,
   canForwardToMarket,
-  onCamera,
-  onAlbum,
   onSetHelpStatus,
   onSetVisibility,
   onRecordDeleted,
 }: {
-  qualityControl: React.ReactNode;
   archive: ArchiveDetailArchive;
   item: RecordItem;
   canUploadOrHelp: boolean;
   canForwardToMarket: boolean;
-  onCamera: () => void;
-  onAlbum: () => void;
   onSetHelpStatus: (nextStatus: "help" | "resolved" | null) => Promise<void>;
   onSetVisibility: (nextVisibility: string) => Promise<void>;
   onRecordDeleted?: (recordId: string) => void;
 }) {
   const { t, language } = useLanguage();
   const copy = t.record;
-  const [addMediaPanelOpen, setAddMediaPanelOpen] = useState(false);
   const visibility =
     item.visibility === "private" || !archive.is_public ? "private" : "public";
 
@@ -1342,31 +1271,6 @@ function MobileRecordWebMenu({
       ) : null}
       {canUploadOrHelp ? (
         <>
-          <button
-            type="button"
-            aria-expanded={addMediaPanelOpen}
-            onClick={() => setAddMediaPanelOpen((open) => !open)}
-            style={mobileRecordMenuItemStyle}
-          >
-            <span>{copy.add_photos}</span>
-            <UiIcon name={addMediaPanelOpen ? "chevron-up" : "chevron-down"} size={14} />
-          </button>
-          {addMediaPanelOpen ? (
-            <div style={webRecordAddMediaPanelStyle}>
-              {qualityControl ? (
-                <label style={webRecordPhotoQualityRowStyle}>
-                  <span>{language === "zh" ? "照片画质" : "Photo quality"}</span>
-                  {qualityControl}
-                </label>
-              ) : null}
-              <button type="button" onClick={onCamera} style={webRecordSubActionStyle}>
-                {copy.take_photo}
-              </button>
-              <button type="button" onClick={onAlbum} style={webRecordSubActionStyle}>
-                {language === "zh" ? "选择文件" : "Choose files"}
-              </button>
-            </div>
-          ) : null}
           {item.status_tag === "help" ? (
             <SwipeHelpOutcomeControl
               resolvedLabel={copy.resolved}
@@ -1447,15 +1351,22 @@ function SwipeHelpOutcomeControl({
   cancelLabel: string;
   onChoose: (nextStatus: "help" | "resolved" | null) => Promise<void>;
 }) {
-  const startX = useRef<number | null>(null);
+  const { language } = useLanguage();
+  const drag = useRef<{ id: number; x: number; y: number; max: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
+  const choosing = useRef(false);
+  const [offset, setOffset] = useState(0);
 
-  function choose(nextStatus: "resolved" | null) {
-    if (suppressClick.current) {
-      suppressClick.current = false;
-      return;
+  async function choose(nextStatus: "resolved" | null) {
+    if (choosing.current) return;
+    choosing.current = true;
+    try {
+      await onChoose(nextStatus);
+    } catch {
+      showToast(language === "zh" ? "未能保存，请重试" : "Could not save. Try again.");
+    } finally {
+      choosing.current = false;
     }
-    void onChoose(nextStatus);
   }
 
   return (
@@ -1464,30 +1375,177 @@ function SwipeHelpOutcomeControl({
       aria-label={resolvedLabel + " / " + cancelLabel}
       style={helpSwipeTrackStyle}
       onPointerDown={(event) => {
-        startX.current = event.clientX;
+        if (!event.isPrimary || event.button !== 0) return;
         suppressClick.current = false;
-        event.currentTarget.setPointerCapture(event.pointerId);
+        drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY,
+          max: Math.max(24, (event.currentTarget.clientWidth - 38) / 2), moved: false };
+      }}
+      onPointerMove={(event) => {
+        const state = drag.current;
+        if (!state || state.id !== event.pointerId) return;
+        const distance = event.clientX - state.x;
+        if (!state.moved && Math.abs(distance) < 5) return;
+        if (!state.moved && Math.abs(event.clientY - state.y) > Math.abs(distance)) return;
+        if (!state.moved) {
+          state.moved = true;
+          suppressClick.current = true;
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }
+        setOffset(Math.max(-state.max, Math.min(state.max, distance)));
       }}
       onPointerUp={(event) => {
-        if (startX.current === null) return;
-        const distance = event.clientX - startX.current;
-        startX.current = null;
-        if (Math.abs(distance) < 24) return;
-        suppressClick.current = true;
-        void onChoose(distance < 0 ? "resolved" : null);
+        const state = drag.current;
+        if (!state || state.id !== event.pointerId) return;
+        const distance = event.clientX - state.x;
+        drag.current = null;
+        setOffset(0);
+        if (state.moved) {
+          event.preventDefault();
+          if (Math.abs(distance) >= 24) void choose(distance < 0 ? "resolved" : null);
+        }
       }}
-      onPointerCancel={() => {
-        startX.current = null;
-        suppressClick.current = false;
-      }}
+      onPointerCancel={() => { drag.current = null; setOffset(0); }}
+      onLostPointerCapture={() => { drag.current = null; setOffset(0); }}
     >
-      <button type="button" onClick={() => choose("resolved")} style={helpSwipeOptionStyle}>
-        ← {resolvedLabel}
+      <button type="button" onClick={() => { if (!suppressClick.current) void choose("resolved"); }} style={helpSwipeOptionStyle}>
+        {resolvedLabel}
       </button>
-      <button type="button" onClick={() => choose(null)} style={helpSwipeOptionStyle}>
-        {cancelLabel} →
+      <button type="button"
+        aria-label={language === "zh" ? "向左滑动已解决，向右滑动取消求助" : "Drag left to resolve, right to cancel help"}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+            event.preventDefault();
+            void choose(event.key === "ArrowLeft" ? "resolved" : null);
+          }
+        }}
+        style={{ ...helpSwipeThumbStyle, transform: `translateX(${offset}px)`, transition: offset === 0 ? "transform 160ms ease" : "none" }}>
+        ↔
+      </button>
+      <button type="button" onClick={() => { if (!suppressClick.current) void choose(null); }} style={helpSwipeOptionStyle}>
+        {cancelLabel}
       </button>
     </div>
+  );
+}
+
+function WebRecordAddPhotosPage({
+  defaultQuality,
+  canChangeQuality,
+  onClose,
+  onUpload,
+}: {
+  defaultQuality: PhotoQuality;
+  canChangeQuality: boolean;
+  onClose: () => void;
+  onUpload: (files: File[], quality: PhotoQuality) => Promise<unknown>;
+}) {
+  const { t, language } = useLanguage();
+  const copy = t.record;
+  const zh = language === "zh";
+  const dialog = useRef<HTMLDialogElement>(null);
+  const filesInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [changeQuality, setChangeQuality] = useState(false);
+  const [quality, setQuality] = useState<PhotoQuality>(defaultQuality);
+  const [uploading, setUploading] = useState(false);
+  const uploadLock = useRef(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const el = dialog.current;
+    if (el && !el.open) el.showModal();
+    return () => { if (el?.open) el.close(); };
+  }, []);
+
+  function selectFiles(fileList: FileList | null) {
+    if (!fileList?.length) return;
+    setError("");
+    setFiles((current) => [...current, ...Array.from(fileList)]);
+  }
+
+  async function upload() {
+    if (!files.length || uploadLock.current) return;
+    uploadLock.current = true;
+    setUploading(true);
+    setError("");
+    try {
+      const result = await onUpload(files, canChangeQuality && changeQuality ? quality : defaultQuality);
+      if (Array.isArray(result) && result.length === 0) {
+        setError(zh ? "未添加图片，请检查网络、权限或容量。" : "No photos were added. Check your connection, permissions or storage.");
+        return;
+      }
+      onClose();
+    } catch {
+      setError(zh ? "上传未完成，请返回记录确认已上传的图片。" : "Upload did not finish. Return to the record to check which photos were added.");
+      setFiles([]);
+    } finally {
+      uploadLock.current = false;
+      setUploading(false);
+    }
+  }
+
+  return (
+    <dialog ref={dialog} aria-label={copy.add_photos} style={webAddPhotosPageStyle}
+      onCancel={(event) => { event.preventDefault(); if (!uploadLock.current) onClose(); }}>
+      <div style={webAddPhotosContentStyle}>
+        <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <button type="button" onClick={onClose} disabled={uploading} style={webAddPhotosButtonStyle}>{zh ? "返回" : "Back"}</button>
+          <h2 style={{ margin: 0, fontSize: 20 }}>{copy.add_photos}</h2>
+          <span style={{ width: 55 }} />
+        </header>
+        <input ref={filesInput} type="file" accept="image/*" multiple hidden
+          onChange={(event) => { selectFiles(event.target.files); event.target.value = ""; }} />
+        <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden
+          onChange={(event) => { selectFiles(event.target.files); event.target.value = ""; }} />
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <button type="button" onClick={() => filesInput.current?.click()} disabled={uploading} style={webAddPhotosChoiceStyle}>
+            {zh ? "选择照片" : "Choose photos"}
+          </button>
+          <button type="button" onClick={() => cameraInput.current?.click()} disabled={uploading} style={webAddPhotosChoiceStyle}>
+            {copy.take_photo}
+          </button>
+        </div>
+        {canChangeQuality ? (
+          <div style={{ display: "grid", gap: 8 }}>
+            <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <input type="checkbox" checked={changeQuality} disabled={uploading} onChange={(event) => setChangeQuality(event.target.checked)} />
+              {zh ? "调整照片画质" : "Adjust photo quality"}
+            </label>
+            {changeQuality ? (
+              <select aria-label={zh ? "照片画质" : "Photo quality"} value={quality} disabled={uploading}
+                onChange={(event) => setQuality(event.target.value as PhotoQuality)} style={photoQualitySelectStyle}>
+                {photoQualities.map((q) => <option key={q} value={q}>{shortPhotoQualityLabel(q, language)}</option>)}
+              </select>
+            ) : (
+              <span style={{ color: "#657460", fontSize: 13 }}>
+                {zh ? "使用默认画质：" : "Default quality: "}{shortPhotoQualityLabel(defaultQuality, language)}
+              </span>
+            )}
+          </div>
+        ) : <span style={{ color: "#657460", fontSize: 13 }}>{zh ? "使用标准画质" : "Standard quality"}</span>}
+        {files.length ? (
+          <div style={{ display: "grid", gap: 6 }}>
+            <strong>{zh ? "已选择" : "Selected"} {files.length} {zh ? "张照片" : "photos"}</strong>
+            {files.map((file, index) => (
+              <div key={index} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ flex: 1, overflowWrap: "anywhere", fontSize: 13 }}>{file.name}</span>
+                <button type="button" disabled={uploading} onClick={() => setFiles((current) => current.filter((_, i) => i !== index))}
+                  style={webAddPhotosButtonStyle}>{zh ? "移除" : "Remove"}</button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {error ? <p role="alert" style={{ color: "#a44848", margin: 0 }}>{error}</p> : null}
+        <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+          <button type="button" onClick={onClose} disabled={uploading} style={webAddPhotosButtonStyle}>{zh ? "取消" : "Cancel"}</button>
+          <button type="button" onClick={() => void upload()} disabled={uploading || !files.length}
+            style={{ ...webAddPhotosChoiceStyle, minHeight: 38, padding: "0 18px", background: "#dfeadb" }}>
+            {uploading ? copy.adding : zh ? "确认添加" : "Add photos"}
+          </button>
+        </div>
+      </div>
+    </dialog>
   );
 }
 
@@ -1620,6 +1678,7 @@ function MobileRecordWebMetaRow({
   statusBadge,
   canEdit,
   canChangeHelp,
+  addPhotosAction,
   tagEditorOpen,
   onToggleTagEditor,
   onRemoveTag,
@@ -1632,6 +1691,7 @@ function MobileRecordWebMetaRow({
   statusBadge: { label: string; kind: "help" | "resolved" } | null;
   canEdit: boolean;
   canChangeHelp: boolean;
+  addPhotosAction?: React.ReactNode;
   tagEditorOpen: boolean;
   onToggleTagEditor: () => void;
   onRemoveTag: (recordId: string, tag: string) => void;
@@ -1650,6 +1710,7 @@ function MobileRecordWebMetaRow({
   return (
     <div style={mobileRecordMetaWrapStyle}>
       <div style={mobileRecordMetaRowStyle}>
+        {addPhotosAction}
         {isPlantArchive && tags.length > 0 ? (
           <button
             type="button"
@@ -2059,23 +2120,45 @@ const webRecordMenuStyle = {
   width: 224,
 } as const;
 
-const webRecordAddMediaPanelStyle = {
-  display: "grid",
-  gap: 4,
-  padding: "5px 7px 7px",
-  margin: "0 3px 3px",
-  borderRadius: 9,
-  background: "#f7faf5",
+const webAddPhotosButtonStyle = {
+  fontSize: 12,
+  borderRadius: 999,
+  border: "1px solid #dfe5dc",
+  padding: "6px 10px",
+  background: "#fff",
+  color: "#41633e",
+  cursor: "pointer",
+  fontFamily: "inherit",
 } as const;
 
-const webRecordPhotoQualityRowStyle = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  gap: 8,
-  minHeight: 32,
-  color: "#596653",
-  fontSize: 12,
+const webAddPhotosPageStyle = {
+  position: "fixed",
+  inset: 0,
+  margin: 0,
+  width: "100%",
+  height: "100%",
+  maxWidth: "none",
+  maxHeight: "none",
+  boxSizing: "border-box",
+  border: 0,
+  background: "#f7faf5",
+  color: "#2f3d2e",
+  padding: "24px 16px",
+  overflow: "auto",
+} as const;
+
+const webAddPhotosContentStyle = {
+  display: "grid",
+  gap: 20,
+  maxWidth: 620,
+  margin: "0 auto",
+} as const;
+
+const webAddPhotosChoiceStyle = {
+  ...webAddPhotosButtonStyle,
+  minHeight: 64,
+  borderRadius: 10,
+  fontSize: 15,
   fontWeight: 650,
 } as const;
 
@@ -2089,15 +2172,6 @@ const photoQualitySelectStyle = {
   color: "#2f3d2e",
   fontSize: 12,
   fontFamily: "inherit",
-} as const;
-
-const webRecordSubActionStyle = {
-  ...mobileRecordMenuItemStyle,
-  minHeight: 32,
-  padding: "0 8px",
-  background: "#fff",
-  border: "1px solid #e5ece1",
-  textAlign: "center",
 } as const;
 
 const recordVisibilitySwitchRowStyle = {
@@ -2141,14 +2215,30 @@ const recordVisibilitySwitchThumbStyle = {
 
 const helpSwipeTrackStyle = {
   display: "grid",
-  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-  gap: 3,
+  gridTemplateColumns: "minmax(0, 1fr) 30px minmax(0, 1fr)",
+  alignItems: "center",
+  gap: 2,
   padding: 3,
   borderRadius: 999,
   background: "#f3f7f0",
   border: "1px solid #e2eadf",
-  touchAction: "pan-y",
+  touchAction: "none",
   userSelect: "none",
+} as const;
+
+const helpSwipeThumbStyle = {
+  width: 30,
+  height: 30,
+  border: "1px solid #afc7a7",
+  borderRadius: 999,
+  background: "#fff",
+  color: "#41633e",
+  boxShadow: "0 1px 4px #0002",
+  cursor: "grab",
+  zIndex: 2,
+  touchAction: "none",
+  fontSize: 16,
+  padding: 0,
 } as const;
 
 const helpSwipeOptionStyle = {
