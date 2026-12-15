@@ -51,6 +51,7 @@ test("public experience web search stays visible and submits on Enter or button 
   assert.match(page, /button type="submit" className=\{styles\.searchLink\}/);
   assert.match(page, /setSubmittedQuery\(query\.trim\(\)\)/);
   assert.match(page, /!web && searchOpen/);
+  assert.match(page, /searchEnabled=\{!web\}/);
   assert.match(page, /onSearch=\{\(\) => setSearchOpen\(\(open\) => !open\)\}/);
   assert.match(field, /variant\?: "default" \| "web"/);
   assert.match(page, /variant="web"/);
