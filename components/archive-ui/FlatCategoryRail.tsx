@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import ArchiveTaxonomyPanel from "@/components/archive-ui/ArchiveTaxonomyPanel";
 
 type Category = { id: string; name: string };
@@ -13,6 +13,8 @@ export default function FlatCategoryRail({ categories, selected, language, onSel
   onRename?: (id: string, name: string) => Promise<boolean>;
   onDelete?: (id: string) => void;
   createLabel?: string;
+  hideAllLabel?: boolean;
+  trailingSlot?: ReactNode;
 }) {
   const [mobile, setMobile] = useState(false);
   useEffect(() => {
@@ -25,9 +27,10 @@ export default function FlatCategoryRail({ categories, selected, language, onSel
   return <ArchiveTaxonomyPanel activeCategory={null} activeSubcategoryId={selected === "all" ? null : selected}
     activeGroupId={null} subcategories={categories.map(c => ({id: c.id, label: c.name}))} groups={[]}
     mobileMode={mobile} showCategoryRow={false} showGroupRow={false}
-    flatCategoryLabel={language === "zh" ? "全部" : "All"} createFlatCategoryLabel={createLabel}
+    flatCategoryLabel={language === "zh" ? "全部" : "All"} hideFlatCategoryLabel={hideAllLabel}
+    trailingSlot={trailingSlot} createFlatCategoryLabel={createLabel}
     onReset={() => onSelect("all")} onSelectCategory={() => {}}
-    onResetSubcategory={() => onSelect("all")} onSelectSubcategory={c => onSelect(c.id)}
+    onResetSubcategory={() => onSelect("all")} onSelectSubcategory={c => onSelect(hideAllLabel && selected === c.id ? "all" : c.id)}
     onCreateFlatCategory={onCreate}
     onRenameSubcategory={onRename ? (c, name) => onRename(c.id, name || "") : undefined}
     onDeleteSubcategory={onDelete ? c => { onDelete(c.id); } : undefined}
