@@ -4,7 +4,7 @@ import CategoryLabel from "@/components/ui/CategoryLabel";
 import CategorySortControl from "@/components/ui/CategorySortControl";
 
 
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
 import HomeSectionTabs from "@/components/home/HomeSectionTabs";
 import PublicDiscoverTabs from "@/components/discover/PublicDiscoverTabs";
@@ -60,7 +60,7 @@ export default function PublicExperiencePage() {
   }, [activeQuery, searchVersion]);
 
 
-  function submitSearch(event: React.FormEvent<HTMLFormElement>) {
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmittedQuery(query.trim());
     setSearchVersion((version) => version + 1);
@@ -86,9 +86,21 @@ export default function PublicExperiencePage() {
       <main data-desktop-collection="" className={styles.page} style={pageStyle}>
         <header className={`${styles.header} mobile-app-desktop-only`}>
           <PublicDiscoverTabs active="experience" />
-          <Link href="/experience/search" className={styles.searchLink} aria-label={t.experience.search_title}>
-            <UiIcon name="search" size={15} /> {t.nav.search}
-          </Link>
+          {web ? (
+            <button
+              type="button"
+              className={styles.searchLink}
+              aria-label={t.experience.search_title}
+              aria-expanded={searchOpen}
+              onClick={() => setSearchOpen((open) => !open)}
+            >
+              <UiIcon name="search" size={15} /> {t.nav.search}
+            </button>
+          ) : (
+            <Link href="/experience/search" className={styles.searchLink} aria-label={t.experience.search_title}>
+              <UiIcon name="search" size={15} /> {t.nav.search}
+            </Link>
+          )}
         </header>
         <section className={`${filterStyles.categoryRail} ${filterStyles.sticky}`} style={categoryRailStyle} lang={language} aria-label={language === "en" ? "Category" : "分类"}>
           <div className={`${filterStyles.row} ${filterStyles.experience} ${filterStyles.categoryScroll}`}>
@@ -123,7 +135,7 @@ export default function PublicExperiencePage() {
 
         {searchOpen ? (
           web ? (
-            <form onSubmit={submitSearch} style={searchRowStyle}>
+            <form onSubmit={submitSearch} style={searchFormStyle}>
               <div style={{ minWidth: 0, flex: 1 }}>
                 <MobileSearchField
                   autoFocus
@@ -180,6 +192,31 @@ const categoryRailStyle: CSSProperties = {
 
 const searchRowStyle: CSSProperties = {
   marginBottom: 7,
+};
+
+const searchFormStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  marginBottom: 7,
+};
+
+const searchButtonStyle: CSSProperties = {
+  minWidth: 78,
+  minHeight: 42,
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 5,
+  padding: "0 12px",
+  border: 0,
+  borderRadius: 10,
+  background: "#557d52",
+  color: "#fff",
+  fontSize: 14,
+  fontWeight: 750,
+  whiteSpace: "nowrap",
+  cursor: "pointer",
 };
 const emptyStyle: CSSProperties = {
   padding: "36px 14px",
