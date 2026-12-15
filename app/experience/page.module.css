@@ -43,14 +43,13 @@
 
 
 .inlineSearchField.inlineSearchField {
-  border: 0;
-  border-bottom: 1px solid #dce5d9;
-  border-radius: 0;
-  background: transparent;
+  border: 1px solid #dce5d9;
+  border-radius: 12px;
+  background: #fff;
   box-shadow: none;
 }
 
 .inlineSearchField.inlineSearchField:focus-within {
-  border-bottom-color: #8eae86;
+  border-color: #a9c5a2;
   box-shadow: none;
 }
