@@ -1075,7 +1075,7 @@ export default function FollowPage() {
                 }
                 clearAriaLabel={language === "zh" ? "清除搜索" : "Clear search"}
                 onClear={() => setKeyword("")}
-                className={followSearchStyles.field}
+                variant="web"
               />
             </div>
           ) : (
