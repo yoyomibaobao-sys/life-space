@@ -980,7 +980,7 @@ export default function FollowPage() {
   const experienceTiles = activeTab === "experience" && resourceKind === "experience" && (
     <PublicExperienceGallery items={filteredExperienceCards} showCategoryBadge
       onOpenDetail={item => navigate(`/experience-cards/${item.id}`)}
-      categoryAction={item => <FollowedCategoryAssignmentMenu
+      categoryAction={item => <FollowedCategoryAssignmentMenu web={web}
         categories={followedCategories.filter(category => category.scope === "experience_cards")}
         selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("experience_cards", item.id)] || null}
         language={language}
