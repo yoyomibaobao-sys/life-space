@@ -103,9 +103,6 @@ export default function PublicExperiencePage() {
                   variant="web"
                 />
               </div>
-              <button type="submit" className={styles.searchLink}>
-                <UiIcon name="search" size={15} /> {t.nav.search}
-              </button>
             </form>
           ) : (
             <Link href="/experience/search" className={styles.searchLink} aria-label={t.experience.search_title}>
