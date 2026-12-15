@@ -1101,43 +1101,38 @@ export default function FollowPage() {
                   variant="web"
                 />
               </div>
-              <button type="submit" style={searchSubmitButtonStyle}>
-                <UiIcon name="search" size={15} /> {t.nav.search}
-              </button>
+              {activeTab === "projects" ? (
+                <HelpButton active={projectStatus === "open"} toggle={() => setProjectStatus(projectStatus === "open" ? "all" : "open")} />
+              ) : null}
             </form>
           ) : null}
         </div> : null}
 
-        {!isMobileViewport && (!web || activeTab === "projects") ? <div style={toolbarStyle}>
-          {!web ? (
-            <input
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              placeholder={
-                activeTab === "projects"
-                  ? followT.search_projects
-                  : activeTab === "experience"
-                    ? resourceKind === "videos" ? (language === "zh" ? "搜索视频" : "Search videos") : followT.search_experience_cards
-                    : followT.search_users
-              }
-              style={searchInputStyle}
-            />
-          ) : null}
+        {!isMobileViewport && !web ? <div style={toolbarStyle}>
+          <input
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            placeholder={
+              activeTab === "projects"
+                ? followT.search_projects
+                : activeTab === "experience"
+                  ? resourceKind === "videos" ? (language === "zh" ? "搜索视频" : "Search videos") : followT.search_experience_cards
+                  : followT.search_users
+            }
+            style={searchInputStyle}
+          />
 
           {activeTab === "projects" ? (
-            <>
-            
             <select
-              value={web && projectStatus === "open" ? "all" : projectStatus}
+              value={projectStatus}
               onChange={(e) => setProjectStatus(e.target.value as ProjectStatusFilter)}
               style={selectStyle}
             >
               <option value="all">{followT.status_all}</option>
-              {!web && <option value="open">{followT.status_open}</option>}
+              <option value="open">{followT.status_open}</option>
               <option value="resolved">{followT.status_resolved}</option>
               <option value="ended">{followT.status_ended}</option>
             </select>
-            </>
           ) : null}
         </div> : null}
 
@@ -1145,7 +1140,6 @@ export default function FollowPage() {
           <FollowedCategoryControls userId={currentUserId} scope="records"
             categories={followedCategories.filter((item) => item.scope === "records")}
             selectedCategoryId={selectedRecordCategoryId} language={language} web={web}
-            trailingSlot={web ? <HelpButton active={projectStatus === "open"} toggle={() => setProjectStatus(projectStatus === "open" ? "all" : "open")} /> : undefined}
             onSelectCategory={setSelectedRecordCategoryId}
             onCategoriesChange={(next) => replaceFollowedCategories("records", next)} />
         ) : null}
@@ -1790,28 +1784,9 @@ const searchFormStyle: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 8,
-  flex: "0 1 440px",
+  flex: "0 1 600px",
   minWidth: 280,
   marginLeft: "auto",
-};
-
-const searchSubmitButtonStyle: React.CSSProperties = {
-  minHeight: 42,
-  flex: "0 0 auto",
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 5,
-  boxSizing: "border-box",
-  padding: "0 14px",
-  border: "1px solid #dce6d8",
-  borderRadius: 10,
-  background: "#fff",
-  color: "#5d7059",
-  fontSize: 14,
-  fontWeight: 650,
-  fontFamily: "inherit",
-  cursor: "pointer",
 };
 
 const searchInputStyle: React.CSSProperties = {
