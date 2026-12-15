@@ -188,6 +188,7 @@ export default function FollowPage() {
   const [submittedKeyword, setSubmittedKeyword] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const web = useWeb();
+  const activeSearchKeyword = web ? submittedKeyword : keyword;
   const [projectStatus, setProjectStatus] = useState<ProjectStatusFilter>("all");
   const [projectCards, setProjectCards] = useState<FollowProjectCard[]>(preview?.projects ?? []);
   const [userCards, setUserCards] = useState<FollowUserCard[]>(preview?.users ?? []);
@@ -232,7 +233,7 @@ export default function FollowPage() {
   }, [visible, prepare]);
   useEffect(() => {
     if (prepare && visible && (submittedKeyword || selectedUserId !== "all" || selectedRecordCategoryId !== "all" || selectedExperienceCategoryId !== "all" || projectStatus !== "all")) setExpanded(true);
-  }, [prepare,visible,submittedKeyword,selectedUserId,selectedRecordCategoryId,selectedExperienceCategoryId,projectStatus]);
+  }, [prepare,visible,activeSearchKeyword,selectedUserId,selectedRecordCategoryId,selectedExperienceCategoryId,projectStatus]);
   useEffect(() => {
     if (!visible || !currentUserId || !online || tab !== "experience" || resourceKind !== "videos") return;
     let active = true;
@@ -689,7 +690,7 @@ export default function FollowPage() {
   }, [followT, language, loadVersion, online, shellNavigate, enabled, bounded]);
 
   const filteredProjectCards = useMemo(() => {
-    const search = submittedKeyword.trim().toLowerCase();
+    const search = activeSearchKeyword.trim().toLowerCase();
 
     return projectCards.filter((item) => {
       const assignedCategoryId = followedCategoryAssignments[followedContentCategoryKey("records", item.id)];
@@ -716,10 +717,10 @@ export default function FollowPage() {
       if (projectStatus === "ended") return item.statusKind === "ended" || (web && item.ended);
       return true;
     });
-  }, [followedCategoryAssignments, submittedKeyword, projectCards, projectStatus, selectedRecordCategoryId]);
+  }, [followedCategoryAssignments, activeSearchKeyword, projectCards, projectStatus, selectedRecordCategoryId]);
 
   const filteredUserCards = useMemo(() => {
-    const search = submittedKeyword.trim().toLowerCase();
+    const search = activeSearchKeyword.trim().toLowerCase();
     const pinned = new Set(pinnedUserIds);
     return userCards
       .filter((item) => {
@@ -734,10 +735,10 @@ export default function FollowPage() {
         if (pinDifference) return pinDifference;
         return getTimeValue(b.followedAt) - getTimeValue(a.followedAt);
       });
-  }, [submittedKeyword, pinnedUserIds, userCards]);
+  }, [activeSearchKeyword, pinnedUserIds, userCards]);
 
   const filteredExperienceCards = useMemo(() => {
-    const search = submittedKeyword.trim().toLowerCase();
+    const search = activeSearchKeyword.trim().toLowerCase();
     return savedExperienceCards.filter((item) => {
       const assignedCategoryId = followedCategoryAssignments[followedContentCategoryKey("experience_cards", item.id)];
       if (selectedExperienceCategoryId !== "all" && assignedCategoryId !== selectedExperienceCategoryId) return false;
@@ -745,7 +746,7 @@ export default function FollowPage() {
       return [item.title, item.archiveTitle, item.authorName, item.authorRegion]
         .filter(Boolean).join(" ").toLowerCase().includes(search);
     });
-  }, [followedCategoryAssignments, submittedKeyword, savedExperienceCards, selectedExperienceCategoryId]);
+  }, [followedCategoryAssignments, activeSearchKeyword, savedExperienceCards, selectedExperienceCategoryId]);
 
   const selectedUserProjects = useMemo(() => {
     const users = selectedUserId === "all"
@@ -937,7 +938,7 @@ export default function FollowPage() {
     : !videos.items.length ? <EmptyState
         title={language === "zh" ? "还没有关注的媒体条目" : "No followed media items yet"}
         description={language === "zh" ? "关注媒体条目后，可以在这里查看。" : "Media library you follow will appear here."} />
-    : <PublicVideoCardGallery viewerId={currentUserId} language={language} followedList items={videos.items.filter(item => (selectedVideoCategoryId === "all" || followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] === selectedVideoCategoryId) && item.title.toLowerCase().includes(submittedKeyword.trim().toLowerCase()))}
+    : <PublicVideoCardGallery viewerId={currentUserId} language={language} followedList items={videos.items.filter(item => (selectedVideoCategoryId === "all" || followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] === selectedVideoCategoryId) && item.title.toLowerCase().includes(activeSearchKeyword.trim().toLowerCase()))}
         categoryAction={item => <FollowedCategoryAssignmentMenu web={web} categories={followedCategories.filter(category => category.scope === "video_cards")} selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] || null} language={language} onAssign={categoryId => assignFollowedCategory("video_cards", item.id, categoryId)} />}
         onRemoved={id => { videoCache.clear(); setVideos(prev => prev && ({ ...prev, items: prev.items.filter(item => item.id !== id) })); }} />;
   function replaceFollowedCategories(
