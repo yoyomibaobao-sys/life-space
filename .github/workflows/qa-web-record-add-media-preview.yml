@@ -90,11 +90,12 @@ jobs:
             tests/public-record-lightbox-interaction.test.mjs
           npx eslint \
             components/navbar.tsx \
-            app/profile/page.tsx \
-            app/follow/page.tsx \
             app/experience/page.tsx \
             components/search/MobileSearchField.tsx \
             components/follow/FollowedCategoryControls.tsx \
+            components/archive-ui/FlatCategoryRail.tsx \
+            components/archive-ui/ArchiveTaxonomyPanel.tsx \
+            components/experience-card/CardActions.tsx \
             components/archive-detail/ArchiveRecordCard.tsx
           npm run typecheck:vinext
 
