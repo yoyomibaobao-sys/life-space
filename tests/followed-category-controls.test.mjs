@@ -65,21 +65,25 @@ test("public experience web search submits on Enter and only the original search
 });
 
 
-test("web Follow tabs use the shared lightweight search field while app input stays unchanged", () => {
+test("web Follow search matches public experience toggle and submits filtering on Enter", () => {
   const page = read("app/follow/page.tsx");
   const styles = read("components/follow/FollowSearchField.module.css");
   const sharedField = read("components/search/MobileSearchField.tsx");
   const sharedStyles = read("components/search/MobileSearchField.module.css");
-  assert.match(page, /import MobileSearchField from "@\/components\/search\/MobileSearchField"/);
-  assert.match(page, /\{web \? \(/);
-  assert.match(page, /<MobileSearchField/);
-  assert.match(sharedField, /variant === "web" \? styles\.webField/);
+  assert.match(page, /const \[searchOpen, setSearchOpen\] = useState\(false\)/);
+  assert.match(page, /aria-expanded=\{searchOpen\}/);
+  assert.match(page, /onClick=\{\(\) => setSearchOpen\(\(open\) => !open\)\}/);
+  assert.match(page, /web && !isMobileViewport && searchOpen/);
+  assert.match(page, /<form[\s\S]*?onSubmit=\{\(event: FormEvent<HTMLFormElement>\) =>/);
+  assert.match(page, /setSubmittedKeyword\(keyword\.trim\(\)\)/);
   assert.match(page, /variant="web"/);
   assert.match(page, /onChange=\{setKeyword\}/);
-  assert.ok(page.includes('onClear={() => setKeyword("")}'));
-  assert.match(page, /: \(\s*<input/);
+  assert.match(page, /submittedKeyword\.trim\(\)\.toLowerCase\(\)/);
+  assert.doesNotMatch(page, /keyword\.trim\(\)\.toLowerCase\(\)/);
+  assert.match(page, /items=\{videos\.items\.filter[\s\S]*?submittedKeyword\.trim\(\)/);
   assert.match(page, /activeTab === "projects"/);
   assert.match(page, /resourceKind === "videos"/);
+  assert.match(sharedField, /variant === "web" \? styles\.webField/);
   assert.match(styles, /\.searchWrap/);
   assert.doesNotMatch(styles, /\.field/);
   assert.match(sharedStyles, /\.webField\.webField:focus-within/);
