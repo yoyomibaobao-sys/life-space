@@ -1054,20 +1054,21 @@ export default function FollowPage() {
           >
             {isMobileViewport ? `${followT.users} (${userCards.length})` : followT.users}
           </button>
-        </div> : null}
-
-        {!isMobileViewport ? <div style={toolbarStyle}>
           {web ? (
             <button
               type="button"
               aria-label={t.nav.search}
               aria-expanded={searchOpen}
               onClick={() => setSearchOpen((open) => !open)}
-              style={searchToggleStyle}
+              style={{ ...searchToggleStyle, marginLeft: "auto" }}
             >
               <UiIcon name="search" size={15} /> {t.nav.search}
             </button>
-          ) : (
+          ) : null}
+        </div> : null}
+
+        {!isMobileViewport && (!web || activeTab === "projects") ? <div style={toolbarStyle}>
+          {!web ? (
             <input
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
@@ -1080,7 +1081,7 @@ export default function FollowPage() {
               }
               style={searchInputStyle}
             />
-          )}
+          ) : null}
 
           {activeTab === "projects" ? (
             <>
@@ -1098,6 +1099,33 @@ export default function FollowPage() {
             </>
           ) : null}
         </div> : null}
+
+        {web && isMobileViewport && !guestActions && online && activeTab === "projects" &&
+          <HelpButton active={projectStatus === "open"} toggle={()=>setProjectStatus(projectStatus === "open" ? "all" : "open")} />}
+        {!guestActions && !loading && online && activeTab === "projects" ? (
+          <FollowedCategoryControls userId={currentUserId} scope="records"
+            categories={followedCategories.filter((item) => item.scope === "records")}
+            selectedCategoryId={selectedRecordCategoryId} language={language} web={web}
+            onSelectCategory={setSelectedRecordCategoryId}
+            onCategoriesChange={(next) => replaceFollowedCategories("records", next)} />
+        ) : null}
+        {activeTab === "experience" && <div aria-label={experienceLabel} style={{ display: "flex", gap: 8, margin: "8px 0" }}>
+          {(["experience", "videos"] as const).map(kind => <button type="button" key={kind} aria-pressed={resourceKind === kind} style={tabButtonStyle(resourceKind === kind)} onClick={() => setResourceKind(kind)}>{kind === "experience" ? (language === "zh" ? "经验" : "Experience") : (language === "zh" ? "媒体库" : "Media library")}</button>)}
+        </div>}
+        {!guestActions && !loading && online && activeTab === "experience" && resourceKind === "experience" ? (
+          <FollowedCategoryControls userId={currentUserId} scope="experience_cards"
+            categories={followedCategories.filter((item) => item.scope === "experience_cards")}
+            selectedCategoryId={selectedExperienceCategoryId} language={language} web={web}
+            onSelectCategory={setSelectedExperienceCategoryId}
+            onCategoriesChange={(next) => replaceFollowedCategories("experience_cards", next)} />
+        ) : null}
+        {!guestActions && !loading && online && activeTab === "experience" && resourceKind === "videos" ? (
+          <FollowedCategoryControls userId={currentUserId} scope="video_cards"
+            categories={followedCategories.filter(item => item.scope === "video_cards")}
+            selectedCategoryId={selectedVideoCategoryId} language={language} web={web}
+            onSelectCategory={setSelectedVideoCategoryId}
+            onCategoriesChange={next => replaceFollowedCategories("video_cards", next)} />
+        ) : null}
 
         {web && !isMobileViewport && searchOpen ? (
           <form
@@ -1133,33 +1161,6 @@ export default function FollowPage() {
               variant="web"
             />
           </form>
-        ) : null}
-
-        {web && isMobileViewport && !guestActions && online && activeTab === "projects" &&
-          <HelpButton active={projectStatus === "open"} toggle={()=>setProjectStatus(projectStatus === "open" ? "all" : "open")} />}
-        {!guestActions && !loading && online && activeTab === "projects" ? (
-          <FollowedCategoryControls userId={currentUserId} scope="records"
-            categories={followedCategories.filter((item) => item.scope === "records")}
-            selectedCategoryId={selectedRecordCategoryId} language={language} web={web}
-            onSelectCategory={setSelectedRecordCategoryId}
-            onCategoriesChange={(next) => replaceFollowedCategories("records", next)} />
-        ) : null}
-        {activeTab === "experience" && <div aria-label={experienceLabel} style={{ display: "flex", gap: 8, margin: "8px 0" }}>
-          {(["experience", "videos"] as const).map(kind => <button type="button" key={kind} aria-pressed={resourceKind === kind} style={tabButtonStyle(resourceKind === kind)} onClick={() => setResourceKind(kind)}>{kind === "experience" ? (language === "zh" ? "经验" : "Experience") : (language === "zh" ? "媒体库" : "Media library")}</button>)}
-        </div>}
-        {!guestActions && !loading && online && activeTab === "experience" && resourceKind === "experience" ? (
-          <FollowedCategoryControls userId={currentUserId} scope="experience_cards"
-            categories={followedCategories.filter((item) => item.scope === "experience_cards")}
-            selectedCategoryId={selectedExperienceCategoryId} language={language} web={web}
-            onSelectCategory={setSelectedExperienceCategoryId}
-            onCategoriesChange={(next) => replaceFollowedCategories("experience_cards", next)} />
-        ) : null}
-        {!guestActions && !loading && online && activeTab === "experience" && resourceKind === "videos" ? (
-          <FollowedCategoryControls userId={currentUserId} scope="video_cards"
-            categories={followedCategories.filter(item => item.scope === "video_cards")}
-            selectedCategoryId={selectedVideoCategoryId} language={language} web={web}
-            onSelectCategory={setSelectedVideoCategoryId}
-            onCategoriesChange={next => replaceFollowedCategories("video_cards", next)} />
         ) : null}
 
         {guestActions ? guestActions : loading ? (
