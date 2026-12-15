@@ -128,7 +128,7 @@ export function FollowedCategoryControls({
     <>
       <div data-no-card-nav="true" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
         <FlatCategoryRail categories={categories} selected={selectedCategoryId} language={language} createLabel={web ? copy.newCategory : undefined}
-          hideAllLabel={web} trailingSlot={trailingSlot}
+          hideAllLabel={false} trailingSlot={trailingSlot}
           onSelect={onSelectCategory} onCreate={userId ? addCategory : undefined}
           onRename={userId ? async (id, name) => {
             const category = categories.find(c => c.id === id);
