@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const read = (path) => readFileSync(path, "utf8");
+
+test("followed records three-dot menu only assigns categories", () => {
+  const page = read("app/follow/page.tsx");
+  const start = page.indexOf("const projectTiles =");
+  const end = page.indexOf("const experienceTiles =", start);
+  assert.ok(start >= 0 && end > start);
+  const menu = page.slice(start, end);
+  assert.match(menu, /<FollowedCategoryAssignmentMenu/);
+  assert.doesNotMatch(menu, /extra=|view_records|enter_space|followT\.unfollow/);
+});
+
+test("all three followed-content lists use the New category label", () => {
+  const controls = read("components/follow/FollowedCategoryControls.tsx");
+  const rail = read("components/archive-ui/FlatCategoryRail.tsx");
+  const taxonomy = read("components/archive-ui/ArchiveTaxonomyPanel.tsx");
+  assert.match(controls, /newCategory: english \? "New category" : "新建分类"/);
+  assert.match(controls, /createLabel=\{copy\.newCategory\}/);
+  assert.match(rail, /createFlatCategoryLabel=\{createLabel\}/);
+  assert.match(taxonomy, /createFlatCategoryLabel \|\| t\.archive_workspace\.add_subcategory/);
+});
+
+test("category assignment menu uses compact, consistent vertical spacing", () => {
+  const controls = read("components/follow/FollowedCategoryControls.tsx");
+  const actions = read("components/experience-card/CardActions.tsx");
+  const css = read("components/experience-card/CardActions.module.css");
+  assert.match(controls, /panelClassName="categoryAssignment"/);
+  assert.match(controls, /minHeight: 38/);
+  assert.match(actions, /panelClassName\?: string/);
+  assert.match(css, /\.panel\.categoryAssignment \[role="radio"\]/);
+  assert.match(css, /min-height: 38px/);
+});
