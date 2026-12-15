@@ -68,8 +68,8 @@ test("web Follow search is always visible and independently submits each section
   const sharedField = read("components/search/MobileSearchField.tsx");
   const sharedStyles = read("components/search/MobileSearchField.module.css");
   assert.match(page, /type FollowSearchScope = "projects" \| "experience" \| "videos" \| "users"/);
-  assert.match(page, /webSearchDrafts: setWebSearchDrafts/);
-  assert.match(page, /webSubmittedSearches: setWebSubmittedSearches/);
+  assert.match(page, /const \\[webSearchDrafts, setWebSearchDrafts\\]/);
+  assert.match(page, /const \\[webSubmittedSearches, setWebSubmittedSearches\\]/);
   assert.match(page, /const searchScope: FollowSearchScope/);
   assert.match(page, /const activeSearchKeyword = web \? webSubmittedSearches\[searchScope\] : keyword/);
   assert.match(page, /const activeSearchDraft = web \? webSearchDrafts\[searchScope\] : keyword/);
