@@ -86,7 +86,7 @@ export default function PublicExperiencePage() {
         <header className={`${styles.header} mobile-app-desktop-only`}>
           <PublicDiscoverTabs active="experience" />
           {web ? (
-            <form onSubmit={submitSearch} style={searchRowStyle}>
+            <form onSubmit={submitSearch} style={searchFormStyle}>
               <div style={{ minWidth: 0, flex: 1 }}>
                 <MobileSearchField
                   value={query}
@@ -181,13 +181,17 @@ const categoryRailStyle: CSSProperties = {
   minWidth: 0,
 };
 
-const searchRowStyle: CSSProperties = {
+const searchFormStyle: CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 8,
   flex: "0 1 440px",
   minWidth: 280,
   marginLeft: "auto",
+};
+
+const searchRowStyle: CSSProperties = {
+  marginBottom: 7,
 };
 
 
