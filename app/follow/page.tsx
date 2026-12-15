@@ -61,6 +61,7 @@ import {
 } from "@/lib/followed-content-categories";
 
 type TabKey = "projects" | "experience" | "users";
+type FollowSearchScope = "projects" | "experience" | "videos" | "users";
 type ProjectStatusFilter = "all" | "open" | "resolved" | "ended";
 
 type ArchiveFollowRow = {
@@ -184,10 +185,19 @@ export default function FollowPage() {
   const [currentUserId, setCurrentUserId] = useState<string | null>(cacheOwner ?? null);
   const [tab, setTab] = useState<TabKey>(() => getInitialTabFromUrl());
   const [keyword, setKeyword] = useState("");
-  const [submittedKeyword, setSubmittedKeyword] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [webSearchDrafts, setWebSearchDrafts] = useState<Record<FollowSearchScope, string>>({
+    projects: "",
+    experience: "",
+    videos: "",
+    users: "",
+  });
+  const [webSubmittedSearches, setWebSubmittedSearches] = useState<Record<FollowSearchScope, string>>({
+    projects: "",
+    experience: "",
+    videos: "",
+    users: "",
+  });
   const web = useWeb();
-  const activeSearchKeyword = web ? submittedKeyword : keyword;
   const [projectStatus, setProjectStatus] = useState<ProjectStatusFilter>("all");
   const [projectCards, setProjectCards] = useState<FollowProjectCard[]>(preview?.projects ?? []);
   const [userCards, setUserCards] = useState<FollowUserCard[]>(preview?.users ?? []);
@@ -218,6 +228,18 @@ export default function FollowPage() {
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const online = useAndroidConnectivity();
   const activeTab = tab;
+  const searchScope: FollowSearchScope = activeTab === "projects"
+    ? "projects"
+    : activeTab === "users"
+      ? "users"
+      : resourceKind === "videos" ? "videos" : "experience";
+  const activeSearchKeyword = web ? webSubmittedSearches[searchScope] : keyword;
+  const activeSearchDraft = web ? webSearchDrafts[searchScope] : keyword;
+  const searchPlaceholder = activeTab === "projects"
+    ? followT.search_projects
+    : activeTab === "experience"
+      ? resourceKind === "videos" ? (language === "zh" ? "搜索视频" : "Search videos") : followT.search_experience_cards
+      : followT.search_users;
   const [expanded, setExpanded] = useState(false);
   const visited = useRef(false);
   const bounded = prepare && !expanded;
@@ -1055,15 +1077,34 @@ export default function FollowPage() {
             {isMobileViewport ? `${followT.users} (${userCards.length})` : followT.users}
           </button>
           {web ? (
-            <button
-              type="button"
-              aria-label={t.nav.search}
-              aria-expanded={searchOpen}
-              onClick={() => setSearchOpen((open) => !open)}
-              style={{ ...searchToggleStyle, marginLeft: "auto" }}
+            <form
+              onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                event.preventDefault();
+                setWebSubmittedSearches((current) => ({
+                  ...current,
+                  [searchScope]: webSearchDrafts[searchScope].trim(),
+                }));
+              }}
+              style={searchFormStyle}
             >
-              <UiIcon name="search" size={15} /> {t.nav.search}
-            </button>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <MobileSearchField
+                  value={activeSearchDraft}
+                  onChange={(value) => setWebSearchDrafts((current) => ({ ...current, [searchScope]: value }))}
+                  placeholder={searchPlaceholder}
+                  ariaLabel={searchPlaceholder}
+                  clearAriaLabel={language === "zh" ? "清除搜索" : "Clear search"}
+                  onClear={() => {
+                    setWebSearchDrafts((current) => ({ ...current, [searchScope]: "" }));
+                    setWebSubmittedSearches((current) => ({ ...current, [searchScope]: "" }));
+                  }}
+                  variant="web"
+                />
+              </div>
+              <button type="submit" style={searchSubmitButtonStyle}>
+                <UiIcon name="search" size={15} /> {t.nav.search}
+              </button>
+            </form>
           ) : null}
         </div> : null}
 
@@ -1085,7 +1126,7 @@ export default function FollowPage() {
 
           {activeTab === "projects" ? (
             <>
-            {web && <HelpButton active={projectStatus === "open"} toggle={() => setProjectStatus(projectStatus === "open" ? "all" : "open")} />}
+            
             <select
               value={web && projectStatus === "open" ? "all" : projectStatus}
               onChange={(e) => setProjectStatus(e.target.value as ProjectStatusFilter)}
@@ -1100,12 +1141,11 @@ export default function FollowPage() {
           ) : null}
         </div> : null}
 
-        {web && isMobileViewport && !guestActions && online && activeTab === "projects" &&
-          <HelpButton active={projectStatus === "open"} toggle={()=>setProjectStatus(projectStatus === "open" ? "all" : "open")} />}
         {!guestActions && !loading && online && activeTab === "projects" ? (
           <FollowedCategoryControls userId={currentUserId} scope="records"
             categories={followedCategories.filter((item) => item.scope === "records")}
             selectedCategoryId={selectedRecordCategoryId} language={language} web={web}
+            trailingSlot={web ? <HelpButton active={projectStatus === "open"} toggle={() => setProjectStatus(projectStatus === "open" ? "all" : "open")} /> : undefined}
             onSelectCategory={setSelectedRecordCategoryId}
             onCategoriesChange={(next) => replaceFollowedCategories("records", next)} />
         ) : null}
@@ -1125,42 +1165,6 @@ export default function FollowPage() {
             selectedCategoryId={selectedVideoCategoryId} language={language} web={web}
             onSelectCategory={setSelectedVideoCategoryId}
             onCategoriesChange={next => replaceFollowedCategories("video_cards", next)} />
-        ) : null}
-
-        {web && !isMobileViewport && searchOpen ? (
-          <form
-            onSubmit={(event: FormEvent<HTMLFormElement>) => {
-              event.preventDefault();
-              setSubmittedKeyword(keyword.trim());
-            }}
-            style={followSearchRowStyle}
-          >
-            <MobileSearchField
-              autoFocus
-              value={keyword}
-              onChange={setKeyword}
-              placeholder={
-                activeTab === "projects"
-                  ? followT.search_projects
-                  : activeTab === "experience"
-                    ? resourceKind === "videos" ? (language === "zh" ? "搜索视频" : "Search videos") : followT.search_experience_cards
-                    : followT.search_users
-              }
-              ariaLabel={
-                activeTab === "projects"
-                  ? followT.search_projects
-                  : activeTab === "experience"
-                    ? resourceKind === "videos" ? (language === "zh" ? "搜索视频" : "Search videos") : followT.search_experience_cards
-                    : followT.search_users
-              }
-              clearAriaLabel={language === "zh" ? "清除搜索" : "Clear search"}
-              onClear={() => {
-                setKeyword("");
-                setSubmittedKeyword("");
-              }}
-              variant="web"
-            />
-          </form>
         ) : null}
 
         {guestActions ? guestActions : loading ? (
@@ -1782,26 +1786,32 @@ const toolbarStyle: React.CSSProperties = {
   flexWrap: "wrap",
 };
 
-const searchToggleStyle: React.CSSProperties = {
-  minHeight: 34,
-  display: "inline-flex",
+const searchFormStyle: React.CSSProperties = {
+  display: "flex",
   alignItems: "center",
-  gap: 5,
-  boxSizing: "border-box",
-  padding: "6px 11px",
-  border: "1px solid #dce6d8",
-  borderRadius: 999,
-  background: "#fff",
-  color: "#5d7059",
-  fontSize: 13,
-  fontWeight: 750,
-  fontFamily: "inherit",
-  cursor: "pointer",
+  gap: 8,
+  flex: "0 1 440px",
+  minWidth: 280,
+  marginLeft: "auto",
 };
 
-const followSearchRowStyle: React.CSSProperties = {
-  marginTop: 6,
-  marginBottom: 8,
+const searchSubmitButtonStyle: React.CSSProperties = {
+  minHeight: 42,
+  flex: "0 0 auto",
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 5,
+  boxSizing: "border-box",
+  padding: "0 14px",
+  border: "1px solid #dce6d8",
+  borderRadius: 10,
+  background: "#fff",
+  color: "#5d7059",
+  fontSize: 14,
+  fontWeight: 650,
+  fontFamily: "inherit",
+  cursor: "pointer",
 };
 
 const searchInputStyle: React.CSSProperties = {
