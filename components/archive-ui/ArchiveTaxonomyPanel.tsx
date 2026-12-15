@@ -38,6 +38,7 @@ type Props = {
   showGroupRow?: boolean;
   sortSlot?: ReactNode;
   flatCategoryLabel?: string;
+  createFlatCategoryLabel?: string;
   onCreateFlatCategory?: (name: string) => void | boolean | Promise<void | boolean>;
   onReset: () => void;
   onSelectCategory: (category: ArchiveCategory) => void;
@@ -78,6 +79,7 @@ export default function ArchiveTaxonomyPanel({
   showGroupRow = true,
   sortSlot,
   flatCategoryLabel,
+  createFlatCategoryLabel,
   onCreateFlatCategory,
   onReset,
   onSelectCategory,
@@ -240,8 +242,8 @@ export default function ArchiveTaxonomyPanel({
                 type="button"
                 onClick={() => openCreate("subcategory")}
                 style={addButtonStyle(compact)}
-                title={t.archive_workspace.add_subcategory}
-                aria-label={t.archive_workspace.add_subcategory}
+                title={onCreateFlatCategory ? (createFlatCategoryLabel || t.archive_workspace.add_subcategory) : t.archive_workspace.add_subcategory}
+                aria-label={onCreateFlatCategory ? (createFlatCategoryLabel || t.archive_workspace.add_subcategory) : t.archive_workspace.add_subcategory}
               >
                 +
               </button>
@@ -310,7 +312,7 @@ export default function ArchiveTaxonomyPanel({
               actionTarget.mode === "edit"
                 ? actionTarget.chip.label
                 : actionTarget.kind === "subcategory"
-                  ? t.archive_workspace.add_subcategory
+                  ? (onCreateFlatCategory ? (createFlatCategoryLabel || t.archive_workspace.add_subcategory) : t.archive_workspace.add_subcategory)
                   : t.archive_workspace.add_group
             }
             style={dialogPanelStyle}
@@ -320,7 +322,7 @@ export default function ArchiveTaxonomyPanel({
               {actionTarget.mode === "edit"
                 ? actionTarget.chip.label
                 : actionTarget.kind === "subcategory"
-                  ? t.archive_workspace.add_subcategory
+                  ? (onCreateFlatCategory ? (createFlatCategoryLabel || t.archive_workspace.add_subcategory) : t.archive_workspace.add_subcategory)
                   : t.archive_workspace.add_group}
             </div>
             {(actionTarget.mode === "create" ||
@@ -331,7 +333,7 @@ export default function ArchiveTaxonomyPanel({
                 <span>
                   {actionTarget.mode === "create"
                     ? actionTarget.kind === "subcategory"
-                      ? t.archive_workspace.add_subcategory
+                      ? (onCreateFlatCategory ? (createFlatCategoryLabel || t.archive_workspace.add_subcategory) : t.archive_workspace.add_subcategory)
                       : t.archive_workspace.add_group
                     : actionTarget.kind === "subcategory"
                       ? t.archive_workspace.rename_category_prompt
