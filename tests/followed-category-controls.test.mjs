@@ -28,7 +28,8 @@ test("category assignment menu uses compact, consistent vertical spacing", () =>
   const controls = read("components/follow/FollowedCategoryControls.tsx");
   const actions = read("components/experience-card/CardActions.tsx");
   const css = read("components/experience-card/CardActions.module.css");
-  assert.match(controls, /panelClassName="categoryAssignment"/);
+  assert.match(controls, /panelClassName=\\{web \\? "categoryAssignment" : undefined\\}/);
+  assert.match(controls, /web \\? compactMenuItemStyle : menuItemStyle/);
   assert.match(controls, /minHeight: 38/);
   assert.match(actions, /panelClassName\?: "categoryAssignment"/);
   assert.match(css, /\.panel\.categoryAssignment \[role="radio"\]/);
