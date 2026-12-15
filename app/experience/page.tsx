@@ -80,6 +80,7 @@ export default function PublicExperiencePage() {
     <>
       <HomeSectionTabs
         active="experience"
+        searchEnabled={!web}
         onSearch={() => setSearchOpen((open) => !open)}
       />
       <main data-desktop-collection="" className={styles.page} style={pageStyle}>
