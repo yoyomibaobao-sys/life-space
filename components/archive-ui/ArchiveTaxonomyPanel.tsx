@@ -38,6 +38,8 @@ type Props = {
   showGroupRow?: boolean;
   sortSlot?: ReactNode;
   flatCategoryLabel?: string;
+  hideFlatCategoryLabel?: boolean;
+  trailingSlot?: ReactNode;
   createFlatCategoryLabel?: string;
   onCreateFlatCategory?: (name: string) => void | boolean | Promise<void | boolean>;
   onReset: () => void;
@@ -79,6 +81,8 @@ export default function ArchiveTaxonomyPanel({
   showGroupRow = true,
   sortSlot,
   flatCategoryLabel,
+  hideFlatCategoryLabel = false,
+  trailingSlot,
   createFlatCategoryLabel,
   onCreateFlatCategory,
   onReset,
@@ -207,18 +211,20 @@ export default function ArchiveTaxonomyPanel({
           <div style={separatorStyle(compact)} />
         ) : null}
 
-        {(activeCategory || flatCategoryLabel) && showSubcategoryRow ? (
+        {showSubcategoryRow && (activeCategory || flatCategoryLabel || hideFlatCategoryLabel || subcategories.length > 0 || onCreateFlatCategory || trailingSlot) ? (
           <div style={rowStyle(compact)}>
-            <button
-              type="button"
-              onClick={onResetSubcategory}
-              style={rowLabelStyle(!activeSubcategoryId, compact)}
-              title={t.archive_workspace.show_all_category}
-            >
-              {flatCategoryLabel || (compact
-                ? t.archive_workspace.subcategory
-                : t.archive_workspace.subcategory_prefix)}
-            </button>
+            {!hideFlatCategoryLabel ? (
+              <button
+                type="button"
+                onClick={onResetSubcategory}
+                style={rowLabelStyle(!activeSubcategoryId, compact)}
+                title={t.archive_workspace.show_all_category}
+              >
+                {flatCategoryLabel || (compact
+                  ? t.archive_workspace.subcategory
+                  : t.archive_workspace.subcategory_prefix)}
+              </button>
+            ) : null}
 
             {subcategories.map((chip) => (
               <TaxonomyChipButton
@@ -247,6 +253,9 @@ export default function ArchiveTaxonomyPanel({
               >
                 +
               </button>
+            ) : null}
+            {trailingSlot ? (
+              <span style={{ marginLeft: "auto", flex: "0 0 auto" }}>{trailingSlot}</span>
             ) : null}
           </div>
         ) : null}
