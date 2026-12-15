@@ -39,16 +39,24 @@ test("category assignment menu uses compact spacing on web and preserves app spa
   assert.match(css, /min-height: 38px/);
 });
 
-test("public experience web search submits inline and leaves public record search separate", () => {
+test("public experience web search submits on Enter and only the original search toggle closes it", () => {
   const page = read("app/experience/page.tsx");
   const recordsPage = read("app/discover/page.tsx");
+  const field = read("components/search/MobileSearchField.tsx");
+  const styles = read("app/experience/page.module.css");
   assert.match(page, /const web = useWeb\(\)/);
   assert.match(page, /const activeQuery = web \? submittedQuery : query/);
-  assert.match(page, /<form onSubmit=\{submitSearch\}/);
-  assert.match(page, /setSearchOpen\(false\)/);
-  assert.match(page, /type="submit"/);
+  assert.match(page, /<form onSubmit=\{submitSearch\} style=\{searchRowStyle\}>/);
+  assert.match(page, /setSubmittedQuery\(query\.trim\(\)\)/);
+  assert.doesNotMatch(page, /setSearchOpen\(false\)/);
+  assert.doesNotMatch(page, /searchButtonStyle|searchFormStyle|type="submit"/);
+  assert.match(page, /onSearch=\{\(\) => setSearchOpen\(\(open\) => !open\)\}/);
   assert.match(page, /aria-expanded=\{searchOpen\}/);
   assert.match(page, /onClick=\{\(\) => setSearchOpen\(\(open\) => !open\)\}/);
-  assert.match(page, /href="\/experience\/search"/);
+  assert.match(field, /className\?: string/);
+  assert.match(page, /className=\{styles\.inlineSearchField\}/);
+  assert.match(styles, /\.inlineSearchField\.inlineSearchField/);
+  assert.match(styles, /border-bottom: 1px solid/);
   assert.match(recordsPage, /window\.location\.href = "\/discover\/search"/);
 });
+
