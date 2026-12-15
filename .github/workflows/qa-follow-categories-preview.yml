@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/qa-follow-categories-preview.yml"
       - "app/follow/page.tsx"
+      - "components/navbar.tsx"
       - "app/experience/page.tsx"
       - "app/experience/page.module.css"
       - "components/search/MobileSearchField.tsx"
@@ -17,6 +18,7 @@ on:
       - "components/follow/FollowedCategoryControls.tsx"
       - "components/follow/FollowSearchField.module.css"
       - "tests/followed-category-controls.test.mjs"
+      - "tests/navigation-and-signed-out-layout.test.mjs"
 
 permissions:
   contents: read
@@ -78,8 +80,8 @@ jobs:
 
       - name: Run focused category UI checks and typecheck
         run: |
-          node --test tests/followed-category-controls.test.mjs
-          npx eslint app/experience/page.tsx components/search/MobileSearchField.tsx components/follow/FollowedCategoryControls.tsx components/archive-ui/FlatCategoryRail.tsx components/archive-ui/ArchiveTaxonomyPanel.tsx components/experience-card/CardActions.tsx
+          node --test tests/followed-category-controls.test.mjs tests/navigation-and-signed-out-layout.test.mjs
+          npx eslint components/navbar.tsx app/experience/page.tsx components/search/MobileSearchField.tsx components/follow/FollowedCategoryControls.tsx components/archive-ui/FlatCategoryRail.tsx components/archive-ui/ArchiveTaxonomyPanel.tsx components/experience-card/CardActions.tsx
           npm run typecheck:vinext
 
       - name: Build the isolated QA Worker bundle
