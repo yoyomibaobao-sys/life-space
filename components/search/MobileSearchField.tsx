@@ -12,6 +12,7 @@ export default function MobileSearchField({
   clearAriaLabel = ariaLabel,
   autoFocus = false,
   onClear,
+  className,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -20,13 +21,14 @@ export default function MobileSearchField({
   clearAriaLabel?: string;
   autoFocus?: boolean;
   onClear?: () => void;
+  className?: string;
 }) {
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     onChange(event.target.value);
   }
 
   return (
-    <label className={styles.field}>
+    <label className={className ? `${styles.field} ${className}` : styles.field}>
       <UiIcon name="search" size={16} strokeWidth={1.8} />
       <input
         type="text"
