@@ -45,6 +45,18 @@ test("profile uses an editable identity card and explicit account entries", asyn
   assert.match(enCopy, /cloud_member_rights: "Can publish public records"/);
 });
 
+test("desktop navbar username opens the signed-in account information page", async () => {
+  const navbar = await source("components/navbar.tsx");
+  assert.match(
+    navbar,
+    /<Link href="\\/profile" style=\\{\\.\\.\\.getProfileLinkStyle\\(isCompact\\), position: "relative", pointerEvents: "auto", zIndex: 1 \\}>\\s*\\{username \\|\\| t\\.nav\\.username_unset\\}\\s*<\\/Link>/,
+  );
+  assert.doesNotMatch(
+    navbar,
+    /<a href="\\/archive" style=\\{\\.\\.\\.getProfileLinkStyle\\(isCompact\\), position: "relative", pointerEvents: "auto", zIndex: 1 \\}>\\s*\\{username/,
+  );
+});
+
 test("mobile shell keeps an ordered fixed navigation and returns within the app", async () => {
   const [navbar, sharedNavigation, backNavigation, authReturn, lightbox, footerStyles, layout, globals, zhCopy, enCopy] = await Promise.all([
     source("components/navbar.tsx"),
