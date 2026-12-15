@@ -727,6 +727,10 @@ function DesktopAndMobileRecordActions({
 
   const actions = useRef<HTMLDetailsElement>(null);
   const [expanded, setExpanded] = useState(false);
+  const [addMediaPanelOpen, setAddMediaPanelOpen] = useState(false);
+  const visibility =
+    item.visibility === "private" || !archive.is_public ? "private" : "public";
+
   useEffect(() => {
     const el = actions.current;
     if (!el || !expanded) return;
@@ -750,42 +754,52 @@ function DesktopAndMobileRecordActions({
       <summary aria-label={language === "zh" ? "记录操作" : "Record actions"}><UiIcon name="more" size={19} /></summary>
       <div data-ls-dropdown="record">
       {archive.is_public ? (
-        <select
-          value={item.visibility || "public"}
-          onChange={async (event) => {
-            await onVisibilityChange(item.id, event.target.value);
+        <RecordVisibilitySwitch
+          visibility={visibility}
+          publicLabel={copy.public_discover}
+          privateLabel={copy.private_only}
+          ariaLabel={copy.visibility_settings}
+          onToggle={() => {
+            if (actions.current) actions.current.open = false;
+            void onVisibilityChange(item.id, visibility === "public" ? "private" : "public");
           }}
-          style={{
-            fontSize: 12,
-            borderRadius: 999,
-            border: "1px solid #dfe5dc",
-            padding: "6px 10px",
-            background: "#fff",
-          }}
-        >
-          <option value="public">{copy.public_discover}</option>
-          <option value="private">{copy.private_only}</option>
-        </select>
+        />
       ) : (
         <ArchiveStatusBadge>{copy.project_private}</ArchiveStatusBadge>
       )}
 
       {!readOnly ? (
         <>
-          <button type="button" style={mobileRecordMenuItemStyle}
-            onClick={() => {
-              if (actions.current) actions.current.open = false;
-              void onSetHelpStatus(item.id, item.status_tag === "help" ? "resolved" : "help");
-            }}>
-            {item.status_tag === "help" ? copy.resolved : item.status_tag === "resolved"
-              ? (language === "zh" ? "重新求助" : "Request help again") : (language === "zh" ? "发起求助" : copy.start_help)}
-          </button>
-          {item.status_tag && <button type="button" style={mobileRecordMenuItemStyle}
-            onClick={() => {
-              if (actions.current) actions.current.open = false;
-              void onSetHelpStatus(item.id, null);
-            }}>{copy.cancel_help}</button>}
-          {qualityControl}
+          {item.status_tag === "help" ? (
+            <SwipeHelpOutcomeControl
+              resolvedLabel={copy.resolved}
+              cancelLabel={copy.cancel_help}
+              onChoose={async (nextStatus) => {
+                await onSetHelpStatus(item.id, nextStatus);
+                if (actions.current) actions.current.open = false;
+              }}
+            />
+          ) : (
+            <>
+              <button type="button" style={mobileRecordMenuItemStyle}
+                onClick={() => {
+                  if (actions.current) actions.current.open = false;
+                  void onSetHelpStatus(item.id, "help");
+                }}>
+                {item.status_tag === "resolved"
+                  ? (language === "zh" ? "重新求助" : "Request help again")
+                  : (language === "zh" ? "发起求助" : copy.start_help)}
+              </button>
+              {item.status_tag === "resolved" ? (
+                <button type="button" style={mobileRecordMenuItemStyle}
+                  onClick={() => {
+                    if (actions.current) actions.current.open = false;
+                    void onSetHelpStatus(item.id, null);
+                  }}>{copy.cancel_help}</button>
+              ) : null}
+            </>
+          )}
+
           <input
             ref={chooseInputRef}
             type="file"
@@ -804,20 +818,40 @@ function DesktopAndMobileRecordActions({
           />
           <button
             type="button"
-            onClick={() => chooseInputRef.current?.click()}
+            aria-expanded={addMediaPanelOpen}
+            onClick={() => setAddMediaPanelOpen((open) => !open)}
             disabled={addingMedia}
-            style={smallActionButtonStyle("#f8fbf6", "#4c7441", "#dbe9d6")}
+            style={mobileRecordMenuItemStyle}
           >
-            {addingMedia ? copy.adding : copy.add_photos}
+            <span>{addingMedia ? copy.adding : copy.add_photos}</span>
+            <UiIcon name={addMediaPanelOpen ? "chevron-up" : "chevron-down"} size={14} />
           </button>
-          <button
-            type="button"
-            onClick={() => cameraInputRef.current?.click()}
-            disabled={addingMedia}
-            style={smallActionButtonStyle("#f8fbf6", "#4c7441", "#dbe9d6")}
-          >
-            {copy.take_photo}
-          </button>
+          {addMediaPanelOpen ? (
+            <div style={webRecordAddMediaPanelStyle}>
+              {qualityControl ? (
+                <label style={webRecordPhotoQualityRowStyle}>
+                  <span>{language === "zh" ? "照片画质" : "Photo quality"}</span>
+                  {qualityControl}
+                </label>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => chooseInputRef.current?.click()}
+                disabled={addingMedia}
+                style={webRecordSubActionStyle}
+              >
+                {language === "zh" ? "选择文件" : "Choose files"}
+              </button>
+              <button
+                type="button"
+                onClick={() => cameraInputRef.current?.click()}
+                disabled={addingMedia}
+                style={webRecordSubActionStyle}
+              >
+                {copy.take_photo}
+              </button>
+            </div>
+          ) : null}
         </>
       ) : null}
 
