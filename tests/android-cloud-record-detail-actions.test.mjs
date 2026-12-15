@@ -64,7 +64,7 @@ test("website record visibility is a switch and active help outcomes support lef
   assert.match(help, /onPointerDown/);
   assert.match(help, /onPointerUp/);
   assert.match(help, /distance < 0 \? "resolved" : null/);
-  assert.match(help, /distance > 0/);
+  assert.match(help, /Math\.abs\(distance\) < 24/);
   assert.match(help, /resolvedLabel/);
   assert.match(help, /cancelLabel/);
 });
