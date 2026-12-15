@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import FlatCategoryRail from "@/components/archive-ui/FlatCategoryRail";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import CardActions from "@/components/experience-card/CardActions";
@@ -22,6 +22,7 @@ export function FollowedCategoryControls({
   onSelectCategory,
   onCategoriesChange,
   web = false,
+  trailingSlot,
 }: {
   userId: string | null;
   scope: FollowedContentCategoryScope;
@@ -31,6 +32,7 @@ export function FollowedCategoryControls({
   onSelectCategory: (categoryId: string) => void;
   onCategoriesChange: (categories: FollowedContentCategory[]) => void;
   web?: boolean;
+  trailingSlot?: ReactNode;
 }) {
   const english = language === "en";
   const [busy, setBusy] = useState(false);
@@ -126,6 +128,7 @@ export function FollowedCategoryControls({
     <>
       <div data-no-card-nav="true" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
         <FlatCategoryRail categories={categories} selected={selectedCategoryId} language={language} createLabel={web ? copy.newCategory : undefined}
+          hideAllLabel={web} trailingSlot={trailingSlot}
           onSelect={onSelectCategory} onCreate={userId ? addCategory : undefined}
           onRename={userId ? async (id, name) => {
             const category = categories.find(c => c.id === id);
