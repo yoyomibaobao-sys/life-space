@@ -65,3 +65,20 @@ test("public experience web search submits on Enter and only the original search
   assert.match(recordsPage, /window\.location\.href = "\/discover\/search"/);
 });
 
+
+test("web Follow tabs use the shared lightweight search field while app input stays unchanged", () => {
+  const page = read("app/follow/page.tsx");
+  const styles = read("components/follow/FollowSearchField.module.css");
+  assert.match(page, /import MobileSearchField from "@\/components\/search\/MobileSearchField"/);
+  assert.match(page, /\{web \? \(/);
+  assert.match(page, /<MobileSearchField/);
+  assert.match(page, /onChange=\{setKeyword\}/);
+  assert.match(page, /onClear=\{\(\) => setKeyword\("\"?\)\}/);
+  assert.match(page, /: \(\s*<input/);
+  assert.match(page, /activeTab === "projects"/);
+  assert.match(page, /resourceKind === "videos"/);
+  assert.match(styles, /border: 1px solid #dce5d9/);
+  assert.match(styles, /border-radius: 12px/);
+  assert.match(styles, /box-shadow: none/);
+  assert.match(styles, /outline: none !important/);
+});
