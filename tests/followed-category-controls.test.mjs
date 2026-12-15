@@ -56,7 +56,8 @@ test("public experience web search submits on Enter and only the original search
   assert.match(field, /className\?: string/);
   assert.match(page, /className=\{styles\.inlineSearchField\}/);
   assert.match(styles, /\.inlineSearchField\.inlineSearchField/);
-  assert.match(styles, /border: 1px solid #dce5d9/);\n  assert.match(styles, /:focus-within \{[\\s\\S]*?box-shadow: none/);
+  assert.match(styles, /border: 1px solid #dce5d9/);
+  assert.match(styles, /:focus-within \\{[\\s\\S]*?box-shadow: none/);
   assert.match(recordsPage, /window\.location\.href = "\/discover\/search"/);
 });
 
