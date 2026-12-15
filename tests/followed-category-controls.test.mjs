@@ -47,7 +47,7 @@ test("public experience web search stays visible and submits on Enter or button 
   const globalStyles = read("app/globals.css");
   assert.match(page, /const web = useWeb\(\)/);
   assert.match(page, /const activeQuery = web \? submittedQuery : query/);
-  assert.match(page, /<form onSubmit=\{submitSearch\} style=\{searchRowStyle\}>/);
+  assert.match(page, /<form onSubmit=\{submitSearch\} style=\{searchFormStyle\}>/);
   assert.match(page, /button type="submit" className=\{styles\.searchLink\}/);
   assert.match(page, /setSubmittedQuery\(query\.trim\(\)\)/);
   assert.match(page, /!web && searchOpen/);
