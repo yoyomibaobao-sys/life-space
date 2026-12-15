@@ -76,11 +76,12 @@ test("web Follow search matches public experience toggle and submits filtering o
   assert.match(page, /web && !isMobileViewport && searchOpen/);
   assert.match(page, /<form[\s\S]*?onSubmit=\{\(event: FormEvent<HTMLFormElement>\) =>/);
   assert.match(page, /setSubmittedKeyword\(keyword\.trim\(\)\)/);
+  assert.match(page, /const activeSearchKeyword = web \? submittedKeyword : keyword/);
   assert.match(page, /variant="web"/);
   assert.match(page, /onChange=\{setKeyword\}/);
-  assert.match(page, /submittedKeyword\.trim\(\)\.toLowerCase\(\)/);
+  assert.match(page, /activeSearchKeyword\.trim\(\)\.toLowerCase\(\)/);
   assert.doesNotMatch(page, /keyword\.trim\(\)\.toLowerCase\(\)/);
-  assert.match(page, /items=\{videos\.items\.filter[\s\S]*?submittedKeyword\.trim\(\)/);
+  assert.match(page, /items=\{videos\.items\.filter[\s\S]*?activeSearchKeyword\.trim\(\)/);
   assert.match(page, /activeTab === "projects"/);
   assert.match(page, /resourceKind === "videos"/);
   assert.match(sharedField, /variant === "web" \? styles\.webField/);
