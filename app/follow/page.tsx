@@ -719,7 +719,7 @@ export default function FollowPage() {
   }, [followedCategoryAssignments, submittedKeyword, projectCards, projectStatus, selectedRecordCategoryId]);
 
   const filteredUserCards = useMemo(() => {
-    const search = keyword.trim().toLowerCase();
+    const search = submittedKeyword.trim().toLowerCase();
     const pinned = new Set(pinnedUserIds);
     return userCards
       .filter((item) => {
@@ -737,7 +737,7 @@ export default function FollowPage() {
   }, [submittedKeyword, pinnedUserIds, userCards]);
 
   const filteredExperienceCards = useMemo(() => {
-    const search = keyword.trim().toLowerCase();
+    const search = submittedKeyword.trim().toLowerCase();
     return savedExperienceCards.filter((item) => {
       const assignedCategoryId = followedCategoryAssignments[followedContentCategoryKey("experience_cards", item.id)];
       if (selectedExperienceCategoryId !== "all" && assignedCategoryId !== selectedExperienceCategoryId) return false;
