@@ -93,14 +93,15 @@ test("web Follow search is always visible, independently submits with Enter, and
   assert.match(sharedStyles, /outline: none !important/);
 });
 
-test("web Follow category rail hides All and Help is no longer in the category row", () => {
+test("web Follow category rail restores All before categories and keeps Help beside search", () => {
   const controls = read("components/follow/FollowedCategoryControls.tsx");
   const rail = read("components/archive-ui/FlatCategoryRail.tsx");
   const taxonomy = read("components/archive-ui/ArchiveTaxonomyPanel.tsx");
   const page = read("app/follow/page.tsx");
-  assert.match(controls, /hideAllLabel=\{web\} trailingSlot=\{trailingSlot\}/);
+  assert.match(controls, /hideAllLabel=\{false\} trailingSlot=\{trailingSlot\}/);
   assert.match(rail, /hideFlatCategoryLabel=\{hideAllLabel\}/);
-  assert.match(rail, /selected === c\.id \? "all" : c\.id/);
+  assert.match(rail, /flatCategoryLabel=\{language === "zh" \? "全部" : "All"\}/);
+  assert.match(rail, /onResetSubcategory=\{\(\) => onSelect\("all"\)\}/);
   assert.match(taxonomy, /!hideFlatCategoryLabel \?/);
   assert.match(taxonomy, /marginLeft: "auto", flex: "0 0 auto"/);
   assert.ok(!page.includes("trailingSlot={web ? <HelpButton"));
