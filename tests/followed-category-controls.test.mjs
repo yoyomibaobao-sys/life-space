@@ -30,7 +30,7 @@ test("category assignment menu uses compact, consistent vertical spacing", () =>
   const css = read("components/experience-card/CardActions.module.css");
   assert.match(controls, /panelClassName="categoryAssignment"/);
   assert.match(controls, /minHeight: 38/);
-  assert.match(actions, /panelClassName\?: string/);
+  assert.match(actions, /panelClassName\?: "categoryAssignment"/);
   assert.match(css, /\.panel\.categoryAssignment \[role="radio"\]/);
   assert.match(css, /min-height: 38px/);
 });
