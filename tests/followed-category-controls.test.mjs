@@ -68,6 +68,7 @@ test("public experience web search submits on Enter and only the original search
 test("web Follow search matches public experience toggle and submits filtering on Enter", () => {
   const page = read("app/follow/page.tsx");
   const sharedField = read("components/search/MobileSearchField.tsx");
+  assert.doesNotMatch(page, /followSearchStyles/);
   const sharedStyles = read("components/search/MobileSearchField.module.css");
   assert.match(page, /const \[searchOpen, setSearchOpen\] = useState\(false\)/);
   assert.match(page, /aria-expanded=\{searchOpen\}/);
