@@ -4,7 +4,18 @@ import { useEffect, useState, type ReactNode } from "react";
 import ArchiveTaxonomyPanel from "@/components/archive-ui/ArchiveTaxonomyPanel";
 
 type Category = { id: string; name: string };
-export default function FlatCategoryRail({ categories, selected, language, onSelect, onCreate, onRename, onDelete, createLabel }: {
+export default function FlatCategoryRail({
+  categories,
+  selected,
+  language,
+  onSelect,
+  onCreate,
+  onRename,
+  onDelete,
+  createLabel,
+  hideAllLabel = false,
+  trailingSlot,
+}: {
   categories: Category[];
   selected: string;
   language: string;
