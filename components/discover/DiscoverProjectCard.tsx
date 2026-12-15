@@ -102,15 +102,14 @@ export function DiscoverProjectCard({
           </div>
         )}
 
-        {showCategoryBadge || item.has_public_help || item.archive_ended_at ? (
+        {showCategoryBadge || item.has_public_help ? (
           <div className={styles.imageMeta}>
             {showCategoryBadge ? (
               <span className={styles.categoryChip}>{app || web ? compactCategory(categoryLabel) : categoryLabel}</span>
             ) : null}
-            {item.has_public_help || item.archive_ended_at ? (
+            {item.has_public_help ? (
               <span className={styles.statusStack}>
                 {!web && item.has_public_help && <span className={styles.helpChip}>{t.discover.help_badge}</span>}
-                {!review && item.archive_ended_at && <span className={styles.endedChip}>{t.archive_workspace.ended}</span>}
               </span>
             ) : null}
           </div>
@@ -150,9 +149,9 @@ export function DiscoverProjectCard({
             {ownerName}
             {region ? ` · ${region}` : ""}
           </span>
-          {review && (web || item.archive_ended_at || review.is_hidden) && <span style={{marginLeft:"auto", display:"inline-flex", alignItems:"center", gap:4,
+          {item.archive_ended_at && <span className={styles.endedLabel}>{t.archive_workspace.ended}</span>}
+          {review && (web || (review.is_hidden && !stacked)) && <span style={{marginLeft:item.archive_ended_at ? 0 : "auto", display:"inline-flex", alignItems:"center", gap:4,
             whiteSpace:"nowrap", fontSize:11, color:"#647263", position:"relative", zIndex:2, pointerEvents:"none"}}>
-            {item.archive_ended_at && t.archive_workspace.ended}
             {!stacked && badge}
             {web && <ReviewButton control={review} target=""/>}
           </span>}
