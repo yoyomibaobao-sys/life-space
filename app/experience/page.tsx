@@ -144,7 +144,7 @@ export default function PublicExperiencePage() {
                   ariaLabel={t.experience.search_title}
                   clearAriaLabel={t.plant.clear_search}
                   onClear={() => setQuery("")}
-                  className={styles.inlineSearchField}
+                  variant="web"
                 />
               </div>
             </form>
