@@ -182,7 +182,7 @@ test("formal W4 staging workflow uses low-privilege public auth config and uploa
   assert.match(workflow, /- "components\/discover\/\*\*"/);
   assert.match(workflow, /EXPECTED_MAIN_SHA: \$\{\{ github\.sha \}\}/);
   assert.match(workflow, /git merge-base --is-ancestor/);
-  assert.match(workflow, /grep -E "#\(96\|97\|98\|99\|100\|103\)\|#W4-PROXY\|#PAYPAL-LIVE\\|#DISCOVER-UI"/);
+  assert.match(workflow, /grep -E "#\(96\|97\|98\|99\|100\|103\)\|#W4-PROXY\|#PAYPAL-LIVE\|#DISCOVER-UI"/);
   assert.match(workflow, /permissions:\s*\n\s*contents: read/);
   assert.doesNotMatch(workflow, /statuses:\s*write/);
   assert.match(
