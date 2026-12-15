@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type FormEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import InternalLink, { useInternalNavigate } from "@/components/navigation/InternalLink";
@@ -184,6 +185,8 @@ export default function FollowPage() {
   const [currentUserId, setCurrentUserId] = useState<string | null>(cacheOwner ?? null);
   const [tab, setTab] = useState<TabKey>(() => getInitialTabFromUrl());
   const [keyword, setKeyword] = useState("");
+  const [submittedKeyword, setSubmittedKeyword] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const web = useWeb();
   const [projectStatus, setProjectStatus] = useState<ProjectStatusFilter>("all");
   const [projectCards, setProjectCards] = useState<FollowProjectCard[]>(preview?.projects ?? []);
@@ -228,8 +231,8 @@ export default function FollowPage() {
     return () => window.removeEventListener("scroll", expand);
   }, [visible, prepare]);
   useEffect(() => {
-    if (prepare && visible && (keyword || selectedUserId !== "all" || selectedRecordCategoryId !== "all" || selectedExperienceCategoryId !== "all" || projectStatus !== "all")) setExpanded(true);
-  }, [prepare,visible,keyword,selectedUserId,selectedRecordCategoryId,selectedExperienceCategoryId,projectStatus]);
+    if (prepare && visible && (submittedKeyword || selectedUserId !== "all" || selectedRecordCategoryId !== "all" || selectedExperienceCategoryId !== "all" || projectStatus !== "all")) setExpanded(true);
+  }, [prepare,visible,submittedKeyword,selectedUserId,selectedRecordCategoryId,selectedExperienceCategoryId,projectStatus]);
   useEffect(() => {
     if (!visible || !currentUserId || !online || tab !== "experience" || resourceKind !== "videos") return;
     let active = true;
@@ -686,7 +689,7 @@ export default function FollowPage() {
   }, [followT, language, loadVersion, online, shellNavigate, enabled, bounded]);
 
   const filteredProjectCards = useMemo(() => {
-    const search = keyword.trim().toLowerCase();
+    const search = submittedKeyword.trim().toLowerCase();
 
     return projectCards.filter((item) => {
       const assignedCategoryId = followedCategoryAssignments[followedContentCategoryKey("records", item.id)];
@@ -713,7 +716,7 @@ export default function FollowPage() {
       if (projectStatus === "ended") return item.statusKind === "ended" || (web && item.ended);
       return true;
     });
-  }, [followedCategoryAssignments, keyword, projectCards, projectStatus, selectedRecordCategoryId]);
+  }, [followedCategoryAssignments, submittedKeyword, projectCards, projectStatus, selectedRecordCategoryId]);
 
   const filteredUserCards = useMemo(() => {
     const search = keyword.trim().toLowerCase();
@@ -731,7 +734,7 @@ export default function FollowPage() {
         if (pinDifference) return pinDifference;
         return getTimeValue(b.followedAt) - getTimeValue(a.followedAt);
       });
-  }, [keyword, pinnedUserIds, userCards]);
+  }, [submittedKeyword, pinnedUserIds, userCards]);
 
   const filteredExperienceCards = useMemo(() => {
     const search = keyword.trim().toLowerCase();
@@ -742,7 +745,7 @@ export default function FollowPage() {
       return [item.title, item.archiveTitle, item.authorName, item.authorRegion]
         .filter(Boolean).join(" ").toLowerCase().includes(search);
     });
-  }, [followedCategoryAssignments, keyword, savedExperienceCards, selectedExperienceCategoryId]);
+  }, [followedCategoryAssignments, submittedKeyword, savedExperienceCards, selectedExperienceCategoryId]);
 
   const selectedUserProjects = useMemo(() => {
     const users = selectedUserId === "all"
@@ -934,7 +937,7 @@ export default function FollowPage() {
     : !videos.items.length ? <EmptyState
         title={language === "zh" ? "还没有关注的媒体条目" : "No followed media items yet"}
         description={language === "zh" ? "关注媒体条目后，可以在这里查看。" : "Media library you follow will appear here."} />
-    : <PublicVideoCardGallery viewerId={currentUserId} language={language} followedList items={videos.items.filter(item => (selectedVideoCategoryId === "all" || followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] === selectedVideoCategoryId) && item.title.toLowerCase().includes(keyword.trim().toLowerCase()))}
+    : <PublicVideoCardGallery viewerId={currentUserId} language={language} followedList items={videos.items.filter(item => (selectedVideoCategoryId === "all" || followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] === selectedVideoCategoryId) && item.title.toLowerCase().includes(submittedKeyword.trim().toLowerCase()))}
         categoryAction={item => <FollowedCategoryAssignmentMenu web={web} categories={followedCategories.filter(category => category.scope === "video_cards")} selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] || null} language={language} onAssign={categoryId => assignFollowedCategory("video_cards", item.id, categoryId)} />}
         onRemoved={id => { videoCache.clear(); setVideos(prev => prev && ({ ...prev, items: prev.items.filter(item => item.id !== id) })); }} />;
   function replaceFollowedCategories(
@@ -1055,29 +1058,15 @@ export default function FollowPage() {
 
         {!isMobileViewport ? <div style={toolbarStyle}>
           {web ? (
-            <div className={followSearchStyles.searchWrap}>
-              <MobileSearchField
-                value={keyword}
-                onChange={setKeyword}
-                placeholder={
-                  activeTab === "projects"
-                    ? followT.search_projects
-                    : activeTab === "experience"
-                      ? resourceKind === "videos" ? (language === "zh" ? "搜索视频" : "Search videos") : followT.search_experience_cards
-                      : followT.search_users
-                }
-                ariaLabel={
-                  activeTab === "projects"
-                    ? followT.search_projects
-                    : activeTab === "experience"
-                      ? resourceKind === "videos" ? (language === "zh" ? "搜索视频" : "Search videos") : followT.search_experience_cards
-                      : followT.search_users
-                }
-                clearAriaLabel={language === "zh" ? "清除搜索" : "Clear search"}
-                onClear={() => setKeyword("")}
-                variant="web"
-              />
-            </div>
+            <button
+              type="button"
+              aria-label={t.nav.search}
+              aria-expanded={searchOpen}
+              onClick={() => setSearchOpen((open) => !open)}
+              style={searchToggleStyle}
+            >
+              <UiIcon name="search" size={15} /> {t.nav.search}
+            </button>
           ) : (
             <input
               value={keyword}
@@ -1109,6 +1098,42 @@ export default function FollowPage() {
             </>
           ) : null}
         </div> : null}
+
+        {web && !isMobileViewport && searchOpen ? (
+          <form
+            onSubmit={(event: FormEvent<HTMLFormElement>) => {
+              event.preventDefault();
+              setSubmittedKeyword(keyword.trim());
+            }}
+            style={followSearchRowStyle}
+          >
+            <MobileSearchField
+              autoFocus
+              value={keyword}
+              onChange={setKeyword}
+              placeholder={
+                activeTab === "projects"
+                  ? followT.search_projects
+                  : activeTab === "experience"
+                    ? resourceKind === "videos" ? (language === "zh" ? "搜索视频" : "Search videos") : followT.search_experience_cards
+                    : followT.search_users
+              }
+              ariaLabel={
+                activeTab === "projects"
+                  ? followT.search_projects
+                  : activeTab === "experience"
+                    ? resourceKind === "videos" ? (language === "zh" ? "搜索视频" : "Search videos") : followT.search_experience_cards
+                    : followT.search_users
+              }
+              clearAriaLabel={language === "zh" ? "清除搜索" : "Clear search"}
+              onClear={() => {
+                setKeyword("");
+                setSubmittedKeyword("");
+              }}
+              variant="web"
+            />
+          </form>
+        ) : null}
 
         {web && isMobileViewport && !guestActions && online && activeTab === "projects" &&
           <HelpButton active={projectStatus === "open"} toggle={()=>setProjectStatus(projectStatus === "open" ? "all" : "open")} />}
@@ -1748,10 +1773,33 @@ function tabButtonStyle(active: boolean): React.CSSProperties {
 
 const toolbarStyle: React.CSSProperties = {
   display: "flex",
+  alignItems: "center",
   gap: 8,
   marginTop: 6,
   marginBottom: 6,
   flexWrap: "wrap",
+};
+
+const searchToggleStyle: React.CSSProperties = {
+  minHeight: 34,
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 5,
+  boxSizing: "border-box",
+  padding: "6px 11px",
+  border: "1px solid #dce6d8",
+  borderRadius: 999,
+  background: "#fff",
+  color: "#5d7059",
+  fontSize: 13,
+  fontWeight: 750,
+  fontFamily: "inherit",
+  cursor: "pointer",
+};
+
+const followSearchRowStyle: React.CSSProperties = {
+  marginTop: 6,
+  marginBottom: 8,
 };
 
 const searchInputStyle: React.CSSProperties = {
