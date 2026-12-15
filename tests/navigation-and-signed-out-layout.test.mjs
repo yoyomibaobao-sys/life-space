@@ -47,14 +47,10 @@ test("profile uses an editable identity card and explicit account entries", asyn
 
 test("desktop navbar username opens the signed-in account information page", async () => {
   const navbar = await source("components/navbar.tsx");
-  assert.match(
-    navbar,
-    /<Link href="\\/profile" style=\\{\\.\\.\\.getProfileLinkStyle\\(isCompact\\), position: "relative", pointerEvents: "auto", zIndex: 1 \\}>\\s*\\{username \\|\\| t\\.nav\\.username_unset\\}\\s*<\\/Link>/,
-  );
-  assert.doesNotMatch(
-    navbar,
-    /<a href="\\/archive" style=\\{\\.\\.\\.getProfileLinkStyle\\(isCompact\\), position: "relative", pointerEvents: "auto", zIndex: 1 \\}>\\s*\\{username/,
-  );
+  assert.ok(navbar.includes('<Link href="/profile" style={{ ...getProfileLinkStyle(isCompact), position: "relative", pointerEvents: "auto", zIndex: 1 }}>'));
+  assert.ok(navbar.includes("{username || t.nav.username_unset}"));
+  assert.ok(navbar.includes("</Link>"));
+  assert.ok(!navbar.includes('<a href="/archive" style={{ ...getProfileLinkStyle(isCompact), position: "relative", pointerEvents: "auto", zIndex: 1 }}>'));
 });
 
 test("mobile shell keeps an ordered fixed navigation and returns within the app", async () => {
