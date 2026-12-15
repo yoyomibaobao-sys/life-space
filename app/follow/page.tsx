@@ -38,7 +38,6 @@ import { useLanguage } from "@/lib/i18n/useLanguage";
 import { buildLoginHref, getCurrentInternalPath } from "@/lib/auth-return";
 import MobileContentTopBar from "@/components/mobile/MobileContentTopBar";
 import MobileSearchField from "@/components/search/MobileSearchField";
-import followSearchStyles from "@/components/follow/FollowSearchField.module.css";
 import MobileNetworkUnavailableState from "@/components/mobile/MobileNetworkUnavailableState";
 import { fetchFollowedPublicProjects } from "@/lib/followed-public-project-feed";
 import { hydrateExperienceCardListItems } from "@/lib/experience-cards";
@@ -232,7 +231,7 @@ export default function FollowPage() {
     return () => window.removeEventListener("scroll", expand);
   }, [visible, prepare]);
   useEffect(() => {
-    if (prepare && visible && (submittedKeyword || selectedUserId !== "all" || selectedRecordCategoryId !== "all" || selectedExperienceCategoryId !== "all" || projectStatus !== "all")) setExpanded(true);
+    if (prepare && visible && (activeSearchKeyword || selectedUserId !== "all" || selectedRecordCategoryId !== "all" || selectedExperienceCategoryId !== "all" || projectStatus !== "all")) setExpanded(true);
   }, [prepare,visible,activeSearchKeyword,selectedUserId,selectedRecordCategoryId,selectedExperienceCategoryId,projectStatus]);
   useEffect(() => {
     if (!visible || !currentUserId || !online || tab !== "experience" || resourceKind !== "videos") return;
