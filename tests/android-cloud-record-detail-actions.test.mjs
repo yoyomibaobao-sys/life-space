@@ -50,6 +50,22 @@ test("website record menu adds images only, keeps quality and camera/file choice
   assert.match(card, /!androidAppMode && canEditRecord && cycleOptions\.length > 0/);
 });
 
+test("desktop website record actions use the same add-only image and state controls as the web menu", () => {
+  const desktopActions = card.slice(
+    card.indexOf("function DesktopAndMobileRecordActions({"),
+    card.indexOf("function DesktopLocalRecordActions("),
+  );
+  assert.match(desktopActions, /RecordVisibilitySwitch/);
+  assert.match(desktopActions, /SwipeHelpOutcomeControl/);
+  assert.match(desktopActions, /addMediaPanelOpen/);
+  assert.match(desktopActions, /copy\.add_photos/);
+  assert.match(desktopActions, /qualityControl/);
+  assert.match(desktopActions, /选择文件/);
+  assert.match(desktopActions, /copy\.take_photo/);
+  assert.match(desktopActions, /aria-expanded=\{addMediaPanelOpen\}/);
+  assert.doesNotMatch(desktopActions, /<select|onEdit|copy\.edit/);
+});
+
 test("website record visibility is a switch and active help outcomes support left/right swipe", () => {
   const visibility = card.slice(
     card.indexOf("function RecordVisibilitySwitch({"),
