@@ -64,7 +64,6 @@ export default function PublicExperiencePage() {
     event.preventDefault();
     setSubmittedQuery(query.trim());
     setSearchVersion((version) => version + 1);
-    setSearchOpen(false);
   }
 
   const filteredItems = useMemo(() => {
@@ -135,7 +134,7 @@ export default function PublicExperiencePage() {
 
         {searchOpen ? (
           web ? (
-            <form onSubmit={submitSearch} style={searchFormStyle}>
+            <form onSubmit={submitSearch} style={searchRowStyle}>
               <div style={{ minWidth: 0, flex: 1 }}>
                 <MobileSearchField
                   autoFocus
@@ -145,11 +144,9 @@ export default function PublicExperiencePage() {
                   ariaLabel={t.experience.search_title}
                   clearAriaLabel={t.plant.clear_search}
                   onClear={() => setQuery("")}
+                  className={styles.inlineSearchField}
                 />
               </div>
-              <button type="submit" style={searchButtonStyle}>
-                <UiIcon name="search" size={16} /> {t.nav.search}
-              </button>
             </form>
           ) : (
             <div style={searchRowStyle}>
@@ -194,30 +191,6 @@ const searchRowStyle: CSSProperties = {
   marginBottom: 7,
 };
 
-const searchFormStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 8,
-  marginBottom: 7,
-};
-
-const searchButtonStyle: CSSProperties = {
-  minWidth: 78,
-  minHeight: 42,
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 5,
-  padding: "0 12px",
-  border: 0,
-  borderRadius: 10,
-  background: "#557d52",
-  color: "#fff",
-  fontSize: 14,
-  fontWeight: 750,
-  whiteSpace: "nowrap",
-  cursor: "pointer",
-};
 const emptyStyle: CSSProperties = {
   padding: "36px 14px",
   border: "1px solid #e6ece3",
