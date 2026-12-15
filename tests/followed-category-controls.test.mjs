@@ -79,9 +79,14 @@ test("web Follow search is always visible, independently submits with Enter, and
   assert.doesNotMatch(page, /button type="submit"|searchSubmitButtonStyle/);
   assert.match(page, /variant="web"/);
   assert.doesNotMatch(page, /searchOpen|searchToggleStyle|followSearchRowStyle/);
-  assert.match(page, /<MobileSearchField[\\s\\S]*?variant="web"[\\s\\S]*?<\\/div>\\s*\\{activeTab === "projects" \\? \\([\\s\\S]*?<HelpButton/);
-  assert.match(page, /!isMobileViewport && !web \\? <div style=\\{toolbarStyle\\}>/);
-  assert.doesNotMatch(page, /web && projectStatus === "open" \\? "all" : projectStatus/);
+  const searchFormStart = page.indexOf("style={searchFormStyle}");
+  const searchFormEnd = page.indexOf("</form>", searchFormStart);
+  assert.ok(searchFormStart >= 0 && searchFormEnd > searchFormStart);
+  const searchForm = page.slice(page.lastIndexOf("<form", searchFormStart), searchFormEnd);
+  assert.ok(searchForm.indexOf("<MobileSearchField") >= 0);
+  assert.ok(searchForm.indexOf("<HelpButton") > searchForm.indexOf("<MobileSearchField"));
+  assert.ok(page.includes("!isMobileViewport && !web ? <div style={toolbarStyle}>"));
+  assert.ok(!page.includes('web && projectStatus === "open" ? "all" : projectStatus'));
   assert.match(sharedField, /variant === "web" \? styles\.webField/);
   assert.match(sharedStyles, /\.webField\.webField:focus-within/);
   assert.match(sharedStyles, /\.webField\.webField input:focus-visible/);
@@ -98,6 +103,6 @@ test("web Follow category rail hides All and Help is no longer in the category r
   assert.match(rail, /selected === c\.id \? "all" : c\.id/);
   assert.match(taxonomy, /!hideFlatCategoryLabel \?/);
   assert.match(taxonomy, /marginLeft: "auto", flex: "0 0 auto"/);
-  assert.doesNotMatch(page, /trailingSlot=\{web \? <HelpButton/);
+  assert.ok(!page.includes("trailingSlot={web ? <HelpButton"));
   assert.doesNotMatch(page, /web && <HelpButton active=\{projectStatus/);
 });
