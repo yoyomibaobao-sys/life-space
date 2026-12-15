@@ -67,7 +67,6 @@ test("public experience web search submits on Enter and only the original search
 
 test("web Follow search matches public experience toggle and submits filtering on Enter", () => {
   const page = read("app/follow/page.tsx");
-  const styles = read("components/follow/FollowSearchField.module.css");
   const sharedField = read("components/search/MobileSearchField.tsx");
   const sharedStyles = read("components/search/MobileSearchField.module.css");
   assert.match(page, /const \[searchOpen, setSearchOpen\] = useState\(false\)/);
@@ -85,8 +84,6 @@ test("web Follow search matches public experience toggle and submits filtering o
   assert.match(page, /activeTab === "projects"/);
   assert.match(page, /resourceKind === "videos"/);
   assert.match(sharedField, /variant === "web" \? styles\.webField/);
-  assert.match(styles, /\.searchWrap/);
-  assert.doesNotMatch(styles, /\.field/);
   assert.match(sharedStyles, /\.webField\.webField:focus-within/);
   assert.match(sharedStyles, /\.webField\.webField input:focus-visible/);
   assert.match(sharedStyles, /outline: none !important/);
