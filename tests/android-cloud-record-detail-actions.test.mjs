@@ -198,16 +198,16 @@ test("comment adoption is restricted to the help-record publisher and other user
     comments.indexOf("const [loadedScope"),
   );
   assert.match(gate, /currentUserId && currentUserId === recordOwnerId/);
-  assert.match(gate, /recordStatusTag === "help" \\|\\| recordStatusTag === "resolved"/);
+  assert.ok(gate.includes('recordStatusTag === "help" || recordStatusTag === "resolved"'));
   const actionStart = comments.indexOf("comments.map((comment) =>");
   const actionEnd = comments.indexOf("{showCommentInputTrigger && canWrite", actionStart);
   const commentActions = comments.slice(actionStart, actionEnd);
   assert.match(commentActions, /comment.user_id !== currentUserId && canAdoptSuggestions/);
-  assert.match(commentActions, /handleSendFlower\\(comment\\)/);
-  assert.match(commentActions, /handleRevokeFlower\\(comment\\)/);
+  assert.ok(commentActions.includes("handleSendFlower(comment)"));
+  assert.ok(commentActions.includes("handleRevokeFlower(comment)"));
   const migration = read("supabase/migrations/20261204024449_limit_suggestion_adoption_to_publisher.sql");
   assert.match(migration, /v_record.user_id is distinct from v_user_id/);
-  assert.match(migration, /coalesce\\(v_record.status_tag, ''\\) not in \\('help', 'resolved'\\)/);
+  assert.ok(migration.includes("coalesce(v_record.status_tag, '') not in ('help', 'resolved')"));
 });
 
 test("comment composer restores the explanatory adoption-history link", () => {
@@ -216,10 +216,10 @@ test("comment composer restores the explanatory adoption-history link", () => {
     comments.indexOf("<AppConfirmDialog"),
   );
   assert.match(composer, /trace_prefix/);
-  assert.match(composer, /href="\\/profile\\/helpful"/);
+  assert.ok(composer.includes('href="/profile/helpful"'));
   assert.match(composer, /trace_link/);
   assert.match(composer, /trace_suffix/);
-  assert.doesNotMatch(composer, /aria-label=\\{t\\.archive_comments\\.trace_link\\}/);
+  assert.ok(!composer.includes("aria-label={t.archive_comments.trace_link}"));
   const helpfulRoute = read("app/profile/helpful/page.tsx");
   assert.match(helpfulRoute, /ProfileFlowersContent/);
 });
