@@ -722,6 +722,7 @@ export default function ArchiveRecordCard({
             ) : null}
 
           </>
+        )}
         {addPhotosOpen && !androidAppMode && canUploadOrHelp && onAddMedia ? (
           <WebRecordAddPhotosPage
             defaultQuality={plusPhotos ? editQuality : "standard"}
