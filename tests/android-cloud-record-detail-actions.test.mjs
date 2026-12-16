@@ -120,9 +120,10 @@ test("Android detail uses read-only visibility beside comments, tags and same-ta
   assert.match(comments, /marginLeft: compactMobile \? "auto" : undefined/);
 });
 
-test("website desktop record cards place photos before note text, add tile last, tags and state after, comments last", () => {
+test("website desktop record cards keep the action menu beside note text and visibility/help beside comments", () => {
   const webStart = card.indexOf(") : webRecordLayout ? (");
-  const webEnd = card.indexOf(") : (\n          <>", webStart + 10);
+  const webEndMatch = /\) : \(\r?\n          <>/.exec(card.slice(webStart + 10));
+  const webEnd = webEndMatch ? webStart + 10 + webEndMatch.index : card.length;
   const webBranch = card.slice(webStart, webEnd);
   assert.match(card, /const webRecordLayout = web && !androidAppMode && !isLocalMode/);
   assert.match(card, /className="web-record-media-add-button"/);
@@ -130,24 +131,34 @@ test("website desktop record cards place photos before note text, add tile last,
   assert.match(card, /objectFit: "contain"/);
   const positions = [
     webBranch.indexOf("<DesktopRecordMediaGrid"),
-    webBranch.indexOf("<EditRecord"),
+    webBranch.indexOf('className="web-record-note-row"'),
+    webBranch.indexOf("<DesktopAndMobileRecordActions"),
     webBranch.indexOf("<DesktopRecordTags"),
-    webBranch.indexOf('className="web-record-tools"'),
+    webBranch.indexOf("<DesktopSameTagLinks"),
     webBranch.indexOf("<ArchiveCommentsSection"),
   ];
   assert.ok(positions.every((position) => position >= 0));
   assert.deepEqual([...positions].sort((a, b) => a - b), positions);
-  assert.match(webBranch, /hideWriteCommentAction\s+autoOpenComposerOnExpand/);
-  assert.doesNotMatch(webBranch, /addPhotosAction=\{addPhotosAction\}/);
+  assert.match(webBranch, /hideWriteCommentAction\s+showCommentInputTrigger\s+autoOpenComposerOnExpand=\{false\}\s+trailingAction=\{webStatus\}/);
+  const contentBeforeComments = webBranch.slice(0, webBranch.indexOf("<ArchiveCommentsSection"));
+  assert.doesNotMatch(contentBeforeComments, /className="web-record-tools"/);
+  assert.doesNotMatch(contentBeforeComments, /addPhotosAction=\{addPhotosAction\}/);
 });
 
-test("website comment dropdown replaces adjacent write-comment action without removing composer access", () => {
+test("website comments expand without opening the composer; clicking the input opens it", () => {
   assert.match(comments, /hideWriteCommentAction = false/);
-  assert.match(comments, /autoOpenComposerOnExpand = false/);
-  assert.match(comments, /if \(autoOpenComposerOnExpand\) setComposerOpen\(next\)/);
+  assert.match(comments, /showCommentInputTrigger = false/);
+  assert.match(comments, /autoOpenComposerOnExpand,/);
+  assert.match(comments, /if \(autoOpenComposerOnExpand !== undefined\) \{\s*setComposerOpen\(autoOpenComposerOnExpand && next\)/);
+  assert.match(comments, /else if \(compactMobile && next && canWrite\)/);
+  assert.match(comments, /showCommentInputTrigger && canWrite && !composerOpen/);
+  assert.match(comments, /onClick=\{\(\) => setComposerOpen\(true\)\}/);
+  assert.match(comments, /ref=\{composerInputRef\}/);
+  assert.match(comments, /if \(showCommentInputTrigger && composerOpen\) composerInputRef\.current\?\.focus\(\)/);
   assert.match(comments, /!hideWriteCommentAction && canWrite/);
   assert.match(comments, /\{composerOpen \? \(/);
   assert.match(globalCss, /\.web-record-media-grid/);
+  assert.match(globalCss, /\.web-record-note-row/);
   assert.match(globalCss, /\.web-record-media-add-button[\s\S]*?aspect-ratio: 4 \/ 3/);
 });
 
@@ -159,9 +170,12 @@ test("narrow website record cards use the photo grid and keep app layout unchang
   assert.match(mobileBranch, /webLayout=\{webRecordLayout\}/);
   assert.match(mobileBranch, /addPhotosAction=\{webRecordLayout \? addPhotosGridAction : undefined\}/);
   assert.match(mobileBranch, /addPhotosAction=\{webRecordLayout \? null : addPhotosAction\}/);
-  assert.match(mobileBranch, /className="web-record-tools"/);
-  assert.match(mobileBranch, /autoOpenComposerOnExpand=\{webRecordLayout\}/);
-  assert.match(mobileBranch, /trailingAction=\{androidAppMode \?[\s\S]*?webRecordLayout \? null/);
+  assert.match(mobileBranch, /style=\{isLocalMode \|\| webRecordLayout \? mobileRecordTextMenuRowStyle : \{ marginTop: 2 \}\}/);
+  assert.match(mobileBranch, /isLocalMode \|\| webRecordLayout \? recordMoreMenu : null/);
+  assert.doesNotMatch(mobileBranch, /className="web-record-tools"/);
+  assert.match(mobileBranch, /showCommentInputTrigger=\{webRecordLayout\}/);
+  assert.match(mobileBranch, /autoOpenComposerOnExpand=\{webRecordLayout \? false : undefined\}/);
+  assert.match(mobileBranch, /trailingAction=\{androidAppMode \?[\s\S]*?webRecordLayout \? webStatus/);
   const mobileGrid = card.slice(card.indexOf("function MobileRecordMediaGrid("), card.indexOf("function DesktopRecordMediaGrid("));
   assert.match(mobileGrid, /webLayout = false/);
   assert.match(mobileGrid, /objectFit: "contain"/);

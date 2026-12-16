@@ -35,7 +35,8 @@ export default function ArchiveCommentsSection({
   androidDetail = false,
   trailingAction,
   hideWriteCommentAction = false,
-  autoOpenComposerOnExpand = false,
+  showCommentInputTrigger = false,
+  autoOpenComposerOnExpand,
 }: {
   recordId: string;
   recordOwnerId: string;
@@ -48,6 +49,7 @@ export default function ArchiveCommentsSection({
   androidDetail?: boolean;
   trailingAction?: ReactNode;
   hideWriteCommentAction?: boolean;
+  showCommentInputTrigger?: boolean;
   autoOpenComposerOnExpand?: boolean;
 }) {
   const { t, language } = useLanguage();
@@ -57,6 +59,7 @@ export default function ArchiveCommentsSection({
   const [submitting, setSubmitting] = useState(false);
   const [commentsExpanded, setCommentsExpanded] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
+  const composerInputRef = useRef<HTMLTextAreaElement>(null);
   const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; scopeId: string; userId: string } | null>(null);
   const confirmedComment = deleteTarget && currentUserId && !deletingCommentId &&
@@ -65,6 +68,10 @@ export default function ArchiveCommentsSection({
         (comment.user_id === currentUserId || recordOwnerId === currentUserId))
     : undefined;
   useEffect(() => { setDeleteTarget(null); }, [recordId, currentUserId, commentsExpanded]);
+
+  useEffect(() => {
+    if (showCommentInputTrigger && composerOpen) composerInputRef.current?.focus();
+  }, [composerOpen, showCommentInputTrigger]);
   const canWrite = Boolean(currentUserId);
   const canAdoptSuggestions = Boolean(
     currentUserId && currentUserId === recordOwnerId &&
@@ -315,8 +322,11 @@ export default function ArchiveCommentsSection({
           onClick={() =>
             setCommentsExpanded((prev) => {
               const next = !prev;
-              if (autoOpenComposerOnExpand) setComposerOpen(next);
-              else if (compactMobile && next && canWrite) setComposerOpen(true);
+              if (autoOpenComposerOnExpand !== undefined) {
+                setComposerOpen(autoOpenComposerOnExpand && next);
+              } else if (compactMobile && next && canWrite) {
+                setComposerOpen(true);
+              }
               return next;
             })
           }
@@ -512,11 +522,35 @@ export default function ArchiveCommentsSection({
             )}
           </div>
 
+          {showCommentInputTrigger && canWrite && !composerOpen ? (
+            <button
+              type="button"
+              onClick={() => setComposerOpen(true)}
+              aria-label={t.archive_comments.composer_placeholder}
+              style={{
+                width: "100%",
+                minHeight: 42,
+                marginTop: 10,
+                padding: "10px 12px",
+                border: "1px solid #dce5d7",
+                borderRadius: 12,
+                textAlign: "left",
+                fontSize: 13,
+                color: "#8b9688",
+                background: "#fff",
+                cursor: "text",
+              }}
+            >
+              {t.archive_comments.composer_placeholder}
+            </button>
+          ) : null}
+
           {composerOpen ? (
             <div style={{ marginTop: 10 }}>
               {canWrite ? (
                 <>
                   <textarea
+                    ref={composerInputRef}
                     value={commentText}
                     onChange={(event) => setCommentText(event.target.value)}
                     placeholder={t.archive_comments.composer_placeholder}

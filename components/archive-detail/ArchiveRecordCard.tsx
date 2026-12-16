@@ -396,7 +396,7 @@ export default function ArchiveRecordCard({
             ) : null}
 
             {pendingUploadSlot}
-            <div style={isLocalMode ? mobileRecordTextMenuRowStyle : { marginTop: 2 }}>
+            <div style={isLocalMode || webRecordLayout ? mobileRecordTextMenuRowStyle : { marginTop: 2 }}>
               <div style={mobileRecordTextWrapStyle}>
                 <EditRecord
                   key={`${item.id}-${mode}-mobile`}
@@ -418,7 +418,7 @@ export default function ArchiveRecordCard({
                   }
                 />
               </div>
-              {isLocalMode ? recordMoreMenu : null}
+              {isLocalMode || webRecordLayout ? recordMoreMenu : null}
             </div>
 
             {!androidAppMode && canEditRecord && cycleOptions.length > 0 && onCycleChange ? (
@@ -477,12 +477,7 @@ export default function ArchiveRecordCard({
                   />
                 )}
                 {web && sameTagLinks.length > 0 && <MobileSameTagLinks sameTagLinks={sameTagLinks} />}
-                {webRecordLayout ? (
-                  <div className="web-record-tools">
-                    {webStatus}
-                    {recordMoreMenu}
-                  </div>
-                ) : null}
+
 
                 <ArchiveCommentsSection
                   recordId={item.id}
@@ -494,7 +489,8 @@ export default function ArchiveRecordCard({
                   compactMobile
                   androidDetail={androidAppMode}
                   hideWriteCommentAction={webRecordLayout}
-                  autoOpenComposerOnExpand={webRecordLayout}
+                  showCommentInputTrigger={webRecordLayout}
+                  autoOpenComposerOnExpand={webRecordLayout ? false : undefined}
                   trailingAction={androidAppMode ? (<>
                     <span style={mobileRecordVisibilityTextStyle}>
                       {mode === "viewer" || (archive.is_public && item.visibility !== "private")
@@ -507,7 +503,7 @@ export default function ArchiveRecordCard({
                     {mode === "viewer" && archive.status === "ended" && <span style={mobileRecordVisibilityTextStyle}>{language === "zh" ? "已结束" : "Ended"}</span>}
                     {mode === "viewer" && <RecordReview id={item.id} />}
                     {recordMoreMenu}
-                  </>) : webRecordLayout ? null : <>{webStatus}{recordMoreMenu}</>}
+                  </>) : webRecordLayout ? webStatus : <>{webStatus}{recordMoreMenu}</>}
                   onCommentCountChange={(count) =>
                     onCommentCountChange?.(item.id, count)
                   }
@@ -562,23 +558,37 @@ export default function ArchiveRecordCard({
               />
             ) : null}
 
-            <div className="web-record-note" style={{ marginBottom: 8 }}>
-              <EditRecord
-                key={`${item.id}-${mode}`}
-                id={item.id}
-                initialText={item.note || ""}
-                readOnly={!canEditRecord}
-                onSaveOverride={
-                  isLocalMode
-                    ? async (nextText) => saveRecordPatch({ note: nextText })
-                    : undefined
-                }
-                onSaved={
-                  isLocalMode
-                    ? undefined
-                    : (nextText) => onNoteSaved?.(item.id, nextText)
-                }
-              />
+            <div className="web-record-note-row">
+              <div className="web-record-note">
+                <EditRecord
+                  key={`${item.id}-${mode}`}
+                  id={item.id}
+                  initialText={item.note || ""}
+                  readOnly={!canEditRecord}
+                  onSaveOverride={
+                    isLocalMode
+                      ? async (nextText) => saveRecordPatch({ note: nextText })
+                      : undefined
+                  }
+                  onSaved={
+                    isLocalMode
+                      ? undefined
+                      : (nextText) => onNoteSaved?.(item.id, nextText)
+                  }
+                />
+              </div>
+              {mode === "owner" ? (
+                <DesktopAndMobileRecordActions
+                  archive={archive}
+                  item={item}
+                  readOnly={!canUploadOrHelp}
+                  canForwardToMarket={canForwardToMarket}
+                  isMobileViewport={isMobileViewport}
+                  onSetHelpStatus={onSetHelpStatus}
+                  onVisibilityChange={onVisibilityChange}
+                  onRecordDeleted={onRecordDeleted}
+                />
+              ) : null}
             </div>
 
             {canEditRecord && cycleOptions.length > 0 && onCycleChange ? (
@@ -601,22 +611,6 @@ export default function ArchiveRecordCard({
               />
             ) : null}
 
-            {mode === "owner" ? (
-              <div className="web-record-tools">
-                {webStatus}
-                <DesktopAndMobileRecordActions
-                  archive={archive}
-                  item={item}
-                  readOnly={!canUploadOrHelp}
-                  canForwardToMarket={canForwardToMarket}
-                  isMobileViewport={isMobileViewport}
-                  onSetHelpStatus={onSetHelpStatus}
-                  onVisibilityChange={onVisibilityChange}
-                  onRecordDeleted={onRecordDeleted}
-                />
-              </div>
-            ) : webStatus}
-
             {!isLocalMode && sameTagLinks.length > 0 ? (
               <DesktopSameTagLinks sameTagLinks={sameTagLinks} />
             ) : null}
@@ -629,7 +623,9 @@ export default function ArchiveRecordCard({
               initialCommentCount={item.comment_count}
               showStatusHint={false}
               hideWriteCommentAction
-              autoOpenComposerOnExpand
+              showCommentInputTrigger
+              autoOpenComposerOnExpand={false}
+              trailingAction={webStatus}
               onCommentCountChange={(count) =>
                 onCommentCountChange?.(item.id, count)
               }

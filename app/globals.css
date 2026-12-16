@@ -727,7 +727,9 @@ svg[data-back-icon] {display:none !important;}
 .web-record-media-add-button:hover { background: #f1f7ed; border-color: #a9c39f; }
 .web-record-media-add-plus { font-size: 38px; line-height: 1; font-weight: 300; }
 .web-record-media-image { max-height: 380px; }
-.web-record-note { min-width: 0; }
+.web-record-note-row { display:flex; align-items:flex-start; gap:10px; margin-bottom:8px; }
+.web-record-note { min-width:0; flex:1; }
+.web-record-note-row .record-actions { flex-shrink:0; margin:0; }
 @media (max-width: 759px) {
   .web-record-media-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)) !important; }
 }
