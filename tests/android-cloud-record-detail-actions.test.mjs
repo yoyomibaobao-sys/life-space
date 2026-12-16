@@ -221,5 +221,7 @@ test("comment composer restores the explanatory adoption-history link", () => {
   assert.match(composer, /trace_suffix/);
   assert.ok(!composer.includes("aria-label={t.archive_comments.trace_link}"));
   const helpfulRoute = read("app/profile/helpful/page.tsx");
-  assert.match(helpfulRoute, /ProfileFlowersContent/);
+  assert.ok(helpfulRoute.includes('export { default } from "@/app/profile/flowers/page"'));
+  const flowersRoute = read("app/profile/flowers/page.tsx");
+  assert.ok(flowersRoute.includes("ProfileFlowersContent"));
 });
