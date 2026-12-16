@@ -730,7 +730,6 @@ svg[data-back-icon] {display:none !important;}
 .web-record-note { min-width: 0; }
 @media (max-width: 759px) {
   .web-record-media-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)) !important; }
-  .web-record-media-add-button { min-height: 160px; }
 }
 .web-record-tools,.web-record-state,.web-edit-record div,.web-edit-record footer {display:flex;align-items:center;gap:8px}
 .web-record-state {white-space:nowrap;color:#586956;font-size:13px}

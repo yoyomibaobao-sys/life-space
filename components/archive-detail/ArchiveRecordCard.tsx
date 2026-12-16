@@ -382,7 +382,7 @@ export default function ArchiveRecordCard({
               />
             ) : null}
 
-            {mediaList.length > 0 ? (
+            {(mediaList.length > 0 || (webRecordLayout && addPhotosGridAction)) ? (
               <MobileRecordMediaGrid
                 mediaList={mediaList}
                 mediaItems={item.media || []}
@@ -390,6 +390,8 @@ export default function ArchiveRecordCard({
                 onOpen={(mediaIndex) =>
                   onOpenLightbox(item.media || [], mediaIndex, item)
                 }
+                webLayout={webRecordLayout}
+                addPhotosAction={webRecordLayout ? addPhotosGridAction : undefined}
               />
             ) : null}
 
@@ -461,7 +463,7 @@ export default function ArchiveRecordCard({
                     statusBadge={statusBadge}
                     canEdit={canEditRecord}
                     canChangeHelp={canUploadOrHelp}
-                    addPhotosAction={addPhotosAction}
+                    addPhotosAction={webRecordLayout ? null : addPhotosAction}
                     tagEditorOpen={tagEditorOpen}
                     onToggleTagEditor={() => setTagEditorOpen((value) => !value)}
                     onRemoveTag={onRemoveTag}
@@ -475,6 +477,12 @@ export default function ArchiveRecordCard({
                   />
                 )}
                 {web && sameTagLinks.length > 0 && <MobileSameTagLinks sameTagLinks={sameTagLinks} />}
+                {webRecordLayout ? (
+                  <div className="web-record-tools">
+                    {webStatus}
+                    {recordMoreMenu}
+                  </div>
+                ) : null}
 
                 <ArchiveCommentsSection
                   recordId={item.id}
@@ -485,6 +493,8 @@ export default function ArchiveRecordCard({
                   showStatusHint={false}
                   compactMobile
                   androidDetail={androidAppMode}
+                  hideWriteCommentAction={webRecordLayout}
+                  autoOpenComposerOnExpand={webRecordLayout}
                   trailingAction={androidAppMode ? (<>
                     <span style={mobileRecordVisibilityTextStyle}>
                       {mode === "viewer" || (archive.is_public && item.visibility !== "private")
@@ -497,7 +507,7 @@ export default function ArchiveRecordCard({
                     {mode === "viewer" && archive.status === "ended" && <span style={mobileRecordVisibilityTextStyle}>{language === "zh" ? "已结束" : "Ended"}</span>}
                     {mode === "viewer" && <RecordReview id={item.id} />}
                     {recordMoreMenu}
-                  </>) : <>{webStatus}{recordMoreMenu}</>}
+                  </>) : webRecordLayout ? null : <>{webStatus}{recordMoreMenu}</>}
                   onCommentCountChange={(count) =>
                     onCommentCountChange?.(item.id, count)
                   }
@@ -1103,32 +1113,53 @@ function MobileRecordMediaGrid({
   mediaItems,
   canOpen = true,
   onOpen,
+  webLayout = false,
+  addPhotosAction,
 }: {
   mediaList: Array<{ id?: string; url: string; alt: string }>;
   mediaItems: MediaItem[];
   canOpen?: boolean;
   onOpen: (mediaIndex: number) => void;
+  webLayout?: boolean;
+  addPhotosAction?: React.ReactNode;
 }) {
   const { t } = useLanguage();
-
-  if (mediaList.length === 0) return null;
+  const itemCount = mediaList.length + (addPhotosAction ? 1 : 0);
+  if (itemCount === 0) return null;
 
   return (
-    <div style={mobileRecordMediaGridStyle}>
+    <div
+      className={webLayout ? "web-record-media-grid" : undefined}
+      style={webLayout ? {
+        display: "grid",
+        gridTemplateColumns: `repeat(${Math.min(2, itemCount)}, minmax(0, 1fr))`,
+        gap: 10,
+        marginBottom: 12,
+        maxWidth: itemCount <= 1 ? 560 : 1120,
+      } : mobileRecordMediaGridStyle}
+    >
       {mediaList.map((media, mediaIndex) => {
         const target = mediaItems.find((item) => item.id === media.id);
         const image = (
-            <GuardedRecordImage
-              src={target?.display_thumb_url || media.url}
-              fallbackSrc={media.url}
-              alt={media.alt}
-              style={mobileRecordMediaImageStyle}
-            />
+          <GuardedRecordImage
+            src={target?.display_thumb_url || media.url}
+            fallbackSrc={media.url}
+            alt={media.alt}
+            style={webLayout ? {
+              width: "100%",
+              aspectRatio: "4 / 3",
+              objectFit: "contain",
+              borderRadius: 14,
+              display: "block",
+              background: "#f3f6f1",
+            } : mobileRecordMediaImageStyle}
+          />
         );
 
         return canOpen ? (
           <button
             key={media.url}
+            className={webLayout ? "web-record-media-item" : undefined}
             type="button"
             aria-label={t.record.open_image_preview}
             onClick={() => onOpen(mediaIndex)}
@@ -1139,6 +1170,7 @@ function MobileRecordMediaGrid({
         ) : (
           <div
             key={media.url}
+            className={webLayout ? "web-record-media-item" : undefined}
             data-media-lightbox="disabled"
             style={mobileRecordMediaButtonStyle}
           >
@@ -1146,6 +1178,9 @@ function MobileRecordMediaGrid({
           </div>
         );
       })}
+      {addPhotosAction ? (
+        <div className="web-record-media-add-cell">{addPhotosAction}</div>
+      ) : null}
     </div>
   );
 }

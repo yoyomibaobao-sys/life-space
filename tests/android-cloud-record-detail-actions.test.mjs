@@ -150,3 +150,20 @@ test("website comment dropdown replaces adjacent write-comment action without re
   assert.match(globalCss, /\.web-record-media-grid/);
   assert.match(globalCss, /\.web-record-media-add-button[\s\S]*?aspect-ratio: 4 \/ 3/);
 });
+
+test("narrow website record cards use the photo grid and keep app layout unchanged", () => {
+  const mobileBranch = card.slice(
+    card.indexOf("{isMobileViewport ? ("),
+    card.indexOf(") : webRecordLayout ? ("),
+  );
+  assert.match(mobileBranch, /webLayout=\{webRecordLayout\}/);
+  assert.match(mobileBranch, /addPhotosAction=\{webRecordLayout \? addPhotosGridAction : undefined\}/);
+  assert.match(mobileBranch, /addPhotosAction=\{webRecordLayout \? null : addPhotosAction\}/);
+  assert.match(mobileBranch, /className="web-record-tools"/);
+  assert.match(mobileBranch, /autoOpenComposerOnExpand=\{webRecordLayout\}/);
+  assert.match(mobileBranch, /trailingAction=\{androidAppMode \?[\s\S]*?webRecordLayout \? null/);
+  const mobileGrid = card.slice(card.indexOf("function MobileRecordMediaGrid("), card.indexOf("function DesktopRecordMediaGrid("));
+  assert.match(mobileGrid, /webLayout = false/);
+  assert.match(mobileGrid, /objectFit: "contain"/);
+  assert.match(mobileGrid, /addPhotosAction/);
+});
