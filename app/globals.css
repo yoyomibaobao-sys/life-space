@@ -770,7 +770,17 @@ svg[data-back-icon] {display:none !important;}
   display:grid;align-items:stretch;border:1px solid #dfe7da;background:white;
   box-shadow:0 8px 22px #0002;border-radius:12px;
 }
-.record-actions > :is([data-ls-dropdown],[data-web-dropdown]) > :is(a,button) {margin:0 !important;width:100%;text-align:left}
+.record-actions[open] > :is([data-ls-dropdown],[data-web-dropdown]) > :is(a,button) {
+  display:flex;align-items:center;box-sizing:border-box;width:100%;
+  min-height:38px !important;padding:0 10px !important;margin:0 !important;
+  border-radius:9px;font-family:inherit;font-size:13px;font-weight:650;line-height:1.2;text-align:left;
+}
+.record-actions[open] > :is([data-ls-dropdown],[data-web-dropdown]) > [role="group"] {
+  min-height:38px;box-sizing:border-box;padding:2px;
+}
+.record-actions[open] > :is([data-ls-dropdown],[data-web-dropdown]) > [role="group"] > button {
+  min-height:30px !important;padding:0 4px !important;
+}
 :is([data-ls-dropdown],[data-web-dropdown]) select {max-width:100%}
 @media (max-width:759px) {
  :is([data-ls-dropdown],[data-web-dropdown]) :is(button,a,[role=option],label) {min-height:36px !important}

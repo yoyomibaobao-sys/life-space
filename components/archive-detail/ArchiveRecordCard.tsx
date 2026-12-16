@@ -903,10 +903,7 @@ function DesktopAndMobileRecordActions({
       {canForwardToMarket ? (
         <InternalLink
           href={`/market/new?archiveId=${archive.id}&recordId=${item.id}`}
-          style={{
-            ...smallActionButtonStyle("#fffaf0", "#7a6636", "#f1e3c7"),
-            textDecoration: "none",
-          }}
+          style={webRecordMenuActionRowStyle}
         >
           {copy.publish_to_market}
         </InternalLink>
@@ -914,7 +911,7 @@ function DesktopAndMobileRecordActions({
 
       <DeleteRecordButton
         id={item.id}
-        style={{ marginLeft: "auto" }}
+        style={{ ...webRecordMenuActionRowStyle, color: "#858b83" }}
         onDeleted={onRecordDeleted}
       />
       </div>
@@ -2355,6 +2352,26 @@ const webRecordMenuStyle = {
   width: 224,
 } as const;
 
+const webRecordMenuActionRowStyle = {
+  display: "flex",
+  alignItems: "center",
+  width: "100%",
+  minHeight: 38,
+  boxSizing: "border-box",
+  padding: "0 10px",
+  border: "none",
+  borderRadius: 9,
+  background: "transparent",
+  color: "#2f3d2e",
+  fontSize: 13,
+  fontWeight: 650,
+  fontFamily: "inherit",
+  lineHeight: 1.2,
+  textAlign: "left",
+  textDecoration: "none",
+  cursor: "pointer",
+} as const;
+
 const webAddPhotosButtonStyle = {
   fontSize: 12,
   borderRadius: 999,
@@ -2410,7 +2427,9 @@ const helpSwipeTrackStyle = {
   gridTemplateColumns: "minmax(0, 1fr) 30px minmax(0, 1fr)",
   alignItems: "center",
   gap: 2,
-  padding: 3,
+  padding: 2,
+  minHeight: 38,
+  boxSizing: "border-box",
   borderRadius: 999,
   background: "#f3f7f0",
   border: "1px solid #e2eadf",
@@ -2439,7 +2458,7 @@ const helpSwipeOptionStyle = {
   minHeight: 32,
   padding: "0 4px",
   textAlign: "center",
-  fontSize: 11,
+  fontSize: 13,
   whiteSpace: "nowrap",
   cursor: "pointer",
 } as const;

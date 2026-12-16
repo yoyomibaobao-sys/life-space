@@ -145,6 +145,16 @@ test("website desktop record cards keep the action menu beside note text and vis
   assert.doesNotMatch(contentBeforeComments, /addPhotosAction=\{addPhotosAction\}/);
 });
 
+test("website record action menu uses consistent rows for visibility, help, market and trash", () => {
+  const desktop = card.slice(card.indexOf("function DesktopAndMobileRecordActions({"), card.indexOf("function DesktopLocalRecordActions("));
+  assert.match(desktop, /style=\{webRecordMenuActionRowStyle\}/);
+  assert.match(desktop, /style=\{\{ \.\.\.webRecordMenuActionRowStyle, color: "#858b83" \}\}/);
+  assert.match(card, /const webRecordMenuActionRowStyle = \{[\s\S]*?minHeight: 38,[\s\S]*?fontSize: 13/);
+  assert.match(card, /const helpSwipeOptionStyle = \{[\s\S]*?fontSize: 13/);
+  assert.match(globalCss, /\.record-actions\[open\][\s\S]*?min-height:38px !important/);
+  assert.match(globalCss, /\[role="group"\] > button \{[\s\S]*?min-height:30px !important/);
+});
+
 test("website comments expand without opening the composer; clicking the input opens it", () => {
   assert.match(comments, /hideWriteCommentAction = false/);
   assert.match(comments, /showCommentInputTrigger = false/);
