@@ -1461,7 +1461,6 @@ function WebRecordAddPhotosPage({
   const cameraInput = useRef<HTMLInputElement>(null);
   const [photos, setPhotos] = useState<StagedWebPhoto[]>([]);
   const [changeQuality, setChangeQuality] = useState(false);
-  const [quality, setQuality] = useState<PhotoQuality>(defaultQuality);
   const [uploading, setUploading] = useState(false);
   const uploadLock = useRef(false);
   const nextPhotoId = useRef(0);
@@ -1487,7 +1486,7 @@ function WebRecordAddPhotosPage({
         id: nextPhotoId.current++,
         file,
         previewUrl: URL.createObjectURL(file),
-        quality: canChangeQuality && changeQuality ? quality : defaultQuality,
+        quality: defaultQuality,
       }));
     if (!additions.length) return;
     setError("");
@@ -1496,13 +1495,9 @@ function WebRecordAddPhotosPage({
 
   function toggleQualityAdjustment(enabled: boolean) {
     setChangeQuality(enabled);
-    const nextQuality = enabled ? quality : defaultQuality;
-    setPhotos((current) => current.map((photo) => ({ ...photo, quality: nextQuality })));
-  }
-
-  function updateBatchQuality(nextQuality: PhotoQuality) {
-    setQuality(nextQuality);
-    setPhotos((current) => current.map((photo) => ({ ...photo, quality: nextQuality })));
+    if (!enabled) {
+      setPhotos((current) => current.map((photo) => ({ ...photo, quality: defaultQuality })));
+    }
   }
 
   function updatePhotoQuality(id: number, nextQuality: PhotoQuality) {
@@ -1582,20 +1577,6 @@ function WebRecordAddPhotosPage({
                 onChange={(event) => toggleQualityAdjustment(event.target.checked)} />
               <span>{zh ? "调整照片画质" : "Adjust photo quality"}</span>
             </label>
-            {changeQuality ? (
-              <label className="web-add-photos-batch-quality">
-                <span>{zh ? "统一设置" : "Set all"}</span>
-                <select aria-label={zh ? "统一照片画质" : "Set all photo quality"}
-                  value={quality} disabled={uploading}
-                  onChange={(event) => updateBatchQuality(event.target.value as PhotoQuality)}>
-                  {photoQualities.map((q) => <option key={q} value={q}>{shortPhotoQualityLabel(q, language)}</option>)}
-                </select>
-              </label>
-            ) : (
-              <span className="web-add-photos-default-note">
-                {zh ? "使用默认画质：" : "Default quality: "}{shortPhotoQualityLabel(defaultQuality, language)}
-              </span>
-            )}
           </section>
         ) : (
           <span className="web-add-photos-default-note">{zh ? "使用标准画质" : "Standard quality"}</span>
