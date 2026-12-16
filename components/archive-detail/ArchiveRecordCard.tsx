@@ -1571,7 +1571,6 @@ function WebRecordAddPhotosPage({
             {zh ? "选择照片 / 文件" : "Choose photos / files"}
           </button>
           <button type="button" onClick={() => cameraInput.current?.click()} disabled={uploading}>
-            <UiIcon name="camera" size={20} />
             {copy.take_photo}
           </button>
         </div>
