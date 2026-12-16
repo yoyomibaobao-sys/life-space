@@ -576,11 +576,16 @@ export default function ArchiveCommentsSection({
                       flexWrap: "wrap",
                     }}
                   >
-                      <InternalLink href="/profile/helpful" aria-label={t.archive_comments.trace_link}
-                        title={t.archive_comments.trace_link}
-                        style={{display:"inline-flex", alignItems:"center", color:"#4c7b3f", padding:"4px 6px"}}>
-                        <UiIcon name="helpful" size={16} />
-                      </InternalLink>
+                    <div style={{ fontSize: 11, color: "#7b8776" }}>
+                      {t.archive_comments.trace_prefix}{" "}
+                      <InternalLink
+                        href="/profile/helpful"
+                        style={{ color: "#4c7b3f" }}
+                      >
+                        {t.archive_comments.trace_link}
+                      </InternalLink>{" "}
+                      {t.archive_comments.trace_suffix}
+                    </div>
                     <div style={{ display: "flex", gap: 8 }}>
                       <button
                         type="button"
