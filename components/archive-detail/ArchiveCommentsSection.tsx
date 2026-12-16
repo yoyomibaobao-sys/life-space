@@ -34,6 +34,8 @@ export default function ArchiveCommentsSection({
   compactMobile = false,
   androidDetail = false,
   trailingAction,
+  hideWriteCommentAction = false,
+  autoOpenComposerOnExpand = false,
 }: {
   recordId: string;
   recordOwnerId: string;
@@ -45,6 +47,8 @@ export default function ArchiveCommentsSection({
   compactMobile?: boolean;
   androidDetail?: boolean;
   trailingAction?: ReactNode;
+  hideWriteCommentAction?: boolean;
+  autoOpenComposerOnExpand?: boolean;
 }) {
   const { t, language } = useLanguage();
   const [comments, setComments] = useState<CommentItem[]>([]);
@@ -311,7 +315,8 @@ export default function ArchiveCommentsSection({
           onClick={() =>
             setCommentsExpanded((prev) => {
               const next = !prev;
-              if (compactMobile && next && canWrite) setComposerOpen(true);
+              if (autoOpenComposerOnExpand) setComposerOpen(next);
+              else if (compactMobile && next && canWrite) setComposerOpen(true);
               return next;
             })
           }
@@ -340,7 +345,7 @@ export default function ArchiveCommentsSection({
           </div>
         ) : null}
 
-        {!compactMobile && canWrite ? (
+        {!compactMobile && !hideWriteCommentAction && canWrite ? (
           <button
             type="button"
             onClick={() => {
@@ -351,7 +356,7 @@ export default function ArchiveCommentsSection({
           >
             {t.archive_comments.write_comment}
           </button>
-        ) : !compactMobile ? (
+        ) : !compactMobile && !hideWriteCommentAction ? (
           <span style={{ fontSize: 12, color: "#8b9688" }}>
             {t.archive_comments.login_to_comment}
           </span>

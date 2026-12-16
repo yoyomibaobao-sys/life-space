@@ -119,3 +119,34 @@ test("Android detail uses read-only visibility beside comments, tags and same-ta
   assert.match(comments, /trailingAction\?: ReactNode/);
   assert.match(comments, /marginLeft: compactMobile \? "auto" : undefined/);
 });
+
+test("website desktop record cards place photos before note text, add tile last, tags and state after, comments last", () => {
+  const webStart = card.indexOf(") : webRecordLayout ? (");
+  const webEnd = card.indexOf(") : (\n          <>", webStart + 10);
+  const webBranch = card.slice(webStart, webEnd);
+  assert.match(card, /const webRecordLayout = web && !androidAppMode && !isLocalMode/);
+  assert.match(card, /className="web-record-media-add-button"/);
+  assert.match(card, /addPhotosAction=\{addPhotosGridAction\}/);
+  assert.match(card, /objectFit: "contain"/);
+  const positions = [
+    webBranch.indexOf("<DesktopRecordMediaGrid"),
+    webBranch.indexOf("<EditRecord"),
+    webBranch.indexOf("<DesktopRecordTags"),
+    webBranch.indexOf('className="web-record-tools"'),
+    webBranch.indexOf("<ArchiveCommentsSection"),
+  ];
+  assert.ok(positions.every((position) => position >= 0));
+  assert.deepEqual([...positions].sort((a, b) => a - b), positions);
+  assert.match(webBranch, /hideWriteCommentAction\s+autoOpenComposerOnExpand/);
+  assert.doesNotMatch(webBranch, /addPhotosAction=\{addPhotosAction\}/);
+});
+
+test("website comment dropdown replaces adjacent write-comment action without removing composer access", () => {
+  assert.match(comments, /hideWriteCommentAction = false/);
+  assert.match(comments, /autoOpenComposerOnExpand = false/);
+  assert.match(comments, /if \(autoOpenComposerOnExpand\) setComposerOpen\(next\)/);
+  assert.match(comments, /!hideWriteCommentAction && canWrite/);
+  assert.match(comments, /\{composerOpen \? \(/);
+  assert.match(globalCss, /\.web-record-media-grid/);
+  assert.match(globalCss, /\.web-record-media-add-button[\s\S]*?aspect-ratio: 4 \/ 3/);
+});

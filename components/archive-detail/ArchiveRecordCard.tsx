@@ -257,9 +257,21 @@ export default function ArchiveRecordCard({
       {statusBadge && <span style={mobileRecordInlineStatusStyle(statusBadge.kind)}>{statusBadge.label}</span>}
     </span>
   );
+  const webRecordLayout = web && !androidAppMode && !isLocalMode;
   const addPhotosAction = !androidAppMode && canUploadOrHelp && onAddMedia ? (
     <button type="button" onClick={() => setAddPhotosOpen(true)} style={webAddPhotosButtonStyle}>
       {copy.add_photos}
+    </button>
+  ) : null;
+  const addPhotosGridAction = webRecordLayout && canUploadOrHelp && onAddMedia ? (
+    <button
+      type="button"
+      className="web-record-media-add-button"
+      onClick={() => setAddPhotosOpen(true)}
+      aria-label={copy.add_photos}
+    >
+      <span className="web-record-media-add-plus" aria-hidden="true">+</span>
+      <span>{copy.add_photos}</span>
     </button>
   ) : null;
 
@@ -521,6 +533,98 @@ export default function ArchiveRecordCard({
               />
             ) : null}
           </>
+        ) : webRecordLayout ? (
+          <>
+            {(mediaList.length > 0 || addPhotosGridAction) ? (
+              <DesktopRecordMediaGrid
+                mediaList={mediaList}
+                mediaItems={item.media || []}
+                mode={mode}
+                canDeleteMedia={mode === "owner"}
+                recordId={item.id}
+                canOpen={canOpenMediaLightbox}
+                onOpen={(mediaIndex) =>
+                  onOpenLightbox(item.media || [], mediaIndex, item)
+                }
+                onDeleteMedia={onDeleteMedia}
+                webLayout
+                addPhotosAction={addPhotosGridAction}
+              />
+            ) : null}
+
+            <div className="web-record-note" style={{ marginBottom: 8 }}>
+              <EditRecord
+                key={`${item.id}-${mode}`}
+                id={item.id}
+                initialText={item.note || ""}
+                readOnly={!canEditRecord}
+                onSaveOverride={
+                  isLocalMode
+                    ? async (nextText) => saveRecordPatch({ note: nextText })
+                    : undefined
+                }
+                onSaved={
+                  isLocalMode
+                    ? undefined
+                    : (nextText) => onNoteSaved?.(item.id, nextText)
+                }
+              />
+            </div>
+
+            {canEditRecord && cycleOptions.length > 0 && onCycleChange ? (
+              <RecordCycleSelector
+                value={item.cycle_id || ""}
+                options={cycleOptions}
+                adjustLabel={cycleTerminology.adjustLabel}
+                unassignedOption={cycleTerminology.unassignedOption}
+                disabled={cycleSaving}
+                onChange={handleCycleChange}
+              />
+            ) : null}
+
+            {isPlantArchive ? (
+              <DesktopRecordTags
+                item={item}
+                mode={canEditRecord ? "owner" : "viewer"}
+                onRemoveTag={onRemoveTag}
+                onAddTag={onAddTag}
+              />
+            ) : null}
+
+            {mode === "owner" ? (
+              <div className="web-record-tools">
+                {webStatus}
+                <DesktopAndMobileRecordActions
+                  archive={archive}
+                  item={item}
+                  readOnly={!canUploadOrHelp}
+                  canForwardToMarket={canForwardToMarket}
+                  isMobileViewport={isMobileViewport}
+                  onSetHelpStatus={onSetHelpStatus}
+                  onVisibilityChange={onVisibilityChange}
+                  onRecordDeleted={onRecordDeleted}
+                />
+              </div>
+            ) : webStatus}
+
+            {!isLocalMode && sameTagLinks.length > 0 ? (
+              <DesktopSameTagLinks sameTagLinks={sameTagLinks} />
+            ) : null}
+
+            <ArchiveCommentsSection
+              recordId={item.id}
+              recordOwnerId={archive.user_id}
+              recordStatusTag={item.status_tag}
+              currentUserId={currentUserId}
+              initialCommentCount={item.comment_count}
+              showStatusHint={false}
+              hideWriteCommentAction
+              autoOpenComposerOnExpand
+              onCommentCountChange={(count) =>
+                onCommentCountChange?.(item.id, count)
+              }
+            />
+          </>
         ) : (
           <>
             <div style={{ marginBottom: 8 }}>
@@ -616,8 +720,8 @@ export default function ArchiveRecordCard({
             {!isLocalMode && sameTagLinks.length > 0 ? (
               <DesktopSameTagLinks sameTagLinks={sameTagLinks} />
             ) : null}
+
           </>
-        )}
         {addPhotosOpen && !androidAppMode && canUploadOrHelp && onAddMedia ? (
           <WebRecordAddPhotosPage
             defaultQuality={plusPhotos ? editQuality : "standard"}
@@ -1054,6 +1158,8 @@ function DesktopRecordMediaGrid({
   canOpen = true,
   onOpen,
   onDeleteMedia,
+  webLayout = false,
+  addPhotosAction,
 }: {
   mediaList: Array<{ id?: string; url: string; alt: string }>;
   mediaItems: MediaItem[];
@@ -1063,12 +1169,23 @@ function DesktopRecordMediaGrid({
   canOpen?: boolean;
   onOpen: (mediaIndex: number) => void;
   onDeleteMedia: (recordId: string, mediaId: string) => Promise<void>;
+  webLayout?: boolean;
+  addPhotosAction?: React.ReactNode;
 }) {
   const { t } = useLanguage();
+  const itemCount = mediaList.length + (addPhotosAction ? 1 : 0);
+  const columnCount = Math.min(3, Math.max(1, itemCount));
 
   return (
     <div
-      style={{
+      className={webLayout ? "web-record-media-grid" : undefined}
+      style={webLayout ? {
+        display: "grid",
+        gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
+        gap: 12,
+        marginBottom: 12,
+        maxWidth: itemCount <= 1 ? 560 : 1120,
+      } : {
         display: "grid",
         gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
         gap: 8,
@@ -1080,6 +1197,7 @@ function DesktopRecordMediaGrid({
         return (
           <div
             key={media.url}
+            className={webLayout ? "web-record-media-item" : undefined}
             role={canOpen ? "button" : undefined}
             tabIndex={canOpen ? 0 : undefined}
             aria-label={canOpen ? t.record.open_image_preview : undefined}
@@ -1091,7 +1209,7 @@ function DesktopRecordMediaGrid({
                 onOpen(mediaIndex);
               }
             } : undefined}
-            style={{ position: "relative", cursor: canOpen ? "pointer" : "default" }}
+            style={{ position: "relative", minWidth: 0, cursor: canOpen ? "pointer" : "default" }}
           >
             <GuardedRecordImage
               src={target?.display_thumb_url || media.url}
@@ -1099,7 +1217,15 @@ function DesktopRecordMediaGrid({
               alt={media.alt}
               loading="lazy"
               decoding="async"
-              style={{
+              className={webLayout ? "web-record-media-image" : undefined}
+              style={webLayout ? {
+                width: "100%",
+                aspectRatio: "4 / 3",
+                objectFit: "contain",
+                borderRadius: 14,
+                display: "block",
+                background: "#f3f6f1",
+              } : {
                 width: "100%",
                 aspectRatio: "1 / 1",
                 objectFit: "cover",
@@ -1136,6 +1262,9 @@ function DesktopRecordMediaGrid({
           </div>
         );
       })}
+      {addPhotosAction ? (
+        <div className="web-record-media-add-cell">{addPhotosAction}</div>
+      ) : null}
     </div>
   );
 }

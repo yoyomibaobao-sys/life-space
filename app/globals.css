@@ -715,6 +715,23 @@ svg[data-back-icon] {display:none !important;}
 .web-similar-filters > *, .web-region-fields button {min-width:0;border:1px solid #dfe7dc;border-radius:9px;background:#fff;color:#314131;font-size:14px;height:38px;padding:0 10px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 .web-region-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:8px;align-items:end;margin-bottom:10px}
 .web-region-fields :is(label,input,select) {min-width:0;max-width:100%}
+.web-record-media-grid { width: 100%; }
+.web-record-media-item { min-width: 0; }
+.web-record-media-add-cell { min-width: 0; }
+.web-record-media-add-button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; width: 100%; aspect-ratio: 4 / 3; box-sizing: border-box;
+  border: 1px dashed #cbd9c5; border-radius: 14px; background: #f8fbf6;
+  color: #55784d; font: inherit; font-size: 14px; cursor: pointer;
+}
+.web-record-media-add-button:hover { background: #f1f7ed; border-color: #a9c39f; }
+.web-record-media-add-plus { font-size: 38px; line-height: 1; font-weight: 300; }
+.web-record-media-image { max-height: 380px; }
+.web-record-note { min-width: 0; }
+@media (max-width: 759px) {
+  .web-record-media-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)) !important; }
+  .web-record-media-add-button { min-height: 160px; }
+}
 .web-record-tools,.web-record-state,.web-edit-record div,.web-edit-record footer {display:flex;align-items:center;gap:8px}
 .web-record-state {white-space:nowrap;color:#586956;font-size:13px}
 .web-record-tools {justify-content:flex-end}
