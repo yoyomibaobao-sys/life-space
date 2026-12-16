@@ -76,6 +76,7 @@ type ArchiveRecordCardProps = {
     successMessage?: string | null;
     emptyMessage?: string | null;
     quality?: PhotoQuality;
+    qualities?: PhotoQuality[];
   }) => Promise<unknown>;
   onNoteSaved?: (recordId: string, nextText: string) => void | Promise<void>;
   onRecordUpdated?: (
@@ -622,7 +623,7 @@ export default function ArchiveRecordCard({
             defaultQuality={plusPhotos ? editQuality : "standard"}
             canChangeQuality={plusPhotos}
             onClose={() => setAddPhotosOpen(false)}
-            onUpload={(files, quality) => onAddMedia(item.id, files, { quality })}
+            onUpload={(files, qualities) => onAddMedia(item.id, files, { qualities })}
           />
         ) : null}
     </ArchiveRecordCardShell>
@@ -1434,6 +1435,13 @@ function SwipeHelpOutcomeControl({
   );
 }
 
+type StagedWebPhoto = {
+  id: number;
+  file: File;
+  previewUrl: string;
+  quality: PhotoQuality;
+};
+
 function WebRecordAddPhotosPage({
   defaultQuality,
   canChangeQuality,
@@ -1443,7 +1451,7 @@ function WebRecordAddPhotosPage({
   defaultQuality: PhotoQuality;
   canChangeQuality: boolean;
   onClose: () => void;
-  onUpload: (files: File[], quality: PhotoQuality) => Promise<unknown>;
+  onUpload: (files: File[], qualities: PhotoQuality[]) => Promise<unknown>;
 }) {
   const { t, language } = useLanguage();
   const copy = t.record;
@@ -1451,11 +1459,14 @@ function WebRecordAddPhotosPage({
   const dialog = useRef<HTMLDialogElement>(null);
   const filesInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
-  const [files, setFiles] = useState<File[]>([]);
+  const [photos, setPhotos] = useState<StagedWebPhoto[]>([]);
   const [changeQuality, setChangeQuality] = useState(false);
   const [quality, setQuality] = useState<PhotoQuality>(defaultQuality);
   const [uploading, setUploading] = useState(false);
   const uploadLock = useRef(false);
+  const nextPhotoId = useRef(0);
+  const photosRef = useRef<StagedWebPhoto[]>([]);
+  photosRef.current = photos;
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -1464,27 +1475,69 @@ function WebRecordAddPhotosPage({
     return () => { if (el?.open) el.close(); };
   }, []);
 
+  useEffect(() => () => {
+    photosRef.current.forEach((photo) => URL.revokeObjectURL(photo.previewUrl));
+  }, []);
+
   function selectFiles(fileList: FileList | null) {
     if (!fileList?.length) return;
+    const additions = Array.from(fileList)
+      .filter((file) => file.type.startsWith("image/"))
+      .map((file) => ({
+        id: nextPhotoId.current++,
+        file,
+        previewUrl: URL.createObjectURL(file),
+        quality: canChangeQuality && changeQuality ? quality : defaultQuality,
+      }));
+    if (!additions.length) return;
     setError("");
-    setFiles((current) => [...current, ...Array.from(fileList)]);
+    setPhotos((current) => [...current, ...additions]);
+  }
+
+  function toggleQualityAdjustment(enabled: boolean) {
+    setChangeQuality(enabled);
+    const nextQuality = enabled ? quality : defaultQuality;
+    setPhotos((current) => current.map((photo) => ({ ...photo, quality: nextQuality })));
+  }
+
+  function updateBatchQuality(nextQuality: PhotoQuality) {
+    setQuality(nextQuality);
+    setPhotos((current) => current.map((photo) => ({ ...photo, quality: nextQuality })));
+  }
+
+  function updatePhotoQuality(id: number, nextQuality: PhotoQuality) {
+    setPhotos((current) => current.map((photo) =>
+      photo.id === id ? { ...photo, quality: nextQuality } : photo
+    ));
+  }
+
+  function removePhoto(id: number) {
+    const removed = photos.find((photo) => photo.id === id);
+    if (removed) URL.revokeObjectURL(removed.previewUrl);
+    setPhotos((current) => current.filter((photo) => photo.id !== id));
   }
 
   async function upload() {
-    if (!files.length || uploadLock.current) return;
+    if (!photos.length || uploadLock.current) return;
     uploadLock.current = true;
     setUploading(true);
     setError("");
     try {
-      const result = await onUpload(files, canChangeQuality && changeQuality ? quality : defaultQuality);
+      const selected = photos;
+      const files = selected.map((photo) => photo.file);
+      const qualities = selected.map((photo) =>
+        canChangeQuality && changeQuality ? photo.quality : defaultQuality
+      );
+      const result = await onUpload(files, qualities);
       if (Array.isArray(result) && result.length === 0) {
         setError(zh ? "未添加图片，请检查网络、权限或容量。" : "No photos were added. Check your connection, permissions or storage.");
         return;
       }
       onClose();
     } catch {
-      setError(zh ? "上传未完成，请返回记录确认已上传的图片。" : "Upload did not finish. Return to the record to check which photos were added.");
-      setFiles([]);
+      setError(zh
+        ? "上传未完成。请先返回记录确认已上传的图片，再决定是否重试。"
+        : "Upload did not finish. Return to the record and check uploaded photos before retrying.");
     } finally {
       uploadLock.current = false;
       setUploading(false);
@@ -1492,64 +1545,109 @@ function WebRecordAddPhotosPage({
   }
 
   return (
-    <dialog ref={dialog} aria-label={copy.add_photos} style={webAddPhotosPageStyle}
-      onCancel={(event) => { event.preventDefault(); if (!uploadLock.current) onClose(); }}>
-      <div style={webAddPhotosContentStyle}>
-        <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-          <button type="button" onClick={onClose} disabled={uploading} style={webAddPhotosButtonStyle}>{zh ? "返回" : "Back"}</button>
-          <h2 style={{ margin: 0, fontSize: 20 }}>{copy.add_photos}</h2>
-          <span style={{ width: 55 }} />
+    <dialog
+      ref={dialog}
+      aria-label={copy.add_photos}
+      className="web-add-photos-dialog"
+      onCancel={(event) => { event.preventDefault(); if (!uploadLock.current) onClose(); }}
+    >
+      <div className="web-add-photos-content">
+        <header className="web-add-photos-header">
+          <button type="button" onClick={onClose} disabled={uploading} className="web-add-photos-secondary">
+            {zh ? "返回" : "Back"}
+          </button>
+          <h2>{copy.add_photos}</h2>
+          <span aria-hidden="true" />
         </header>
+
         <input ref={filesInput} type="file" accept="image/*" multiple hidden
           onChange={(event) => { selectFiles(event.target.files); event.target.value = ""; }} />
         <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden
           onChange={(event) => { selectFiles(event.target.files); event.target.value = ""; }} />
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-          <button type="button" onClick={() => filesInput.current?.click()} disabled={uploading} style={webAddPhotosChoiceStyle}>
-            {zh ? "选择照片" : "Choose photos"}
+
+        <div className="web-add-photos-actions">
+          <button type="button" onClick={() => filesInput.current?.click()} disabled={uploading}>
+            <UiIcon name="image" size={20} />
+            {zh ? "选择照片 / 文件" : "Choose photos / files"}
           </button>
-          <button type="button" onClick={() => cameraInput.current?.click()} disabled={uploading} style={webAddPhotosChoiceStyle}>
+          <button type="button" onClick={() => cameraInput.current?.click()} disabled={uploading}>
+            <UiIcon name="camera" size={20} />
             {copy.take_photo}
           </button>
         </div>
+
         {canChangeQuality ? (
-          <div style={{ display: "grid", gap: 8 }}>
-            <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <input type="checkbox" checked={changeQuality} disabled={uploading} onChange={(event) => setChangeQuality(event.target.checked)} />
-              {zh ? "调整照片画质" : "Adjust photo quality"}
+          <section className="web-add-photos-quality">
+            <label className="web-add-photos-quality-toggle">
+              <input type="checkbox" checked={changeQuality} disabled={uploading}
+                onChange={(event) => toggleQualityAdjustment(event.target.checked)} />
+              <span>{zh ? "调整照片画质" : "Adjust photo quality"}</span>
             </label>
             {changeQuality ? (
-              <select aria-label={zh ? "照片画质" : "Photo quality"} value={quality} disabled={uploading}
-                onChange={(event) => setQuality(event.target.value as PhotoQuality)} style={photoQualitySelectStyle}>
-                {photoQualities.map((q) => <option key={q} value={q}>{shortPhotoQualityLabel(q, language)}</option>)}
-              </select>
+              <label className="web-add-photos-batch-quality">
+                <span>{zh ? "统一设置" : "Set all"}</span>
+                <select aria-label={zh ? "统一照片画质" : "Set all photo quality"}
+                  value={quality} disabled={uploading}
+                  onChange={(event) => updateBatchQuality(event.target.value as PhotoQuality)}>
+                  {photoQualities.map((q) => <option key={q} value={q}>{shortPhotoQualityLabel(q, language)}</option>)}
+                </select>
+              </label>
             ) : (
-              <span style={{ color: "#657460", fontSize: 13 }}>
+              <span className="web-add-photos-default-note">
                 {zh ? "使用默认画质：" : "Default quality: "}{shortPhotoQualityLabel(defaultQuality, language)}
               </span>
             )}
-          </div>
-        ) : <span style={{ color: "#657460", fontSize: 13 }}>{zh ? "使用标准画质" : "Standard quality"}</span>}
-        {files.length ? (
-          <div style={{ display: "grid", gap: 6 }}>
-            <strong>{zh ? "已选择" : "Selected"} {files.length} {zh ? "张照片" : "photos"}</strong>
-            {files.map((file, index) => (
-              <div key={index} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ flex: 1, overflowWrap: "anywhere", fontSize: 13 }}>{file.name}</span>
-                <button type="button" disabled={uploading} onClick={() => setFiles((current) => current.filter((_, i) => i !== index))}
-                  style={webAddPhotosButtonStyle}>{zh ? "移除" : "Remove"}</button>
-              </div>
-            ))}
-          </div>
+          </section>
+        ) : (
+          <span className="web-add-photos-default-note">{zh ? "使用标准画质" : "Standard quality"}</span>
+        )}
+
+        {photos.length ? (
+          <section className="web-add-photos-selected">
+            <div className="web-add-photos-selected-heading">
+              <strong>{zh ? "已选择" : "Selected"} {photos.length} {zh ? "张照片" : "photos"}</strong>
+              {canChangeQuality && changeQuality ? <span>{zh ? "可逐张调整画质" : "Set quality for each photo"}</span> : null}
+            </div>
+            <div className="web-add-photos-grid">
+              {photos.map((photo) => (
+                <article className="web-add-photo-card" key={photo.id}>
+                  <img className="web-add-photo-thumb" src={photo.previewUrl} alt={photo.file.name} />
+                  <div className="web-add-photo-body">
+                    <span className="web-add-photo-name" title={photo.file.name}>{photo.file.name}</span>
+                    {canChangeQuality && changeQuality ? (
+                      <label className="web-add-photo-quality">
+                        <span>{zh ? "本张画质" : "This photo"}</span>
+                        <select aria-label={(zh ? "画质：" : "Quality: ") + photo.file.name}
+                          value={photo.quality} disabled={uploading}
+                          onChange={(event) => updatePhotoQuality(photo.id, event.target.value as PhotoQuality)}>
+                          {photoQualities.map((q) => <option key={q} value={q}>{shortPhotoQualityLabel(q, language)}</option>)}
+                        </select>
+                      </label>
+                    ) : (
+                      <span className="web-add-photo-default-quality">
+                        {zh ? "画质：" : "Quality: "}{shortPhotoQualityLabel(defaultQuality, language)}
+                      </span>
+                    )}
+                    <button type="button" disabled={uploading} onClick={() => removePhoto(photo.id)}
+                      className="web-add-photo-remove">{zh ? "移除" : "Remove"}</button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
         ) : null}
-        {error ? <p role="alert" style={{ color: "#a44848", margin: 0 }}>{error}</p> : null}
-        <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-          <button type="button" onClick={onClose} disabled={uploading} style={webAddPhotosButtonStyle}>{zh ? "取消" : "Cancel"}</button>
-          <button type="button" onClick={() => void upload()} disabled={uploading || !files.length}
-            style={{ ...webAddPhotosChoiceStyle, minHeight: 38, padding: "0 18px", background: "#dfeadb" }}>
+
+        {error ? <p role="alert" className="web-add-photos-error">{error}</p> : null}
+
+        <footer className="web-add-photos-footer">
+          <button type="button" onClick={onClose} disabled={uploading} className="web-add-photos-secondary">
+            {zh ? "取消" : "Cancel"}
+          </button>
+          <button type="button" onClick={() => void upload()} disabled={uploading || !photos.length}
+            className="web-add-photos-confirm">
             {uploading ? copy.adding : zh ? "确认添加" : "Add photos"}
           </button>
-        </div>
+        </footer>
       </div>
     </dialog>
   );
@@ -2134,49 +2232,6 @@ const webAddPhotosButtonStyle = {
   background: "#fff",
   color: "#41633e",
   cursor: "pointer",
-  fontFamily: "inherit",
-} as const;
-
-const webAddPhotosPageStyle = {
-  position: "fixed",
-  inset: 0,
-  margin: 0,
-  width: "100%",
-  height: "100%",
-  maxWidth: "none",
-  maxHeight: "none",
-  boxSizing: "border-box",
-  border: 0,
-  background: "#f7faf5",
-  color: "#2f3d2e",
-  padding: "24px 16px",
-  overflow: "auto",
-} as const;
-
-const webAddPhotosContentStyle = {
-  display: "grid",
-  gap: 20,
-  maxWidth: 620,
-  margin: "0 auto",
-} as const;
-
-const webAddPhotosChoiceStyle = {
-  ...webAddPhotosButtonStyle,
-  minHeight: 64,
-  borderRadius: 10,
-  fontSize: 15,
-  fontWeight: 650,
-} as const;
-
-const photoQualitySelectStyle = {
-  minWidth: 88,
-  minHeight: 29,
-  padding: "3px 7px",
-  border: "1px solid #dce6d8",
-  borderRadius: 7,
-  background: "#fff",
-  color: "#2f3d2e",
-  fontSize: 12,
   fontFamily: "inherit",
 } as const;
 

@@ -13,8 +13,9 @@ import type { MediaItem } from "@/lib/domain-types";
 
 // Existing-record uploads use the same reservation and reconciliation sequence
 // as the website controller. Fail closed: never remove an uncertain upload.
-export async function uploadCloudRecordImages({ recordId, files, userId, quality }: {
+export async function uploadCloudRecordImages({ recordId, files, userId, quality, qualities }: {
   quality?: PhotoQuality;
+  qualities?: PhotoQuality[];
   recordId: string;
   files: File[];
   userId: string;
@@ -41,8 +42,9 @@ export async function uploadCloudRecordImages({ recordId, files, userId, quality
   const uploaded: MediaItem[] = [];
   for (const [index, original] of accepted.entries()) {
     const capturedAt = await readImageCapturedAt(original);
+    const selectedQuality = qualities?.[index] ?? quality ?? "standard";
     const standardized = await standardizeRecordPhotoFile(original, {
-      requireSanitized: true, quality: hasActivePlus(entitlement) ? quality : "standard",
+      requireSanitized: true, quality: hasActivePlus(entitlement) ? selectedQuality : "standard",
     });
     const file = standardized.file;
     const thumbnail = await createImageThumbnailFile(file);

@@ -1360,7 +1360,7 @@ saveRecentArchiveBrowse({
   async function handleAddMediaToRecord(
     recordId: string,
     files: File[],
-    options: { successMessage?: string | null; emptyMessage?: string | null; quality?: import("@/lib/record-photo-quality").PhotoQuality } = {},
+    options: { successMessage?: string | null; emptyMessage?: string | null; quality?: import("@/lib/record-photo-quality").PhotoQuality; qualities?: import("@/lib/record-photo-quality").PhotoQuality[] } = {},
   ): Promise<MediaItem[]> {
     if (!files.length) return [];
     if (!requireCloudWriteAccess()) return [];
@@ -1399,9 +1399,10 @@ saveRecentArchiveBrowse({
     }
 
     const preparedFiles = await Promise.all(
-      acceptedFiles.map(async (originalFile) => {
+      acceptedFiles.map(async (originalFile, qualityIndex) => {
         const capturedAt = await readImageCapturedAt(originalFile);
-        const compressed = await standardizeRecordPhotoFile(originalFile, { requireSanitized: true, quality: hasActivePlus(membership) ? options.quality : "standard" });
+        const selectedQuality = options.qualities?.[qualityIndex] ?? options.quality ?? "standard";
+        const compressed = await standardizeRecordPhotoFile(originalFile, { requireSanitized: true, quality: hasActivePlus(membership) ? selectedQuality : "standard" });
         const file = compressed.file;
         const thumbnail = await createImageThumbnailFile(file);
         const thumbFile = thumbnail.wasGenerated ? thumbnail.file : null;

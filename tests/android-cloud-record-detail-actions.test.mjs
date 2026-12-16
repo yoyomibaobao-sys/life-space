@@ -6,6 +6,9 @@ const read = (path) => fs.readFileSync(path, "utf8");
 const card = read("components/archive-detail/ArchiveRecordCard.tsx");
 const comments = read("components/archive-detail/ArchiveCommentsSection.tsx");
 const controller = read("components/archive-ui/CloudArchiveDetailController.tsx");
+const websitePage = read("app/archive/[id]/page.tsx");
+const cloudMedia = read("lib/cloud-record-media.ts");
+const globalCss = read("app/globals.css");
 
 test("Android cloud record menu has the five agreed actions in order and no media pickers", () => {
   const menu = card.slice(
@@ -38,22 +41,35 @@ test("website menus retain state actions and do not expose image or text editing
   assert.ok(desktopTags.indexOf("{addPhotosAction}") < desktopTags.indexOf("t.record.add_tag"));
   assert.ok(mobileTags.indexOf("{addPhotosAction}") < mobileTags.indexOf("copy.add_tag"));
   assert.match(card, /const addPhotosAction = !androidAppMode && canUploadOrHelp && onAddMedia/);
-  assert.match(card, /onUpload=\{\(files, quality\) => onAddMedia\(item.id, files, \{ quality \}\)\}/);
+  assert.match(card, /onUpload=\{\(files, qualities\) => onAddMedia\(item.id, files, \{ qualities \}\)\}/);
   assert.match(mobileTags, /mobileRecordHelpSelectStyle/);
   assert.match(mobileTags, /copy\.private_only/);
   assert.match(card, /!androidAppMode && canEditRecord && cycleOptions\.length > 0/);
 });
 
-test("website add-photo page stages only new photos and offers an optional quality change", () => {
+test("website add-photo page previews selected files and supports per-photo quality on responsive layouts", () => {
   const page = card.slice(card.indexOf("function WebRecordAddPhotosPage({"), card.indexOf("function MobileRecordLocalMenu({"));
-  assert.match(page, /<dialog/);
+  assert.match(page, /className="web-add-photos-dialog"/);
   assert.match(page, /el\.showModal\(\)/);
-  assert.match(page, /accept="image\/\*" multiple hidden/);
+  assert.match(page, /accept="image\/\*"\s+multiple/);
   assert.match(page, /capture="environment"/);
-  assert.match(page, /type="checkbox" checked=\{changeQuality\}/);
-  assert.match(page, /canChangeQuality && changeQuality \? quality : defaultQuality/);
-  assert.match(page, /await onUpload\(files,/);
+  assert.match(page, /type="checkbox"\s+checked=\{changeQuality\}/);
+  assert.match(page, /updateBatchQuality/);
+  assert.match(page, /updatePhotoQuality/);
+  assert.match(page, /photo\.previewUrl/);
+  assert.match(page, /photo\.quality/);
+  assert.match(page, /const qualities = selected\.map/);
+  assert.match(page, /await onUpload\(files, qualities\)/);
+  assert.match(page, /URL\.createObjectURL/);
+  assert.match(page, /URL\.revokeObjectURL/);
+  assert.match(page, /web-add-photos-grid/);
   assert.doesNotMatch(page, /onReplaceMedia|onDeleteMedia|saveRecordPatch|EditRecord/);
+  assert.match(websitePage, /options\.qualities\?\.\[qualityIndex\]/);
+  assert.match(cloudMedia, /qualities\?\.\[index\]/);
+  assert.match(controller, /qualities: options\?\.qualities/);
+  assert.match(globalCss, /\.web-add-photos-grid[\s\S]*?grid-template-columns: repeat\(auto-fill/);
+  assert.match(globalCss, /@media \(max-width: 759px\)/);
+  assert.match(globalCss, /\.web-add-photo-card \{ grid-template-columns: 88px minmax\(0, 1fr\)/);
 });
 
 test("website record visibility is a switch and help outcome thumb follows pointer and commits once", () => {
