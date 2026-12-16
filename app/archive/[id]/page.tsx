@@ -40,7 +40,6 @@ import {
   archiveProjectDetailStatsStyle,
 } from "@/components/archive-ui/archiveProjectDetailLayout";
 import SystemNameSelector from "@/components/archive/SystemNameSelector";
-import MobileArchiveActions from "@/components/archive/MobileArchiveActions";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import UiIcon from "@/components/ui/UiIcon";
 import {
@@ -2068,25 +2067,6 @@ saveRecentArchiveBrowse({
         <UiIcon name="arrow-right" size={15} />
       </InternalLink>
       ) : null}
-      desktopFollow={!isMobileViewport && isOwner && canWriteCloud ? (
-        <MobileArchiveActions
-          category={normalizeArchiveCategory(activeArchive.category)}
-          subTagId={typeof activeArchive.sub_tag_id === "string" ? activeArchive.sub_tag_id : null}
-          groupTagId={typeof activeArchive.group_tag_id === "string" ? activeArchive.group_tag_id : null}
-          subTags={ownerSubTags}
-          groupTags={ownerGroupTags}
-          categoryDepths={categoryDepths}
-          ended={activeArchive.status === "ended"}
-          isPublic={Boolean(activeArchive.is_public)}
-          onChangeCategory={(value) => void updateArchiveTaxonomy(value)}
-          onChangeGroup={(value) => void updateArchiveGroup(value)}
-          onToggleEnded={() =>
-            void updateArchiveStatus(activeArchive.status === "ended" ? "active" : "ended")
-          }
-          onTogglePublic={() => void toggleArchiveVisibility()}
-          onMoveToTrash={() => setDeleteArchiveDialogOpen(true)}
-        />
-      ) : undefined}
       desktopOwnerSettings={!isMobileViewport && isOwner && canWriteCloud ? (
         <ArchiveCycleSettings
           key={activeArchive.id}
