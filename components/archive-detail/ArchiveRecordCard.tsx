@@ -1570,23 +1570,17 @@ function WebRecordAddPhotosPage({
           </button>
         </div>
 
-        {canChangeQuality ? (
-          <section className="web-add-photos-quality">
-            <label className="web-add-photos-quality-toggle">
-              <input type="checkbox" checked={changeQuality} disabled={uploading}
-                onChange={(event) => toggleQualityAdjustment(event.target.checked)} />
-              <span>{zh ? "调整照片画质" : "Adjust photo quality"}</span>
-            </label>
-          </section>
-        ) : (
-          <span className="web-add-photos-default-note">{zh ? "使用标准画质" : "Standard quality"}</span>
-        )}
-
         {photos.length ? (
           <section className="web-add-photos-selected">
             <div className="web-add-photos-selected-heading">
               <strong>{zh ? "已选择" : "Selected"} {photos.length} {zh ? "张照片" : "photos"}</strong>
-              {canChangeQuality && changeQuality ? <span>{zh ? "可逐张调整画质" : "Set quality for each photo"}</span> : null}
+              {canChangeQuality ? (
+                <label className="web-add-photos-quality-toggle">
+                  <input type="checkbox" checked={changeQuality} disabled={uploading}
+                    onChange={(event) => toggleQualityAdjustment(event.target.checked)} />
+                  <span>{zh ? "调整照片画质" : "Adjust photo quality"}</span>
+                </label>
+              ) : null}
             </div>
             <div className="web-add-photos-grid">
               {photos.map((photo) => (
@@ -1603,11 +1597,7 @@ function WebRecordAddPhotosPage({
                           {photoQualities.map((q) => <option key={q} value={q}>{shortPhotoQualityLabel(q, language)}</option>)}
                         </select>
                       </label>
-                    ) : (
-                      <span className="web-add-photo-default-quality">
-                        {zh ? "画质：" : "Quality: "}{shortPhotoQualityLabel(defaultQuality, language)}
-                      </span>
-                    )}
+                    ) : null}
                     <button type="button" disabled={uploading} onClick={() => removePhoto(photo.id)}
                       className="web-add-photo-remove">{zh ? "移除" : "Remove"}</button>
                   </div>

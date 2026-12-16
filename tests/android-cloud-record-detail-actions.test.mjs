@@ -56,9 +56,13 @@ test("website add-photo page previews selected files and supports per-photo qual
   assert.match(page, /type="checkbox"\s+checked=\{changeQuality\}/);
   assert.doesNotMatch(page, /updateBatchQuality|web-add-photos-batch-quality|统一设置|Set all/);
   assert.match(page, /updatePhotoQuality/);
-  assert.match(page, /if \(!enabled\) setPhotos/);
+  assert.match(page, /if \(!enabled\) \{[\s\S]*?quality: defaultQuality/);
+  assert.match(page, /photos\.length \? \([\s\S]*?调整照片画质/);
+  assert.doesNotMatch(page, /web-add-photo-default-quality|画质：.*shortPhotoQualityLabel/);
   assert.match(page, /photo\.previewUrl/);
   assert.match(page, /photo\.quality/);
+  assert.match(page, /className="web-add-photos-selected-heading"/);
+  assert.match(page, /className="web-add-photos-quality-toggle"/);
   assert.match(page, /const qualities = selected\.map/);
   assert.match(page, /await onUpload\(files, qualities\)/);
   assert.match(page, /URL\.createObjectURL/);
@@ -69,8 +73,9 @@ test("website add-photo page previews selected files and supports per-photo qual
   assert.match(cloudMedia, /qualities\?\.\[index\]/);
   assert.match(controller, /qualities: options\?\.qualities/);
   assert.match(globalCss, /\.web-add-photos-grid[\s\S]*?grid-template-columns: repeat\(auto-fill/);
-  assert.match(globalCss, /\.web-add-photos-quality \{[\s\S]*?min-height: 48px;[\s\S]*?padding: 6px 12px;/);
-  assert.doesNotMatch(globalCss, /\.web-add-photos-quality \{[^}]*flex-direction: column/);
+  assert.match(globalCss, /\.web-add-photos-selected-heading \{[\s\S]*?justify-content: space-between/);
+  assert.match(globalCss, /\.web-add-photos-quality-toggle \{[\s\S]*?white-space: nowrap/);
+  assert.doesNotMatch(globalCss, /\.web-add-photos-quality \{/);
   assert.match(globalCss, /\.web-add-photo-quality select/);
   assert.match(globalCss, /@media \(max-width: 759px\)/);
   assert.match(globalCss, /\.web-add-photo-card \{ grid-template-columns: 88px minmax\(0, 1fr\)/);
