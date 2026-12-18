@@ -155,3 +155,13 @@ test("mobile detail renders one header even without the website stylesheet", asy
     fs.rmSync(output, { force: true });
   }
 });
+
+test("cloud project detail removes the top-right three-dot owner menu without deleting the shared menu component", () => {
+  const cloudDetail = read("app/archive/[id]/page.tsx");
+  const sharedMenu = read("components/archive/MobileArchiveActions.tsx");
+  const detailView = read("components/archive-ui/ArchiveProjectDetailView.tsx");
+  assert.doesNotMatch(cloudDetail, /MobileArchiveActions/);
+  assert.doesNotMatch(cloudDetail, /desktopFollow=\{!isMobileViewport && isOwner && canWriteCloud/);
+  assert.match(sharedMenu, /function MobileArchiveActions/);
+  assert.match(detailView, /showProfileActions=\{!isMobileViewport && !desktopFollow\}/);
+});

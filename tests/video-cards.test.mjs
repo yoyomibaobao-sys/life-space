@@ -129,3 +129,23 @@ test("video cards have a My Space entry and an author-only public gallery, never
   assert.doesNotMatch(experiencePage, /video_cards|loadPublicVideoCards|PublicVideoCardGallery|contentTab === "videos"/);
   assert.doesNotMatch(discoverPage, /video_cards|loadPublicVideoCards|VideoCard/);
 });
+
+test("web My Space moves new project into the section row and opens the existing new-project page", () => {
+  const nav = readFileSync(new URL("../components/archive-ui/PersonalSpaceSectionNav.tsx", import.meta.url), "utf8");
+  assert.match(nav, /createProjectSlot\?: ReactNode/);
+  assert.match(nav, /createProjectSlot \? "repeat\(3, minmax\(0, 1fr\)\) 120px 36px"/);
+  assert.ok(nav.indexOf("{createProjectSlot ? <span") < nav.indexOf("{onSearch ? <button"));
+  assert.match(archivePage, /personalSpaceDesktopCreateProjectStyle/);
+  assert.match(archivePage, /createProjectSlot=\{!Capacitor\.isNativePlatform\(\) && !isMobileViewport \? <Link href=\{mobileCreateHref\}/);
+  assert.match(archivePage, /showCreateToolbar=\{Capacitor\.isNativePlatform\(\) && !isMobileViewport\}/);
+  assert.match(archivePage, /notificationSlot=\{<><MobileNotificationLink \/>\{Capacitor\.isNativePlatform\(\) \|\| isMobileViewport \?/);
+});
+
+test("web media library appends a Plus-gated dashed create-media card without changing the app action", () => {
+  assert.match(myCardsPage, /createMediaCard: english \? "Add media card" : "新建媒体卡"/);
+  assert.match(myCardsPage, /!mobileMode && membershipReady && isPlus/);
+  assert.match(myCardsPage, /data-create-media-card="true"/);
+  assert.match(myCardsPage, /filteredCards\.map\(\(card\) => \{[\s\S]*data-create-media-card/);
+  assert.match(myCardsPage, /mobileMode \? <Link href="\/video-cards\/new"/);
+  assert.match(myCardsPage, /borderStyle: "dashed"/);
+});

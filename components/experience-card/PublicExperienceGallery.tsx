@@ -81,7 +81,6 @@ export default function PublicExperienceGallery({
             onClick={(event) => handleCardClick(event, index)}
             onKeyDown={(event) => handleCardKeyDown(event, index)}
           >
-            {categoryAction && <div data-no-card-nav="" style={{position:"absolute",right:6,top:6,zIndex:2,background:"#fffffff0",borderRadius:8}}>{categoryAction(item)}</div>}
             <span data-fullscreen-cover className={`${styles.previewMediaButton} ${verticalCard.media}`} aria-hidden="true">
               <span className={styles.previewMedia}>
               {item.coverUrl ? (
@@ -105,7 +104,7 @@ export default function PublicExperienceGallery({
               </span>
             </span>
             <span className={`${styles.previewBody} ${verticalCard.copy}`}>
-              <ExperienceCardSummary item={item} gallery />
+              <ExperienceCardSummary item={item} gallery titleAction={categoryAction?.(item)} />
             </span>
           </article>
         ))}

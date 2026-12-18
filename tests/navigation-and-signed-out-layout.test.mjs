@@ -45,6 +45,15 @@ test("profile uses an editable identity card and explicit account entries", asyn
   assert.match(enCopy, /cloud_member_rights: "Can publish public records"/);
 });
 
+test("desktop navbar username opens the signed-in account information page", async () => {
+  const navbar = await source("components/navbar.tsx");
+  const usernameLinkStart = navbar.indexOf('<Link href="/profile" style={{ ...getProfileLinkStyle(isCompact), position: "relative", pointerEvents: "auto", zIndex: 1 }}>');
+  const usernameText = navbar.indexOf("{username || t.nav.username_unset}", usernameLinkStart);
+  const usernameLinkEnd = navbar.indexOf("</Link>", usernameText);
+  assert.ok(usernameLinkStart >= 0 && usernameText > usernameLinkStart && usernameLinkEnd > usernameText);
+  assert.ok(!navbar.includes('<a href="/archive" style={{ ...getProfileLinkStyle(isCompact), position: "relative", pointerEvents: "auto", zIndex: 1 }}>'));
+});
+
 test("mobile shell keeps an ordered fixed navigation and returns within the app", async () => {
   const [navbar, sharedNavigation, backNavigation, authReturn, lightbox, footerStyles, layout, globals, zhCopy, enCopy] = await Promise.all([
     source("components/navbar.tsx"),
@@ -217,7 +226,8 @@ test("mobile archive creation and project controls stay compact without clipping
   ]);
 
   assert.match(workspace, /showCreateToolbar = true/);
-  assert.match(archivePage, /showCreateToolbar=\{!isMobileViewport\}/);
+  assert.match(archivePage, /showCreateToolbar=\{Capacitor\.isNativePlatform\(\) && !isMobileViewport\}/);
+  assert.match(archivePage, /createProjectSlot=\{!Capacitor\.isNativePlatform\(\) && !isMobileViewport \? <Link href=\{mobileCreateHref\}/);
   assert.ok(archivePage.includes("handleCreateFromWorkspace(category)"));
   assert.match(archiveCard, /<ProjectSummaryCard/);
   assert.match(archiveCard, /actionSlot=/);

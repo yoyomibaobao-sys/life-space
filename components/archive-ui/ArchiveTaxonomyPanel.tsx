@@ -33,11 +33,15 @@ type Props = {
   subcategories: ArchiveTaxonomyChip[];
   groups: ArchiveTaxonomyChip[];
   mobileMode?: boolean;
+  webTypography?: boolean;
   showCategoryRow?: boolean;
   showSubcategoryRow?: boolean;
   showGroupRow?: boolean;
   sortSlot?: ReactNode;
   flatCategoryLabel?: string;
+  hideFlatCategoryLabel?: boolean;
+  trailingSlot?: ReactNode;
+  createFlatCategoryLabel?: string;
   onCreateFlatCategory?: (name: string) => void | boolean | Promise<void | boolean>;
   onReset: () => void;
   onSelectCategory: (category: ArchiveCategory) => void;
@@ -73,11 +77,15 @@ export default function ArchiveTaxonomyPanel({
   subcategories,
   groups,
   mobileMode = false,
+  webTypography = false,
   showCategoryRow = true,
   showSubcategoryRow = true,
   showGroupRow = true,
   sortSlot,
   flatCategoryLabel,
+  hideFlatCategoryLabel = false,
+  trailingSlot,
+  createFlatCategoryLabel,
   onCreateFlatCategory,
   onReset,
   onSelectCategory,
@@ -205,18 +213,20 @@ export default function ArchiveTaxonomyPanel({
           <div style={separatorStyle(compact)} />
         ) : null}
 
-        {(activeCategory || flatCategoryLabel) && showSubcategoryRow ? (
+        {showSubcategoryRow && (activeCategory || flatCategoryLabel || hideFlatCategoryLabel || subcategories.length > 0 || onCreateFlatCategory || trailingSlot) ? (
           <div style={rowStyle(compact)}>
-            <button
-              type="button"
-              onClick={onResetSubcategory}
-              style={rowLabelStyle(!activeSubcategoryId, compact)}
-              title={t.archive_workspace.show_all_category}
-            >
-              {flatCategoryLabel || (compact
-                ? t.archive_workspace.subcategory
-                : t.archive_workspace.subcategory_prefix)}
-            </button>
+            {!hideFlatCategoryLabel ? (
+              <button
+                type="button"
+                onClick={onResetSubcategory}
+                style={rowLabelStyle(!activeSubcategoryId, compact)}
+                title={t.archive_workspace.show_all_category}
+              >
+                {flatCategoryLabel || (compact
+                  ? t.archive_workspace.subcategory
+                  : t.archive_workspace.subcategory_prefix)}
+              </button>
+            ) : null}
 
             {subcategories.map((chip) => (
               <TaxonomyChipButton
@@ -224,6 +234,7 @@ export default function ArchiveTaxonomyPanel({
                 chip={chip}
                 active={activeSubcategoryId === chip.id}
                 compact={compact}
+                webTypography={webTypography}
                 onSelect={() => onSelectSubcategory(chip)}
                 onDelete={onDeleteSubcategory ? () => onDeleteSubcategory(chip) : undefined}
                 onRename={
@@ -240,11 +251,14 @@ export default function ArchiveTaxonomyPanel({
                 type="button"
                 onClick={() => openCreate("subcategory")}
                 style={addButtonStyle(compact)}
-                title={t.archive_workspace.add_subcategory}
-                aria-label={t.archive_workspace.add_subcategory}
+                title={onCreateFlatCategory ? (createFlatCategoryLabel || t.archive_workspace.add_subcategory) : t.archive_workspace.add_subcategory}
+                aria-label={onCreateFlatCategory ? (createFlatCategoryLabel || t.archive_workspace.add_subcategory) : t.archive_workspace.add_subcategory}
               >
                 +
               </button>
+            ) : null}
+            {trailingSlot ? (
+              <span style={{ marginLeft: "auto", flex: "0 0 auto" }}>{trailingSlot}</span>
             ) : null}
           </div>
         ) : null}
@@ -310,7 +324,7 @@ export default function ArchiveTaxonomyPanel({
               actionTarget.mode === "edit"
                 ? actionTarget.chip.label
                 : actionTarget.kind === "subcategory"
-                  ? t.archive_workspace.add_subcategory
+                  ? (onCreateFlatCategory ? (createFlatCategoryLabel || t.archive_workspace.add_subcategory) : t.archive_workspace.add_subcategory)
                   : t.archive_workspace.add_group
             }
             style={dialogPanelStyle}
@@ -320,7 +334,7 @@ export default function ArchiveTaxonomyPanel({
               {actionTarget.mode === "edit"
                 ? actionTarget.chip.label
                 : actionTarget.kind === "subcategory"
-                  ? t.archive_workspace.add_subcategory
+                  ? (onCreateFlatCategory ? (createFlatCategoryLabel || t.archive_workspace.add_subcategory) : t.archive_workspace.add_subcategory)
                   : t.archive_workspace.add_group}
             </div>
             {(actionTarget.mode === "create" ||
@@ -331,7 +345,7 @@ export default function ArchiveTaxonomyPanel({
                 <span>
                   {actionTarget.mode === "create"
                     ? actionTarget.kind === "subcategory"
-                      ? t.archive_workspace.add_subcategory
+                      ? (onCreateFlatCategory ? (createFlatCategoryLabel || t.archive_workspace.add_subcategory) : t.archive_workspace.add_subcategory)
                       : t.archive_workspace.add_group
                     : actionTarget.kind === "subcategory"
                       ? t.archive_workspace.rename_category_prompt
@@ -399,6 +413,7 @@ function TaxonomyChipButton({
   chip,
   active,
   compact,
+  webTypography = false,
   onSelect,
   onDelete,
   onRename,
@@ -407,6 +422,7 @@ function TaxonomyChipButton({
   chip: ArchiveTaxonomyChip;
   active: boolean;
   compact: boolean;
+  webTypography?: boolean;
   onSelect: () => void;
   onDelete?: () => void | boolean | Promise<void | boolean>;
   onRename?: () => void;
@@ -466,7 +482,7 @@ function TaxonomyChipButton({
           onRename();
         }}
         title={!compact && onRename ? t.archive_workspace.double_click_edit : undefined}
-        style={chipButtonStyle(active, compact)}
+        style={chipButtonStyle(active, compact, webTypography)}
       >
         {chip.label}
       </button>
@@ -565,7 +581,7 @@ function chipWrapperStyle(compact: boolean): CSSProperties {
   };
 }
 
-function chipButtonStyle(active: boolean, compact: boolean): CSSProperties {
+function chipButtonStyle(active: boolean, compact: boolean, webTypography = false): CSSProperties {
   return {
     border: "1px solid transparent",
     background: active ? "#e8f3e5" : "transparent",
@@ -573,7 +589,7 @@ function chipButtonStyle(active: boolean, compact: boolean): CSSProperties {
     borderRadius: 8, minHeight: 44,
     padding: compact ? "5px 10px" : "7px 13px",
     fontSize: compact ? 13 : 15,
-    fontWeight: active ? 650 : 500,
+    fontWeight: active ? 650 : webTypography && !compact ? 550 : 500,
     cursor: "pointer",
     lineHeight: compact ? 1.15 : 1.3,
     whiteSpace: "nowrap",

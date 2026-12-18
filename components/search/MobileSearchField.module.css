@@ -67,3 +67,38 @@
     flex-basis: 26px;
   }
 }
+
+
+/* Explicit desktop-web variant: keep one soft rounded border and suppress
+   the site-wide 2px focus outline on the nested input. */
+.webField {
+  border: 1px solid #dce5d9;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: none;
+}
+
+.webField.webField:focus-within {
+  border-color: #a9c5a2;
+  box-shadow: none !important;
+}
+
+.webField.webField input:focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+}
+
+/* My Space web search keeps its light border without the site-wide thick focus frame. */
+@media (min-width: 760px) {
+  .personalSpaceWebField.personalSpaceWebField:focus-within {
+    border-color: #a9c5a2;
+    box-shadow: none !important;
+  }
+
+  .personalSpaceWebField.personalSpaceWebField input:focus-visible {
+    outline: none !important;
+    outline-offset: 0 !important;
+    box-shadow: none !important;
+  }
+}

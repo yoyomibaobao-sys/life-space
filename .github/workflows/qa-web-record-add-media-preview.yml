@@ -1,0 +1,199 @@
+name: LifeSpace QA Preview - Integrated Web Record and Navigation
+
+on:
+  push:
+    branches:
+      - feat/web-record-add-media-integrated-20261215
+    paths:
+      - ".github/workflows/qa-web-record-add-media-preview.yml"
+      - "components/archive-detail/ArchiveRecordCard.tsx"
+      - "tests/android-cloud-record-detail-actions.test.mjs"
+      - "components/navbar.tsx"
+      - "app/profile/page.tsx"
+      - "components/search/MobileSearchField.tsx"
+      - "components/search/MobileSearchField.module.css"
+      - "components/follow/FollowSearchField.module.css"
+      - "components/follow/FollowedCategoryControls.tsx"
+      - "app/follow/page.tsx"
+      - "app/experience/page.tsx"
+      - "tests/followed-category-controls.test.mjs"
+      - "tests/navigation-and-signed-out-layout.test.mjs"
+
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lifespace-qa-web-record-add-media-integrated-preview
+  cancel-in-progress: false
+
+jobs:
+  deploy-qa-preview:
+    if: ${{ github.ref == 'refs/heads/feat/web-record-add-media-integrated-20261215' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      QA_ORIGIN: https://life-space-w4-r25-qa-20261109.yoyomibaobao.workers.dev
+      QA_SUPABASE_URL: https://mablwxlipcgbmbnfdbkc.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://mablwxlipcgbmbnfdbkc.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_vWvTCSwUQw1E_mZKRwd7TA_qbOmw2dG
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: 0x4AAAAAAFqJ3d2IV5Ai0cS6
+      NEXT_PUBLIC_SITE_URL: https://life-space-w4-r25-qa-20261109.yoyomibaobao.workers.dev
+      NEXT_PUBLIC_APP_URL: https://life-space-w4-r25-qa-20261109.yoyomibaobao.workers.dev
+      NEXT_PUBLIC_AUTH_REDIRECT_ORIGIN: https://life-space-w4-r25-qa-20261109.yoyomibaobao.workers.dev
+      NEXT_PUBLIC_PAYPAL_ENABLED: "false"
+      NEXT_PUBLIC_R2_MEDIA_MIRROR_ENABLED: "false"
+      NEXT_PUBLIC_TRIAL_MEDIA_PROXY_ENABLED: "false"
+      PAYPAL_ENABLED: "false"
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+    steps:
+      - name: Check out the exact QA preview branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify isolated QA build inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "${GITHUB_REF_NAME}" = "feat/web-record-add-media-integrated-20261215"
+          test "${NEXT_PUBLIC_SUPABASE_URL}" = "${QA_SUPABASE_URL}"
+          test "${NEXT_PUBLIC_SITE_URL}" = "${QA_ORIGIN}"
+          test "${NEXT_PUBLIC_APP_URL}" = "${QA_ORIGIN}"
+          test "${NEXT_PUBLIC_PAYPAL_ENABLED}" = "false"
+          test "${NEXT_PUBLIC_R2_MEDIA_MIRROR_ENABLED}" = "false"
+          test "${NEXT_PUBLIC_TRIAL_MEDIA_PROXY_ENABLED}" = "false"
+          test "${CLOUDFLARE_ACCOUNT_ID}" = "5765d2d135aa20de90c898ab93ad4c11"
+          test -n "${CLOUDFLARE_API_TOKEN}"
+          echo "QA_ONLY_BUILD_INPUTS=PASS"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run integrated profile, search, record-action and photo pipeline checks
+        run: |
+          node --test \
+            tests/followed-category-controls.test.mjs \
+            tests/navigation-and-signed-out-layout.test.mjs \
+            tests/android-cloud-record-detail-actions.test.mjs \
+            tests/record-photo-jpeg.test.mjs \
+            tests/record-photo-standardization.test.mjs \
+            tests/record-photo-server-verification.test.mjs \
+            tests/public-record-lightbox-interaction.test.mjs
+          npx eslint \
+            components/navbar.tsx \
+            app/experience/page.tsx \
+            components/search/MobileSearchField.tsx \
+            components/follow/FollowedCategoryControls.tsx \
+            components/archive-ui/FlatCategoryRail.tsx \
+            components/archive-ui/ArchiveTaxonomyPanel.tsx \
+            components/experience-card/CardActions.tsx \
+            components/archive-detail/ArchiveRecordCard.tsx
+          npm run typecheck:vinext
+
+      - name: Build the isolated QA Worker bundle
+        run: npm run build:vinext
+
+      - name: Prepare QA-only Worker configuration
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import assert from "node:assert/strict";
+          const path = "dist/server/wrangler.json";
+          const config = JSON.parse(fs.readFileSync(path, "utf8"));
+          assert.equal(config.name, "life-space-canary", "unexpected_base_worker_config");
+          assert.ok(config.assets?.binding === "ASSETS", "assets_binding_missing");
+          config.name = "life-space-w4-r25-qa-20261109";
+          config.keep_vars = true;
+          config.workers_dev = true;
+          delete config.services;
+          delete config.ratelimits;
+          delete config.r2_buckets;
+          delete config.routes;
+          delete config.triggers;
+          config.vars = {
+            R2_BUSINESS_MEDIA_MODE: "disabled",
+            PAYPAL_ENABLED: "false",
+            NEXT_PUBLIC_PAYPAL_ENABLED: "false",
+            SEARCH_INDEXING_ENABLED: "false",
+            SUPABASE_URL: process.env.QA_SUPABASE_URL,
+            NEXT_PUBLIC_SUPABASE_URL: process.env.QA_SUPABASE_URL,
+            NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+            NEXT_PUBLIC_SITE_URL: process.env.QA_ORIGIN,
+            NEXT_PUBLIC_APP_URL: process.env.QA_ORIGIN
+          };
+          assert.equal(config.name, "life-space-w4-r25-qa-20261109");
+          assert.equal(config.vars.R2_BUSINESS_MEDIA_MODE, "disabled");
+          assert.equal(config.vars.PAYPAL_ENABLED, "false");
+          assert.ok(!config.r2_buckets && !config.services && !config.routes);
+          fs.writeFileSync("dist/server/wrangler.qa.json", JSON.stringify(config, null, 2) + "\n");
+          console.log("QA_WORKER_CONFIG_ISOLATED=PASS");
+          NODE
+
+      - name: Snapshot current QA Worker deployment
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import assert from "node:assert/strict";
+          const url = `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/workers/scripts/life-space-w4-r25-qa-20261109/deployments?per_page=1`;
+          const response = await fetch(url, {headers:{Authorization:`Bearer ${process.env.CLOUDFLARE_API_TOKEN}`}});
+          const body = await response.json();
+          assert.ok(response.ok && body.success && body.result.deployments?.length, "qa_worker_deployment_missing");
+          const current = body.result.deployments[0];
+          assert.equal(current.versions?.length, 1);
+          assert.equal(current.versions[0]?.percentage, 100);
+          fs.writeFileSync(process.env.RUNNER_TEMP + "/qa-worker-before.json", JSON.stringify({id:current.id,versions:current.versions}));
+          console.log("QA_WORKER_BEFORE=" + current.id);
+          NODE
+
+      - name: Deploy only to the isolated QA Worker
+        run: npx wrangler deploy --config dist/server/wrangler.qa.json --keep-vars --message "QA preview integrated web record add-media menu ${GITHUB_SHA}"
+
+      - name: Verify QA deployment, isolated bindings, and preview URL
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import assert from "node:assert/strict";
+          const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+          const token = process.env.CLOUDFLARE_API_TOKEN;
+          const base = `https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts/life-space-w4-r25-qa-20261109`;
+          const headers = {Authorization:`Bearer ${token}`};
+          async function read(path) {
+            const response = await fetch(base + path, {headers});
+            const body = await response.json();
+            assert.ok(response.ok && body.success, "cloudflare_qa_verify_failed");
+            return body.result;
+          }
+          const [deployments, settings] = await Promise.all([read("/deployments?per_page=3"), read("/settings")]);
+          const before = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/qa-worker-before.json", "utf8"));
+          const latest = deployments.deployments[0];
+          assert.notEqual(latest.id, before.id, "qa_worker_deployment_not_updated");
+          assert.equal(latest.versions?.length, 1);
+          assert.equal(latest.versions[0]?.percentage, 100);
+          assert.match(latest.annotations?.["workers/message"] || "", /QA preview integrated web record add-media menu/);
+          const bindings = settings.bindings || [];
+          const value = name => bindings.find(item => item.name === name)?.text;
+          assert.equal(value("SUPABASE_URL"), process.env.QA_SUPABASE_URL);
+          assert.equal(value("NEXT_PUBLIC_SUPABASE_URL"), process.env.QA_SUPABASE_URL);
+          assert.equal(value("R2_BUSINESS_MEDIA_MODE"), "disabled");
+          assert.equal(value("PAYPAL_ENABLED"), "false");
+          assert.ok(!bindings.some(item => item.type === "r2_bucket" || item.type === "service"), "qa_worker_must_not_bind_production_media");
+          const response = await fetch(process.env.QA_ORIGIN, {redirect:"follow"});
+          assert.equal(response.status, 200, "qa_preview_http_not_200");
+          const html = await response.text();
+          assert.ok(html.includes("<html") || html.includes("<!DOCTYPE html"), "qa_preview_html_missing");
+          console.log("QA_WORKER_DEPLOYED=PASS");
+          console.log("QA_WORKER_ISOLATION=PASS");
+          console.log("QA_PREVIEW_HTTP=200");
+          NODE

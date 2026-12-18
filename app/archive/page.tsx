@@ -10,7 +10,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import UiIcon from "@/components/ui/UiIcon";
 import CategorySortControl from "@/components/ui/CategorySortControl";
 import ArchiveWorkspaceTemplate from "@/components/archive-ui/ArchiveWorkspaceTemplate";
-import PersonalSpaceSectionNav from "@/components/archive-ui/PersonalSpaceSectionNav";
+import PersonalSpaceSectionNav, { personalSpaceDesktopCreateProjectStyle } from "@/components/archive-ui/PersonalSpaceSectionNav";
 import PersonalSpaceMobileIdentity, { personalSpaceCreateProjectStyle } from "@/components/archive-ui/PersonalSpaceMobileIdentity";
 import { readCompleteOwnerCloudCatalog, rememberConfirmedCloudCatalog, readConfirmedCloudArchiveIds } from "@/lib/confirmed-cloud-catalog";
 import PersonalSpaceSearchInput from "@/components/archive-ui/PersonalSpaceSearchInput";
@@ -2523,7 +2523,7 @@ export default function ArchivePage() {
           storageUsagePercent={storageUsagePercent}
           storageTotalLabel={storageTotalLabel}
           profileHref="/profile"
-          notificationSlot={<><MobileNotificationLink />{<Link href={mobileCreateHref} style={personalSpaceCreateProjectStyle}>+{t.nav.project}</Link>}</>}
+          notificationSlot={<><MobileNotificationLink />{Capacitor.isNativePlatform() || isMobileViewport ? <Link href={mobileCreateHref} style={personalSpaceCreateProjectStyle}>+{t.nav.project}</Link> : null}</>}
           language={language}
         />
         ) : null}
@@ -2536,10 +2536,10 @@ export default function ArchivePage() {
         createDisabled={createDisabled}
         createDisabledTitle={createDisabledText}
         createDisabledHref={createDisabled ? "/membership" : undefined}
-        showCreateToolbar={!isMobileViewport}
+        showCreateToolbar={Capacitor.isNativePlatform() && !isMobileViewport}
         showSourceSwitcher={isCapacitorAndroid()}
         packVisibleSources={isCapacitorAndroid()}
-        sectionNavSlot={<><PersonalSpaceSectionNav active="projects" language={language} projectCount={archiveCount} experienceCount={experienceCardCount} videoCount={videoCardCount} onSearch={() => { setSpaceSearchOpen(v => !v); if (spaceSearchOpen) setSearchKeyword(""); }} searchExpanded={spaceSearchOpen} />{spaceSearchOpen && <PersonalSpaceSearchInput language={language} value={searchKeyword} onChange={setSearchKeyword} />}</>}
+        sectionNavSlot={<><PersonalSpaceSectionNav active="projects" language={language} projectCount={archiveCount} experienceCount={experienceCardCount} videoCount={videoCardCount} onSearch={() => { setSpaceSearchOpen(v => !v); if (spaceSearchOpen) setSearchKeyword(""); }} searchExpanded={spaceSearchOpen} createProjectSlot={!Capacitor.isNativePlatform() && !isMobileViewport ? <Link href={mobileCreateHref} style={personalSpaceDesktopCreateProjectStyle}>{language === "zh" ? "新建项目" : "New project"}</Link> : undefined} />{spaceSearchOpen && <PersonalSpaceSearchInput isWeb={!Capacitor.isNativePlatform()} language={language} value={searchKeyword} onChange={setSearchKeyword} />}</>}
         filtersSlot={workspaceFiltersSlot}
         noticeSlot={workspaceNoticeSlot}
       >

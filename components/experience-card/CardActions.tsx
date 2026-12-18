@@ -14,9 +14,11 @@ import styles from "./CardActions.module.css";
 export default function CardActions({
   label,
   children,
+  panelClassName,
 }: {
   label: string;
   children: ReactNode;
+  panelClassName?: "categoryAssignment";
 }) {
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -112,7 +114,7 @@ export default function CardActions({
             role="group"
             aria-label={label}
             data-no-card-nav="true"
-            className={styles.panel}
+            className={`${styles.panel} ${panelClassName ? styles[panelClassName] : ""}`}
             onClick={(event) => {
               event.stopPropagation();
               if (

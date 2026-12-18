@@ -12,6 +12,8 @@ export default function MobileSearchField({
   clearAriaLabel = ariaLabel,
   autoFocus = false,
   onClear,
+  className,
+  variant = "default",
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -20,13 +22,23 @@ export default function MobileSearchField({
   clearAriaLabel?: string;
   autoFocus?: boolean;
   onClear?: () => void;
+  className?: string;
+  variant?: "default" | "web" | "personal-space-web";
 }) {
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     onChange(event.target.value);
   }
 
+  const fieldClassName = [
+    styles.field,
+    variant === "web" ? styles.webField : variant === "personal-space-web" ? styles.personalSpaceWebField : "",
+    className,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <label className={styles.field}>
+    <label className={fieldClassName}>
       <UiIcon name="search" size={16} strokeWidth={1.8} />
       <input
         type="text"

@@ -142,6 +142,8 @@ export default function MarketPage() {
       .sort((a, b) => b.score - a.score).map(({ item }) => item);
   }, [items, profiles, locationFilter, contentFilter]);
 
+  const stableDesktopHeader = !shellNavigate && !isMobileViewport;
+
   return (
     <>
       {isMobileViewport ? (
@@ -161,7 +163,7 @@ export default function MarketPage() {
       ) : null}
       <main data-desktop-collection="" style={isMobileViewport ? mobilePageStyle : pageStyle}>
       <div className="desktop-market-shell" style={shellStyle}>
-        <header style={isMobileViewport ? mobileHeaderStyle : headerStyle}>
+        <header style={isMobileViewport ? mobileHeaderStyle : stableDesktopHeader ? { ...headerStyle, minHeight: 44 } : headerStyle}>
           {isMobileViewport ? (
             <button
               type="button"
@@ -173,7 +175,7 @@ export default function MarketPage() {
               {mobileFilterCount > 0 ? ` (${mobileFilterCount})` : ""}
             </button>
           ) : (
-            <div>
+            <div style={marketIntroRowStyle}>
               <div style={marketIntroStyle}>{t.market.intro_title}</div>
               <div style={marketSubIntroStyle}>
                 {t.market.intro_subtitle}
@@ -181,15 +183,21 @@ export default function MarketPage() {
             </div>
           )}
 
-          {currentUserId ? (
+          {currentUserId || stableDesktopHeader ? (
             <div style={headerActionStyle}>
-              <InternalLink
-                href="/market/mine"
-                style={isMobileViewport ? mobileMineButtonStyle : mineButtonStyle}
-              >
-                {t.market.my_posts}
-              </InternalLink>
-              <MarketMessageLink compact={isMobileViewport} />
+              {currentUserId ? (
+                <InternalLink
+                  href="/market/mine"
+                  style={isMobileViewport ? mobileMineButtonStyle : mineButtonStyle}
+                >
+                  {t.market.my_posts}
+                </InternalLink>
+              ) : (
+                <span aria-hidden="true" style={{ ...mineButtonStyle, visibility: "hidden" }}>
+                  {t.market.my_posts}
+                </span>
+              )}
+              <MarketMessageLink compact={isMobileViewport} reserveLayout={stableDesktopHeader} enabled={Boolean(currentUserId)} />
             </div>
           ) : null}
         </header>
@@ -388,6 +396,14 @@ const mobileHeaderStyle: CSSProperties = {
   marginBottom: 8,
 };
 
+const marketIntroRowStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "baseline",
+  gap: 12,
+  flexWrap: "wrap",
+  minWidth: 0,
+};
+
 const marketIntroStyle: CSSProperties = {
   color: "#1f2a1f",
   fontSize: 18,
@@ -395,7 +411,7 @@ const marketIntroStyle: CSSProperties = {
 };
 
 const marketSubIntroStyle: CSSProperties = {
-  marginTop: 3,
+  marginTop: 0,
   color: "#7b8676",
   fontSize: 13,
   lineHeight: 1.45,

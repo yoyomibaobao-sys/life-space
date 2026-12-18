@@ -98,6 +98,27 @@
   line-height: inherit;
 }
 .galleryDetails { flex: 0 0 auto; }
+.galleryTitleRow {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.galleryTitleRow .galleryTitle {
+  flex: 1 1 auto;
+}
+.galleryTitleAction {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.galleryTitleAction :global(button) {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
 @media (max-width: 380px) {
   .gallerySummary { font-size: 10.5px; }
   .galleryTitle { font-size: 14px; }

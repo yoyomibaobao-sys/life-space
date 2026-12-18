@@ -18,18 +18,20 @@
 }
 
 .searchLink {
-  min-height: 34px;
+  min-height: 42px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   box-sizing: border-box;
-  padding: 6px 11px;
+  padding: 0 14px;
   border: 1px solid #dce6d8;
-  border-radius: 999px;
+  border-radius: 10px;
   background: #fff;
   color: #5d7059;
-  font-size: 13px;
-  font-weight: 750;
+  font-size: 14px;
+  font-weight: 650;
+  font-family: inherit;
+  cursor: pointer;
   text-decoration: none;
 }
 
@@ -38,3 +40,4 @@
     padding: 8px 8px 90px;
   }
 }
+

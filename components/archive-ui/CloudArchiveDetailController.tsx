@@ -673,7 +673,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
         }}
         plusPhotos={canCreateExperience && canWrite}
         onAddMedia={(recordId, files, options) => change(async () => {
-          await uploadCloudRecordImages({ recordId, files, userId, quality: options?.quality });
+          await uploadCloudRecordImages({ recordId, files, userId, quality: options?.quality, qualities: options?.qualities });
         })}
         onReplaceMedia={(recordId, mediaId, files) => change(async () => {
           const uploaded = await uploadCloudRecordImages({ recordId, files: files.slice(0, 1), userId });

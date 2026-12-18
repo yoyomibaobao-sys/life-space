@@ -112,7 +112,9 @@ test("help state stays visible on project cards and editable in record propertie
   assert.match(shell, /helpLabel: archive\.help_status === "open"[\s\S]*"resolved"/);
   assert.match(archiveCard, /item\.help_status === "resolved"[\s\S]*help_resolved/);
   assert.match(recordCard, /aria-label=\{copy\.help_status\}[\s\S]*value=\{item\.status_tag \|\| ""\}/);
-  assert.match(recordCard, /mobileRecordHelpActionRowStyle[\s\S]*onSetHelpStatus\("resolved"\)[\s\S]*copy\.resolved[\s\S]*onSetHelpStatus\(null\)[\s\S]*copy\.cancel_help/);
+  const mobileMoreMenu = recordCard.slice(recordCard.indexOf("function MobileRecordMoreMenu("), recordCard.indexOf("function MobileRecordWebMenu("));
+  assert.match(mobileMoreMenu, /const nextHelpStatus = item\.status_tag === "help" \? "resolved" : "help"/);
+  assert.match(mobileMoreMenu, /canUploadOrHelp[\s\S]*onSetHelpStatus\(nextHelpStatus\)[\s\S]*copy\.resolved[\s\S]*onSetHelpStatus\(null\)[\s\S]*copy\.cancel_help/);
   assert.doesNotMatch(archiveActions, /onSetHelpStatus|mark_resolved|cancel_help/);
   assert.doesNotMatch(shell, /helpStatusConfirm|updateHelpStatus\s*=/);
   assert.doesNotMatch(cloudDetail, /statusBadge=\{archive\.help_status/);

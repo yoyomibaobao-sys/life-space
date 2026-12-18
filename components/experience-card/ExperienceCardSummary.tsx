@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "@/components/navigation/InternalLink";
 import CompactActivityTime from "@/components/ui/CompactActivityTime";
 import type { ExperienceCardListItem } from "@/lib/experience-card-types";
@@ -10,9 +11,11 @@ import styles from "@/components/experience-card/ExperienceCardSummary.module.cs
 export default function ExperienceCardSummary({
   item,
   gallery = false,
+  titleAction,
 }: {
   item: ExperienceCardListItem;
   gallery?: boolean;
+  titleAction?: ReactNode;
 }) {
   const { t } = useLanguage();
   const guideCategory = item.archiveCategory === "plant" ||
@@ -26,9 +29,20 @@ export default function ExperienceCardSummary({
     : null;
   return (
     <span className={gallery ? `${styles.summary} ${styles.gallerySummary}` : styles.summary}>
-      <Link href={`/experience-cards/${item.id}`} className={gallery ? `${styles.title} ${styles.galleryTitle}` : styles.title}>
-        {item.title}
-      </Link>
+      {titleAction ? (
+        <span className={styles.galleryTitleRow}>
+          <Link href={`/experience-cards/${item.id}`} className={[styles.title, styles.galleryTitle].join(" ")}>
+            {item.title}
+          </Link>
+          <span className={styles.galleryTitleAction} data-no-card-nav="true">
+            {titleAction}
+          </span>
+        </span>
+      ) : (
+        <Link href={`/experience-cards/${item.id}`} className={gallery ? `${styles.title} ${styles.galleryTitle}` : styles.title}>
+          {item.title}
+        </Link>
+      )}
       <span className={styles.line}>
         <Link href={`/user/${item.user_id}`} className={`${styles.ellipsis} ${styles.inlineLink}`}>
           {item.authorName}

@@ -36,7 +36,7 @@ test("space and Market notifications stay in separate surfaces", async () => {
   assert.match(spacePage, /\.not\("type", "in", MARKET_NOTIFICATION_FILTER\)/);
   assert.match(mobileSpaceLink, /MARKET_NOTIFICATION_FILTER/);
   assert.match(navbar, /MARKET_NOTIFICATION_FILTER/);
-  assert.match(marketPage, /<MarketMessageLink compact=\{isMobileViewport\} \/>/);
+  assert.match(marketPage, /<MarketMessageLink compact=\{isMobileViewport\} reserveLayout=\{stableDesktopHeader\} enabled=\{Boolean\(currentUserId\)\} \/>/);
   assert.match(marketLink, /href="\/market\/messages"/);
   assert.match(marketMessages, /\.in\("type", \[\.\.\.MARKET_NOTIFICATION_TYPES\]\)/);
   assert.match(marketComments, /payload\.parent_comment_id = replyTarget\.id/);

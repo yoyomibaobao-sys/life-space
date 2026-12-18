@@ -64,6 +64,20 @@
   font-weight: 700;
 }
 
+/* Public experience category tabs match the desktop and mobile project filters. */
+.row.experience .button {
+  font-size: 15px;
+  font-weight: 550;
+}
+.row.experience .button[aria-pressed="true"] {
+  font-weight: 650;
+}
+@media (max-width: 759px) {
+  .row.experience .button {
+    font-size: 13px;
+  }
+}
+
 .help {
   padding-inline: 5px;
   border-color: #efd8cc;

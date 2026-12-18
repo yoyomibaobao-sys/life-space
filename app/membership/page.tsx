@@ -14,6 +14,7 @@ import {
   normalizeMembershipRpcResult,
   type MyMembership,
 } from "@/lib/membership";
+import DataProtectionList from "@/components/membership/DataProtectionList";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { buildLoginHref } from "@/lib/auth-return";
 
@@ -309,7 +310,7 @@ export default function MembershipPage() {
 
           <section style={noteCardStyle}>
             <h2 style={noteTitleStyle}>{t.membership_page.data_protection_title}</h2>
-            <ol style={ruleListStyle}>{t.membership_page.data_protection_items.map((item) => <li key={item}>{item}</li>)}</ol>
+            <DataProtectionList style={ruleListStyle} />
           </section>
           <section style={noteCardStyle}>
             <h2 style={noteTitleStyle}>{t.membership_page.rules_title}</h2>

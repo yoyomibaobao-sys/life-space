@@ -40,7 +40,6 @@ import {
   archiveProjectDetailStatsStyle,
 } from "@/components/archive-ui/archiveProjectDetailLayout";
 import SystemNameSelector from "@/components/archive/SystemNameSelector";
-import MobileArchiveActions from "@/components/archive/MobileArchiveActions";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import UiIcon from "@/components/ui/UiIcon";
 import {
@@ -1361,7 +1360,7 @@ saveRecentArchiveBrowse({
   async function handleAddMediaToRecord(
     recordId: string,
     files: File[],
-    options: { successMessage?: string | null; emptyMessage?: string | null; quality?: import("@/lib/record-photo-quality").PhotoQuality } = {},
+    options: { successMessage?: string | null; emptyMessage?: string | null; quality?: import("@/lib/record-photo-quality").PhotoQuality; qualities?: import("@/lib/record-photo-quality").PhotoQuality[] } = {},
   ): Promise<MediaItem[]> {
     if (!files.length) return [];
     if (!requireCloudWriteAccess()) return [];
@@ -1400,9 +1399,10 @@ saveRecentArchiveBrowse({
     }
 
     const preparedFiles = await Promise.all(
-      acceptedFiles.map(async (originalFile) => {
+      acceptedFiles.map(async (originalFile, qualityIndex) => {
         const capturedAt = await readImageCapturedAt(originalFile);
-        const compressed = await standardizeRecordPhotoFile(originalFile, { requireSanitized: true, quality: hasActivePlus(membership) ? options.quality : "standard" });
+        const selectedQuality = options.qualities?.[qualityIndex] ?? options.quality ?? "standard";
+        const compressed = await standardizeRecordPhotoFile(originalFile, { requireSanitized: true, quality: hasActivePlus(membership) ? selectedQuality : "standard" });
         const file = compressed.file;
         const thumbnail = await createImageThumbnailFile(file);
         const thumbFile = thumbnail.wasGenerated ? thumbnail.file : null;
@@ -2068,25 +2068,6 @@ saveRecentArchiveBrowse({
         <UiIcon name="arrow-right" size={15} />
       </InternalLink>
       ) : null}
-      desktopFollow={!isMobileViewport && isOwner && canWriteCloud ? (
-        <MobileArchiveActions
-          category={normalizeArchiveCategory(activeArchive.category)}
-          subTagId={typeof activeArchive.sub_tag_id === "string" ? activeArchive.sub_tag_id : null}
-          groupTagId={typeof activeArchive.group_tag_id === "string" ? activeArchive.group_tag_id : null}
-          subTags={ownerSubTags}
-          groupTags={ownerGroupTags}
-          categoryDepths={categoryDepths}
-          ended={activeArchive.status === "ended"}
-          isPublic={Boolean(activeArchive.is_public)}
-          onChangeCategory={(value) => void updateArchiveTaxonomy(value)}
-          onChangeGroup={(value) => void updateArchiveGroup(value)}
-          onToggleEnded={() =>
-            void updateArchiveStatus(activeArchive.status === "ended" ? "active" : "ended")
-          }
-          onTogglePublic={() => void toggleArchiveVisibility()}
-          onMoveToTrash={() => setDeleteArchiveDialogOpen(true)}
-        />
-      ) : undefined}
       desktopOwnerSettings={!isMobileViewport && isOwner && canWriteCloud ? (
         <ArchiveCycleSettings
           key={activeArchive.id}

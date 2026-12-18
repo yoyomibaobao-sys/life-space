@@ -117,6 +117,11 @@ function buildFileKey(file: File, index: number) {
   return `${file.name}-${file.size}-${file.lastModified}-${index}`;
 }
 
+function getCurrentLocalDateTimeInputValue() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
 export default function AddRecord({
   archiveId,
   archiveCategory,
@@ -142,6 +147,8 @@ export default function AddRecord({
   onCancel,
 }: Props) {
   const { language, t } = useLanguage();
+  // The website uses the standard composer; Android cloud editing supplies publicationAccess.
+  const isWebComposer = publicationAccess === undefined;
   const copy = t.record;
   const terminology = getArchiveCycleTerminology(archiveCategory, language);
   const [text, setText] = useState(initialNote);
@@ -150,7 +157,9 @@ export default function AddRecord({
   const [qualities, setQualities] = useState(() => new Map(initialQualities || []));
   const [filePreviews, setFilePreviews] = useState<SelectedPreview[]>([]);
   const [timeMode, setTimeMode] = useState<string>(initialTimeMode);
-  const [customTime, setCustomTime] = useState(initialCustomTime);
+  const [customTime, setCustomTime] = useState(
+    () => initialCustomTime || (initialTimeMode === "custom" ? getCurrentLocalDateTimeInputValue() : ""),
+  );
   const [splitByDate, setSplitByDate] = useState(initialSplitByDate);
   const [recordVisibility, setRecordVisibility] =
     useState<RecordVisibility>(archiveIsPublic ? initialVisibility ?? "public" : "private");
@@ -1358,7 +1367,7 @@ export default function AddRecord({
       assertPublicationCurrent();
       setText("");
       clearSelectedFiles();
-      setCustomTime("");
+      setCustomTime(timeMode === "custom" ? getCurrentLocalDateTimeInputValue() : "");
       setRecordVisibility(archiveIsPublic ? "public" : "private");
       setIsHelpRecord(false);
       setSelectedCycleId(undefined);
@@ -1441,29 +1450,39 @@ export default function AddRecord({
 </>;
   const recordOptions = <>
       {!publicationAccess && !hideCycleSelection && cycleOptions}
-      <div style={mobileMode ? mobileOptionGridStyle : undefined}>
-        <label style={mobileMode ? mobileTimeFieldStyle : undefined}>
-          {mobileMode ? <span style={mobileTimeLabelStyle}>{language === "zh" ? "记录时间" : "Record time"}</span> : null}
+      <div style={isWebComposer ? webRecordOptionsRowStyle : mobileMode ? mobileOptionGridStyle : undefined}>
+        <label style={isWebComposer ? webRecordTimeFieldStyle : mobileMode ? mobileTimeFieldStyle : undefined}>
+          {isWebComposer ? <span style={webRecordTimeLabelStyle}>{language === "zh" ? "记录时间：" : "Record time:"}</span> : mobileMode ? <span style={mobileTimeLabelStyle}>{language === "zh" ? "记录时间" : "Record time"}</span> : null}
           <select
             value={timeMode}
             aria-label={language === "zh" ? "记录时间" : "Record time"}
             onChange={(e) => {
               setTimeMode(e.target.value);
-              if (publicationAccess && e.target.value === "custom" && !customTime) {
-                const now = new Date();
-                setCustomTime(new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0,16));
+              if (e.target.value === "custom" && !customTime) {
+                setCustomTime(getCurrentLocalDateTimeInputValue());
               }
             }}
-            style={mobileMode ? { ...mobileControlStyle, width: "auto", minWidth: 0, flex: 1 } : { marginTop: "10px", padding: "6px" }}
+            style={isWebComposer ? webRecordTimeSelectStyle : mobileMode ? { ...mobileControlStyle, width: "auto", minWidth: 0, flex: 1 } : { marginTop: "10px", padding: "6px" }}
           >
             <option value="exif">{language === "zh" ? "照片拍摄时间" : "Photo time"}</option>
-            {!publicationAccess && <option value="now">{language === "zh" ? "记录时间" : "Record time"}</option>}
             <option value="custom">{language === "zh" ? "自定义时间" : "Custom time"}</option>
           </select>
         </label>
 
+        {isWebComposer ? (
+          <label style={webHelpOptionStyle}>
+            <input
+              type="checkbox"
+              checked={isHelpRecord}
+              onChange={(e) => setIsHelpRecord(e.target.checked)}
+              style={{ margin: 0 }}
+            />
+            {copy.ask_for_help}
+          </label>
+        ) : null}
+
         {archiveIsPublic ? (
-          <div style={mobileMode ? mobileFieldStyle : undefined}>
+          <div style={isWebComposer ? webVisibilityFieldStyle : mobileMode ? mobileFieldStyle : undefined}>
             {mobileMode && !publicationAccess ? <span style={mobileFieldLabelStyle}>{language === "zh" ? "公开范围" : "Visibility"}</span> : null}
             <SegmentedChoice
               label={language === "zh" ? "公开范围" : "Visibility"}
@@ -1476,27 +1495,15 @@ export default function AddRecord({
             />
           </div>
         ) : (
-          <div style={mobileMode ? mobilePrivateNoticeStyle : { marginLeft: 8, fontSize: 12, color: "#888" }}>
+          <div style={isWebComposer ? webVisibilityFieldStyle : mobileMode ? mobilePrivateNoticeStyle : { marginLeft: 8, fontSize: 12, color: "#888" }}>
             {mobileMode && !publicationAccess ? <span style={mobileFieldLabelStyle}>{language === "zh" ? "公开范围" : "Visibility"}</span> : null}
             <span>{copy.project_private}</span>
           </div>
         )}
       </div>
 
-      {!publicationAccess && (<div style={{ marginTop: "10px" }}>
-        <label style={{ fontSize: 13, color: "#555" }}>
-          <input
-            type="checkbox"
-            checked={isHelpRecord}
-            onChange={(e) => setIsHelpRecord(e.target.checked)}
-            style={{ marginRight: 6 }}
-          />
-          {copy.ask_for_help}
-        </label>
-      </div>)}
-
       {timeMode === "custom" && (
-        <div style={{ marginTop: "10px" }}>
+        <div style={{ marginTop: isWebComposer ? "8px" : "10px" }}>
           <input
             type="datetime-local"
             value={customTime}
@@ -1514,6 +1521,7 @@ export default function AddRecord({
   return (
     <div hidden={editorPaused} aria-hidden={editorPaused || undefined}
       data-cloud-editor-paused={editorPaused ? "true" : "false"}
+      data-web-record-composer={isWebComposer ? "true" : undefined}
       style={{ marginBottom: "20px", display: editorPaused ? "none" : undefined }}
       onClickCapture={(event) => { if (membershipScope.current.paused || membershipScope.current.revoked || (publicationAccessRef.current && !publicationAccessRef.current.isCurrent())) { event.preventDefault(); event.stopPropagation(); } }}
       onSubmitCapture={(event) => { if (membershipScope.current.paused || membershipScope.current.revoked || (publicationAccessRef.current && !publicationAccessRef.current.isCurrent())) { event.preventDefault(); event.stopPropagation(); } }}>
@@ -1550,32 +1558,31 @@ export default function AddRecord({
       )}
 
       {!publicationAccess && recordOptions}
-      <div style={{ marginTop: "10px" }}>
-            <div style={mobilePhotoHeadingStyle}>
-              <strong style={{ minWidth: 0 }} title={language === "zh" ? `照片（选填，最多 ${MAX_RECORD_PHOTOS_PER_ADD} 张）` : `Up to ${MAX_RECORD_PHOTOS_PER_ADD} photos`}>{language === "zh" ? "照片（选填）" : "Photos (optional)"}</strong>
-              {publicationAccess && hasActivePlus(membership) ? <button type="button" aria-pressed={editQuality} disabled={loading || membershipLoading || contentBlocked} onClick={() => setEditQuality(!editQuality)} style={qualityToggleStyle}><span aria-hidden="true" style={{ width: 18, height: 18, flex: "0 0 18px", boxSizing: "border-box", border: `2px solid ${editQuality ? "#008577" : "#808080"}`, borderRadius: "50%", display: "inline-grid", placeItems: "center" }}>{editQuality ? <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#008577" }} /> : null}</span><span>{language === "zh" ? "修改清晰度" : "Adjust clarity"}</span></button> : null}
-              {!(publicationAccess && hasActivePlus(membership)) && files.length > 0 ? <span>{files.length} {language === "zh" ? "张照片" : "photos"}</span> : null}
+      <div style={{ marginTop: isWebComposer ? "8px" : "10px" }}>
+            <div style={isWebComposer ? webPhotoHeadingStyle : mobilePhotoHeadingStyle}>
+              <strong style={{ minWidth: 0 }} title={isWebComposer ? (language === "zh" ? "照片（选填）" : "Photos (optional)") : language === "zh" ? `照片（选填，最多 ${MAX_RECORD_PHOTOS_PER_ADD} 张）` : `Up to ${MAX_RECORD_PHOTOS_PER_ADD} photos`}>{language === "zh" ? "照片（选填）" : "Photos (optional)"}</strong>
+              {hasActivePlus(membership) ? <button type="button" aria-pressed={editQuality} disabled={loading || membershipLoading || contentBlocked} onClick={() => setEditQuality(!editQuality)} style={qualityToggleStyle}><span aria-hidden="true" style={{ width: 18, height: 18, flex: "0 0 18px", boxSizing: "border-box", border: `2px solid ${editQuality ? "#008577" : "#808080"}`, borderRadius: "50%", display: "inline-grid", placeItems: "center" }}>{editQuality ? <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#008577" }} /> : null}</span><span>{isWebComposer ? (language === "zh" ? "调整照片画质" : "Adjust photo quality") : (language === "zh" ? "修改清晰度" : "Adjust clarity")}</span></button> : null}
+              {!(publicationAccess && hasActivePlus(membership)) && files.length > 0 ? <span style={isWebComposer ? webPhotoCountStyle : undefined}>{files.length} {language === "zh" ? "张照片" : "photos"}</span> : null}
             </div>
         {mobileMode ? (
-          <div style={mobilePhotoSectionStyle}>
-            <div style={mobilePhotoActionsStyle}>
-              <button type="button" onClick={() => cameraInputRef.current?.click()} disabled={loading || membershipLoading || contentBlocked} style={mobilePhotoButtonStyle}>
+          <div style={isWebComposer ? webMobilePhotoSectionStyle : mobilePhotoSectionStyle}>
+            <div style={isWebComposer ? webMobilePhotoActionsStyle : mobilePhotoActionsStyle}>
+              <button type="button" onClick={() => cameraInputRef.current?.click()} disabled={loading || membershipLoading || contentBlocked} style={isWebComposer ? webMobilePhotoButtonStyle : mobilePhotoButtonStyle}>
                 {copy.take_photo}
               </button>
-              <button type="button" onClick={() => { void chooseFromGallery(); }} disabled={loading || membershipLoading || contentBlocked} style={mobilePhotoButtonStyle}>
+              <button type="button" onClick={() => { void chooseFromGallery(); }} disabled={loading || membershipLoading || contentBlocked} style={isWebComposer ? webMobilePhotoButtonStyle : mobilePhotoButtonStyle}>
                 {copy.choose_photos}
               </button>
             </div>
           </div>
         ) : (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <div style={isWebComposer ? webPhotoActionsStyle : { display: "flex", flexWrap: "wrap", gap: 8 }}>
             <button
               type="button"
               onClick={() => { void chooseFromGallery(); }}
               disabled={loading || membershipLoading || contentBlocked}
               style={{
-                padding: "10px 14px",
-                borderRadius: 999,
+                ...(isWebComposer ? webPhotoButtonStyle : { padding: "10px 14px", borderRadius: 999 }),
                 border: "1px solid #dfe6dc",
                 background: "#fff",
                 color: "#52614f",
@@ -1589,8 +1596,7 @@ export default function AddRecord({
               onClick={() => cameraInputRef.current?.click()}
               disabled={loading || membershipLoading || contentBlocked}
               style={{
-                padding: "10px 14px",
-                borderRadius: 999,
+                ...(isWebComposer ? webPhotoButtonStyle : { padding: "10px 14px", borderRadius: 999 }),
                 border: "1px solid #dfe6dc",
                 background: "#f7faf6",
                 color: "#52614f",
@@ -1626,9 +1632,9 @@ export default function AddRecord({
         />
 
 
-        {!publicationAccess && hasActivePlus(membership) && files.length > 1 && (
-          <label>{language === "zh" ? "批量设置画质 " : "Set quality for all "}
-            <select value="" disabled={loading} onChange={event => {
+        {isWebComposer && hasActivePlus(membership) && editQuality && files.length > 1 && (
+          <label style={webBatchQualityStyle}>{language === "zh" ? "批量设置画质 " : "Set quality for all "}
+            <select style={webBatchQualitySelectStyle} value="" disabled={loading} onChange={event => {
               const quality = event.target.value as PhotoQuality;
               setQualities(new Map(files.map(file => [file, quality])));
             }}>
@@ -1649,54 +1655,56 @@ export default function AddRecord({
             {filePreviews.map((preview, index) => (
               <div
                 key={preview.key}
-                style={{ position: "relative", aspectRatio: "1 / 1" }}
+                style={isWebComposer ? webPhotoPreviewStyle : { position: "relative", aspectRatio: "1 / 1" }}
               >
-                <img
-                  src={preview.url}
-                  alt={preview.name || `${copy.pending_photo_alt} ${index + 1}`}
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                    borderRadius: 12,
-                    border: "1px solid #edf1ea",
-                    background: "#f4f7f2",
-                    display: "block",
-                  }}
-                />
-                {hasActivePlus(membership) && (!publicationAccess || editQuality) && (
+                <div style={isWebComposer ? webPhotoImageFrameStyle : { position: "absolute", inset: 0 }}>
+                  <img
+                    src={preview.url}
+                    alt={preview.name || `${copy.pending_photo_alt} ${index + 1}`}
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "cover",
+                      borderRadius: 12,
+                      border: "1px solid #edf1ea",
+                      background: "#f4f7f2",
+                      display: "block",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeSelectedFile(index)}
+                    aria-label={copy.remove_photo}
+                    style={{
+                      position: "absolute",
+                      top: 5,
+                      right: 5,
+                      width: 30,
+                      height: 30,
+                      borderRadius: 999,
+                      border: "none",
+                      background: "rgba(0,0,0,0.55)",
+                      color: "#fff",
+                      cursor: "pointer",
+                      lineHeight: "30px",
+                    }}
+                  >
+                    <UiIcon name="close" size={16} />
+                  </button>
+                </div>
+                {hasActivePlus(membership) && editQuality && (
                   <select aria-label={preview.name + (language === "zh" ? " 画质" : " quality")}
-                    style={{ position: "absolute", bottom: 0, width: "100%" }}
+                    style={isWebComposer ? webPhotoQualitySelectStyle : { position: "absolute", bottom: 0, width: "100%" }}
                     disabled={loading} value={selectedQuality(files[index], membership)}
                     onChange={event => {
                       const quality = event.target.value as PhotoQuality;
                       setQualities(previous => new Map(previous).set(files[index], quality));
                     }}>
-                    {photoQualities.map(q => <option key={q} value={q}>{(publicationAccess ? shortPhotoQualityLabel : photoQualityLabel)(q, language)}</option>)}
+                    {photoQualities.map(q => <option key={q} value={q}>{(isWebComposer || publicationAccess ? shortPhotoQualityLabel : photoQualityLabel)(q, language)}</option>)}
                   </select>
                 )}
-                <button
-                  type="button"
-                  onClick={() => removeSelectedFile(index)}
-                  aria-label={copy.remove_photo}
-                  style={{
-                    position: "absolute",
-                    top: 5,
-                    right: 5,
-                    width: 30,
-                    height: 30,
-                    borderRadius: 999,
-                    border: "none",
-                    background: "rgba(0,0,0,0.55)",
-                    color: "#fff",
-                    cursor: "pointer",
-                    lineHeight: "30px",
-                  }}
-                >
-                  <UiIcon name="close" size={16} />
-                </button>
               </div>
             ))}
           </div>
@@ -1747,10 +1755,10 @@ export default function AddRecord({
         onClick={() => void handleAdd()}
         disabled={loading || membershipLoading || contentBlocked || uploadWouldExceedStorage || submissionNeedsReview}
         style={{
-          marginTop: "12px",
-          minHeight: 44,
-          padding: "10px 16px",
-          borderRadius: 12,
+          marginTop: isWebComposer ? "8px" : "12px",
+          minHeight: isWebComposer ? 40 : 44,
+          padding: isWebComposer ? "8px 14px" : "10px 16px",
+          borderRadius: isWebComposer ? 10 : 12,
           border: "1px solid #4f7b45",
           background: "#4f7b45",
           color: "#fff",
@@ -1874,6 +1882,146 @@ const mobilePhotoButtonStyle: CSSProperties = {
   color: "#356033",
   fontSize: 14,
   fontWeight: 600,
+};
+
+const webRecordOptionsRowStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "flex-start",
+  flexWrap: "wrap",
+  gap: "8px 12px",
+  marginTop: 10,
+};
+const webRecordTimeFieldStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 6,
+  minWidth: 0,
+  flex: "0 0 auto",
+  whiteSpace: "nowrap",
+};
+const webRecordTimeLabelStyle: CSSProperties = {
+  flex: "0 0 auto",
+  whiteSpace: "nowrap",
+  color: "#52614f",
+  fontSize: 14,
+};
+const webHelpOptionStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 5,
+  margin: 0,
+  color: "#555",
+  fontSize: 13,
+  whiteSpace: "nowrap",
+};
+const webRecordTimeSelectStyle: CSSProperties = {
+  minHeight: 40,
+  padding: "7px 10px",
+  border: "1px solid #d4ddd0",
+  borderRadius: 9,
+  background: "#fff",
+  color: "#344633",
+  fontSize: 14,
+};
+const webVisibilityFieldStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  flex: "0 0 auto",
+  width: "fit-content",
+  maxWidth: "100%",
+};
+const webPhotoHeadingStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "flex-start",
+  flexWrap: "wrap",
+  gap: "6px 12px",
+  color: "#344633",
+  fontSize: 14,
+};
+const webPhotoCountStyle: CSSProperties = {
+  marginLeft: "auto",
+  color: "#758071",
+  fontSize: 13,
+  whiteSpace: "nowrap",
+};
+const webPhotoActionsStyle: CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  gap: 8,
+  marginTop: 6,
+};
+
+const webPhotoPreviewStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 4,
+  width: "100%",
+  minWidth: 0,
+};
+const webPhotoImageFrameStyle: CSSProperties = {
+  position: "relative",
+  width: "100%",
+  aspectRatio: "1 / 1",
+  overflow: "hidden",
+  borderRadius: 12,
+};
+const webPhotoQualitySelectStyle: CSSProperties = {
+  width: "100%",
+  minWidth: 0,
+  minHeight: 32,
+  boxSizing: "border-box",
+  padding: "4px 6px",
+  border: "1px solid #d4ddd0",
+  borderRadius: 8,
+  background: "#fff",
+  color: "#344633",
+  fontSize: 13,
+};
+const webPhotoButtonStyle: CSSProperties = {
+  minHeight: 40,
+  padding: "8px 12px",
+  borderRadius: 999,
+  fontSize: 14,
+};
+const webMobilePhotoSectionStyle: CSSProperties = {
+  display: "grid",
+  gap: 8,
+  marginTop: 2,
+};
+const webMobilePhotoActionsStyle: CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  gap: 8,
+};
+const webMobilePhotoButtonStyle: CSSProperties = {
+  minHeight: 40,
+  border: "1px solid #d6dfd2",
+  borderRadius: 999,
+  background: "#fff",
+  color: "#356033",
+  fontSize: 13,
+  fontWeight: 600,
+};
+const webBatchQualityStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: 8,
+  marginTop: 8,
+  color: "#52614f",
+  fontSize: 13,
+};
+const webBatchQualitySelectStyle: CSSProperties = {
+  minHeight: 34,
+  padding: "5px 8px",
+  border: "1px solid #d4ddd0",
+  borderRadius: 8,
+  background: "#fff",
+  color: "#344633",
+  fontSize: 13,
 };
 
 const cycleSelectLabelStyle = {

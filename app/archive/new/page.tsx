@@ -26,10 +26,8 @@ import {
 } from "@/lib/archive-categories";
 import {
   getSystemNameCandidates,
-  filterSystemNameCandidates,
   inferProjectGuide,
   hasExactSystemNameCandidate,
-  resolveExactSystemNameCandidate,
   type SystemNameCandidate,
 } from "@/lib/system-name-candidates";
 import { useLanguage } from "@/lib/i18n/useLanguage";
@@ -94,12 +92,13 @@ function NewArchiveContent() {
   const [category, setCategory] = useState<ArchiveCategory | null>(
     validPreselectedCategory && !preselectedSpeciesId
       ? validPreselectedCategory
-      : preselectedSpeciesId ? "plant" : null
+      : "plant"
   );
 
   const [systemCandidates, setSystemCandidates] = useState<SystemNameCandidate[]>([]);
   const [candidatesLoading, setCandidatesLoading] = useState(true);
   const guideEditedRef = useRef(Boolean(preselectedSystemName));
+  const [guideEdited, setGuideEdited] = useState(Boolean(preselectedSystemName));
   const [speciesId, setSpeciesId] = useState<string | null>(null);
   const [pendingSpeciesName, setPendingSpeciesName] = useState<string | null>(
     null
@@ -131,6 +130,7 @@ function NewArchiveContent() {
       setCandidatesLoading(true);
       const candidates = await getSystemNameCandidates({
         category: validPreselectedCategory,
+        mode: "local",
         supabase,
         includeOtherCategories: true,
         limit: null,
@@ -192,8 +192,16 @@ function NewArchiveContent() {
   const archiveIsPublic = resolveCloudProjectVisibility(visibilityChoice, publicAllowed);
   const guideSearch = category === "plant" ? speciesSearch : systemSearch;
   const categoryCandidates = systemCandidates.filter((candidate) => candidate.category === category);
-  const suggestionQuery = guideEditedRef.current ? guideSearch : title.trim();
-  const systemOptions = suggestionQuery ? filterSystemNameCandidates(categoryCandidates, suggestionQuery, category) : [];
+  const suggestionQuery = guideEdited ? guideSearch : title.trim();
+  const normalizedSuggestionQuery = suggestionQuery.trim().toLowerCase();
+  const systemOptions = normalizedSuggestionQuery
+    ? categoryCandidates.filter((candidate) => candidate.label.toLowerCase().includes(normalizedSuggestionQuery))
+    : [];
+  const suggestionsOpen = !guideEdited
+    ? Boolean(title.trim()) && !systemName && (systemOptions.length > 0 || candidatesLoading)
+    : Boolean(guideSearch.trim()) && (plantSuggestionsOpen || systemSuggestionsOpen);
+  // Keep the web form’s title-to-guide association in sync with the APP flow.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (guideEditedRef.current || !category || (preselectedSpeciesId && candidatesLoading)) return;
     const inferred = inferProjectGuide(systemCandidates, title, category);
@@ -204,9 +212,11 @@ function NewArchiveContent() {
     setSpeciesId(category === "plant" ? inferred?.plantId || null : null);
     setPendingSpeciesName(category === "plant" && !inferred?.plantId ? name || null : null);
   }, [title, category, systemCandidates, preselectedSpeciesId, candidatesLoading]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   function switchCategory(nextCategory: ArchiveCategory) {
     guideEditedRef.current = false;
+    setGuideEdited(false);
     setCategory(nextCategory);
     const inferred = inferProjectGuide(systemCandidates, title, nextCategory);
     const name = inferred?.label || "";
@@ -250,7 +260,9 @@ function NewArchiveContent() {
     }
 
     if (category === "plant" && !normalizePlantingRegion(plantingRegion)) {
-      showToast(language === "en" ? "Enter the planting country and city / district." : "请填写项目实际种植的国家及城市／区县。");
+      showToast(language === "en"
+        ? "Choose a country and enter a province/state or city/district."
+        : "请选择国家／地区，并填写省／州或城市／区县至少一级。");
       return;
     }
 
@@ -397,7 +409,6 @@ function NewArchiveContent() {
     <ArchiveNewProjectFormShell
       backHref={guideReturn || "/archive"}
       backLabel={guideReturn ? t.nav.back : copy.back_to_space}
-      eyebrow={copy.cloud_space}
       title={copy.new_project}
       storageMode="cloud"
       category={category}
@@ -412,6 +423,7 @@ function NewArchiveContent() {
             value={guideSearch}
             onChange={(value) => {
               guideEditedRef.current = true;
+              setGuideEdited(true);
               setSpeciesSearch(value);
               setSystemSearch(value);
               setSystemName("");
@@ -423,7 +435,7 @@ function NewArchiveContent() {
             candidates={systemOptions}
             resolutionCandidates={categoryCandidates}
             selectedValue={systemName}
-            suggestionsOpen={plantSuggestionsOpen || systemSuggestionsOpen || (!guideEditedRef.current && Boolean(suggestionQuery) && !systemName && systemOptions.length > 0)}
+            suggestionsOpen={suggestionsOpen}
             onSuggestionsOpenChange={(open) => {
               setPlantSuggestionsOpen(open);
               setSystemSuggestionsOpen(open);
@@ -432,6 +444,7 @@ function NewArchiveContent() {
             onResolveCandidate={(candidate) => { if (candidate.category === category) associateGuide(candidate); }}
             onSelect={(candidate) => {
               guideEditedRef.current = true;
+              setGuideEdited(true);
               associateGuide(candidate);
               setSpeciesSearch(candidate.label);
               setSystemSearch(candidate.label);
@@ -441,6 +454,7 @@ function NewArchiveContent() {
             }}
             onUseCustom={(name) => {
               guideEditedRef.current = true;
+              setGuideEdited(true);
               setSpeciesSearch(name);
               setSystemSearch(name);
               setSystemName(name);
@@ -450,9 +464,10 @@ function NewArchiveContent() {
               setSystemSuggestionsOpen(false);
             }}
             loading={candidatesLoading}
+            idleText=""
             required
             showCategory
-            placeholder={language === "zh" ? "自动关联，亦可搜索或输入自定义名称" : "Auto-linked; search or enter a custom name"}
+            placeholder={language === "zh" ? "选择指引，也可以填写自定义名称" : "Choose a guide or enter your own name"}
             inputStyle={archiveNewProjectInputStyle}
             panelStyle={archiveNewProjectSuggestionPanelStyle}
             optionStyle={(candidate, selected) => archiveNewProjectSuggestionButtonStyle(selected)}
@@ -473,7 +488,6 @@ function NewArchiveContent() {
         <input
           value={source}
           onChange={(event) => setSource(event.target.value)}
-          placeholder={copy.source_placeholder}
           style={archiveNewProjectInputStyle}
         />
       }
