@@ -122,3 +122,28 @@
     line-height: 1.45;
   }
 }
+
+
+/* Desktop form only: retain mobile touch target sizes. */
+@media (min-width: 760px) {
+  .page { padding: 10px 16px 24px; min-height: auto; }
+  .panel { max-width: 720px; padding: 14px 18px 16px; }
+  .intro { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 6px; }
+  .intro > a { justify-self: start; font-size: 12px !important; padding: 5px 9px !important; margin: 0 !important; }
+  .intro > h1 { grid-column: 2; font-size: 18px !important; line-height: 1.2 !important; margin: 0 !important; }
+  .intro > p { grid-column: 1 / -1; font-size: 12px !important; line-height: 1.4 !important; }
+  .form { gap: 8px; margin-top: 10px; font-size: 13px; line-height: 1.3; }
+  .field { gap: 3px !important; }
+  .fieldLabel, .form legend { font-size: 13px !important; line-height: 1.25; }
+  .form legend { margin-bottom: 3px !important; }
+  .categoryGrid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; }
+  .categoryButton { min-height: 34px; padding: 5px 9px; border-radius: 10px; }
+  .categoryLabel { font-size: 13px; line-height: 1.2; }
+  .form input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]):not([type="file"]),
+  .form select { height: 34px !important; min-height: 34px !important; font-size: 13px !important; padding: 4px 9px !important; border-radius: 8px !important; }
+  .form textarea { min-height: 64px !important; font-size: 13px !important; line-height: 1.4 !important; padding: 7px 9px !important; border-radius: 8px !important; }
+  .form fieldset label { font-size: 12px !important; gap: 3px !important; }
+  .form fieldset:has(input[type="radio"]) { padding: 6px 10px !important; }
+  .actions { gap: 7px !important; }
+  .actions > :is(a,button) { height: 34px !important; font-size: 13px !important; padding-inline: 12px !important; }
+}

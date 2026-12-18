@@ -41,3 +41,7 @@
   }
 }
 
+@media (min-width: 760px) {
+  :global(.app-main) .header { margin-bottom: 10px; }
+  :global(.app-main) .searchLink { min-height: 34px; }
+}

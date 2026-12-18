@@ -29,6 +29,7 @@ import {
   type OfflineGuideDirectoryEntry,
 } from "@/lib/offline-guide-directory";
 import UiIcon from "@/components/ui/UiIcon";
+import { useWeb, WebCollectionControls } from "@/components/ui/WebCards";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import GuideCategoryTabs from "@/components/plant/GuideCategoryTabs";
 import { findBundledPlantCategory } from "@/lib/offline-plant-category-snapshot";
@@ -312,6 +313,7 @@ function PlantDirectoryPage({ offline = false, offlineDirectory = EMPTY_OFFLINE_
   const pendingPlantSnapshot = waitForPlantSnapshot && plantSnapshotOwner !== cacheOwnerId;
   const plantListLoading = loading || pendingPlantSnapshot;
   const [isMobileViewport, setIsMobileViewport] = useState(() => Boolean(shellNavigate && typeof window !== "undefined" && window.innerWidth < 760));
+  const desktopWeb = useWeb() && !isMobileViewport;
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const desktopSearchWrapRef = useRef<HTMLDivElement>(null);
   const resultsSectionRef = useRef<HTMLElement>(null);
@@ -1103,7 +1105,8 @@ function PlantDirectoryPage({ offline = false, offlineDirectory = EMPTY_OFFLINE_
     replaceGuideDirectoryUrl(guideSection, keyword, guideSection === "plant" ? activeCategory : publicGuideCategories[guideSection]);
 
     window.requestAnimationFrame(() => {
-      resultsSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (desktopWeb) window.scrollTo({ top: 0, behavior: "smooth" });
+      else resultsSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   }
 
@@ -1291,6 +1294,10 @@ function PlantDirectoryPage({ offline = false, offlineDirectory = EMPTY_OFFLINE_
     );
   }
 
+  const categoryTabs = <GuideCategoryTabs value={guideSection} onChange={changeGuideSection} />;
+  const globalResultsBar = desktopWeb && query ? (
+    <GuideResultsBar count={globalSearchMatches.length} loading={loading || publicGuidesLoading} global onClear={() => executeSearch("")} savedLink={<PlantMenu signedIn={isSignedIn} interestCount={interestCount} compact={isMobileViewport} category={guideSection} />} />
+  ) : null;
   const globalResults = query ? (
     <GuideSearchResults
       matches={globalSearchMatches}
@@ -1304,6 +1311,7 @@ function PlantDirectoryPage({ offline = false, offlineDirectory = EMPTY_OFFLINE_
       onLoadMore={() => setVisiblePlantCount((current) => current + PLANT_BATCH_SIZE)}
       savedLink={<PlantMenu signedIn={isSignedIn} interestCount={interestCount} compact={isMobileViewport} category={guideSection} />}
       sectionRef={resultsSectionRef}
+      hideResultsBar={desktopWeb}
     />
   ) : null;
 
@@ -1315,9 +1323,11 @@ function PlantDirectoryPage({ offline = false, offlineDirectory = EMPTY_OFFLINE_
         showGuestLanguageSwitcher={!shellNavigate}
       />
       <main data-desktop-collection="" style={{ padding: isMobileViewport ? "6px 10px 10px" : "10px 12px 24px", maxWidth: 1080, margin: "0 auto" }}>
-      <GuideCategoryTabs value={guideSection} onChange={changeGuideSection} />
+      {!desktopWeb && categoryTabs}
       {guideSection === "plant" ? (
       <>
+      <WebCollectionControls name="guide">
+      {desktopWeb && categoryTabs}
       <section
         style={{
           padding: isMobileViewport ? "6px 10px 8px" : 14,
@@ -1376,7 +1386,7 @@ function PlantDirectoryPage({ offline = false, offlineDirectory = EMPTY_OFFLINE_
             disabled={Boolean(query)}
             title={query ? t.plant.global_search_filter_hint : undefined}
             options={query ? [{ value: "__global", label: t.plant.global_scope }] : categoryFilterOptions}
-            hideLabel fill toolbar
+            compact hideLabel fill toolbar
           />
 
           {hasCloudAccess && !query ? <>
@@ -1480,12 +1490,14 @@ function PlantDirectoryPage({ offline = false, offlineDirectory = EMPTY_OFFLINE_
           ) : null}
         </div>
       </section>
+      {desktopWeb && (globalResultsBar || <GuideResultsBar count={filteredPlants.length} loading={plantListLoading} savedLink={<PlantMenu signedIn={isSignedIn} interestCount={interestCount} compact={isMobileViewport} />} />)}
+      </WebCollectionControls>
 
       {globalResults || <section
         ref={resultsSectionRef}
-        style={{ marginTop: isMobileViewport ? 10 : 8, scrollMarginTop: 12 }}
+        style={{ marginTop: desktopWeb ? 0 : isMobileViewport ? 10 : 8, scrollMarginTop: 12 }}
       >
-        <GuideResultsBar count={filteredPlants.length} loading={plantListLoading} savedLink={<PlantMenu signedIn={isSignedIn} interestCount={interestCount} compact={isMobileViewport} />} />
+        {!desktopWeb && <GuideResultsBar count={filteredPlants.length} loading={plantListLoading} savedLink={<PlantMenu signedIn={isSignedIn} interestCount={interestCount} compact={isMobileViewport} />} />}
         {plantCatalogError ? <p role="alert" style={{ color: "#71806d", fontSize: 13 }}>{t.plant.search_load_error}</p> : null}
 
         {plantListLoading ? (
@@ -1680,7 +1692,9 @@ function PlantDirectoryPage({ offline = false, offlineDirectory = EMPTY_OFFLINE_
         ) : null}
       </section>}
       </>
-      ) : offline && !publicGuidesLoading && !publicGuides.some(entry => entry.category === guideSection) ? <MobileNetworkUnavailableState /> : (
+      ) : offline && !publicGuidesLoading && !publicGuides.some(entry => entry.category === guideSection) ? (
+        <>{desktopWeb && <WebCollectionControls name="guide">{categoryTabs}</WebCollectionControls>}<MobileNetworkUnavailableState /></>
+      ) : (
         <PublicGuideLibrary
           category={guideSection}
           entries={selectActivePublicGuideEntries(publicGuides, guideSection)}
@@ -1689,6 +1703,9 @@ function PlantDirectoryPage({ offline = false, offlineDirectory = EMPTY_OFFLINE_
           searchInput={searchInput}
           onSearchInputChange={setSearchInput}
           globalResults={globalResults}
+          desktopWeb={desktopWeb}
+          categoryTabs={desktopWeb ? categoryTabs : null}
+          globalResultsBar={globalResultsBar}
           selectedSection={publicGuideCategories[guideSection] || "all"}
           onSectionChange={(category) => {
             setPublicGuideCategories((current) => ({ ...current, [guideSection]: category }));
@@ -1721,6 +1738,9 @@ function PublicGuideLibrary({
   hasCloudAccess,
   interestCount,
   globalResults,
+  desktopWeb,
+  categoryTabs,
+  globalResultsBar,
 }: {
   category: ArchiveCategory;
   entries: PublicGuideEntry[];
@@ -1736,6 +1756,9 @@ function PublicGuideLibrary({
   hasCloudAccess: boolean;
   interestCount: number | null;
   globalResults: ReactNode;
+  desktopWeb: boolean;
+  categoryTabs: ReactNode;
+  globalResultsBar: ReactNode;
 }) {
   const { t } = useLanguage();
   const globalSearchActive = Boolean(globalResults);
@@ -1903,6 +1926,8 @@ function PublicGuideLibrary({
 
   return (
     <section>
+      <WebCollectionControls name="guide">
+      {categoryTabs}
       <div style={publicGuidePanelStyle(isMobile)}>
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? showWaterFilters ? "minmax(0, 1fr) 100px auto" : "minmax(0, 1fr) 100px" : showWaterFilters && !globalSearchActive ? `minmax(100px, 1.5fr) repeat(${waterAnimals ? 3 : 6}, minmax(0, 1fr))${activeWaterFilterCount ? " auto" : ""}` : "minmax(0, 1fr) minmax(90px, .8fr)", alignItems: "center", gap: 6 }}>
         <MobileSearchField
@@ -1923,7 +1948,7 @@ function PublicGuideLibrary({
             { value: "all", label: copy.allCategories },
             ...orderedSections.map((section) => ({ value: section.id, label: getPublicGuideSectionName(section, language) })),
           ]}
-          compact={isMobile}
+          compact={isMobile || desktopWeb}
           hideLabel
           fill
           toolbar
@@ -1964,9 +1989,11 @@ function PublicGuideLibrary({
       ) : null}
 
       </div>
+      {desktopWeb && (globalResultsBar || <GuideResultsBar count={visibleEntries.length} loading={loading} savedLink={<PlantMenu signedIn={isSignedIn} interestCount={interestCount} compact={isMobile} category={category} />} />)}
+      </WebCollectionControls>
 
       {globalResults || <>
-      <GuideResultsBar count={visibleEntries.length} loading={loading} savedLink={<PlantMenu signedIn={isSignedIn} interestCount={interestCount} compact={isMobile} category={category} />} />
+      {!desktopWeb && <GuideResultsBar count={visibleEntries.length} loading={loading} savedLink={<PlantMenu signedIn={isSignedIn} interestCount={interestCount} compact={isMobile} category={category} />} />}
 
       {loading ? (
         <div style={publicGuideEmptyStyle}>{copy.loading}</div>

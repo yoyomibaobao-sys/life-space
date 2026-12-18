@@ -39,11 +39,13 @@ export default function ExperienceCardInteractions({
   cardOwnerId,
   currentUserId,
   isPublic,
+  webDetail = false,
 }: {
   cardId: string;
   cardOwnerId: string;
   currentUserId: string | null;
   isPublic: boolean;
+  webDetail?: boolean;
 }) {
   const { language, t } = useLanguage();
   const [summary, setSummary] = useState<Summary>(emptySummary);
@@ -138,6 +140,21 @@ export default function ExperienceCardInteractions({
     setComposerOpen(true);
   }
 
+  function toggleComments() {
+    if (!webDetail) {
+      setCommentsOpen((value) => !value);
+      return;
+    }
+    const next = !commentsOpen;
+    setCommentsOpen(next);
+    setComposerOpen(next);
+  }
+
+  function cancelComposer() {
+    setComposerOpen(false);
+    if (webDetail) setCommentsOpen(false);
+  }
+
   async function toggleBookmark() {
     if (isOwner) return;
     if (summary.bookmarkedByMe) {
@@ -197,7 +214,7 @@ export default function ExperienceCardInteractions({
     setSubmitting(false);
     if (error) return showToast(t.experience.comment_send_failed);
     setCommentText("");
-    setComposerOpen(false);
+    if (!webDetail) setComposerOpen(false);
     showToast(t.experience.comment_sent);
     await Promise.all([loadComments(), loadSummary()]);
   }
@@ -259,7 +276,7 @@ export default function ExperienceCardInteractions({
             type="button"
             className={styles.action}
             aria-expanded={commentsOpen}
-            onClick={() => setCommentsOpen((value) => !value)}
+            onClick={toggleComments}
           >
             <UiIcon name="comment" size={15} /> {t.experience.comments} {summary.commentCount}
           </button>
@@ -269,7 +286,7 @@ export default function ExperienceCardInteractions({
           </span>
         )}
 
-        {isPublic ? (
+        {isPublic && !webDetail ? (
           <button
             type="button"
             className={styles.writeAction}
@@ -280,7 +297,7 @@ export default function ExperienceCardInteractions({
         ) : null}
       </div>
 
-      {!isOwner ? (
+      {!isOwner && (!webDetail || !isPublic) ? (
         <p className={styles.hint}>
           {isPublic
             ? t.experience.helpful_hint
@@ -319,7 +336,7 @@ export default function ExperienceCardInteractions({
                 </div>
                 <p className={styles.commentContent}>{comment.content}</p>
               </article>
-            )) : <div className={styles.empty}>{t.experience.no_comments}</div>}
+            )) : !webDetail ? <div className={styles.empty}>{t.experience.no_comments}</div> : null}
           </div>
 
           {composerOpen ? (
@@ -328,16 +345,17 @@ export default function ExperienceCardInteractions({
                 <div className={styles.empty}>{t.experience.preview_comments_disabled}</div>
               ) : canWrite ? (
                 <>
-                  <label htmlFor={`experience-comment-${cardId}`} className={styles.empty}>{t.experience.write_comment}</label>
+                  {!webDetail && <label htmlFor={`experience-comment-${cardId}`} className={styles.empty}>{t.experience.write_comment}</label>}
                   <textarea
                     id={`experience-comment-${cardId}`}
+                    aria-label={webDetail ? t.experience.write_comment : undefined}
                     className={styles.textarea}
                     maxLength={1000}
                     value={commentText}
                     onChange={(event) => setCommentText(event.target.value)}
                   />
                   <div className={styles.composerActions}>
-                    <button type="button" className={styles.cancel} onClick={() => setComposerOpen(false)}>{t.experience.cancel}</button>
+                    <button type="button" className={styles.cancel} onClick={cancelComposer}>{t.experience.cancel}</button>
                     <button type="button" className={styles.submit} disabled={submitting} onClick={() => void submitComment()}>
                       {submitting ? t.experience.sending : t.experience.send_comment}
                     </button>
@@ -356,7 +374,7 @@ export default function ExperienceCardInteractions({
                 </div>
               )}
             </div>
-          ) : (
+          ) : !webDetail ? (
             <button
               type="button"
               className={styles.action}
@@ -364,7 +382,7 @@ export default function ExperienceCardInteractions({
             >
               {t.experience.write_comment}
             </button>
-          )}
+          ) : null}
         </div>
       ) : null}
     </section>

@@ -8,9 +8,43 @@ import UiIcon from "./UiIcon";
 const Web = createContext(false);
 export function WebLayout({children}: {children:ReactNode}) {
   useEffect(installWebMenus,[]);
+  useEffect(() => {
+    const root = document.documentElement;
+    let nav: HTMLElement | null = null;
+    const measure = () => {
+      root.style.setProperty("--web-sticky-nav-height", Math.ceil(nav?.getBoundingClientRect().height ?? 0) + "px");
+    };
+    const resize = new ResizeObserver(measure);
+    const sync = () => {
+      const next = document.querySelector<HTMLElement>(".desktop-navigation");
+      if (next !== nav) {
+        resize.disconnect();
+        nav = next;
+        if (nav) resize.observe(nav);
+      }
+      measure();
+    };
+    const changes = new MutationObserver(sync);
+    changes.observe(document.body, { childList: true });
+    window.addEventListener("resize", sync);
+    sync();
+    return () => {
+      resize.disconnect();
+      changes.disconnect();
+      window.removeEventListener("resize", sync);
+      root.style.removeProperty("--web-sticky-nav-height");
+    };
+  }, []);
+
   return <Web.Provider value={true}>{children}</Web.Provider>;
 }
 export function useWeb() { return useContext(Web); }
+
+// In the native/offline shell keep the original DOM and mobile sticky behavior.
+export function WebCollectionControls({name, children}: {name: string; children: ReactNode}) {
+  return useWeb() ? <div data-web-sticky-collection={name}>{children}</div> : <>{children}</>;
+}
+
 
 export function HelpButton({active, toggle}: {active:boolean; toggle:()=>void}) {
   const {language} = useLanguage();

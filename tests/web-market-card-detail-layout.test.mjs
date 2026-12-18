@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
+const card = read("../components/market/MobileMarketFeedCard.tsx");
+const detail = read("../components/market/MarketDetailView.tsx");
+const css = read("../components/market/MarketDetailView.module.css");
+const globals = read("../app/globals.css");
+
+test("market desktop title matches My Space owner-project typography without changing app title", () => {
+  assert.match(globals, /\.owner-project-names > button \{[\s\S]*?font-weight:650;/);
+  assert.match(globals, /\.owner-project-names > button:first-child \{ font-size: 15px;/);
+  assert.match(card, /const desktopWeb = web && !compact && !app;/);
+  assert.match(card, /desktopWeb \? webTitleStyle : titleStyle/);
+  assert.match(card, /const webTitleStyle: CSSProperties = \{ \.\.\.titleStyle, fontSize: 15, fontWeight: 650 \}/);
+  assert.match(card, /const titleStyle: CSSProperties = \{[^\n]*fontWeight: 700/);
+});
+
+test("website market detail keeps desktop split layout at 760px and expands first photo if no cover", () => {
+  assert.match(detail, /!android && \(coverImageUrl \|\| additionalMarketMedia.length\) \? `market-listing-wide \$\{styles.webWidePanel\}`/);
+  assert.match(css, /@media \(min-width: 760px\)/);
+  assert.match(css, /\.webWidePanel \{[\s\S]*?display: grid;[\s\S]*?grid-template-columns: minmax\(0, \.8fr\) minmax\(0, 1fr\)/);
+  assert.match(css, /:not\(:has\(> button\)\) > section > div:last-child > button:first-child \{\s*grid-column: 1 \/ -1;/);
+  assert.match(css, /button:first-child > img \{[\s\S]*?object-fit: contain !important;/);
+});

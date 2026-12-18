@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import ArchiveLightbox from "@/components/archive-detail/ArchiveLightbox";
 import UiIcon from "@/components/ui/UiIcon";
@@ -46,21 +46,7 @@ export default function UserSpaceHeader({
     );
   }
   const MobilePageHeaderForSpace = onBack ? MobilePageHeaderView : MobilePageHeader;
-  const [navSlot, setNavSlot] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    if (onBack) return;
-    let frame = 0;
-    const sync = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => setNavSlot(document.getElementById("visited-space-nav")));
-    };
-    sync();
-    window.addEventListener("resize", sync);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", sync);
-    };
-  }, [onBack]);
+
   const renderFollowButton = () => !isSelf && onToggleFollow ? (
     <button
       type="button"
@@ -78,11 +64,10 @@ export default function UserSpaceHeader({
     </button>
   ) : null;
   const desktopIdentity = (
-    <div className="mobile-app-desktop-only" style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, justifyContent: "center" }}>
-      {avatar("desktop")}
-      <strong title={username} style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 16 }}>
-        {username || t.profile.space.user_space}
-      </strong>
+    <div className="mobile-app-desktop-only" data-web-visited-space-title style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, justifyContent: "center", minHeight: 34 }}>
+      <h1 title={username} style={{ margin: 0, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 17, color: "#293d2a", fontWeight: 650 }}>
+        {username ? (language === "zh" ? `${username}的空间` : `${username}'s space`) : t.profile.space.user_space}
+      </h1>
       {isSelf ? <Link href="/archive" style={spaceButtonStyle}>{t.nav.my_space}</Link> : null}
     </div>
   );
@@ -104,7 +89,7 @@ export default function UserSpaceHeader({
       ariaLabel={t.nav.back}
 
     />
-    {!onBack && (navSlot ? createPortal(desktopIdentity, navSlot) : desktopIdentity)}
+    {!onBack && desktopIdentity}
     {preview && avatarUrl && createPortal(
       <ArchiveLightbox
         images={[{ url: avatarUrl, alt: username }]}

@@ -19,6 +19,7 @@ export function mobileProfileNavigation(input: {
   language: "zh" | "en";
   native: boolean;
   signedIn?: boolean;
+  includeWebActivity?: boolean;
   admin: boolean;
   legalLabel: string;
   feedbackLabel: string;
@@ -36,6 +37,7 @@ export function mobileProfileNavigation(input: {
     { value: "payment", label: en ? "Order progress" : "订单进度查询", section: "membership" },
     { href: "/membership/benefits", label: en ? "Membership types" : "会员类别说明", section: "membership" },
     { href: "/profile/recent", label: en ? "Browsing history" : "浏览历史", section: "data" },
+    ...(input.includeWebActivity && !input.native ? [{ href: "/profile/activity", label: en ? "Comments & messages" : "评论和留言", section: "data" as const }] : []),
     { value: "backup", label: en ? "Backup & export" : "备份与导出", section: "data" },
     { href: "/profile/data-security", label: input.native ? (en ? "Data & security" : "数据与安全") : (en ? "Data rules" : "数据规则"), section: input.native ? "data" : "support" },
     { href: "/profile/trash", label: input.trashLabel, section: "data" },
@@ -143,17 +145,17 @@ export function MobileProfileModuleTabs({
   }
 
   return (
-    <div style={desktopProfileModulesStyle}>
+    <div data-web-account-modules style={desktopProfileModulesStyle}>
       {renderNavigation(modules)}
       <div style={desktopProfileModuleContentStyle}>{children}</div>
     </div>
   );
 }
 
-export function IdentityStat({ label, value, href }: { label: string; value: string; href?: string }) {
+export function IdentityStat({ label, value, href, adoptionMarker = false }: { label: string; value: string; href?: string; adoptionMarker?: boolean }) {
   const content = (
     <>
-      <div style={{ color: "#7a8676", fontSize: 11 }}>{label}</div>
+      <div style={{ color: "#7a8676", fontSize: 11 }}>{label}{adoptionMarker && <span data-profile-adoption-marker style={{ display: "inline-flex", alignItems: "center", verticalAlign: "middle", whiteSpace: "nowrap" }}>（<span style={{ color: "#39753a", display: "inline-flex" }}><UiIcon name="helpful-filled" size={12} /></span>）</span>}</div>
       <div style={{ marginTop: 3, color: "#2e422d", fontSize: 14, fontWeight: 800, lineHeight: 1.4, overflowWrap: "anywhere" }}>{value}</div>
     </>
   );

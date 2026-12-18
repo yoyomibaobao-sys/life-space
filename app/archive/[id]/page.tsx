@@ -2058,11 +2058,11 @@ saveRecentArchiveBrowse({
       }}
       onSavePlantingRegion={saveArchivePlantingRegion}
       profileExtra={!isOwner ? (
-        <InternalLink href={"/user/" + activeArchive.user_id} style={attributeCreatorLinkStyle}>
+        <InternalLink href={"/user/" + activeArchive.user_id} data-web-project-creator style={attributeCreatorLinkStyle}>
         {ownerAvatarUrl ? (
-          <img src={ownerAvatarUrl} alt="" style={attributeCreatorAvatarStyle} />
+          <img data-web-project-creator-avatar src={ownerAvatarUrl} alt="" style={attributeCreatorAvatarStyle} />
         ) : (
-          <span style={attributeCreatorAvatarFallbackStyle}><UiIcon name="user" size={16} /></span>
+          <span data-web-project-creator-avatar style={attributeCreatorAvatarFallbackStyle}><UiIcon name="user" size={16} /></span>
         )}
         <span>{displayUsername}</span>
         <UiIcon name="arrow-right" size={15} />

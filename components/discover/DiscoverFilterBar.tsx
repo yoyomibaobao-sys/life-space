@@ -56,7 +56,7 @@ export function DiscoverFilterBar({
   }
 
   return (
-    <div
+    <div data-web-secondary-rail="discover-project"
       style={{
         display: "flex",
         gap: 8,

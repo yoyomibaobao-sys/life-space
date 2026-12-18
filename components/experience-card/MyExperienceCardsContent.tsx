@@ -204,7 +204,7 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
       <div className={embeddedSpace ? "ls-sticky-workspace-controls" : undefined} data-ls-sticky-workspace-controls={embeddedSpace || undefined} data-includes-header={embeddedSpace}>
       {spaceControls}
       {showSpaceNavigation && <PersonalSpaceSectionNav active="experience" language={language} experienceCount={items.length} />}
-      {mineOnly && <nav aria-label={language === "zh" ? "经验卡分类" : "Card categories"} style={{ ...tabRowStyle, display: "grid", gridTemplateColumns: "repeat(5,minmax(0,1fr))", padding: "4px 0", marginBottom: 10 }}>
+      {mineOnly && <nav data-web-secondary-rail="personal-experience" aria-label={language === "zh" ? "经验卡分类" : "Card categories"} style={{ ...tabRowStyle, display: "grid", gridTemplateColumns: "repeat(5,minmax(0,1fr))", padding: "4px 0", marginBottom: 10 }}>
         <button type="button" aria-pressed={category === "all"} style={categoryFilterButtonStyle(category === "all")} onClick={() => setCategory("all")}>{language === "zh" ? "全部" : "All"}</button>
         {archiveCategoryOptions.map(({ value }) => <button key={value} type="button" aria-pressed={category === value} style={categoryFilterButtonStyle(category === value)} onClick={() => setCategory(value)}>{language === "zh" ? ({plant:"种植",system:"农设",insect_fish:"虫鱼",other:"其他"}[value]) : getArchiveCategoryLabel(value, language)}</button>)}
       </nav>}

@@ -9,7 +9,7 @@ export function installWebMenus() {
     const x = vv?.offsetLeft ?? 0, y = vv?.offsetTop ?? 0;
     const right = x + (vv?.width ?? innerWidth) - 8;
     let top = y + 8, bottom = y + (vv?.height ?? innerHeight) - 8;
-    document.querySelectorAll(".desktop-navigation,.site-nav,.ls-sticky-workspace-controls,header").forEach(n => {
+    document.querySelectorAll(".desktop-navigation,.site-nav,.ls-sticky-workspace-controls,[data-web-sticky-collection],header").forEach(n => {
       const rect = n.getBoundingClientRect();
       if (["sticky","fixed"].includes(getComputedStyle(n).position) && rect.height && rect.top < y+100)
         top = Math.max(top,rect.bottom+5);
@@ -26,7 +26,10 @@ export function installWebMenus() {
       }
       const a=anchor.getBoundingClientRect();
       const below=bottom-a.bottom-5, above=a.top-top-5;
-      const height=Math.max(0,Math.min(panel.scrollHeight+2,Math.max(above,below),bottom-top));
+      // A desktop category menu may use the whole visible area rather than the
+      // short strip beside its trigger; only an overlong list needs a vertical scrollbar.
+      const fullCategory = matchMedia("(min-width: 760px)").matches && panel.matches('[data-web-category-assignment="true"],[data-ls-dropdown="classification"],[data-web-dropdown="taxonomy"]');
+      const height=Math.max(0,Math.min(panel.scrollHeight+2,fullCategory ? bottom-top : Math.max(above,below),bottom-top));
       const down=below>=height || below>=above;
       const left=Math.max(x+8,Math.min(a.left,right-panel.offsetWidth));
       const nextTop=Math.max(top, Math.min(bottom-height,down?a.bottom+5:a.top-5-height));

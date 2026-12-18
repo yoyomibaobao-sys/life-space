@@ -221,7 +221,10 @@ test("mobile secondary and deeper pages share a source-aware left back arrow", a
   assert.match(headerView, /gridTemplateColumns: `44px minmax\(0, 1fr\) \$\{rightWidth\}`/);
   assert.match(userSpace, /right=\{onBack \? renderFollowButton\(\) : null\}/);
   assert.match(await source("components/user-space/UserSpaceContent.tsx"), /!onBack && viewerId !== userId[\s\S]*?onClick=\{\(\) => void toggleUserFollow\(\)\}/);
-  assert.ok(userSpace.includes('createPortal(desktopIdentity, navSlot)'));
+  // The desktop identity belongs in the visited space, not in the global navbar.
+  assert.match(userSpace, /data-web-visited-space-title/);
+  assert.match(userSpace, /!onBack && desktopIdentity/);
+  assert.doesNotMatch(userSpace, /createPortal\(desktopIdentity, navSlot\)/);
   assert.ok(navbar.includes('id="visited-space-nav"'));
   assert.match(headerView, /name="arrow-left"/);
   assert.match(sharedHeader, /getMobileSourceRoute/);
@@ -242,7 +245,8 @@ test("mobile secondary and deeper pages share a source-aware left back arrow", a
   assert.match(projectDetailView, /order=\{\["view", "follow", "record", "duration"\]\}/);
   assert.match(projectDetail, /onToggleFollow=\{\(\) => void toggleProjectFollow\(\)\}/);
   assert.doesNotMatch(projectDetail, /desktopFollow=\{!isMobileViewport && isOwner && canWriteCloud/);
-  assert.match(projectDetailView, /!isMobileViewport && !desktopFollow && capabilities\.canFollow && onToggleFollow/);
+  assert.match(projectDetailView, /const desktopProjectFollow = desktopFollow \?\? \(capabilities\.canFollow && onToggleFollow/);
+  assert.match(projectDetailView, /!isMobileViewport \? <header[\s\S]*?\{desktopProjectFollow\}[\s\S]*?<\/header> : null/);
   assert.match(projectDetail, /desktopOwnerSettings=\{!isMobileViewport && isOwner && canWriteCloud/);
   assert.match(projectDetailView, /desktopOwnerSettings\?: ReactNode/);
   const detailLayout = await source("components/archive-ui/archiveProjectDetailLayout.ts");

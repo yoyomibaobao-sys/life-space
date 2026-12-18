@@ -1,0 +1,86 @@
+/* The desktop website keeps the established two-column detail view from 760px.
+   The native Android controller does not receive these classes. */
+@media (min-width: 760px) {
+  :global(.app-main) .webShell:has(> .webWidePanel) {
+    max-width: 1120px !important;
+  }
+  :global(.app-main) .webWidePanel {
+    display: grid;
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    gap: 10px 24px;
+  }
+  :global(.app-main) .webWidePanel > * {
+    min-width: 0;
+    grid-column: 2;
+    overflow-wrap: anywhere;
+  }
+  :global(.app-main) .webWidePanel > :is(:global(.listing-heading), :global(.listing-gallery), :global(.listing-details)) {
+    display: block !important;
+  }
+  :global(.app-main) .webWidePanel > :global(.listing-gallery) {
+    grid-column: 1;
+    grid-row: 1 / 4;
+  }
+  :global(.app-main) .webWidePanel :global(.listing-gallery) > button > img {
+    display: block;
+    height: auto;
+    aspect-ratio: auto !important;
+    max-height: 440px !important;
+    object-fit: contain !important;
+  }
+  :global(.app-main) .webWidePanel :global(.listing-gallery) > section {
+    padding: 0 !important;
+    border: none !important;
+    background: none !important;
+  }
+  :global(.app-main) .webWidePanel :global(.listing-gallery) > section > div:first-child {
+    display: none;
+  }
+  /* A record-forwarded listing may have only attached media, not a separate cover.
+     Its first photo is the full-width desktop main image instead of a thumbnail. */
+  :global(.app-main) .webWidePanel :global(.listing-gallery):not(:has(> button)) > section > div:last-child > button:first-child {
+    grid-column: 1 / -1;
+  }
+  :global(.app-main) .webWidePanel :global(.listing-gallery):not(:has(> button)) > section > div:last-child > button:first-child > img {
+    display: block;
+    width: 100%;
+    aspect-ratio: auto;
+    height: auto;
+    max-height: 440px;
+    object-fit: contain !important;
+    background: #f0f4ed;
+  }
+}
+@media (min-width: 760px) {
+  :global(.app-main) .webHeader { display: grid; gap: 10px; }
+  :global(.app-main) .webTitle {
+    margin: 0;
+    color: #1f2a1f;
+    font-size: 21px;
+    font-weight: 650;
+    line-height: 1.35;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  :global(.app-main) .webMetadata {
+    display: flex;
+    align-items: center;
+    gap: 5px 10px;
+    flex-wrap: wrap;
+    color: #778373;
+    font-size: 12px;
+  }
+  :global(.app-main) .webMetadata > :last-child { margin-left: auto; }
+  :global(.app-main) .webWidePanel :global(.listing-details) > section:first-child { margin-top: 4px !important; }
+  :global(.app-main) .webWidePanel :global(.listing-details) > div { margin-top: 10px !important; }
+}
+@media (min-width: 760px) and (max-width: 959px) {
+  :global(.app-main) .webWidePanel {
+    gap: 12px 16px;
+  }
+  :global(.app-main) .webWidePanel :global(.listing-heading) h1 {
+    font-size: 20px !important;
+  }
+}

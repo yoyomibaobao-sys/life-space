@@ -126,3 +126,10 @@
 
 .summary.gallerySummary { gap:1px; line-height:1.16; height:auto; }
 .gallerySummary .galleryTitle {line-height:1.15;}
+
+@media (min-width: 760px) {
+  :global(.app-main) .summary { font-size: 11px; line-height: 15.525px; }
+  :global(.app-main) .summary .title { font-size: 14px; line-height: 20.25px; }
+  :global(.app-main) .summary.gallerySummary { line-height: 13.34px; }
+  :global(.app-main) .gallerySummary .galleryTitle { line-height: 17.25px; }
+}

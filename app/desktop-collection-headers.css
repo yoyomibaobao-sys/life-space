@@ -1,0 +1,147 @@
+/* Desktop public collection headings: match the two pages without changing type size. */
+@media (min-width: 760px) {
+  .app-main [data-web-discover-header] {
+    min-height: 34px;
+    margin-bottom: 6px !important;
+  }
+  .app-main [data-web-primary-rail="public"] > a {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 34px !important;
+    min-height: 34px !important;
+    padding-block: 3px !important;
+  }
+  .app-main [data-web-discover-header] form > div > label,
+  .app-main [data-web-discover-header] a[data-web-search] {
+    height: 34px !important;
+    min-height: 34px !important;
+  }
+  .app-main [data-web-secondary-rail="discover-project"],
+  .app-main [data-web-taxonomy="public-experience"] {
+    align-items: center;
+    min-height: 30px;
+    margin-bottom: 6px !important;
+    padding-block: 0 !important;
+  }
+  .app-main [data-web-secondary-rail="discover-project"] > button,
+  .app-main [data-web-taxonomy="public-experience"] button[aria-pressed],
+  .app-main [data-web-taxonomy="public-experience"] button[aria-haspopup="menu"] {
+    box-sizing: border-box;
+    min-height: 30px !important;
+    height: 30px !important;
+    padding-block: 3px !important;
+    line-height: 1.05 !important;
+  }
+  .app-main [data-web-taxonomy="public-experience"] > div:first-child { margin-bottom: 0; }
+}
+
+/* Follow: desktop primary tabs and secondary controls have stable independent heights. */
+@media (min-width: 760px) {
+  .app-main [data-web-primary-rail="follow"] {
+    align-items: center;
+    min-height: 34px;
+    margin: 0 0 6px !important;
+  }
+  .app-main [data-web-primary-rail="follow"] > button {
+    box-sizing: border-box;
+    height: 30px !important;
+    min-height: 30px !important;
+    min-width: 0 !important;
+    white-space: nowrap;
+    padding-block: 3px !important;
+  }
+  .app-main [data-web-primary-rail="follow"] form > div > label {
+    height: 30px !important;
+    min-height: 30px !important;
+  }
+  .app-main [data-web-primary-rail="follow"] .web-help-filter,
+  .app-main [data-web-secondary-rail="follow-resources"] > button,
+  .app-main [data-web-follow-category-controls] [data-web-taxonomy] button[aria-pressed],
+  .app-main [data-web-follow-category-controls] [data-web-taxonomy] button[data-web-taxonomy-chip],
+  .app-main [data-web-follow-category-controls] [data-web-taxonomy] [data-web-taxonomy-add],
+  .app-main [data-web-follow-users-rail] button[data-web-taxonomy-reset] {
+    box-sizing: border-box;
+    height: 30px !important;
+    min-height: 30px !important;
+    padding-block: 3px !important;
+    line-height: 1.05 !important;
+  }
+  .app-main [data-web-secondary-rail="follow-resources"],
+  .app-main [data-web-follow-category-controls] [data-web-taxonomy] {
+    min-height: 30px;
+    align-items: center;
+    margin: 0 0 6px !important;
+    padding-block: 0 !important;
+  }
+  .app-main [data-web-follow-category-controls] [data-web-taxonomy] span:has(> button[data-web-taxonomy-chip]) {
+    margin-bottom: 0 !important;
+  }
+  .app-main [data-web-follow-users-rail] {
+    align-items: center;
+    padding-block: 0 !important;
+    margin-bottom: 6px !important;
+  }
+}
+
+/* Market: compact the actual header reserve and all three filter rows. */
+@media (min-width: 760px) {
+  .app-main .desktop-market-shell > header,
+  .app-main .desktop-market-shell [data-web-sticky-collection="market"] > header { min-height: 34px !important; }
+  .app-main .desktop-market-shell > header :is(a, button, div > span[aria-hidden="true"]),
+  .app-main .desktop-market-shell [data-web-sticky-collection="market"] > header :is(a, button, div > span[aria-hidden="true"]) {
+    box-sizing: border-box;
+    min-height: 30px !important;
+    padding-block: 3px !important;
+  }
+  .app-main .desktop-market-filters {
+    padding-block: 4px !important;
+    gap: 4px !important;
+  }
+  .app-main .desktop-market-filters button,
+  .app-main .desktop-market-filters input {
+    box-sizing: border-box;
+    height: 30px !important;
+    min-height: 30px !important;
+    padding-block: 3px !important;
+  }
+}
+
+/* Web only: controls stick together just below the measured desktop navbar.
+   Preserve the normal document scroll, card sizing and dropdown overflow. */
+[data-web-sticky-collection] { display: contents; }
+@media (min-width: 760px) {
+  .app-main [data-web-sticky-collection],
+  .app-main [data-ls-sticky-workspace-controls="true"] {
+    display: flow-root;
+    position: sticky;
+    top: var(--web-sticky-nav-height, 40px);
+    z-index: 80;
+    background: var(--background, #f6f8f3);
+    overflow: visible;
+  }
+  .app-main [data-web-sticky-collection="market"] > header { margin-bottom: 6px !important; }
+}
+
+/* Desktop account navigation: links and expandable rows use the same text style. */
+@media (min-width: 760px) {
+  .app-main [data-web-account-modules] > nav a,
+  .app-main [data-web-account-modules] > nav button {
+    font-family: inherit !important;
+    font-size: 13px !important;
+    font-weight: 650 !important;
+    line-height: 1.2 !important;
+  }
+  .app-main [data-web-account-modules] > nav :is(a, button) > span {
+    font: inherit !important;
+  }
+  .app-main [data-web-profile-preferences] [data-profile-preference-title] {
+    font-family: inherit !important;
+    font-size: 15px !important;
+    font-weight: 650 !important;
+    line-height: 1.3 !important;
+    color: #334c32 !important;
+  }
+  .app-main [data-web-profile-adoption] button:hover { background: #f3f8f0 !important; }
+  .app-main [data-web-profile-adoption] a:hover { text-decoration: underline; }
+}

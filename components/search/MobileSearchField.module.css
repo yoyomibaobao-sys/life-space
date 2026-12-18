@@ -102,3 +102,14 @@
     box-shadow: none !important;
   }
 }
+
+@media (min-width: 760px) {
+  :global(.app-main) :global([data-web-primary-rail="follow"]) .webField,
+  :global(.app-main) .personalSpaceWebField {
+    height: 34px;
+  }
+  :global(.app-main) :global([data-web-primary-rail="follow"]) .webField .input,
+  :global(.app-main) .personalSpaceWebField .input {
+    font-size: 13px;
+  }
+}

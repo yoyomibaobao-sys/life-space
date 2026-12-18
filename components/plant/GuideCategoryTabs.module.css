@@ -54,3 +54,12 @@
   :global(.offline-shell) .tabs { display: flex; min-width: 0; scrollbar-width: none; }
   :global(.offline-shell) .tabs button { flex: 1 1 auto; min-width: 0; padding-inline: 5px; }
 }
+
+@media (min-width: 760px) {
+  :global(.app-main) .tabs button {
+    font-size: var(--web-secondary-heading-size);
+    min-height: 28px;
+    line-height: var(--web-rail-line-height);
+    padding-block: 3px;
+  }
+}

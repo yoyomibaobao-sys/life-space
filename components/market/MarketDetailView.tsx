@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
+import styles from "./MarketDetailView.module.css";
 import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
 import InternalLink from "@/components/navigation/InternalLink";
 import MarketShareButton from "@/components/market/MarketShareControl";
@@ -120,12 +121,12 @@ export default function MarketDetailView({ payload, loading, working, online, on
     <>
       {header}
       <main data-market-detail-view="true" style={pageStyle}>
-        <div style={shellStyle}>
+        <div style={shellStyle} className={!android ? styles.webShell : undefined}>
           <button type="button" onClick={onBack} className="mobile-app-desktop-only" style={backLinkStyle}>
             <UiIcon name="arrow-left" size={15} /> {t.market.back_to_market}
           </button>
 
-          <section style={panelStyle} className={!android && (coverImageUrl || additionalMarketMedia.length) ? "market-listing-wide" : undefined}>
+          <section style={panelStyle} className={!android && (coverImageUrl || additionalMarketMedia.length) ? `market-listing-wide ${styles.webWidePanel}` : undefined}>
             <div className="listing-heading" style={{display:"contents"}}>
             {android ? <>
               <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"4px 12px",flexWrap:"wrap"}}>
@@ -143,7 +144,22 @@ export default function MarketDetailView({ payload, loading, working, online, on
               </div>
               <div style={timeStyle}>{language === "zh" ? "浏览" : "Views"} {item.view_count ?? 0}</div>
               {transaction}
-            </> : <><div style={{ ...topRowStyle, marginTop: 0, flexWrap: "wrap" }}>
+            </> : !isMobileViewport ? <div className={styles.webHeader}>
+              <h1 className={styles.webTitle}>{item.title}</h1>
+              <div className={styles.webMetadata}>
+                <InternalLink href={isOwner ? "/archive" : `/user/${item.user_id}`} style={publisherLinkStyle}>{profile?.username || t.market.unset_username}</InternalLink>
+                <span>{language === "zh" ? "发布" : "Posted"} {compactDate(item.published_at || item.created_at, false)}</span>
+                {updated && <span>{language === "zh" ? "更新" : "Updated"} {compactDate(updated, false)}</span>}
+                <span>{language === "zh" ? "浏览" : "Views"} {item.view_count ?? 0}</span>
+                <MarketShareButton item={item} disabled={!online} />
+              </div>
+              <div style={{ ...badgeRowStyle, alignItems: "center" }}>
+                <span style={typeBadgeStyle}>{getMarketPostTypeLabel(item.post_type, language)}</span>
+                <span style={categoryBadgeStyle}>{getMarketItemCategoryLabel(item.item_category, language)}</span>
+                {price ? <strong style={{ color: "#a65d37", fontSize: 16, overflowWrap: "anywhere" }}>{price}</strong> : null}
+                {item.status === "ended" ? <span style={endedBadgeStyle}>{t.market.ended}</span> : null}
+              </div>
+            </div> : <><div style={{ ...topRowStyle, marginTop: 0, flexWrap: "wrap" }}>
               <h1 style={{ ...titleStyle, fontSize: isMobileViewport ? 20 : 25, flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{item.title}</h1>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <div style={{ display: "grid", gap: 2, textAlign: "right" }}>
@@ -234,10 +250,10 @@ export default function MarketDetailView({ payload, loading, working, online, on
 
             {hasSource && sourceArchiveId ? <section style={summaryInlineStyle}>
               <span style={summaryLabelStyle}>{t.market.source_link}</span>
-              <InternalLink href={sourceRecord ? `/archive/${sourceArchiveId}?record=${sourceRecord.id}` : `/archive/${sourceArchiveId}`} style={archiveLinkStyle}>
-                {archiveName || t.market.view_source_record}{systemName ? ` · ${systemName}` : ""}{sourceTime ? ` · ${sourceTime}` : ""}
+              <InternalLink href={android && sourceRecord ? `/archive/${sourceArchiveId}?record=${sourceRecord.id}` : `/archive/${sourceArchiveId}`} style={archiveLinkStyle}>
+                {archiveName || (android ? t.market.view_source_record : language === "zh" ? "查看项目" : "View project")}{systemName ? ` · ${systemName}` : ""}{android && sourceTime ? ` · ${sourceTime}` : ""}
               </InternalLink>
-              {sourceNoteText ? <span style={sourceInlineNoteStyle}>{sourceNoteText}</span> : null}
+              {android && sourceNoteText ? <span style={sourceInlineNoteStyle}>{sourceNoteText}</span> : null}
             </section> : null}
 
             {isOwner ? (

@@ -493,7 +493,7 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
         followBusy={followBusy}
         onToggleFollow={() => void toggleUserFollow()}
       />
-      <nav aria-label={language === "zh" ? "用户空间" : "User space"} style={{display:"grid",gridTemplateColumns:"repeat(4,max-content)",justifyContent:"space-around",overflowX:"auto",gap:6,margin:onBack ? "12px 0" : "3px 0 8px"}}>
+      <nav data-web-primary-rail="user" aria-label={language === "zh" ? "用户空间" : "User space"} style={{display:"grid",gridTemplateColumns:"repeat(4,max-content)",justifyContent:"space-around",overflowX:"auto",gap:6,margin:onBack ? "12px 0" : "3px 0 8px"}}>
         {(["info","projects","experience","videos"] as const).map(key => <button type="button" key={key} aria-pressed={section === key} onClick={() => setSection(key)} style={{whiteSpace:"nowrap",padding:"8px 3px",background:"transparent",border:0,borderBottom:section === key ? "2px solid #4f7252" : "2px solid transparent",color:section === key ? "#284e36" : "#586454",fontWeight:section === key ? 700 : 400}}>{language === "zh" ? ({info:"用户信息",projects:"项目",experience:"经验卡",videos:"媒体库"}[key]) : ({info:"Profile",projects:"Projects",experience:"Cards",videos:"Media library"}[key])}{key !== "info" && ` ${({projects:archives.length,experience:visibleCards?.length,videos:videoCount}[key]) ?? "…"}`}</button>)}
       </nav>
       {section === "info" ? (

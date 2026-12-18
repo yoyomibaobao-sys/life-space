@@ -143,3 +143,13 @@
   background: #e8f3e5;
   color: #2f673a;
 }
+
+@media (min-width: 760px) {
+  :global(.app-main) .button,
+  :global(.app-main) .row.experience .button {
+    font-size: var(--web-secondary-heading-size);
+    min-height: var(--web-rail-height);
+    line-height: var(--web-rail-line-height);
+    padding-block: 3px;
+  }
+}

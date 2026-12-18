@@ -460,6 +460,7 @@ export function NewMarketPostContent({
       const mediaId = crypto.randomUUID();
       let uploaded: ReservedMarketImage | null = null;
       let committed = false;
+      let cleanupAllowed = true;
       try {
         uploaded = await uploadReservedMarketImage({
           userId: user.id,
@@ -485,31 +486,37 @@ export function NewMarketPostContent({
             ...(uploaded.reservation.reservation_id
               ? { upload_reservation_id: uploaded.reservation.reservation_id }
               : {}),
-          })
-          .select("id")
-          .single();
+          });
 
-        if (insertResult.error || !insertResult.data?.id) {
-          const reconciliation = await supabase
-            .from("market_media")
-            .select("id, path, upload_reservation_id")
-            .eq("id", mediaId)
-            .maybeSingle();
-          const reconciliationCommitted =
-            !reconciliation.error &&
-            reconciliation.data?.path === uploaded.path &&
-            reconciliation.data?.upload_reservation_id === uploaded.reservation.reservation_id;
-          if (!reconciliationCommitted) throw new Error(t.market.image_save_failed);
+        // Read-after-write must be a separate request for the persisted-ID SELECT policy.
+        const reconciliation = await supabase
+          .from("market_media")
+          .select("id, path, upload_reservation_id")
+          .eq("id", mediaId)
+          .eq("user_id", user.id)
+          .eq("market_post_id", postId)
+          .maybeSingle();
+        const reconciliationCommitted =
+          !reconciliation.error &&
+          reconciliation.data?.path === uploaded.path &&
+          (reconciliation.data?.upload_reservation_id ?? null) === (uploaded.reservation.reservation_id ?? null);
+        if (!reconciliationCommitted) {
+          if (reconciliation.error || reconciliation.data || !insertResult.error) {
+            cleanupAllowed = false;
+            throw new Error(t.market.image_state_pending);
+          }
+          console.error("create market media insert error:", insertResult.error);
+          throw new Error(t.market.image_save_failed);
         }
 
         committed = true;
         await settleReservedMarketImage(uploaded);
         firstUploadedImage ||= uploaded;
       } catch (uploadError) {
-        if (uploaded && !committed) {
+        if (uploaded && !committed && cleanupAllowed) {
           await rollbackReservedMarketImage(uploaded);
         }
-        await requestMarketPostDeletion(postId);
+        if (cleanupAllowed) await requestMarketPostDeletion(postId);
         setSaving(false);
         setErrorMsg(
           (await isStorageUploadMaintenance())

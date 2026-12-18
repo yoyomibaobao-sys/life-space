@@ -324,7 +324,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
                         onClick={() => { setOpenMenuId(null); setConfirmTarget({ kind: "card", id: card.id, label: card.title }); }}>{copy.remove}</button>
             </> : null;
             return (
-            <article key={card.id} style={{...cardStyle, boxSizing:"border-box", minWidth:0, minHeight:130,
+            <article key={card.id} data-web-media-card style={{...cardStyle, boxSizing:"border-box", minWidth:0, minHeight:130,
               gridTemplateColumns:"minmax(0,1fr)", gap:2, padding:"6px 10px", alignContent:"space-between"}}>
               <div style={cardMetaStyle}>
                 <span style={platformStyle}>{getVideoPlatformLabel(card.video_url, english ? "en" : "zh")}</span>

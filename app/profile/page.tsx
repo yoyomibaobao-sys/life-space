@@ -1,4 +1,6 @@
 "use client";
+import MyActivityPanel from "@/components/profile/MyActivityPanel";
+import ProfileAdoptionPreview from "@/components/profile/ProfileAdoptionPreview";
 import { rememberDefaultPlantingRegion } from "@/lib/planting-region";
 import { rememberDefaultRecordLocation } from "@/lib/record-location";
 
@@ -396,7 +398,7 @@ export default function ProfilePage() {
     ? t.profile.membership_load_failed
     : getMembershipSummary(membership, language);
   const visibleMobileProfileModules = mobileProfileNavigation({
-    language, native: isNativeApp === true, admin: isAdmin,
+    language, native: isNativeApp === true, admin: isAdmin, includeWebActivity: isNativeApp === false,
     legalLabel: t.profile.legal_rules_nav,
     feedbackLabel: t.feedback_and_contact,
     trashLabel: t.profile.modules.trash,
@@ -878,6 +880,11 @@ export default function ProfilePage() {
             <h2 style={{ margin: 0, fontSize: 18, lineHeight: 1.3, color: "#1f2a1f" }}>{t.profile.membership_info}</h2>
             <p style={{ margin: "5px 0 0", color: "#6f7b69", fontSize: 13, lineHeight: 1.5 }}>
               {membershipStatusText}
+              {!isMobileViewport && !membershipError && membershipEndDate ? (
+                <span data-web-membership-valid-until style={{ display: "block", marginTop: 3 }}>
+                  {t.profile.valid_until}：{formatMembershipDate(membershipEndDate, language)}
+                </span>
+              ) : null}
             </p>
           </div>
 
@@ -897,7 +904,7 @@ export default function ProfilePage() {
           </div>
         ) : null}
 
-        <div style={membershipRightsStyle}>
+        {isMobileViewport ? <div style={membershipRightsStyle}>
           <div style={membershipRightsTitleStyle}>{t.profile.membership_rights_summary}</div>
           <div style={membershipRightRowStyle}>
             <strong>{t.profile.registered_user}</strong>
@@ -911,9 +918,9 @@ export default function ProfilePage() {
             {t.profile.view_full_membership_rights}
             <UiIcon name="arrow-right" size={14} />
           </Link>
-        </div>
+        </div> : null}
 
-        <div style={{ ...statsGridStyle, gridTemplateColumns: statsGridColumns, marginTop: 14 }}>
+        {isMobileViewport ? <div style={{ ...statsGridStyle, gridTemplateColumns: statsGridColumns, marginTop: 14 }}>
           <InfoCard
             label={t.profile.account_identity}
             value={getUserTypeLabel({ signedIn: !!user, membership, loading: initLoading, failed: !!membershipError }, language)}
@@ -935,8 +942,14 @@ export default function ProfilePage() {
             value={storageText}
             hint={t.profile.storage_hint}
           />
-        </div>
+        </div> : null}
       </section>
+      {!isMobileViewport && isNativeApp === false && user ? (
+        <>
+          <ProfileAdoptionPreview key={user.id} ownerId={user.id} receivedCount={profileStats?.receivedFlowerCount} sentCount={profileStats?.sentFlowerCount} />
+          <MyActivityPanel key={user.id} ownerId={user.id} preview />
+        </>
+      ) : null}
 
       </>
       ) : null}
@@ -1192,7 +1205,7 @@ export default function ProfilePage() {
       ariaLabel={t.nav.back}
     />
     <main style={pageStyle}>
-      <section style={shellStyle} onClickCapture={rememberProfileReturnPosition}>
+      <section data-web-account-page style={shellStyle} onClickCapture={rememberProfileReturnPosition}>
         {!isMobileViewport ? (
           <h1 style={{ margin: 0, fontSize: 24, color: "#1f2a1f" }}>{language === "zh" ? "账户信息" : "Account information"}</h1>
         ) : null}
@@ -1274,6 +1287,7 @@ export default function ProfilePage() {
             <IdentityStat label={language === "en" ? "Member no." : "会员编号"} value={formatAccountNumber(profile.account_number) || "—"} />
             <IdentityStat
               label={language === "en" ? "Suggestions adopted" : "被采纳的次数"}
+              adoptionMarker
               value={language === "en"
                 ? String(profileStats?.receivedFlowerCount || 0)
                 : `${profileStats?.receivedFlowerCount || 0}次`}
@@ -1359,11 +1373,11 @@ export default function ProfilePage() {
           )}
         </section>
 
-        <section aria-label={language === "en" ? "Preferences" : "常用设置"} style={isMobileViewport ? mobileProfileGroupStyle : { display: "contents" }}>
+        <section data-web-profile-preferences aria-label={language === "en" ? "Preferences" : "常用设置"} style={isMobileViewport ? mobileProfileGroupStyle : { display: "contents" }}>
         {isNativeApp === true ? <AndroidAppVersionEntry /> : null}
 
         <section id="language-settings" style={{ ...languageInlineStyle, ...(isMobileViewport ? mobileGroupedRowStyle : {}) }}>
-          <span style={{ color: "#334c32", fontSize: 15, fontWeight: 800 }}>
+          <span data-profile-preference-title style={{ color: "#334c32", fontSize: 15, fontWeight: 800 }}>
             {t.profile.language_setting}
           </span>
           <ProfileLanguageSwitch />
@@ -1372,7 +1386,7 @@ export default function ProfilePage() {
 
         <Link href="/profile/project-categories" style={{ ...projectCategorySettingsLinkStyle, ...(isMobileViewport ? mobileGroupedRowStyle : {}) }}>
           <span style={{ minWidth: 0 }}>
-            <strong style={projectCategorySettingsTitleStyle}>
+            <strong data-profile-preference-title style={projectCategorySettingsTitleStyle}>
               {t.archive_workspace.group_settings_title}
             </strong>
           </span>
@@ -1442,9 +1456,9 @@ export default function ProfilePage() {
 function InfoCard({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <div style={statCardBaseStyle}>
-      <div style={{ fontSize: 14, color: "#6d7968" }}>{label}</div>
-      <div style={{ marginTop: 6, fontSize: 22, fontWeight: 700, color: "#22301f" }}>{value}</div>
-      <div style={{ marginTop: 6, fontSize: 13, color: "#7b8676", lineHeight: 1.35 }}>{hint}</div>
+      <div data-account-stat-label style={{ fontSize: 14, color: "#6d7968" }}>{label}</div>
+      <div data-account-stat-value style={{ marginTop: 6, fontSize: 22, fontWeight: 700, color: "#22301f" }}>{value}</div>
+      <div data-account-stat-hint style={{ marginTop: 6, fontSize: 13, color: "#7b8676", lineHeight: 1.35 }}>{hint}</div>
     </div>
   );
 }

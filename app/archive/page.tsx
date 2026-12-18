@@ -2586,7 +2586,7 @@ export default function ArchivePage() {
         {showCloudEndedList || showLocalEndedList ? (
           <section style={{ marginTop: hasVisibleActiveProjects ? 26 : 0 }}>
             <div style={endedSectionHeaderStyle}>
-              <h2 style={endedSectionTitleStyle}>{t.archive_workspace.ended}</h2>
+              <h2 data-web-section-heading style={endedSectionTitleStyle}>{t.archive_workspace.ended}</h2>
               <span style={endedSectionTextStyle}>{t.archive_workspace.ended_hint}</span>
             </div>
             {showCloudEndedList

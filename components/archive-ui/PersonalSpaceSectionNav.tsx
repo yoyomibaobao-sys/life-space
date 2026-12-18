@@ -42,7 +42,7 @@ export default function PersonalSpaceSectionNav({ active, language, projectCount
     { key: "experience", href: "/experience-cards", label: zh ? "经验卡" : "Cards", count: experienceCount, action: onExperience },
     { key: "videos", href: "/video-cards", label: zh ? "媒体库" : "Media library", count: videoCount, action: onVideos },
   ] as const;
-  return <nav aria-label={zh ? "我的空间" : "My space"} style={{ display: "grid", gridTemplateColumns: createProjectSlot ? "repeat(3, minmax(0, 1fr)) 120px 36px" : "repeat(3, minmax(0, 1fr)) 36px", alignItems: "center", gap: createProjectSlot ? 10 : 3, padding: "2px 0", borderBottom: "1px solid #e4e8df" }}>
+  return <nav data-web-primary-rail="personal" aria-label={zh ? "我的空间" : "My space"} style={{ display: "grid", gridTemplateColumns: createProjectSlot ? "repeat(3, minmax(0, 1fr)) 120px 36px" : "repeat(3, minmax(0, 1fr)) 36px", alignItems: "center", gap: createProjectSlot ? 10 : 3, padding: "2px 0", borderBottom: "1px solid #e4e8df" }}>
     {entries.map(({ key, href, label, count, action }) => {
       const selected = active === key;
       const style = { minWidth: 0, padding: "7px 2px", textAlign: "center" as const, fontSize: "var(--space-tab-size, 13px)", whiteSpace: "nowrap" as const, fontWeight: selected ? 700 : 400, color: selected ? "#284e36" : "#586454", background: "transparent", border: 0, borderBottom: selected ? "2px solid #4f7252" : "2px solid transparent", textDecoration: "none", cursor: "pointer" };
