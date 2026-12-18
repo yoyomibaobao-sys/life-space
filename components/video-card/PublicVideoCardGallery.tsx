@@ -3,6 +3,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import { showToast } from "@/components/Toast";
+import InternalLink from "@/components/navigation/InternalLink";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { useIsNativeApp } from "@/lib/capacitor/useIsNativeApp";
 import {
   getVideoPlatformLabel,
   type VideoCardListItem,
@@ -20,6 +23,8 @@ export default function PublicVideoCardGallery({
   categoryAction?: (item: VideoCardListItem) => ReactNode;
 }) {
   const english = language === "en";
+  const native = useIsNativeApp();
+  const [unfollowTarget, setUnfollowTarget] = useState<{ id: string; owner: string } | null>(null);
   const [marks, setMarks] = useState<{ user: string; ids: Set<string> } | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -42,6 +47,14 @@ export default function PublicVideoCardGallery({
     } catch { showToast(english ? "Could not update follow status." : "关注状态更新失败，请重试。"); }
     finally { setBusy(false); }
   }
+  function requestFollow(id: string, followed: boolean) {
+    if (!viewerId || busy) return;
+    if (followed && native === false) {
+      setUnfollowTarget({ id, owner: viewerId });
+      return;
+    }
+    void toggle(id, followed);
+  }
   if (items.length === 0) {
     return (
       <section style={emptyStyle}>
@@ -51,34 +64,50 @@ export default function PublicVideoCardGallery({
   }
 
   return (
+    <>
     <section className="ls-resource-grid" style={listStyle} aria-label={english ? "Public media items" : "公开媒体条目"}>
       {items.map((item) => (
-        <article key={item.id} style={cardStyle}>
-          <div style={metaStyle}>
-            <span style={platformStyle}>{getVideoPlatformLabel(item.video_url, language)}</span>
-            <span style={sourceStyle}>
+        <article key={item.id} data-web-media-card style={cardStyle}>
+          <div data-web-media-meta style={metaStyle}>
+            <span data-web-media-platform style={platformStyle}>{getVideoPlatformLabel(item.video_url, language)}</span>
+            <span data-web-media-source style={sourceStyle}>
               {item.source_type === "quoted"
                 ? (english ? "Quoted" : "引用")
                 : (english ? "Original" : "原创")}
             </span>
           </div>
           <h2 title={item.title} style={titleStyle}>{item.title}</h2>
-          {item.description ? <p title={item.description} style={descriptionStyle}>{item.description}</p> : null}
+          {item.description ? <p data-web-media-description title={item.description} style={descriptionStyle}>{item.description}</p> : null}
           {item.source_type === "quoted" && item.source_credit ? (
-            <p title={item.source_credit} style={creditStyle}>{english ? "Source: " : "引用来源："}{item.source_credit}</p>
+            <p data-web-media-credit title={item.source_credit} style={creditStyle}>{english ? "Source: " : "引用来源："}{item.source_credit}</p>
           ) : null}
-          <div style={footerStyle}>
-            <span style={authorStyle}>
+          <div data-web-media-footer style={footerStyle}>
+            <span data-web-media-author style={authorStyle}>
               {item.authorAvatarUrl ? (
                 <img src={item.authorAvatarUrl} alt="" width={24} height={24} style={avatarStyle} />
               ) : (
                 <span aria-hidden="true" style={avatarFallbackStyle}>{item.authorName.slice(0, 1)}</span>
               )}
-              <span style={lineStyle}>{item.authorName}</span>
+              <span data-web-media-mobile-author style={lineStyle}>{item.authorName}</span>
+              <InternalLink className="web-media-author-link" href={`/user/${encodeURIComponent(item.user_id)}`} title={item.authorName}>{item.authorName}</InternalLink>
             </span>
-            {viewerId && viewerId !== item.user_id && (followedList || marks?.user === viewerId) && <button type="button" style={followButtonStyle} aria-pressed={followedList || marks?.ids.has(item.id)} disabled={busy} onClick={() => void toggle(item.id, followedList || Boolean(marks?.ids.has(item.id)))}>{followedList || marks?.ids.has(item.id) ? (english ? "Following" : "已关注") : (english ? "Follow" : "关注")}</button>}
-            {categoryAction?.(item)}
-            <a href={item.video_url} target="_blank" rel="noopener noreferrer" style={openLinkStyle}>
+            {viewerId && viewerId !== item.user_id && (followedList || marks?.user === viewerId) && (() => {
+              const followed = followedList || Boolean(marks?.ids.has(item.id));
+              const webSwitch = native === false;
+              return <button data-web-media-follow data-web-follow-switch={webSwitch || undefined}
+                type="button" style={followButtonStyle}
+                role={webSwitch ? "switch" : undefined}
+                aria-checked={webSwitch ? followed : undefined}
+                aria-pressed={webSwitch ? undefined : followed}
+                aria-label={webSwitch ? (english ? "Follow video" : "关注视频") : undefined}
+                disabled={busy} title={webSwitch && followed ? (english ? "Switch off to unfollow" : "关闭开关可取消关注") : undefined}
+                onClick={() => requestFollow(item.id, followed)}>
+                {webSwitch && <span data-web-follow-track aria-hidden="true"><span /></span>}
+                {followed ? (english ? "Following" : "已关注") : (english ? "Follow" : "关注")}
+              </button>;
+            })()}
+            {categoryAction ? <div data-web-media-menu>{categoryAction(item)}</div> : null}
+            <a data-web-media-open href={item.video_url} target="_blank" rel="noopener noreferrer" style={openLinkStyle}>
               {english ? "Open video" : "打开视频"}
               <span aria-hidden="true">↗</span>
             </a>
@@ -86,6 +115,20 @@ export default function PublicVideoCardGallery({
         </article>
       ))}
     </section>
+    {native === false && <ConfirmDialog
+      open={Boolean(unfollowTarget && unfollowTarget.owner === viewerId && items.some(item => item.id === unfollowTarget.id))}
+      title={english ? "Unfollow this video?" : "取消关注此视频？"}
+      message={english ? "It will be removed from your followed media library. You can follow it again later." : "取消后将从关注的媒体库中移除，之后可以重新关注。"}
+      confirmText={english ? "Unfollow" : "取消关注"}
+      cancelText={english ? "Keep following" : "保留关注"}
+      onClose={() => setUnfollowTarget(null)}
+      onConfirm={() => {
+        const target = unfollowTarget;
+        setUnfollowTarget(null);
+        if (target && target.owner === viewerId && items.some(item => item.id === target.id)) return toggle(target.id, true);
+      }}
+    />}
+    </>
   );
 }
 

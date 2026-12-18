@@ -24,6 +24,7 @@ export default function MobileMarketFeedCard({ item, profile, compact, currentUs
   const { language, t } = useLanguage();
   const app = useContext(AppCardContext);
   const web = useWeb();
+  const desktopWeb = web && !compact && !app;
   const cardTime = formatMarketTime(getMarketCardTime(item));
   const price = getMarketPrice(item);
   const city = getMarketCity(item, profile);
@@ -44,7 +45,7 @@ export default function MobileMarketFeedCard({ item, profile, compact, currentUs
           <span style={timeStyle}>{app || web ? appCardDate(cardTime) : cardTime}</span>
         </div>
         {compact && price ? <div style={priceStyle} title={price}>{price}</div> : null}
-        <h2 style={titleStyle}>{item.title}</h2>
+        <h2 style={desktopWeb ? webTitleStyle : titleStyle}>{item.title}</h2>
         {item.description ? <p style={descriptionStyle}>{item.description}</p> : null}
         {method ? <div style={methodStyle}>{method}</div> : null}
         <div style={app ? { ...metaStyle, marginTop: 0 } : metaStyle}>
@@ -81,5 +82,7 @@ const priceStyle: CSSProperties = { ...ellipsis, color: "#a65d37", fontSize: 12,
 const timeStyle: CSSProperties = { marginLeft: "auto", flexShrink: 0, whiteSpace: "nowrap", color: "#8a9585", fontSize: 11 };
 const titleStyle: CSSProperties = { ...ellipsis, margin: 0, color: "#1f2a1f", fontSize: 15, lineHeight: "19px", fontWeight: 700, flexShrink: 0 };
 const descriptionStyle: CSSProperties = { margin: 0, color: "#5f6a5b", fontSize: 12, lineHeight: "15px", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", minHeight: 0, maxHeight: 30, flex: "0 1 auto", overflowWrap: "anywhere" };
+// Match the website owner-project title (15px / 650) and summary (12px).
+const webTitleStyle: CSSProperties = { ...titleStyle, fontSize: 15, fontWeight: 650 };
 const methodStyle: CSSProperties = { ...ellipsis, color: "#778173", fontSize: 11, lineHeight: "13px", flexShrink: 0 };
 const metaStyle: CSSProperties = { minWidth: 0, display: "flex", alignItems: "center", gap: 4, marginTop: "auto", color: "#778173", fontSize: 11, lineHeight: "17px", flexShrink: 0, height: 20 };

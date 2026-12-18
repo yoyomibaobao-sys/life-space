@@ -157,7 +157,7 @@ export default function ArchiveNewProjectFormShell({
           {visibilityControl}
           {notice ? <section className={styles.notice}>{notice}</section> : null}
 
-          <div style={actionRowStyle}>
+          <div className={styles.actions} style={actionRowStyle}>
             <Link href={backHref} style={cancelButtonStyle}>
               {copy.cancel}
             </Link>
@@ -188,8 +188,8 @@ export function ArchiveNewProjectField({
   children: ReactNode;
 }) {
   return (
-    <div style={fieldStyle}>
-      <span style={labelStyle}>{label}</span>
+    <div className={styles.field} style={fieldStyle}>
+      <span className={styles.fieldLabel} style={labelStyle}>{label}</span>
       {children}
       {helper ? <span style={helperTextStyle}>{helper}</span> : null}
     </div>

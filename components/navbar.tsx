@@ -729,6 +729,7 @@ function getMobilePageTitle(pathname: string, copy: TranslationDictionary) {
     "/profile": copy.profile.settings_title,
     "/profile/project-categories": copy.archive_workspace.group_settings_title,
     "/profile/recent": copy.profile.recent.title,
+    "/profile/activity": copy.nav.discover === "发现" ? "评论和留言" : "Comments & messages",
     "/profile/flowers": copy.profile.helpful_page.title,
     "/profile/helpful": copy.profile.helpful_page.title,
     "/profile/followers": copy.profile.followers_page.title,

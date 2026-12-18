@@ -126,7 +126,7 @@ export function FollowedCategoryControls({
 
   return (
     <>
-      <div data-no-card-nav="true" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
+      <div data-no-card-nav="true" data-web-follow-category-controls={web ? "true" : undefined} onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
         <FlatCategoryRail categories={categories} selected={selectedCategoryId} language={language} webTypography={web} createLabel={web ? copy.newCategory : undefined}
           hideAllLabel={false} trailingSlot={trailingSlot}
           onSelect={onSelectCategory} onCreate={userId ? addCategory : undefined}
@@ -177,7 +177,7 @@ export function FollowedCategoryAssignmentMenu({
   return (
     <CardActions label={english ? "Assign category" : "归入分类"} panelClassName={web ? "categoryAssignment" : undefined}>
       {extra}
-      <span style={menuHeadingStyle}>{english ? "Category" : "归入分类"}</span>
+      <span data-web-category-menu-heading style={menuHeadingStyle}>{english ? "Category" : "归入分类"}</span>
       <div role="radiogroup" aria-label={english ? "Category" : "归入分类"} style={{display:"grid",gap:web ? 2 : 3}}>
         <button type="button" role="radio" aria-checked={!selectedCategoryId} disabled={busy}
           style={web ? compactMenuItemStyle : menuItemStyle} onClick={() => void choose(null)}>{english ? "Unclassified" : "未分类"}</button>

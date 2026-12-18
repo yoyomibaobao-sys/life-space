@@ -36,6 +36,7 @@ import {
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { buildLoginHref } from "@/lib/auth-return";
 import HomeSectionTabs from "@/components/home/HomeSectionTabs";
+import { WebCollectionControls } from "@/components/ui/WebCards";
 
 type MobileDiscoverTab = "feed" | "following";
 type FollowingContentTab = "projects" | "users";
@@ -635,6 +636,7 @@ export default function DiscoverPage() {
           margin: "0 auto",
         }}
       >
+      <WebCollectionControls name="discover">
       <div className="mobile-app-desktop-only">
         {showFollowing ? (
           <header style={followedDesktopHeaderStyle}>{t.discover.following}</header>
@@ -642,13 +644,24 @@ export default function DiscoverPage() {
           <DiscoverHeader />
         )}
       </div>
-
-      {!discoverTabReady ? null : showFollowing ? (
-        <>
+      {discoverTabReady ? showFollowing ? (
           <FollowingContentTabs
             active={followingContentTab}
             onChange={setFollowingContentTab}
           />
+      ) : (
+          <DiscoverFilterBar
+            options={getDiscoverFilterOptions(language)}
+            activeMode={filterMode}
+            helpOnly={helpOnly}
+            onChange={changeFilter}
+            compactMobile={isMobileViewport}
+          />
+      ) : null}
+      </WebCollectionControls>
+
+      {!discoverTabReady ? null : showFollowing ? (
+        <>
 
           {followingContentTab === "projects" ? (
             <FollowedProjectList
@@ -750,14 +763,6 @@ export default function DiscoverPage() {
         </>
       ) : (
         <>
-          <DiscoverFilterBar
-            options={getDiscoverFilterOptions(language)}
-            activeMode={filterMode}
-            helpOnly={helpOnly}
-            onChange={changeFilter}
-            compactMobile={isMobileViewport}
-          />
-
           <DiscoverProjectGrid category={filterMode}
             items={items}
             helpOnly={helpOnly}

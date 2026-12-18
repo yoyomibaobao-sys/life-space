@@ -110,6 +110,7 @@ export default function CardActions({
           <div
             ref={panel}
             data-web-dropdown="actions-portal"
+            data-web-category-assignment={panelClassName === "categoryAssignment" || undefined}
             id={id}
             role="group"
             aria-label={label}

@@ -22,6 +22,7 @@ import MobileContentTopBar from "@/components/mobile/MobileContentTopBar";
 import MobileNetworkUnavailableState from "@/components/mobile/MobileNetworkUnavailableState";
 import MarketMessageLink from "@/components/market/MarketMessageLink";
 import MobileMarketFeedCard from "@/components/market/MobileMarketFeedCard";
+import { WebCollectionControls } from "@/components/ui/WebCards";
 import { scoreMarketRegion } from "@/lib/market-region";
 import { useAndroidConnectivity } from "@/lib/android-connectivity";
 
@@ -163,6 +164,7 @@ export default function MarketPage() {
       ) : null}
       <main data-desktop-collection="" style={isMobileViewport ? mobilePageStyle : pageStyle}>
       <div className="desktop-market-shell" style={shellStyle}>
+        <WebCollectionControls name="market">
         <header style={isMobileViewport ? mobileHeaderStyle : stableDesktopHeader ? { ...headerStyle, minHeight: 44 } : headerStyle}>
           {isMobileViewport ? (
             <button
@@ -275,6 +277,8 @@ export default function MarketPage() {
             </div>
           </section>
         )}
+
+        </WebCollectionControls>
 
         {loadError && online ? <section role="alert" style={emptyStyle}>
           {language === "zh" ? "集市暂时无法读取，请重试。" : "Market could not load. Please retry."}
@@ -406,7 +410,7 @@ const marketIntroRowStyle: CSSProperties = {
 
 const marketIntroStyle: CSSProperties = {
   color: "#1f2a1f",
-  fontSize: 18,
+  fontSize: "var(--web-primary-heading-size, 18px)",
   fontWeight: 700,
 };
 

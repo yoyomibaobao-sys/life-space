@@ -7,7 +7,7 @@ export function DiscoverHeader() {
   const { t } = useLanguage();
 
   return (
-    <header style={{ marginBottom: 12 }}>
+    <header data-web-discover-header style={{ marginBottom: 12 }}>
       <div
         style={{
           display: "flex",
@@ -19,7 +19,7 @@ export function DiscoverHeader() {
       >
         <PublicDiscoverTabs active="projects" />
         <Link
-          href="/discover/search"
+          href="/discover/search" data-web-search
           style={{
             minHeight: 34,
             display: "inline-flex",

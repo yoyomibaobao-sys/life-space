@@ -232,6 +232,14 @@ export default function ArchiveProjectDetailView({
     </button>
   ) : null;
 
+  const desktopProjectFollow = desktopFollow ?? (capabilities.canFollow && onToggleFollow ? (
+    <button type="button" onClick={() => void onToggleFollow()} aria-pressed={isProjectFollowed}
+      data-web-project-follow style={projectPageFollowStyle(isProjectFollowed)}>
+      <UiIcon name="eye" size={15} />
+      {language === "en" ? (isProjectFollowed ? "Following project" : "Follow project") : (isProjectFollowed ? "已关注项目" : "关注项目")}
+    </button>
+  ) : null);
+
   const titleNode = (
     <span style={archiveProjectDetailHeaderTitleStyle}>
       <span style={archiveProjectDetailHeaderProjectStyle}>{archive.title}</span>
@@ -265,9 +273,8 @@ export default function ArchiveProjectDetailView({
         style={archiveProjectDetailMainStyle(isMobileViewport)}
       >
         {!isMobileViewport ? <header style={projectPageHeaderStyle}>
-          <span aria-hidden="true" />
-          <h1 style={projectPageTitleStyle}>{archive.title}</h1>
-          {desktopFollow ?? <span aria-hidden="true" />}
+          <h1 style={projectPageTitleStyle} title={archive.title}>{archive.title}</h1>
+          {desktopProjectFollow}
         </header> : null}
 
         <div
@@ -275,20 +282,10 @@ export default function ArchiveProjectDetailView({
           style={stickyMobileChrome && isMobileViewport ? mobileStickyProjectChromeStyle : undefined}
         >
         <div style={profileExtra ? {...archiveProjectDetailStatsStyle, gap:"3px 8px", padding:"2px 8px", marginBottom:4} : archiveProjectDetailStatsStyle}>
-          {profileExtra || (!isMobileViewport && capabilities.canFollow && onToggleFollow) ? (
+          {profileExtra ? (
             <div style={{ marginInlineEnd: "auto", minWidth: 0, display: "inline-flex", alignItems: "center", gap:6, flexWrap:"wrap" }}>
               {profileExtra}
-              {!isMobileViewport && !desktopFollow && capabilities.canFollow && onToggleFollow ? (
-                <button
-                  type="button"
-                  onClick={() => void onToggleFollow()}
-                  aria-pressed={isProjectFollowed}
-                  style={projectPageFollowStyle(isProjectFollowed)}
-                >
-                  <UiIcon name="eye" size={15} />
-                  {language === "en" ? (isProjectFollowed ? "Following project" : "Follow project") : (isProjectFollowed ? "已关注项目" : "关注项目")}
-                </button>
-              ) : null}
+
             </div>
           ) : null}
           {archiveDisplayName ? (
@@ -468,10 +465,10 @@ const mobileStickyProjectChromeStyle: CSSProperties = {
 
 const projectPageHeaderStyle: CSSProperties = {
   minHeight: 32,
-  display: "grid",
-  gridTemplateColumns: "48px minmax(0, 1fr) 48px",
+  display: "flex",
+  justifyContent: "center",
   alignItems: "center",
-  gap: 4,
+  gap: 10,
   marginBottom: 2,
 };
 

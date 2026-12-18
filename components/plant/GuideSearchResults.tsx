@@ -25,6 +25,7 @@ export default function GuideSearchResults({
   onLoadMore,
   savedLink,
   sectionRef,
+  hideResultsBar = false,
 }: {
   matches: GuideDirectoryMatch[];
   loading: boolean;
@@ -37,12 +38,13 @@ export default function GuideSearchResults({
   onLoadMore: () => void;
   savedLink: ReactNode;
   sectionRef?: Ref<HTMLElement>;
+  hideResultsBar?: boolean;
 }) {
   const { language, t } = useLanguage();
   const copy = publicGuideCopy[language];
   return (
-    <section ref={sectionRef} className={styles.searchResults} aria-label={t.plant.global_search}>
-      <GuideResultsBar count={matches.length} loading={loading} global onClear={onClear} savedLink={savedLink} />
+    <section ref={sectionRef} className={styles.searchResults} style={hideResultsBar ? { marginTop: 0 } : undefined} aria-label={t.plant.global_search}>
+      {!hideResultsBar && <GuideResultsBar count={matches.length} loading={loading} global onClear={onClear} savedLink={savedLink} />}
       {loadError ? <p role="alert" className={styles.notice}>{t.plant.search_load_error}</p> : null}
       {loading ? <p className={styles.notice}>{copy.loading}</p> : matches.length === 0 ? (
         <p className={styles.notice}>{loadError ? t.plant.search_retry : t.plant.no_global_results}</p>

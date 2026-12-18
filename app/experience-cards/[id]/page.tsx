@@ -755,6 +755,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
       {errorText ? <section style={errorStyle}>{errorText}</section> : null}
 
       <ExperienceCardInteractions
+        webDetail
         cardId={detail.card.id}
         cardOwnerId={detail.card.user_id}
         currentUserId={viewerId}
@@ -1015,7 +1016,7 @@ const timelineHeadingStyle: CSSProperties = {
 
 const titleStyle: CSSProperties = {
   margin: 0,
-  fontSize: "clamp(24px, 4vw, 31px)",
+  fontSize: "clamp(18px, 2vw, 22px)",
   lineHeight: 1.25,
   overflowWrap: "anywhere",
 };

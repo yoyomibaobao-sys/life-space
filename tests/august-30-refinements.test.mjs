@@ -1067,7 +1067,7 @@ test("clearing a global search restores the existing category without resetting 
     searchInput: "黑水虻", guideSection: "plant", activeCategory: "fruit", filters, publicGuideCategories: {}, INITIAL_VISIBLE_PLANT_COUNT: 24,
     setSearchInput: (value) => states.push(["input", value]), setQuery: (value) => states.push(["query", value]),
     setVisiblePlantCount: (value) => states.push(["limit", value]), setSearchPanelOpen: (value) => states.push(["panel", value]),
-    rememberSearch() {}, persistSearchState() {}, replaceGuideDirectoryUrl, window, resultsSectionRef: { current: null },
+    rememberSearch() {}, persistSearchState() {}, replaceGuideDirectoryUrl, window, desktopWeb: false, resultsSectionRef: { current: null },
   });
   executeSearch("");
   assert.deepEqual(states, [["input", ""], ["query", ""], ["limit", 24], ["panel", false]]);

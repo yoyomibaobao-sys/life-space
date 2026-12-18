@@ -23,7 +23,7 @@ import { showToast } from "@/components/Toast";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import PublicExperienceGallery from "@/components/experience-card/PublicExperienceGallery";
 import { compactCategory } from "@/components/ui/AppCardContext";
-import { HelpButton, HelpMark, useResolvedProjects, useWeb } from "@/components/ui/WebCards";
+import { HelpButton, HelpMark, useResolvedProjects, useWeb, WebCollectionControls } from "@/components/ui/WebCards";
 import FollowProjectTile from "@/components/follow/FollowProjectTile";
 import feed from "@/components/discover/DiscoverProjectFeed.module.css";
 import CompactActivityTime from "@/components/ui/CompactActivityTime";
@@ -1055,7 +1055,8 @@ export default function FollowPage() {
       ) : null}
       <main data-desktop-collection="" style={isMobileViewport ? mobilePageStyle : pageStyle}>
       <section style={isMobileViewport ? mobilePanelStyle : panelStyle}>
-        {!isMobileViewport ? <div style={tabRowStyle}>
+        <WebCollectionControls name="follow">
+        {!isMobileViewport ? <div data-web-primary-rail="follow" style={tabRowStyle}>
           <button
             type="button"
             onClick={() => selectTab("projects")}
@@ -1144,7 +1145,7 @@ export default function FollowPage() {
             onSelectCategory={setSelectedRecordCategoryId}
             onCategoriesChange={(next) => replaceFollowedCategories("records", next)} />
         ) : null}
-        {activeTab === "experience" && <div aria-label={experienceLabel} style={{ display: "flex", gap: 8, margin: "8px 0" }}>
+        {activeTab === "experience" && <div data-web-secondary-rail="follow-resources" aria-label={experienceLabel} style={{ display: "flex", gap: 8, margin: "8px 0" }}>
           {(["experience", "videos"] as const).map(kind => <button type="button" key={kind} aria-pressed={resourceKind === kind} style={tabButtonStyle(resourceKind === kind, web)} onClick={() => setResourceKind(kind)}>{kind === "experience" ? (language === "zh" ? "经验" : "Experience") : (language === "zh" ? "媒体库" : "Media library")}</button>)}
         </div>}
         {!guestActions && !loading && online && activeTab === "experience" && resourceKind === "experience" ? (
@@ -1161,6 +1162,77 @@ export default function FollowPage() {
             onSelectCategory={setSelectedVideoCategoryId}
             onCategoriesChange={next => replaceFollowedCategories("video_cards", next)} />
         ) : null}
+
+        {!isMobileViewport && !guestActions && !loading && online && activeTab === "users" && filteredUserCards.length > 0 ? (
+          <>
+            <div data-web-follow-users-rail={web || undefined} style={followedUserRailStyle} {...railEvents}>
+              <button
+                type="button"
+                onClick={() => setSelectedUserId("all")}
+                data-web-taxonomy-reset aria-pressed={selectedUserId === "all"}
+                style={followedUserAllButtonStyle(selectedUserId === "all")}
+              >
+                <span>{followT.status_all}</span>
+              </button>
+              {filteredUserCards.map((item) => {
+                const unread = hasUnread(`user:${item.id}`, item.latestRecordTime, item.followedAt);
+                return (
+                  <div key={item.id} style={followedUserItemWrapStyle}>
+                    <button
+                      type="button"
+                      onPointerDown={(event) => beginUserLongPress(event, item.id)}
+                      onPointerUp={clearUserLongPressTimer}
+                      onPointerLeave={clearUserLongPressTimer}
+                      onPointerCancel={clearUserLongPressTimer}
+                      onContextMenu={(event) => {
+                        if (!isMobileViewport) return;
+                        event.preventDefault();
+                        clearUserLongPressTimer();
+                        userLongPressedIdRef.current = item.id;
+                        setUserMenuTargetId(item.id);
+                      }}
+                      onClick={(event) => {
+                        if (userLongPressedIdRef.current === item.id) {
+                          event.preventDefault();
+                          userLongPressedIdRef.current = null;
+                          return;
+                        }
+                        setSelectedUserId(item.id);
+                        markRead(`user:${item.id}`, item.latestRecordTime);
+                      }}
+                      title={isMobileViewport ? followT.long_press_user_hint : item.username}
+                      aria-pressed={selectedUserId === item.id} style={followedUserPillStyle(selectedUserId === item.id)}
+                    >
+                      <span style={{ position: "relative" }}>
+                        {item.avatarUrl ? (
+                          <img src={item.avatarUrl} alt="" style={userAvatarSmallStyle} />
+                        ) : (
+                          <span style={userAvatarFallbackSmallStyle}><UiIcon name="sprout" size={18} /></span>
+                        )}
+                        {unread ? <span style={railUnreadDotStyle} /> : null}
+                        {pinnedUserIds.includes(item.id) ? <span style={railPinnedDotStyle} /> : null}
+                      </span>
+                      <span style={railUsernameStyle}>{item.username}</span>
+                    </button>
+                    {!isMobileViewport ? (
+                      <InternalLink
+                        href={`/user/${item.id}`}
+                        aria-label={`${followT.enter_space}: ${item.username}`}
+                        title={followT.enter_space}
+                        style={followedUserSpaceShortcutStyle}
+                      >
+                        <UiIcon name="arrow-right" size={12} strokeWidth={2} />
+                      </InternalLink>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+
+            {selectedUserActions}
+          </>
+        ) : null}
+        </WebCollectionControls>
 
         {guestActions ? guestActions : loading ? (
           <div style={emptyWrapStyle}>{followT.loading}</div>
@@ -1356,71 +1428,6 @@ export default function FollowPage() {
           )
         ) : filteredUserCards.length ? (
           <div>
-            <div style={followedUserRailStyle} {...railEvents}>
-              <button
-                type="button"
-                onClick={() => setSelectedUserId("all")}
-                style={followedUserAllButtonStyle(selectedUserId === "all")}
-              >
-                <span>{followT.status_all}</span>
-              </button>
-              {filteredUserCards.map((item) => {
-                const unread = hasUnread(`user:${item.id}`, item.latestRecordTime, item.followedAt);
-                return (
-                  <div key={item.id} style={followedUserItemWrapStyle}>
-                    <button
-                      type="button"
-                      onPointerDown={(event) => beginUserLongPress(event, item.id)}
-                      onPointerUp={clearUserLongPressTimer}
-                      onPointerLeave={clearUserLongPressTimer}
-                      onPointerCancel={clearUserLongPressTimer}
-                      onContextMenu={(event) => {
-                        if (!isMobileViewport) return;
-                        event.preventDefault();
-                        clearUserLongPressTimer();
-                        userLongPressedIdRef.current = item.id;
-                        setUserMenuTargetId(item.id);
-                      }}
-                      onClick={(event) => {
-                        if (userLongPressedIdRef.current === item.id) {
-                          event.preventDefault();
-                          userLongPressedIdRef.current = null;
-                          return;
-                        }
-                        setSelectedUserId(item.id);
-                        markRead(`user:${item.id}`, item.latestRecordTime);
-                      }}
-                      title={isMobileViewport ? followT.long_press_user_hint : item.username}
-                      aria-pressed={selectedUserId === item.id} style={followedUserPillStyle(selectedUserId === item.id)}
-                    >
-                      <span style={{ position: "relative" }}>
-                        {item.avatarUrl ? (
-                          <img src={item.avatarUrl} alt="" style={userAvatarSmallStyle} />
-                        ) : (
-                          <span style={userAvatarFallbackSmallStyle}><UiIcon name="sprout" size={18} /></span>
-                        )}
-                        {unread ? <span style={railUnreadDotStyle} /> : null}
-                        {pinnedUserIds.includes(item.id) ? <span style={railPinnedDotStyle} /> : null}
-                      </span>
-                      <span style={railUsernameStyle}>{item.username}</span>
-                    </button>
-                    {!isMobileViewport ? (
-                      <InternalLink
-                        href={`/user/${item.id}`}
-                        aria-label={`${followT.enter_space}: ${item.username}`}
-                        title={followT.enter_space}
-                        style={followedUserSpaceShortcutStyle}
-                      >
-                        <UiIcon name="arrow-right" size={12} strokeWidth={2} />
-                      </InternalLink>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-
-            {selectedUserActions}
-
             {userProjectsError ? (
               <div style={emptyWrapStyle}>
                 <div>{followT.user_projects_load_failed}</div>

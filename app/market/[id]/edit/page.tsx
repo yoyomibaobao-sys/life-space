@@ -22,7 +22,8 @@ import {
   type MarketPostType,
 } from "@/lib/market-types";
 import type { SupabaseUser } from "@/lib/domain-types";
-import { attachMediaDisplayUrls } from "@/lib/media-urls";
+import { attachMediaDisplayUrls, getMediaObjectPath, getMediaThumbObjectPath } from "@/lib/media-urls";
+import { getSelectedMarketCoverId } from "@/lib/market-cover-selection";
 import { buildLoginHref, getCurrentInternalPath } from "@/lib/auth-return";
 import UiIcon from "@/components/ui/UiIcon";
 import AppConfirmDialog from "@/components/mobile/AppConfirmDialog";
@@ -348,23 +349,30 @@ export function EditMarketPostContent({ id, onRequireLogin, onSaved }: { id: str
             ...(uploaded.reservation.reservation_id
               ? { upload_reservation_id: uploaded.reservation.reservation_id }
               : {}),
-          })
-          .select("*")
-          .single();
+          });
 
-        let committedRow = insertResult.data as MarketMediaRow | null;
-        if (insertResult.error || !committedRow) {
-          const reconciliation = await supabase
-            .from("market_media")
-            .select("*")
-            .eq("id", marketMediaId)
-            .maybeSingle();
-          if (reconciliation.error) {
-            cleanupAllowed = false;
-            throw new Error(t.market.image_state_pending);
-          }
-          committedRow = reconciliation.data as MarketMediaRow | null;
-          if (!committedRow) throw new Error(t.market.image_save_failed);
+        // The SELECT policy looks up a persisted media ID. INSERT RETURNING
+        // evaluates it before the row is visible to that lookup.
+        const reconciliation = await supabase
+          .from("market_media")
+          .select("*")
+          .eq("id", marketMediaId)
+          .eq("user_id", user.id)
+          .eq("market_post_id", item.id)
+          .maybeSingle();
+        const committedRow = reconciliation.data as MarketMediaRow | null;
+        if (reconciliation.error || (!insertResult.error && !committedRow)) {
+          cleanupAllowed = false;
+          throw new Error(t.market.image_state_pending);
+        }
+        if (!committedRow) {
+          console.error("add market media insert error:", insertResult.error);
+          throw new Error(t.market.image_save_failed);
+        }
+        if (committedRow.path !== uploaded.path ||
+            (committedRow.upload_reservation_id ?? null) !== (uploaded.reservation.reservation_id ?? null)) {
+          cleanupAllowed = false;
+          throw new Error(t.market.image_state_pending);
         }
 
         committed = true;
@@ -414,24 +422,34 @@ export function EditMarketPostContent({ id, onRequireLogin, onSaved }: { id: str
       return;
     }
 
-    setItem({
-      ...item,
+    setItem((current) => current && current.id === item.id ? {
+      ...current,
       cover_image_url: null,
       cover_image_path: params.path,
       cover_thumb_url: null,
       cover_thumb_path: params.thumbPath || null,
-    });
+    } : current);
+    await reloadMarketPost(item.id);
   }
 
   async function handleSetCover(media: MarketMediaRow) {
-    if (!item || !user || workingMediaId) return;
-
+    if (!item || !user || workingMediaId || item.user_id !== user.id ||
+      media.market_post_id !== item.id || media.user_id !== user.id) return;
+    const path = getMediaObjectPath(media);
+    if (!path) {
+      setErrorMsg(t.market.set_cover_failed);
+      return;
+    }
+    setErrorMsg("");
     setWorkingMediaId(media.id);
-    await setCoverFromValue({
-      path: media.path,
-      thumbPath: media.thumb_path || null,
-    });
-    setWorkingMediaId(null);
+    try {
+      await setCoverFromValue({
+        path,
+        thumbPath: getMediaThumbObjectPath(media),
+      });
+    } finally {
+      setWorkingMediaId(null);
+    }
   }
 
   async function handleDeleteMedia(media: MarketMediaRow) {
@@ -484,6 +502,7 @@ export function EditMarketPostContent({ id, onRequireLogin, onSaved }: { id: str
     );
   }
 
+  const currentCoverId = getSelectedMarketCoverId(item, marketMedia);
   return (
     <main style={pageStyle}>
       <div style={shellStyle}>
@@ -516,9 +535,7 @@ export function EditMarketPostContent({ id, onRequireLogin, onSaved }: { id: str
             {marketMedia.length > 0 ? (
               <div style={mediaManageGridStyle}>
                 {marketMedia.map((media) => {
-                  const isCover = item.cover_image_path
-                    ? item.cover_image_path === media.path
-                    : item.cover_image_url === media.url;
+                  const isCover = currentCoverId === media.id;
                   const isWorking = workingMediaId === media.id;
                   const mediaImageUrl = media.display_url || null;
                   const mediaThumbUrl =
@@ -562,7 +579,7 @@ export function EditMarketPostContent({ id, onRequireLogin, onSaved }: { id: str
                         <button
                           type="button"
                           onClick={() => handleSetCover(media)}
-                          disabled={isCover || isWorking}
+                          disabled={isCover || !!workingMediaId || !getMediaObjectPath(media)}
                           style={smallButtonStyle(isCover)}
                         >
                           {isCover ? t.market.current_cover : t.market.set_as_cover}

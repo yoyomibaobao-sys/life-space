@@ -202,3 +202,7 @@
 @media(min-width:1024px) {
   .gallery {grid-template-columns:repeat(4,minmax(0,1fr));}
 }
+
+@media (min-width: 760px) {
+  :global(.app-main) .previewMedia .previewCategoryBadge { font-size: 12px; }
+}

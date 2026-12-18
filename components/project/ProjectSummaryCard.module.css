@@ -395,3 +395,9 @@ button.visibility:focus-visible { outline: 2px solid #6f9b68; outline-offset: 2p
 .body [data-summary-measure] { left: 1px; width: calc(100% - 2px); }
 .card .body:has([data-app-summary]) :is(.classification, .footer) { margin-top: 0; }
 .card .body:has([data-app-summary]) .classification:empty { display: none; }
+
+@media (min-width: 760px) {
+  :global(.app-main) .card .title { font-size: 14px; line-height: 19.5px; }
+  :global(.app-main) .card .update { font-size: 11px; }
+  :global(.app-main) .card[data-compact-owner-header="true"] .update { font-size: 12px; }
+}

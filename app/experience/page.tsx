@@ -20,7 +20,7 @@ import {
   type ArchiveCategory,
 } from "@/lib/archive-categories";
 import { useLanguage } from "@/lib/i18n/useLanguage";
-import { useWeb } from "@/components/ui/WebCards";
+import { useWeb, WebCollectionControls } from "@/components/ui/WebCards";
 import styles from "./page.module.css";
 import filterStyles from "@/components/ui/CategoryFilterRow.module.css";
 
@@ -84,7 +84,8 @@ export default function PublicExperiencePage() {
         onSearch={() => setSearchOpen((open) => !open)}
       />
       <main data-desktop-collection="" className={styles.page} style={pageStyle}>
-        <header className={`${styles.header} mobile-app-desktop-only`}>
+        <WebCollectionControls name="experience">
+        <header data-web-discover-header={web || undefined} className={`${styles.header} mobile-app-desktop-only`}>
           <PublicDiscoverTabs active="experience" />
           {web ? (
             <form onSubmit={submitSearch} style={searchFormStyle}>
@@ -110,7 +111,7 @@ export default function PublicExperiencePage() {
             </Link>
           )}
         </header>
-        <section className={`${filterStyles.categoryRail} ${filterStyles.sticky}`} style={categoryRailStyle} lang={language} aria-label={language === "en" ? "Category" : "分类"}>
+        <section data-web-taxonomy={web ? "public-experience" : undefined} className={`${filterStyles.categoryRail} ${filterStyles.sticky}`} style={categoryRailStyle} lang={language} aria-label={language === "en" ? "Category" : "分类"}>
           <div className={`${filterStyles.row} ${filterStyles.experience} ${filterStyles.categoryScroll}`}>
           <button
             type="button"
@@ -140,6 +141,7 @@ export default function PublicExperiencePage() {
               ]} />
           </div>
         </section>
+        </WebCollectionControls>
 
         {!web && searchOpen ? (
           <div style={searchRowStyle}>

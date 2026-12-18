@@ -211,3 +211,9 @@
 }
 :global(.offline-shell [data-mine-only="true"]) .card .headerRow { display: contents; }
 :global(.offline-shell [data-mine-only="true"]) .card .actionsRow { margin-top: 0; }
+
+@media (min-width: 760px) {
+  :global(.app-main) .card .title { font-size: 15px; }
+  :global(.app-main) .card .source { font-size: 12px; }
+  :global(.app-main [data-mine-only="true"]) .card .source { font-size: 11.5px; }
+}

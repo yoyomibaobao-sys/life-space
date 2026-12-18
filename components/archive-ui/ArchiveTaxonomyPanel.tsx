@@ -185,7 +185,7 @@ export default function ArchiveTaxonomyPanel({
 
   return (
     <>
-      <section style={panelStyle(compact)}>
+      <section data-web-taxonomy={!compact || undefined} style={panelStyle(compact)}>
         {showCategoryRow ? (
           <div className={compact ? filterStyles.categoryRail : undefined} style={compact ? undefined : categoryRowStyle(compact, compactEnglish)}>
             <div className={compact ? `${filterStyles.row} ${filterStyles.standard} ${filterStyles.categoryScroll}` : undefined}
@@ -219,6 +219,7 @@ export default function ArchiveTaxonomyPanel({
               <button
                 type="button"
                 onClick={onResetSubcategory}
+                data-web-taxonomy-reset aria-pressed={!activeSubcategoryId}
                 style={rowLabelStyle(!activeSubcategoryId, compact)}
                 title={t.archive_workspace.show_all_category}
               >
@@ -250,6 +251,7 @@ export default function ArchiveTaxonomyPanel({
               <button
                 type="button"
                 onClick={() => openCreate("subcategory")}
+                data-web-taxonomy-add
                 style={addButtonStyle(compact)}
                 title={onCreateFlatCategory ? (createFlatCategoryLabel || t.archive_workspace.add_subcategory) : t.archive_workspace.add_subcategory}
                 aria-label={onCreateFlatCategory ? (createFlatCategoryLabel || t.archive_workspace.add_subcategory) : t.archive_workspace.add_subcategory}
@@ -270,6 +272,7 @@ export default function ArchiveTaxonomyPanel({
               <button
                 type="button"
                 onClick={onResetGroup}
+                data-web-taxonomy-reset aria-pressed={!activeGroupId}
                 style={rowLabelStyle(!activeGroupId, compact)}
                 title={t.archive_workspace.show_all_groups}
               >
@@ -297,6 +300,7 @@ export default function ArchiveTaxonomyPanel({
                 <button
                   type="button"
                   onClick={() => openCreate("group")}
+                  data-web-taxonomy-add
                   style={addButtonStyle(compact)}
                   title={t.archive_workspace.add_group}
                   aria-label={t.archive_workspace.add_group}
@@ -482,7 +486,7 @@ function TaxonomyChipButton({
           onRename();
         }}
         title={!compact && onRename ? t.archive_workspace.double_click_edit : undefined}
-        style={chipButtonStyle(active, compact, webTypography)}
+        data-taxonomy-chip style={chipButtonStyle(active, compact, webTypography)}
       >
         {chip.label}
       </button>

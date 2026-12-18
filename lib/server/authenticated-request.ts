@@ -3,6 +3,7 @@ import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import { getSupabaseServer } from "@/lib/supabaseServer";
+import { isValidMutationOrigin } from "./mutation-origin";
 
 function getSupabaseEnv() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
@@ -50,14 +51,7 @@ export function createAnonymousRequestClient() {
 }
 
 export function hasValidMutationOrigin(request: Request) {
-  const origin = request.headers.get("origin");
-  if (!origin) return true;
-
-  try {
-    return new URL(origin).origin === new URL(request.url).origin;
-  } catch {
-    return false;
-  }
+  return isValidMutationOrigin(request, process.env.NODE_ENV === "development");
 }
 
 export async function getAuthenticatedRequestClient(
