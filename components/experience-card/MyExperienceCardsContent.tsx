@@ -204,9 +204,9 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
       <div className={embeddedSpace ? "ls-sticky-workspace-controls" : undefined} data-ls-sticky-workspace-controls={embeddedSpace || undefined} data-includes-header={embeddedSpace}>
       {spaceControls}
       {showSpaceNavigation && <PersonalSpaceSectionNav active="experience" language={language} experienceCount={items.length} />}
-      {mineOnly && <nav aria-label={language === "zh" ? "经验卡分类" : "Card categories"} style={{ ...tabRowStyle, display: "grid", gridTemplateColumns: "repeat(5,minmax(0,1fr))" }}>
-        <button type="button" aria-pressed={category === "all"} style={tabButtonStyle(category === "all")} onClick={() => setCategory("all")}>{language === "zh" ? "全部" : "All"}</button>
-        {archiveCategoryOptions.map(({ value }) => <button key={value} type="button" aria-pressed={category === value} style={tabButtonStyle(category === value)} onClick={() => setCategory(value)}>{language === "zh" ? ({plant:"种植",system:"农设",insect_fish:"虫鱼",other:"其他"}[value]) : getArchiveCategoryLabel(value, language)}</button>)}
+      {mineOnly && <nav aria-label={language === "zh" ? "经验卡分类" : "Card categories"} style={{ ...tabRowStyle, display: "grid", gridTemplateColumns: "repeat(5,minmax(0,1fr))", padding: "4px 0", marginBottom: 10 }}>
+        <button type="button" aria-pressed={category === "all"} style={categoryFilterButtonStyle(category === "all")} onClick={() => setCategory("all")}>{language === "zh" ? "全部" : "All"}</button>
+        {archiveCategoryOptions.map(({ value }) => <button key={value} type="button" aria-pressed={category === value} style={categoryFilterButtonStyle(category === value)} onClick={() => setCategory(value)}>{language === "zh" ? ({plant:"种植",system:"农设",insect_fish:"虫鱼",other:"其他"}[value]) : getArchiveCategoryLabel(value, language)}</button>)}
       </nav>}
       {!mineOnly && <nav style={tabRowStyle} aria-label={t.experience.directory_aria}>
         <button type="button" aria-pressed={activeTab === "mine"} style={tabButtonStyle(activeTab === "mine")} onClick={() => setActiveTab("mine")}>
@@ -235,7 +235,7 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
           ) : null}
         </section>
       ) : (
-        <section className={mineOnly ? "ls-owner-grid" : "ls-resource-grid"} style={{ ...listStyle, gap: mineOnly ? 8 : listStyle.gap }}>
+        <section className={mineOnly ? "ls-owner-grid" : "ls-resource-grid"} style={mineOnly ? undefined : listStyle}>
           {visibleItems.map((item) => (
             <ExperienceCardListCard
               key={item.id}
@@ -390,6 +390,25 @@ function tabButtonStyle(active: boolean): CSSProperties {
     fontSize: 13,
     fontWeight: 750,
     whiteSpace: "nowrap",
+    cursor: "pointer",
+  };
+}
+
+function categoryFilterButtonStyle(active: boolean): CSSProperties {
+  return {
+    minWidth: 0,
+    minHeight: 44,
+    padding: "7px 14px",
+    borderRadius: 8,
+    border: "1px solid transparent",
+    background: active ? "#e8f3e5" : "transparent",
+    color: active ? "#2f673a" : "#435341",
+    fontSize: 15,
+    fontWeight: active ? 650 : 550,
+    lineHeight: 1.3,
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
+    textAlign: "center",
     cursor: "pointer",
   };
 }

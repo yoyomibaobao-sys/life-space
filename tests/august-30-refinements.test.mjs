@@ -424,7 +424,9 @@ test("public experience exposes a localized desktop search link and keeps mobile
   }
   const page = source("app/experience/page.tsx");
   assert.match(page, /onSearch=\{\(\) => setSearchOpen\(\(open\) => !open\)\}/);
-  assert.match(page, /\{searchOpen \? \([\s\S]*<MobileSearchField/);
+  assert.match(page, /\{!web && searchOpen \? \([\s\S]*<MobileSearchField/);
+  assert.match(page, /\{web \? \([\s\S]*<form onSubmit=\{submitSearch\}[\s\S]*<MobileSearchField[\s\S]*variant="web"/);
+  assert.match(page, /const activeQuery = web \? submittedQuery : query/);
 });
 
 test("desktop discovery uses the shared full-width search field before its wrapping filters", () => {

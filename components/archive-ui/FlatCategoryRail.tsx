@@ -15,6 +15,7 @@ export default function FlatCategoryRail({
   createLabel,
   hideAllLabel = false,
   trailingSlot,
+  webTypography = false,
 }: {
   categories: Category[];
   selected: string;
@@ -26,6 +27,7 @@ export default function FlatCategoryRail({
   createLabel?: string;
   hideAllLabel?: boolean;
   trailingSlot?: ReactNode;
+  webTypography?: boolean;
 }) {
   const [mobile, setMobile] = useState(false);
   useEffect(() => {
@@ -37,7 +39,7 @@ export default function FlatCategoryRail({
   }, []);
   return <ArchiveTaxonomyPanel activeCategory={null} activeSubcategoryId={selected === "all" ? null : selected}
     activeGroupId={null} subcategories={categories.map(c => ({id: c.id, label: c.name}))} groups={[]}
-    mobileMode={mobile} showCategoryRow={false} showGroupRow={false}
+    mobileMode={mobile} webTypography={webTypography} showCategoryRow={false} showGroupRow={false}
     flatCategoryLabel={language === "zh" ? "全部" : "All"} hideFlatCategoryLabel={hideAllLabel}
     trailingSlot={trailingSlot} createFlatCategoryLabel={createLabel}
     onReset={() => onSelect("all")} onSelectCategory={() => {}}

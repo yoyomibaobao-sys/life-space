@@ -210,18 +210,24 @@ test("comment adoption is restricted to the help-record publisher and other user
   assert.ok(migration.includes("coalesce(v_record.status_tag, '') not in ('help', 'resolved')"));
 });
 
-test("comment composer restores the explanatory adoption-history link", () => {
+test("comment composer omits the adoption-history guidance sentence", () => {
   const composer = comments.slice(
     comments.indexOf("{composerOpen ?"),
     comments.indexOf("<AppConfirmDialog"),
   );
-  assert.match(composer, /trace_prefix/);
-  assert.ok(composer.includes('href="/profile/helpful"'));
-  assert.match(composer, /trace_link/);
-  assert.match(composer, /trace_suffix/);
-  assert.ok(!composer.includes("aria-label={t.archive_comments.trace_link}"));
+  assert.doesNotMatch(composer, /trace_prefix|trace_link|trace_suffix|href="\/profile\/helpful"/);
   const helpfulRoute = read("app/profile/helpful/page.tsx");
   assert.ok(helpfulRoute.includes('export { default } from "@/app/profile/flowers/page"'));
   const flowersRoute = read("app/profile/flowers/page.tsx");
   assert.ok(flowersRoute.includes("ProfileFlowersContent"));
+});
+
+test("reopening loaded comments keeps the existing list visible during refresh", () => {
+  const loadData = comments.slice(
+    comments.indexOf("async function loadData()"),
+    comments.indexOf("async function handleSubmitComment()"),
+  );
+  assert.match(loadData, /if \(loadedScope !== scope\) setLoading\(true\)/);
+
+  assert.ok(loadData.includes("setLoadedScope(scope)"));
 });

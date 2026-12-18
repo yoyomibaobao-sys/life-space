@@ -178,7 +178,8 @@ export default function FollowPage() {
   const [savedPreview] = useState(() => resourceCache.read<ExperienceCardListItem[]>());
   const followT = t.follow;
   const recordsLabel = shellNavigate ? followT.records : language === "zh" ? "关注的记录" : "Followed records";
-  const experienceLabel = language === "zh" ? "资源" : "Resources";
+  const experienceLabel = shellNavigate ? (language === "zh" ? "资源" : "Resources") : language === "zh" ? "关注的资源" : "Followed resources";
+  const usersLabel = language === "zh" ? "关注的用户" : "Followed users";
   const [resourceKind, setResourceKind] = useState<"experience" | "videos">("experience");
   const [videos, setVideos] = useState<{ user: string; items: VideoCardListItem[]; error?: boolean } | null>(() => videoCache.read<{user:string;items:VideoCardListItem[]}>() ?? null);
   const [loading, setLoading] = useState(!preview);
@@ -1058,23 +1059,23 @@ export default function FollowPage() {
           <button
             type="button"
             onClick={() => selectTab("projects")}
-            style={tabButtonStyle(activeTab === "projects")}
+            style={primaryTabButtonStyle(activeTab === "projects")}
           >
             {recordsLabel}
           </button>
           <button
             type="button"
             onClick={() => selectTab("experience")}
-            style={tabButtonStyle(activeTab === "experience")}
+            style={primaryTabButtonStyle(activeTab === "experience")}
           >
             {experienceLabel}
           </button>
           <button
             type="button"
             onClick={() => selectTab("users")}
-            style={tabButtonStyle(activeTab === "users")}
+            style={primaryTabButtonStyle(activeTab === "users")}
           >
-            {isMobileViewport ? `${followT.users} (${userCards.length})` : followT.users}
+            {isMobileViewport ? `${usersLabel} (${userCards.length})` : usersLabel}
           </button>
           {web ? (
             <form
@@ -1144,7 +1145,7 @@ export default function FollowPage() {
             onCategoriesChange={(next) => replaceFollowedCategories("records", next)} />
         ) : null}
         {activeTab === "experience" && <div aria-label={experienceLabel} style={{ display: "flex", gap: 8, margin: "8px 0" }}>
-          {(["experience", "videos"] as const).map(kind => <button type="button" key={kind} aria-pressed={resourceKind === kind} style={tabButtonStyle(resourceKind === kind)} onClick={() => setResourceKind(kind)}>{kind === "experience" ? (language === "zh" ? "经验" : "Experience") : (language === "zh" ? "媒体库" : "Media library")}</button>)}
+          {(["experience", "videos"] as const).map(kind => <button type="button" key={kind} aria-pressed={resourceKind === kind} style={tabButtonStyle(resourceKind === kind, web)} onClick={() => setResourceKind(kind)}>{kind === "experience" ? (language === "zh" ? "经验" : "Experience") : (language === "zh" ? "媒体库" : "Media library")}</button>)}
         </div>}
         {!guestActions && !loading && online && activeTab === "experience" && resourceKind === "experience" ? (
           <FollowedCategoryControls userId={currentUserId} scope="experience_cards"
@@ -1216,7 +1217,7 @@ export default function FollowPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedUserId("all")}
-                  style={followedUserAllButtonStyle(selectedUserId === "all")}
+                  style={followedUserAllButtonStyle(selectedUserId === "all", web)}
                 >
                   <span>{followT.status_all}</span>
                 </button>
@@ -1758,7 +1759,7 @@ const tabRowStyle: React.CSSProperties = {
   flexWrap: "wrap",
 };
 
-function tabButtonStyle(active: boolean): React.CSSProperties {
+function tabButtonStyle(active: boolean, web = false): React.CSSProperties {
   return {
     border: "1px solid transparent",
     background: active ? "#e8f3e5" : "transparent",
@@ -1766,8 +1767,18 @@ function tabButtonStyle(active: boolean): React.CSSProperties {
     borderRadius: 8, minHeight: 44,
     padding: "7px 11px",
     cursor: "pointer",
-    fontSize: 13,
-    fontWeight: 650,
+    fontSize: web ? 15 : 13,
+    fontWeight: web ? (active ? 650 : 550) : 650,
+  };
+}
+
+function primaryTabButtonStyle(active: boolean): React.CSSProperties {
+  return {
+    ...tabButtonStyle(active),
+    flex: "1 1 0",
+    minWidth: 180,
+    fontSize: 16,
+    fontWeight: active ? 700 : 600,
   };
 }
 
@@ -1784,8 +1795,8 @@ const searchFormStyle: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 8,
-  flex: "0 1 600px",
-  minWidth: 280,
+  flex: "0 1 380px",
+  minWidth: 240,
   marginLeft: "auto",
 };
 
@@ -2048,7 +2059,7 @@ const followedUserSpaceShortcutStyle: React.CSSProperties = {
   textDecoration: "none",
 };
 
-function followedUserAllButtonStyle(active: boolean): React.CSSProperties {
+function followedUserAllButtonStyle(active: boolean, web = false): React.CSSProperties {
   return {
     minHeight: 32,
     alignSelf: "center",
@@ -2061,8 +2072,8 @@ function followedUserAllButtonStyle(active: boolean): React.CSSProperties {
     borderRadius: 999,
     background: active ? "#eef7e8" : "#fff",
     color: active ? "#315f31" : "#566553",
-    fontSize: 13,
-    fontWeight: active ? 750 : 650,
+    fontSize: web ? 15 : 13,
+    fontWeight: web ? (active ? 650 : 550) : (active ? 750 : 650),
     lineHeight: 1,
     whiteSpace: "nowrap",
     cursor: "pointer",

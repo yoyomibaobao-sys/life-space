@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import PersonalSpaceMobileIdentity, { personalSpaceCreateProjectStyle } from "@/components/archive-ui/PersonalSpaceMobileIdentity";
-import PersonalSpaceSectionNav from "@/components/archive-ui/PersonalSpaceSectionNav";
+import PersonalSpaceSectionNav, { personalSpaceDesktopCreateProjectStyle } from "@/components/archive-ui/PersonalSpaceSectionNav";
 import PersonalSpaceSearchInput from "@/components/archive-ui/PersonalSpaceSearchInput";
 import MobileNotificationLink from "@/components/mobile/MobileNotificationLink";
 import { useLanguage } from "@/lib/i18n/useLanguage";
@@ -73,6 +73,11 @@ export default function PersonalSpaceWebWorkspace({active, children}: {
   }, []);
   const username = snapshot?.profile?.username || t.nav.username_unset;
   const total = Math.max(0, Number(snapshot?.membership?.storage_limit_bytes || snapshot?.profile?.storage_limit || 0));
+  const createProjectHref = !snapshot
+    ? buildLoginHref("/archive")
+    : canCreateMembershipContent(snapshot.membership)
+      ? "/archive/new"
+      : "/membership";
   const identity = mobile ? <div className="ls-sticky-workspace-header"><PersonalSpaceMobileIdentity
     avatarUrl={snapshot?.profile?.avatar_url} username={username} language={language}
     membershipLabel={getUserTypeLabel({signedIn: !!snapshot, membership: snapshot?.membership || null, loading: !snapshot, failed: !!snapshot?.membershipFailed}, language)}
@@ -83,8 +88,9 @@ export default function PersonalSpaceWebWorkspace({active, children}: {
   const controls = <>{identity}<PersonalSpaceSectionNav active={active} language={language}
     projectCount={snapshot?.projectCount} experienceCount={snapshot?.experienceCount} videoCount={snapshot?.videoCount}
     onSearch={() => { setSearchOpen(!searchOpen); if (searchOpen) setQuery(""); }} searchExpanded={searchOpen}
-    />{searchOpen && <PersonalSpaceSearchInput section={active} language={language} value={query} onChange={setQuery} />}</>;
-  return <main data-desktop-collection="" style={{padding: mobile ? "8px 8px 24px" : "22px 18px 42px", maxWidth:1240, margin:"0 auto"}}>
+    createProjectSlot={!mobile ? <Link href={createProjectHref} style={personalSpaceDesktopCreateProjectStyle}>{language === "zh" ? "新建项目" : "New project"}</Link> : undefined}
+    />{searchOpen && <PersonalSpaceSearchInput isWeb section={active} language={language} value={query} onChange={setQuery} />}</>;
+  return <main data-desktop-collection="" style={{padding: mobile ? "8px 8px 24px" : "10px 16px 32px", maxWidth:1240, margin:"0 auto"}}>
     {children(controls, query)}
   </main>;
 }

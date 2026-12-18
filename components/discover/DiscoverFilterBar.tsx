@@ -37,7 +37,7 @@ export function DiscoverFilterBar({
                 aria-pressed={active}
                 className={filterStyles.button}
               >
-                <CategoryLabel label={app || web ? compactCategory(option.label) : option.label} discovery />
+                <CategoryLabel label={app ? compactCategory(option.label) : option.label} discovery />
               </button>
             );
           })}
@@ -103,11 +103,11 @@ export function DiscoverFilterBar({
               cursor: "pointer",
               whiteSpace: "nowrap",
               wordBreak: "keep-all",
-              fontSize: 13,
-              fontWeight: isHelpFilter || active ? 600 : 400,
+              fontSize: 15,
+              fontWeight: active ? 650 : 550,
             }}
           >
-            {web ? compactCategory(option.label) : option.label}
+            {option.label}
           </button>
         );
       })}

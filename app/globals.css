@@ -616,7 +616,7 @@ svg[data-back-icon] {display:none !important;}
 }
 @media (min-width:760px) {
   :root { --collection-width:1320px; --collection-gutter:18px; }
-  html { scroll-padding-top:78px; }
+  html { scroll-padding-top:78px; scrollbar-gutter:stable; }
   .desktop-search-heading, main[data-desktop-collection] {
     box-sizing:border-box;
     width:100%;
@@ -638,6 +638,12 @@ svg[data-back-icon] {display:none !important;}
   :is(main,.desktop-navigation,[role=dialog]) :is(a,button,input,select,textarea,summary,[tabindex]):focus-visible {
     outline:2px solid #477749 !important;
     outline-offset:2px;
+  }
+  /* The web record composer keeps its normal thin field border without the global thick focus frame. */
+  [data-web-record-composer="true"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),textarea,select):focus-visible {
+    outline:none !important;
+    outline-offset:0 !important;
+    box-shadow:none !important;
   }
   [data-owner-project]:is(:hover,:focus-within) { border-color:#9cba95 !important; }
   [data-owner-project] .project-cover-link:focus-visible { outline-offset:-3px; }
@@ -674,10 +680,14 @@ svg[data-back-icon] {display:none !important;}
 /* Web collections keep their own grid tracks, typography and image ratios. */
 .web-help-filter {
  display:inline-flex;align-items:center;justify-content:center;gap:4px;
- font:inherit;font-size:13px;font-weight:600;color:#40563f;background:transparent;
+ font:inherit;font-size:15px;font-weight:550;color:#40563f;background:transparent;
  padding:6px 10px;border-radius:8px;border:1px solid transparent;cursor:pointer;white-space:nowrap;
 }
-.web-help-filter[aria-pressed=true] {background:#e6f3e1;color:#2e6335}
+.web-help-filter[aria-pressed=true] {background:#e6f3e1;color:#2e6335;font-weight:650}
+@media (max-width:759px) {
+ .web-help-filter {font-size:14px;font-weight:600}
+ .web-help-filter[aria-pressed=true] {font-weight:700}
+}
 .web-help-mark {display:inline-flex;flex:none;margin-inline-start:auto;align-self:center}
 .web-feed-stats,[data-web-stats] {display:flex;align-items:center;gap:5px;min-width:0}
 .web-feed-stats > :first-child {min-width:0;overflow:hidden}

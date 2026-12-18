@@ -33,6 +33,7 @@ type Props = {
   subcategories: ArchiveTaxonomyChip[];
   groups: ArchiveTaxonomyChip[];
   mobileMode?: boolean;
+  webTypography?: boolean;
   showCategoryRow?: boolean;
   showSubcategoryRow?: boolean;
   showGroupRow?: boolean;
@@ -76,6 +77,7 @@ export default function ArchiveTaxonomyPanel({
   subcategories,
   groups,
   mobileMode = false,
+  webTypography = false,
   showCategoryRow = true,
   showSubcategoryRow = true,
   showGroupRow = true,
@@ -232,6 +234,7 @@ export default function ArchiveTaxonomyPanel({
                 chip={chip}
                 active={activeSubcategoryId === chip.id}
                 compact={compact}
+                webTypography={webTypography}
                 onSelect={() => onSelectSubcategory(chip)}
                 onDelete={onDeleteSubcategory ? () => onDeleteSubcategory(chip) : undefined}
                 onRename={
@@ -410,6 +413,7 @@ function TaxonomyChipButton({
   chip,
   active,
   compact,
+  webTypography = false,
   onSelect,
   onDelete,
   onRename,
@@ -418,6 +422,7 @@ function TaxonomyChipButton({
   chip: ArchiveTaxonomyChip;
   active: boolean;
   compact: boolean;
+  webTypography?: boolean;
   onSelect: () => void;
   onDelete?: () => void | boolean | Promise<void | boolean>;
   onRename?: () => void;
@@ -477,7 +482,7 @@ function TaxonomyChipButton({
           onRename();
         }}
         title={!compact && onRename ? t.archive_workspace.double_click_edit : undefined}
-        style={chipButtonStyle(active, compact)}
+        style={chipButtonStyle(active, compact, webTypography)}
       >
         {chip.label}
       </button>
@@ -576,7 +581,7 @@ function chipWrapperStyle(compact: boolean): CSSProperties {
   };
 }
 
-function chipButtonStyle(active: boolean, compact: boolean): CSSProperties {
+function chipButtonStyle(active: boolean, compact: boolean, webTypography = false): CSSProperties {
   return {
     border: "1px solid transparent",
     background: active ? "#e8f3e5" : "transparent",
@@ -584,7 +589,7 @@ function chipButtonStyle(active: boolean, compact: boolean): CSSProperties {
     borderRadius: 8, minHeight: 44,
     padding: compact ? "5px 10px" : "7px 13px",
     fontSize: compact ? 13 : 15,
-    fontWeight: active ? 650 : 500,
+    fontWeight: active ? 650 : webTypography && !compact ? 550 : 500,
     cursor: "pointer",
     lineHeight: compact ? 1.15 : 1.3,
     whiteSpace: "nowrap",

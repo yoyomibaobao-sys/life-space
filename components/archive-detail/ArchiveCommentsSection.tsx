@@ -99,7 +99,7 @@ export default function ArchiveCommentsSection({
 
   async function loadData() {
     const ticket = ++request.current;
-    setLoading(true);
+    if (loadedScope !== scope) setLoading(true);
     try {
     const commentsResult = await supabase
       .from("comments")
@@ -570,22 +570,12 @@ export default function ArchiveCommentsSection({
                     style={{
                       marginTop: 6,
                       display: "flex",
-                      justifyContent: "space-between",
+                      justifyContent: "flex-end",
                       gap: 10,
                       alignItems: "center",
                       flexWrap: "wrap",
                     }}
                   >
-                    <div style={{ fontSize: 11, color: "#7b8776" }}>
-                      {t.archive_comments.trace_prefix}{" "}
-                      <InternalLink
-                        href="/profile/helpful"
-                        style={{ color: "#4c7b3f" }}
-                      >
-                        {t.archive_comments.trace_link}
-                      </InternalLink>{" "}
-                      {t.archive_comments.trace_suffix}
-                    </div>
                     <div style={{ display: "flex", gap: 8 }}>
                       <button
                         type="button"

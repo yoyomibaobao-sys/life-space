@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
+import DataProtectionList from "@/components/membership/DataProtectionList";
 import UiIcon from "@/components/ui/UiIcon";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { getLegalContent, type LegalPageKey } from "@/lib/legal-content";
@@ -84,7 +85,7 @@ export default function AndroidProfileInfoPage({
         </details>
         <details style={detailsStyle}>
           <summary style={summaryStyle}>{t.membership_page.data_protection_title}</summary>
-          <ol style={listStyle}>{t.membership_page.data_protection_items.map((item) => <li key={item}>{item}</li>)}</ol>
+          <DataProtectionList style={listStyle} />
         </details>
         <details style={detailsStyle}>
           <summary style={summaryStyle}>{t.membership_page.rules_title}</summary>

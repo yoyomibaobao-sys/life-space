@@ -237,6 +237,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
     title: english ? "My media library" : "我的媒体库",
     back: english ? "My projects" : "我的项目",
     create: english ? "Add media" : "添加媒体",
+    createMediaCard: english ? "Add media card" : "新建媒体卡",
     plusOnly: english ? "Only Plus members can create media items." : "媒体条目仅限 Plus 会员创建。",
     upgrade: english ? "View Plus" : "查看 Plus 会员",
     all: english ? "All" : "全部",
@@ -290,7 +291,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
           <h1 style={titleStyle}>{copy.title}</h1>
         </div>}
         {membershipReady && (isPlus ? (
-          <Link href="/video-cards/new" style={{ ...openLinkStyle, padding: "8px 12px", border: "1px solid #b8cbb7", borderRadius: 18, background: "#f4f8f1", marginRight: "auto" }}>{copy.create}</Link>
+          mobileMode ? <Link href="/video-cards/new" style={{ ...openLinkStyle, padding: "8px 12px", border: "1px solid #b8cbb7", borderRadius: 18, background: "#f4f8f1", marginRight: "auto" }}>{copy.create}</Link> : null
         ) : (
           <Link href="/membership" className="secondary-button">{copy.upgrade}</Link>
         ))}
@@ -299,10 +300,11 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
 
       {errorText ? <p role="alert" style={errorStyle}>{errorText}</p> : null}
 
-      {loading ? <p role="status">{english ? "Loading…" : "加载中…"}</p> : filteredCards.length === 0 ? (
-        <section style={emptyStyle}>{query ? (english ? "No matching media items." : "没有匹配的媒体条目。") : cards.length === 0 ? copy.empty : copy.emptyFilter}</section>
-      ) : (
-        <section className="ls-owner-grid" style={cardsStyle}>
+      {loading ? <p role="status">{english ? "Loading…" : "加载中…"}</p> : (
+        <>
+        {filteredCards.length === 0 ? <section style={emptyStyle}>{query ? (english ? "No matching media items." : "没有匹配的媒体条目。") : cards.length === 0 ? copy.empty : copy.emptyFilter}</section> : null}
+        {(filteredCards.length > 0 || (!mobileMode && membershipReady && isPlus)) ? (
+        <section className="ls-owner-grid">
           {filteredCards.map((card) => {
             const menuItems = openMenuId === card.id ? <>
                       {membershipReady && isPlus ? <>
@@ -356,7 +358,16 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
             </article>
             );
           })}
+          {!mobileMode && membershipReady && isPlus ? (
+            <Link href="/video-cards/new" data-create-media-card="true" aria-label={copy.createMediaCard}
+              style={{ ...cardStyle, boxSizing: "border-box", minWidth: 0, minHeight: 130, alignContent: "center", justifyItems: "center", gap: 6, borderStyle: "dashed", borderColor: "#c8d9c3", background: "#fbfdf8", color: "#557451", textDecoration: "none" }}>
+              <UiIcon name="plus" size={30} strokeWidth={1.6} />
+              <span style={{ fontSize: 15, lineHeight: 1.3, fontWeight: 650 }}>{copy.createMediaCard}</span>
+            </Link>
+          ) : null}
         </section>
+        ) : null}
+        </>
       )}
 
       <ConfirmDialog
@@ -389,7 +400,6 @@ const addCategoryStyle = { display: "flex", gap: 8, flexWrap: "wrap" } as const;
 const managerHintStyle = { margin: 0, color: "var(--muted)", fontSize: 12 } as const;
 const categoryManagerRowStyle = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingTop: 8, borderTop: "1px solid var(--border)", fontSize: 13 } as const;
 const managerActionsStyle = { display: "inline-flex", alignItems: "center", gap: 10 } as const;
-const cardsStyle = { display: "grid", gap: 12 } as const;
 const cardStyle = { display: "grid", gap: 8, padding: 14, border: "1px solid #d8e1d6", borderRadius: 16, background: "#fff", color: "#253725" } as const;
 const cardMetaStyle = { display: "flex", alignItems: "center", whiteSpace:"nowrap", overflow:"hidden", gap: 6 } as const;
 const platformStyle = { padding: "4px 8px", borderRadius: 999, background: "var(--surface-muted)", color: "var(--accent-strong)", fontSize: 11, fontWeight: 750 } as const;

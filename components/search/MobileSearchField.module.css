@@ -88,3 +88,17 @@
   outline-offset: 0 !important;
   box-shadow: none !important;
 }
+
+/* My Space web search keeps its light border without the site-wide thick focus frame. */
+@media (min-width: 760px) {
+  .personalSpaceWebField.personalSpaceWebField:focus-within {
+    border-color: #a9c5a2;
+    box-shadow: none !important;
+  }
+
+  .personalSpaceWebField.personalSpaceWebField input:focus-visible {
+    outline: none !important;
+    outline-offset: 0 !important;
+    box-shadow: none !important;
+  }
+}

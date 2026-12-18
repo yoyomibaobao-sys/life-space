@@ -1,12 +1,24 @@
 "use client";
 
+import { Capacitor } from "@capacitor/core";
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import { useSyncExternalStore, type CSSProperties } from "react";
+import DataProtectionList from "@/components/membership/DataProtectionList";
 import UiIcon from "@/components/ui/UiIcon";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
+const subscribeToNativePlatform = () => () => {};
+const getNativePlatformSnapshot = () => Capacitor.isNativePlatform();
+const getServerNativePlatformSnapshot = () => true;
+
 export default function MembershipBenefitsPage() {
   const { t } = useLanguage();
+  const isNativeApp = useSyncExternalStore(
+    subscribeToNativePlatform,
+    getNativePlatformSnapshot,
+    getServerNativePlatformSnapshot,
+  );
+  const isWeb = !isNativeApp;
   const cloudPlan = t.membership_page.plans[2];
   const localPlan = t.membership_page.plans[1];
 
@@ -47,18 +59,22 @@ export default function MembershipBenefitsPage() {
 
       <details style={detailsStyle}>
         <summary style={summaryStyle}>{t.membership_page.data_protection_title}</summary>
-        <ol style={listStyle}>{t.membership_page.data_protection_items.map((item) => <li key={item}>{item}</li>)}</ol>
+        <DataProtectionList style={listStyle} />
       </details>
-      <details style={detailsStyle}>
-        <summary style={summaryStyle}>{t.membership_page.rules_title}</summary>
-        <ul style={listStyle}>
-          {t.membership_page.rules.map((rule) => <li key={rule}>{rule}</li>)}
-        </ul>
-      </details>
+      {!isWeb ? (
+        <details style={detailsStyle}>
+          <summary style={summaryStyle}>{t.membership_page.rules_title}</summary>
+          <ul style={listStyle}>
+            {t.membership_page.rules.map((rule) => <li key={rule}>{rule}</li>)}
+          </ul>
+        </details>
+      ) : null}
 
-      <Link href="/membership/payment" style={primaryButtonStyle}>
-        {t.membership_page.open_now}
-      </Link>
+      {!isWeb ? (
+        <Link href="/membership/payment" style={primaryButtonStyle}>
+          {t.membership_page.open_now}
+        </Link>
+      ) : null}
     </main>
   );
 }

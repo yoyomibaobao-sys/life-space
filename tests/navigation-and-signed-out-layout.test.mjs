@@ -226,7 +226,8 @@ test("mobile archive creation and project controls stay compact without clipping
   ]);
 
   assert.match(workspace, /showCreateToolbar = true/);
-  assert.match(archivePage, /showCreateToolbar=\{!isMobileViewport\}/);
+  assert.match(archivePage, /showCreateToolbar=\{Capacitor\.isNativePlatform\(\) && !isMobileViewport\}/);
+  assert.match(archivePage, /createProjectSlot=\{!Capacitor\.isNativePlatform\(\) && !isMobileViewport \? <Link href=\{mobileCreateHref\}/);
   assert.ok(archivePage.includes("handleCreateFromWorkspace(category)"));
   assert.match(archiveCard, /<ProjectSummaryCard/);
   assert.match(archiveCard, /actionSlot=/);

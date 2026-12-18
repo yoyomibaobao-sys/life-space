@@ -23,13 +23,17 @@ export default function MobileSearchField({
   autoFocus?: boolean;
   onClear?: () => void;
   className?: string;
-  variant?: "default" | "web";
+  variant?: "default" | "web" | "personal-space-web";
 }) {
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     onChange(event.target.value);
   }
 
-  const fieldClassName = [styles.field, variant === "web" ? styles.webField : "", className]
+  const fieldClassName = [
+    styles.field,
+    variant === "web" ? styles.webField : variant === "personal-space-web" ? styles.personalSpaceWebField : "",
+    className,
+  ]
     .filter(Boolean)
     .join(" ");
 

@@ -113,6 +113,24 @@ test("public guide library has sections, reusable content, and openable details"
   assert.match(newProject, /searchParams\.get\("system_name"\)/);
 });
 
+test("web new project defaults to plant guide inference and requires a complete planting region", async () => {
+  const [newProject, mobileProject] = await Promise.all([
+    source("app/archive/new/page.tsx"),
+    source("mobile-offline-src/main.tsx"),
+  ]);
+
+  assert.match(newProject, /validPreselectedCategory && !preselectedSpeciesId\s*\?\s*validPreselectedCategory\s*:\s*"plant"/);
+  assert.match(newProject, /inferProjectGuide\(systemCandidates, title, category\)/);
+  assert.match(newProject, /const \[guideEdited, setGuideEdited\] = useState\(Boolean\(preselectedSystemName\)\)/);
+  assert.match(newProject, /suggestionsOpen=\{suggestionsOpen\}/);
+  assert.match(newProject, /mode: "local"/);
+  assert.match(newProject, /category === "plant" && !normalizePlantingRegion\(plantingRegion\)/);
+  assert.match(newProject, /请选择国家／地区，并填写省／州或城市／区县至少一级/);
+  assert.match(newProject, /Choose a country and enter a province\/state or city\/district/);
+  assert.match(newProject, /PlantingRegionField value=\{plantingRegion\} onChange=\{changePlantingRegion\} language=\{language\} required/);
+  assert.match(mobileProject, /category === "plant" && !normalizedRegion/);
+});
+
 test("non-plant guides keep their browsing hierarchy with shared global search and plant-style related content", async () => {
   const [migration, indexPage, detailPage, guideLibrary, guideGenerator] = await Promise.all([
     source("supabase/migrations/20260829120000_expand_domain_guide_hierarchy.sql"),
@@ -240,12 +258,23 @@ test("project forms put category first and keep guide suggestions collapsed unti
   const native = await source("mobile-offline-src/main.tsx");
   const form = native.slice(native.indexOf("function ProjectForm("), native.indexOf("function FilePreview("));
   const web = await source("components/archive-ui/ArchiveNewProjectFormShell.tsx");
+  const webPage = await source("app/archive/new/page.tsx");
+  assert.doesNotMatch(webPage, /eyebrow=\{copy\.cloud_space\}/);
+  assert.match(web, /textAlign: "center"/);
+  assert.match(web, /background: "#f0f7ec"/);
+  assert.match(web, /fontWeight: 650/);
   assert.ok(form.indexOf("{copy.category} *") < form.indexOf("{copy.title} *"));
   assert.ok(form.indexOf("{copy.title} *") < form.indexOf("{copy.systemName} *"));
   assert.match(form, /inferProjectGuide\(directory, title, category\)/);
+  assert.match(form, /directory\.filter\(\(candidate\) => candidate\.category === category && candidate\.label\.toLowerCase\(\)\.includes\(guideKeyword\)\)/);
   assert.match(form, /guideInputActive && systemName\.trim\(\) && !selectedGuide/);
   assert.ok(web.indexOf("label={copy.category_required}") < web.indexOf("label={copy.project_name_required}"));
   assert.ok(web.indexOf("label={copy.project_name_required}") < web.indexOf("label={systemNameLabel}"));
+  assert.match(webPage, /mode: "local"/);
+  assert.match(webPage, /candidate\.label\.toLowerCase\(\)\.includes\(normalizedSuggestionQuery\)/);
+  assert.match(webPage, /suggestionsOpen=\{suggestionsOpen\}/);
+  assert.match(web, /position: "static"/);
+  assert.match(web, /\$\{copy\.source\}（选填）/);
 });
 
 test("offline and online record creation permit a note without photos", async () => {
@@ -257,4 +286,72 @@ test("offline and online record creation permit a note without photos", async ()
   assert.match(form, /照片（选填，最多 10 张）/);
   assert.match(cloud, /if \(!text\.trim\(\) && files\.length === 0\)/);
   assert.match(cloud, /照片（选填，最多/);
+});
+
+test("personal space tabs keep project, experience, and media cards aligned", async () => {
+  const [nav, workspace, archive, experience, videos, globalCss] = await Promise.all([
+    source("components/archive-ui/PersonalSpaceSectionNav.tsx"),
+    source("components/archive-ui/PersonalSpaceWebWorkspace.tsx"),
+    source("app/archive/page.tsx"),
+    source("components/experience-card/MyExperienceCardsContent.tsx"),
+    source("components/video-card/MyVideoCardsContent.tsx"),
+    source("app/globals.css"),
+  ]);
+
+  assert.ok(nav.includes('gridTemplateColumns: createProjectSlot ? "repeat(3, minmax(0, 1fr)) 120px 36px"'));
+  assert.ok(nav.indexOf("{createProjectSlot ? <span") < nav.indexOf("{onSearch ? <button"));
+  assert.match(archive, /personalSpaceDesktopCreateProjectStyle/);
+  assert.match(workspace, /createProjectSlot=\{!mobile \? <Link href=\{createProjectHref\}/);
+  assert.match(experience, /padding: "4px 0", marginBottom: 10/);
+  assert.match(videos, /<section className="ls-owner-grid">/);
+  assert.doesNotMatch(videos, /style=\{cardsStyle\}|const cardsStyle/);
+  assert.match(globalCss, /scrollbar-gutter:stable/);
+});
+
+test("public discovery filters match My Projects category typography", async () => {
+  const [discover, taxonomy, globalCss] = await Promise.all([
+    source("components/discover/DiscoverFilterBar.tsx"),
+    source("components/archive-ui/ArchiveTaxonomyPanel.tsx"),
+    source("app/globals.css"),
+  ]);
+
+  assert.match(discover, /fontSize: 15/);
+  assert.match(discover, /fontWeight: active \? 650 : 550/);
+  assert.match(taxonomy, /fontSize: compact \? 13 : 15/);
+  assert.match(taxonomy, /fontWeight: active \? 650 : 550/);
+  assert.ok(globalCss.includes("font:inherit;font-size:15px;font-weight:550;"));
+  assert.ok(globalCss.includes(".web-help-filter[aria-pressed=true] {background:#e6f3e1;color:#2e6335;font-weight:650}"));
+  assert.ok(globalCss.includes(".web-help-filter {font-size:14px;font-weight:600}"));
+  assert.ok(globalCss.includes(".web-help-filter[aria-pressed=true] {font-weight:700}"));
+
+  const [experiencePage, filterCss] = await Promise.all([
+    source("app/experience/page.tsx"),
+    source("components/ui/CategoryFilterRow.module.css"),
+  ]);
+  assert.ok(experiencePage.includes("filterStyles.experience"));
+  assert.ok(filterCss.includes(".row.experience .button {"));
+  assert.ok(filterCss.includes('.row.experience .button[aria-pressed="true"] {'));
+  assert.ok(filterCss.includes("font-size: 15px;"));
+  assert.ok(filterCss.includes("font-weight: 550;"));
+  assert.ok(filterCss.includes("font-weight: 650;"));
+  const followPage = await source("app/follow/page.tsx");
+  assert.ok(followPage.includes("function primaryTabButtonStyle(active: boolean)"));
+  assert.match(followPage, /fontSize: 16,\s+fontWeight: active \? 700 : 600,/);
+  assert.match(followPage, /fontSize: web \? 15 : 13,\s+fontWeight: web \? \(active \? 650 : 550\) : 650,/);
+  assert.match(followPage, /function followedUserAllButtonStyle\(active: boolean, web = false\)/);
+  assert.match(followPage, /fontWeight: web \? \(active \? 650 : 550\) : \(active \? 750 : 650\),/);
+  assert.equal((followPage.match(/style=\{primaryTabButtonStyle\(activeTab ===/g) || []).length, 3);
+  const [followedCategoryControls, flatCategoryRail, taxonomyPanel] = await Promise.all([
+    source("components/follow/FollowedCategoryControls.tsx"),
+    source("components/archive-ui/FlatCategoryRail.tsx"),
+    source("components/archive-ui/ArchiveTaxonomyPanel.tsx"),
+  ]);
+  assert.ok(followedCategoryControls.includes("webTypography={web}"));
+  assert.ok(flatCategoryRail.includes("webTypography={webTypography}"));
+  assert.ok(taxonomyPanel.includes("webTypography={webTypography}"));
+  assert.match(taxonomyPanel, /fontWeight: active \? 650 : webTypography && !compact \? 550 : 500/);
+  const guideTabsCss = await source("components/plant/GuideCategoryTabs.module.css");
+  assert.match(guideTabsCss, /\.tabs button\s*\{[\s\S]*font-size: 15px;[\s\S]*font-weight: 550;/);
+  assert.match(guideTabsCss, /\.tabs button\[aria-current="page"\]\s*\{[\s\S]*font-weight: 650;/);
+  assert.ok(filterCss.includes("font-size: 13px;"));
 });

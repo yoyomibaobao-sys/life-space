@@ -27,8 +27,8 @@
   border-radius: 999px;
   background: #fff;
   color: #314131;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 550;
   line-height: 1.25;
   cursor: pointer;
 }
@@ -37,7 +37,7 @@
   background: #f0fff4;
   border-color: #8bc58b;
   color: #2e7d32;
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .tabs:lang(en) button {

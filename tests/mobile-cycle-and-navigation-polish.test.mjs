@@ -75,7 +75,8 @@ test("mobile My Space is single-line and taxonomy actions move to long press", a
   assert.match(archivePage, /personalSpaceStorageTotalStyle/);
   assert.doesNotMatch(archivePage, /storageUsageLabel/);
   assert.match(archivePage, /notificationSlot=\{[\s\S]*?<MobileNotificationLink \/>[\s\S]*?<Link href=\{mobileCreateHref\}[\s\S]*?\+\{t\.nav\.project\}/);
-  assert.match(archivePage, /showCreateToolbar=\{!isMobileViewport\}/);
+  assert.match(archivePage, /showCreateToolbar=\{Capacitor\.isNativePlatform\(\) && !isMobileViewport\}/);
+  assert.match(archivePage, /createProjectSlot=\{!Capacitor\.isNativePlatform\(\) && !isMobileViewport \? <Link href=\{mobileCreateHref\}/);
   assert.match(sourceSwitcher, /flexWrap: singleLine \? "nowrap" : "wrap"/);
   assert.match(sourceSwitcher, /"repeat\(3, minmax\(0, 1fr\)\) auto"/);
   assert.match(sourceSwitcher, /if \(value === "cloud"\) return 2/);
@@ -240,7 +241,8 @@ test("mobile secondary and deeper pages share a source-aware left back arrow", a
   assert.match(projectDetailView, /archiveProjectDetailStatsStyle[\s\S]*?archiveProjectDetailGuideLinkStyle/);
   assert.match(projectDetailView, /order=\{\["view", "follow", "record", "duration"\]\}/);
   assert.match(projectDetail, /onToggleFollow=\{\(\) => void toggleProjectFollow\(\)\}/);
-  assert.match(projectDetail, /desktopFollow=\{!isMobileViewport && isOwner && canWriteCloud/);
+  assert.doesNotMatch(projectDetail, /desktopFollow=\{!isMobileViewport && isOwner && canWriteCloud/);
+  assert.match(projectDetailView, /!isMobileViewport && !desktopFollow && capabilities\.canFollow && onToggleFollow/);
   assert.match(projectDetail, /desktopOwnerSettings=\{!isMobileViewport && isOwner && canWriteCloud/);
   assert.match(projectDetailView, /desktopOwnerSettings\?: ReactNode/);
   const detailLayout = await source("components/archive-ui/archiveProjectDetailLayout.ts");

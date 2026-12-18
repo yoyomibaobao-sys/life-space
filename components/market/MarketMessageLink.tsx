@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { MARKET_NOTIFICATION_TYPES } from "@/lib/notification-types";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
-export default function MarketMessageLink({ compact = false }: { compact?: boolean }) {
+export default function MarketMessageLink({ compact = false, reserveLayout = false, enabled = true }: { compact?: boolean; reserveLayout?: boolean; enabled?: boolean }) {
   const { t } = useLanguage();
   const [userId, setUserId] = useState<string | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -24,6 +24,7 @@ export default function MarketMessageLink({ compact = false }: { compact?: boole
 
   useEffect(() => {
     let active = true;
+    if (!enabled) return;
 
     void supabase.auth.getUser().then(({ data }) => {
       if (!active) return;
@@ -45,27 +46,34 @@ export default function MarketMessageLink({ compact = false }: { compact?: boole
       active = false;
       subscription.unsubscribe();
     };
-  }, [loadUnreadCount]);
+  }, [loadUnreadCount, enabled]);
 
   useEffect(() => {
     function refreshUnreadCount() {
-      if (userId) void loadUnreadCount(userId);
+      if (enabled && userId) void loadUnreadCount(userId);
     }
 
     window.addEventListener("notifications-changed", refreshUnreadCount);
     return () => window.removeEventListener("notifications-changed", refreshUnreadCount);
-  }, [loadUnreadCount, userId]);
+  }, [loadUnreadCount, userId, enabled]);
 
-  if (!userId) return null;
-
-  return (
-    <Link href="/market/messages" style={compact ? compactLinkStyle : linkStyle}>
+  const style = compact ? compactLinkStyle : linkStyle;
+  const content = (
+    <>
       {t.market.messages}
-      {unreadCount > 0 ? (
-        <span style={badgeStyle}>{unreadCount > 99 ? "99+" : unreadCount}</span>
+      {unreadCount > 0 || reserveLayout ? (
+        <span aria-hidden={unreadCount === 0 ? true : undefined} style={reserveLayout ? { ...badgeStyle, minWidth: 28, visibility: enabled && userId && unreadCount > 0 ? "visible" : "hidden" } : badgeStyle}>
+          {unreadCount > 99 ? "99+" : unreadCount}
+        </span>
       ) : null}
-    </Link>
+    </>
   );
+
+  if (!enabled || !userId) {
+    return reserveLayout ? <span aria-hidden="true" style={{ ...style, visibility: "hidden" }}>{content}</span> : null;
+  }
+
+  return <Link href="/market/messages" style={style}>{content}</Link>;
 }
 
 const linkStyle: CSSProperties = {

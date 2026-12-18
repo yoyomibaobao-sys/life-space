@@ -12,7 +12,6 @@ import styles from "@/components/archive-ui/ArchiveNewProjectFormShell.module.cs
 type Props = {
   backHref: string;
   backLabel: string;
-  eyebrow: string;
   title: string;
   subtitle?: string;
   storageMode?: "cloud" | "local";
@@ -40,7 +39,6 @@ type Props = {
 export default function ArchiveNewProjectFormShell({
   backHref,
   backLabel,
-  eyebrow,
   title,
   subtitle,
   category,
@@ -61,7 +59,7 @@ export default function ArchiveNewProjectFormShell({
   disabledNotice,
   onSubmit,
 }: Props) {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const copy = t.archive;
   const translatedCategoryOptions = archiveCategoryOptions.map((option) => {
     const categoryCopy = {
@@ -95,7 +93,6 @@ export default function ArchiveNewProjectFormShell({
           <Link href={backHref} style={backLinkStyle}>
             {backLabel}
           </Link>
-          <div style={eyebrowStyle}>{eyebrow}</div>
           <h1 style={titleStyle}>{title}</h1>
           {subtitle ? <p style={subtitleStyle}>{subtitle}</p> : null}
         </header>
@@ -143,7 +140,7 @@ export default function ArchiveNewProjectFormShell({
 
           {plantingRegionControl}
 
-          <ArchiveNewProjectField label={copy.source}>
+          <ArchiveNewProjectField label={language === "zh" ? `${copy.source}（选填）` : `${copy.source} (optional)`}>
             {sourceControl}
           </ArchiveNewProjectField>
 
@@ -233,11 +230,13 @@ export const archiveNewProjectHelperTextStyle: CSSProperties = {
 };
 
 export const archiveNewProjectSuggestionPanelStyle: CSSProperties = {
+  position: "static",
   marginTop: 8,
   border: "1px solid #e5eadf",
   borderRadius: 12,
   background: "#fff",
   maxHeight: 250,
+  boxShadow: "none",
   overflow: "auto",
   padding: 8,
   display: "flex",
@@ -260,16 +259,16 @@ export function archiveNewProjectSuggestionButtonStyle(active = false): CSSPrope
 
 const backLinkStyle: CSSProperties = {
   display: "inline-flex",
-  color: "#617258",
-  fontSize: 13,
+  alignItems: "center",
+  padding: "7px 12px",
+  border: "1px solid #d7e6cf",
+  borderRadius: 9,
+  background: "#f0f7ec",
+  color: "#315d2e",
+  fontSize: 14,
+  fontWeight: 650,
   textDecoration: "none",
   marginBottom: 12,
-};
-
-const eyebrowStyle: CSSProperties = {
-  color: "#6f7b69",
-  fontSize: 13,
-  fontWeight: 700,
 };
 
 const titleStyle: CSSProperties = {
@@ -277,6 +276,7 @@ const titleStyle: CSSProperties = {
   fontSize: 22,
   fontWeight: 650,
   lineHeight: 1.25,
+  textAlign: "center",
 };
 
 const subtitleStyle: CSSProperties = {
