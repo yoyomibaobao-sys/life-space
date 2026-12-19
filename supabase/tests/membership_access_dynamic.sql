@@ -904,13 +904,24 @@ begin
     raise exception 'registered local-free account could not consult on an active market post';
   end if;
 
+  insert into public.user_plant_interests (user_id, species_id)
+  values (c.local_user, c.plant_id);
+  if not exists (select 1 from public.user_plant_interests
+                 where user_id = c.local_user and species_id = c.plant_id) then
+    raise exception 'Free account could not read its own plant favorite';
+  end if;
   begin
     insert into public.user_plant_interests (user_id, species_id)
-    values (c.local_user, c.plant_id);
-    raise exception 'local-free account created a cloud plant interest';
+    values (c.cloud_user, c.plant_id);
+    raise exception 'Free account saved a plant for another account';
   exception when insufficient_privilege then
     null;
   end;
+  delete from public.user_plant_interests
+  where user_id = c.local_user and species_id = c.plant_id;
+  if not found then
+    raise exception 'Free account could not remove its own plant favorite';
+  end if;
 
   begin
     insert into public.market_posts (
