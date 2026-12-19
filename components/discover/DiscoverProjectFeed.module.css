@@ -370,7 +370,7 @@
 .card[data-app-feed] .endedLabel { font-size: 12px; font-weight: 400; }
 .card[data-app-feed] .title {
   display: block;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
