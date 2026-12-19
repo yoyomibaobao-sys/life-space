@@ -1,5 +1,6 @@
 "use client";
 import {
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -8,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { AppCardContext } from "@/components/ui/AppCardContext";
 import UiIcon from "@/components/ui/UiIcon";
 import styles from "./CardActions.module.css";
 
@@ -20,6 +22,7 @@ export default function CardActions({
   children: ReactNode;
   panelClassName?: "categoryAssignment";
 }) {
+  const app = useContext(AppCardContext);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -89,7 +92,7 @@ export default function CardActions({
         ref={button}
         aria-label={label}
         aria-controls={open ? id : undefined}
-        className={styles.trigger}
+        className={styles.trigger} data-app-more={app || undefined}
         aria-expanded={open}
         data-no-card-nav="true"
         onClick={(event) => {
@@ -103,13 +106,13 @@ export default function CardActions({
             );
         }}
       >
-        <UiIcon name="more" size={20} />
+        <UiIcon name="more" size={app ? 16 : 20} />
       </button>
       {open &&
         createPortal(
           <div
             ref={panel}
-            data-web-dropdown="actions-portal"
+            data-web-dropdown="actions-portal" data-app-actions={(app && !panelClassName) || undefined}
             data-web-category-assignment={panelClassName === "categoryAssignment" || undefined}
             id={id}
             role="group"

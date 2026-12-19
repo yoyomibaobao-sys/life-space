@@ -365,15 +365,16 @@
   width: fit-content;
   padding: 1px 4px;
   border-radius: 4px;
-  background: rgb(255 255 255 / 70%);
+  background: rgb(255 255 255 / 55%);
   color: #263b2d;
   font-size: 12px;
   font-weight: 500;
 }
 .card[data-app-feed] .endedLabel { font-size: 12px; font-weight: 400; }
+.card[data-app-feed] .imageTitleArea { padding-bottom: 6px; }
 .card[data-app-feed] .title {
   display: block;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -382,10 +383,12 @@
   position: relative;
   justify-content: space-between;
   margin-inline: 8px;
-  padding-block: 4px;
-  gap: 0;
+  padding-block: 3px;
+  gap: 2px;
 }
 .card[data-app-feed] .body { display: contents; }
+.card[data-app-feed] .summary { display: block; position: relative; line-height: 1.2; }
+.card[data-app-feed] .projectMeta, .card[data-app-feed] .owner { line-height: 1.2; }
 .card[data-app-feed] .projectMeta { padding: 0; }
 .card[data-app-feed] .ownerRow { min-height: 0; margin: 0; align-self: stretch; }
 .card[data-app-feed] .ownerRow > .owner { flex: 1 1 0; }

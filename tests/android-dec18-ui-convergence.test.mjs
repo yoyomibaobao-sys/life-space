@@ -22,7 +22,8 @@ test("Android experience details use compact comment interaction, playback metad
   const interactions = read("components/experience-card/ExperienceCardInteractions.tsx");
   const player = read("components/experience-card/PublicExperiencePlayer.tsx");
   assert.match(detail, /bookmarkTarget=\{bookmarkTarget\}/);
-  assert.match(detail, /onBookmarkCountChange=\{setBookmarkCount\}/);
+  assert.match(detail, /androidDetail\s+bookmarkTarget=[^\n]+\s+viewCount=\{viewCount/);
+  assert.match(interactions, /data-app-metrics=[^]*?name="view"[^]*?name="follow"[^]*?name="helpful"[^]*?name="comment"/);
   assert.match(detail, /getExperienceCardVideoDuration\(scenes\)/);
   assert.match(detail, /incrementExperienceCardViewCount/);
   assert.match(detail, /viewCount/);

@@ -28,7 +28,6 @@ export default function AndroidExperienceCardDetail({
   const [failed, setFailed] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [bookmarkTarget, setBookmarkTarget] = useState<HTMLSpanElement | null>(null);
-  const [bookmarkCount, setBookmarkCount] = useState<number | null>(null);
   const [viewCount, setViewCount] = useState<number | null>(null);
   const countedViewCardRef = useRef<string | null>(null);
 
@@ -86,7 +85,7 @@ export default function AndroidExperienceCardDetail({
               <span>·</span><InternalLink href={`/archive/${detail.archive.id}`} style={metaLinkStyle}>{detail.archive.title}</InternalLink>
               {(detail.archive.system_name || detail.archive.species_name_snapshot) ? <><span>·</span><InternalLink href={detail.archive.category === "plant" && detail.archive.species_id ? `/plant/${detail.archive.species_id}` : `/discover/search?type=projects&category=${encodeURIComponent(detail.archive.category || "")}&name=${encodeURIComponent(detail.archive.system_name || detail.archive.species_name_snapshot || "")}`} style={metaLinkStyle}>{detail.archive.system_name || detail.archive.species_name_snapshot}</InternalLink></> : null}
             </div>
-            <div style={metaStyle}>{language === "zh" ? "浏览 " : "Views "}{viewCount ?? Number(detail.card.view_count || 0)} · {language === "zh" ? "关注 " : "Follows "}{bookmarkCount ?? "—"} · <span style={{whiteSpace:"nowrap"}}>{language === "zh" ? "时长 " : "Duration "}{formatCompactPlaybackDuration(getExperienceCardVideoDuration(scenes))}</span> · {(scenes[0]?.imageCount ?? 0)}{language === "zh" ? "张" : " photos"} · {span}{language === "zh" ? "天" : " days"}</div>
+            <div style={metaStyle}><span style={{whiteSpace:"nowrap"}}>{language === "zh" ? "播放时长：" : "Duration: "}{formatCompactPlaybackDuration(getExperienceCardVideoDuration(scenes))}</span> · {(scenes[0]?.imageCount ?? 0)}{language === "zh" ? "张" : " photos"} · {span}{language === "zh" ? "天" : " days"}</div>
             {detail.card.description ? <p style={descriptionStyle}>{detail.card.description}</p> : null}
           </section>
 
@@ -118,7 +117,7 @@ export default function AndroidExperienceCardDetail({
             isPublic={detail.isPubliclyAvailable}
             androidDetail
             bookmarkTarget={bookmarkTarget}
-            onBookmarkCountChange={setBookmarkCount}
+            viewCount={viewCount ?? Number(detail.card.view_count || 0)}
           />
         </main>
       )}

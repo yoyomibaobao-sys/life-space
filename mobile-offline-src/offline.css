@@ -425,3 +425,53 @@ a[data-app-result] > div:first-child { width:112px; height:112px }
 [data-ls-dropdown=select] > button[aria-selected=true] { background:#edf6e9; color:#315f34 }
 [data-ls-dropdown=select] > button[aria-selected=true]::after { content:"✓"; float:right; margin-left:5px }
 [data-ls-dropdown=select] > button:disabled { opacity:.55 }
+
+/* Android WebView: leave keyboard focus and component press feedback intact. */
+body, button, a, [role="link"], [data-no-card-nav] { -webkit-tap-highlight-color: transparent; }
+[data-android-portrait-cards] [data-web-secondary-rail="personal-experience"] {
+  gap: 2px !important; margin-bottom: 3px !important;
+}
+[data-android-portrait-cards] [data-web-secondary-rail="personal-experience"] button {
+  padding-inline: 1px !important; white-space: nowrap !important;
+}
+button[data-app-more] {
+  width: 26px; height: 26px; border-radius: 50%; border: 1px solid #e3e9df;
+  background: white; color: #667066; position: relative;
+}
+button[data-app-more]::before { content:""; position:absolute; inset:-4px; }
+body [data-app-actions] {
+  width: max-content; min-width: min(116px, 90vw); max-width: min(166px, 90vw);
+  padding: 5px; gap: 2px; border-radius: 13px; box-shadow: 0 14px 34px #1c2b1b2e;
+}
+body [data-app-actions] > :is(a,button) {
+  display: flex !important; align-items: center; min-height: 31px !important;
+  padding: 4px 9px !important; border: 0 !important; background: transparent !important;
+  color: #30482f !important; font-size: 14px !important; font-weight: 680 !important;
+  text-align: left !important; text-decoration: none;
+}
+body [data-app-actions] > [data-danger] { color: #b95650 !important; }
+body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important; }
+
+[data-app-overview] {
+  grid-template-columns: minmax(0,1fr) !important; row-gap: 5px !important;
+}
+[data-app-overview] > :is(a,div) {
+  grid-template-columns: minmax(5em,max-content) minmax(0,1fr) !important;
+  font-size: 12px; align-items: center !important;
+}
+[data-app-overview] > div > strong { white-space: nowrap; }
+[data-app-overview] [role=group] { justify-self:start; max-width:100%; box-sizing:border-box; }
+[data-app-overview] [role=group] button { min-width:0 !important; white-space:nowrap; }
+#experience-card-interactions [data-app-metrics] {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px;
+}
+#experience-card-interactions [data-app-metrics] > :is(button,span) {
+  box-sizing:border-box; min-width:0; min-height:32px; padding:3px 0;
+  justify-content:center; gap:3px; white-space:nowrap; font-size:12px;
+}
+
+[data-app-review] {
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+  touch-action: pan-y pinch-zoom;
+}
+[data-app-review] img { pointer-events:none; -webkit-user-drag:none; }

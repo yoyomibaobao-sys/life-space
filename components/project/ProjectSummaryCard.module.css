@@ -338,7 +338,20 @@ button.visibility:focus-visible { outline: 2px solid #6f9b68; outline-offset: 2p
   gap: 2px;
 }
 .card .body[data-app-owner] .compactTitleGrid {
-  grid-template-rows: minmax(24px, auto);
+  grid-template-rows: minmax(26px, auto);
+  column-gap: 9px;
+}
+.body[data-app-owner] .compactTitleGrid .title { font-size: 14px; }
+.body[data-app-owner] .ownerActions .actionSlot button[aria-haspopup="menu"] {
+  width: 26px !important;
+  height: 26px !important;
+  min-height: 0;
+  position: relative;
+}
+.body[data-app-owner] .ownerActions .actionSlot button[aria-haspopup="menu"]::before {
+  content: "";
+  position: absolute;
+  inset: -4px -4px -3px -2px;
 }
 .ownerActions {
   display: inline-flex;

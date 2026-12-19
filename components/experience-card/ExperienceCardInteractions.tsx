@@ -48,7 +48,6 @@ export default function ExperienceCardInteractions({
   durationSeconds,
   androidDetail = false,
   bookmarkTarget,
-  onBookmarkCountChange,
 }: {
   cardId: string;
   cardOwnerId: string;
@@ -60,10 +59,10 @@ export default function ExperienceCardInteractions({
   durationSeconds?: number | null;
   androidDetail?: boolean;
   bookmarkTarget?: HTMLElement | null;
-  onBookmarkCountChange?: (count: number) => void;
 }) {
   const { language, t } = useLanguage();
   const compactDetail = webDetail || androidDetail;
+  const appMetrics = androidDetail || (webDetail && !webStats);
   const [summary, setSummary] = useState<Summary>(emptySummary);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -88,7 +87,6 @@ export default function ExperienceCardInteractions({
       return;
     }
     const row = ((data || [])[0] || null) as ExperienceCardInteractionSummary | null;
-    onBookmarkCountChange?.(Number(row?.bookmark_count || 0));
     setSummary({
       commentCount: Number(row?.comment_count || 0),
       bookmarkCount: Number(row?.bookmark_count || 0),
@@ -255,7 +253,7 @@ export default function ExperienceCardInteractions({
       className={styles.section}
       aria-label={t.experience.interactions_aria}
     >
-      <div className={styles.actionRow} data-web-stats-row={webStats || undefined}>
+      <div className={styles.actionRow} data-web-stats-row={webStats || undefined} data-app-metrics={appMetrics || undefined}>
         {webStats ? (
           <>
             <span className={styles.staticMetric}>
@@ -267,10 +265,14 @@ export default function ExperienceCardInteractions({
               {language === "zh" ? "浏览" : "Views"} {viewCount ?? "—"}
             </span>
           </>
-        ) : webDetail && (
-          <span className={styles.playbackStats}>
-            <span>{language === "zh" ? "浏览" : "Views"} {viewCount ?? "—"}</span>
-            <span>{language === "zh" ? "时长" : "Duration"} {durationSeconds == null ? "—" : formatCompactPlaybackDuration(durationSeconds)}</span>
+        ) : appMetrics && (
+          <span className={styles.staticMetric} aria-label={`${language === "zh" ? "浏览" : "Views"} ${viewCount ?? "—"}`}>
+            <UiIcon name="view" size={15} /> {viewCount ?? "—"}
+          </span>
+        )}
+        {androidDetail && (
+          <span className={styles.staticMetric} aria-label={`${t.experience.bookmarked_metric} ${summary.bookmarkCount}`}>
+            <UiIcon name="follow" size={15} /> {summary.bookmarkCount}
           </span>
         )}
         {androidDetail ? (bookmarkTarget && !isOwner ? createPortal(
@@ -279,36 +281,35 @@ export default function ExperienceCardInteractions({
             {language === "en" ? (summary.bookmarkedByMe ? "Following" : "Follow experience") : (summary.bookmarkedByMe ? "已关注" : "关注经验")}
           </button>, bookmarkTarget) : null) : isOwner ? (
           <span className={styles.staticMetric} aria-label={`${t.experience.bookmarked_metric} ${summary.bookmarkCount}`}>
-            <UiIcon name={webStats ? "follow" : webDetail ? "eye" : "bookmark"} size={15} /> {t.experience.bookmarked_metric} {summary.bookmarkCount}
-          </span>
-        ) : (
-          <button
-            type="button"
-            className={webDetail && !webStats ? undefined : styles.action}
-            style={webDetail && !webStats ? mobileFollowStyle(summary.bookmarkedByMe) : undefined}
-            aria-pressed={summary.bookmarkedByMe}
-            onClick={() => void toggleBookmark()}
-          >
-            <UiIcon name={webStats ? (summary.bookmarkedByMe ? "user-check" : "follow") : webDetail ? "eye" : summary.bookmarkedByMe ? "bookmark-filled" : "bookmark"} size={15} />
-            {webDetail && !webStats
-              ? language === "en" ? (summary.bookmarkedByMe ? "Following experience" : "Follow experience") : (summary.bookmarkedByMe ? "已关注经验" : "关注经验")
-              : summary.bookmarkedByMe ? t.experience.saved : t.experience.bookmark} {summary.bookmarkCount}
-          </button>
-        )}
-
-        {isOwner ? (
-          <span className={styles.staticMetric} aria-label={`${t.experience.helpful} ${summary.helpfulCount}`}>
-            <UiIcon name="helpful" size={15} /> {t.experience.helpful} {summary.helpfulCount}
+            <UiIcon name={webStats || appMetrics ? "follow" : "bookmark"} size={15} /> {!appMetrics && t.experience.bookmarked_metric} {summary.bookmarkCount}
           </span>
         ) : (
           <button
             type="button"
             className={styles.action}
+            aria-label={appMetrics ? t.experience.bookmarked_metric + " " + summary.bookmarkCount : undefined}
+            aria-pressed={summary.bookmarkedByMe}
+            onClick={() => void toggleBookmark()}
+          >
+            <UiIcon name={webStats || appMetrics ? (summary.bookmarkedByMe ? "user-check" : "follow") : summary.bookmarkedByMe ? "bookmark-filled" : "bookmark"} size={15} />
+            {!appMetrics && (summary.bookmarkedByMe ? t.experience.saved : t.experience.bookmark)} {summary.bookmarkCount}
+          </button>
+        )}
+
+        {isOwner ? (
+          <span className={styles.staticMetric} aria-label={`${t.experience.helpful} ${summary.helpfulCount}`}>
+            <UiIcon name="helpful" size={15} /> {!appMetrics && t.experience.helpful} {summary.helpfulCount}
+          </span>
+        ) : (
+          <button
+            type="button"
+            className={styles.action}
+            aria-label={appMetrics ? t.experience.helpful + " " + summary.helpfulCount : undefined}
             aria-pressed={summary.helpfulByMe}
             onClick={() => void toggleHelpful()}
           >
             <UiIcon name={summary.helpfulByMe ? "helpful-filled" : "helpful"} size={15} />
-            {summary.helpfulByMe ? t.experience.marked : t.experience.helpful} {summary.helpfulCount}
+            {!appMetrics && (summary.helpfulByMe ? t.experience.marked : t.experience.helpful)} {summary.helpfulCount}
           </button>
         )}
 
@@ -316,14 +317,15 @@ export default function ExperienceCardInteractions({
           <button
             type="button"
             className={styles.action}
+            aria-label={appMetrics ? t.experience.comments + " " + summary.commentCount : undefined}
             aria-expanded={commentsOpen}
             onClick={toggleComments}
           >
-            <UiIcon name="comment" size={15} /> {t.experience.comments} {summary.commentCount}
+            <UiIcon name="comment" size={15} /> {!appMetrics && t.experience.comments} {summary.commentCount}
           </button>
         ) : (
-          <span className={styles.staticMetric}>
-            <UiIcon name="comment" size={15} /> {t.experience.comments} {summary.commentCount}
+          <span className={styles.staticMetric} aria-label={appMetrics ? t.experience.comments + " " + summary.commentCount : undefined}>
+            <UiIcon name="comment" size={15} /> {!appMetrics && t.experience.comments} {summary.commentCount}
           </span>
         )}
 

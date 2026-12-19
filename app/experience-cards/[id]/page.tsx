@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCompactPlaybackDuration } from "@/lib/experience-card-playback";
 import InternalLink from "@/components/navigation/InternalLink";
 import {
   use,
@@ -543,7 +544,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
             </h1>
           )}
 
-          <div style={overviewGridStyle}>
+          <div style={overviewGridStyle} data-app-overview={routerless || undefined}>
             <OverviewItem
               label={t.experience.user}
               value={authorName}
@@ -567,6 +568,10 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
               label={t.experience.created}
               value={createdDate || t.experience.time_missing}
             />
+            {routerless && <OverviewItem
+              label={language === "zh" ? "播放时长：" : "Duration:"}
+              value={videoStatus.durationSeconds == null ? "—" : formatCompactPlaybackDuration(videoStatus.durationSeconds)}
+            />}
             <div style={overviewStatusItemStyle}>
               <span style={overviewLabelStyle}>{t.experience.status}</span>
               {canManageExistingCard ? (

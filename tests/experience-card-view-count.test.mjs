@@ -28,8 +28,9 @@ test("detail playback duration uses the player and views belong to interactions,
   assert.match(web, /durationSeconds=\{videoStatus.durationSeconds\}/);
   assert.match(web, /webStats=\{!routerless\}/);
   assert.match(interactions, /styles.actionRow[\s\S]*?name="clock"[\s\S]*?时长[\s\S]*?formatCompactPlaybackDuration[\s\S]*?name="view"[\s\S]*?viewCount/);
-  assert.match(interactions, /webStats \? "follow"[\s\S]*?name="helpful"[\s\S]*?name="comment"/);
-  assert.match(app, /时长 [^\n]*formatCompactPlaybackDuration/);
+  assert.match(interactions, /webStats \|\| appMetrics \? "follow"[\s\S]*?name="helpful"[\s\S]*?name="comment"/);
+  assert.match(app, /播放时长：[^\n]*formatCompactPlaybackDuration/);
+  assert.match(web, /routerless && <OverviewItem[^]*?播放时长：[^]*?formatCompactPlaybackDuration\(videoStatus.durationSeconds\)/);
 });
 
 test("web and Android details record the view and Android displays it first", () => {
@@ -37,5 +38,7 @@ test("web and Android details record the view and Android displays it first", ()
   assert.match(data, /increment_experience_card_view_count/);
   assert.match(web, /incrementExperienceCardViewCount\(id\)/);
   assert.match(app, /incrementExperienceCardViewCount\(cardId\)/);
-  assert.match(app, /"浏览 "[\s\S]{0,120}\{viewCount/);
+  assert.match(app, /<ExperienceCardInteractions[^]*?viewCount=\{viewCount/);
+  const row = readFileSync("components/experience-card/ExperienceCardInteractions.tsx", "utf8").split(") : appMetrics && (")[1];
+  assert.match(row, /name="view"[^]*?viewCount[^]*?name="follow"[^]*?summary.bookmarkCount/);
 });
