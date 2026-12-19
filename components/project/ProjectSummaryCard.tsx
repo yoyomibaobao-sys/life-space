@@ -13,7 +13,7 @@ import {
 } from "react";
 import LocalBlobImage from "@/components/local/LocalBlobImage";
 import ProjectMetaLine from "@/components/ui/ProjectMetaLine";
-import { HelpMark, useWeb } from "@/components/ui/WebCards";
+import { EndedMark, HelpMark, useWeb } from "@/components/ui/WebCards";
 import { compactCategory } from "@/components/ui/AppCardContext";
 import InlineRecordSummary from "@/components/ui/InlineRecordSummary";
 import UiIcon, { type UiIconName } from "@/components/ui/UiIcon";
@@ -120,7 +120,8 @@ export default function ProjectSummaryCard(props: Props) {
     props.classificationText || effectiveClassificationSlot,
   );
   const stats = (
-    <span className={styles.stats} data-web-stats={web || undefined}>
+    <span className={styles.stats} data-web-stats={web || undefined}
+      style={!web && !owner ? {display:"flex", alignItems:"center", justifyContent:"space-between", width:"100%", gap:4} : undefined}>
       <ProjectMetaLine
         followerCount={props.followerCount}
         recordCount={props.recordCount}
@@ -129,7 +130,7 @@ export default function ProjectSummaryCard(props: Props) {
         order={["follow", "record", "duration"]}
         style={{ flexWrap: "nowrap", gap: "3px 8px", fontSize: 11.5 }}
       />
-      {web && <HelpMark state={webHelp} />}
+      {(web || !owner) && <HelpMark state={webHelp} />}
     </span>
   );
 
@@ -169,7 +170,7 @@ export default function ProjectSummaryCard(props: Props) {
         ) : (
           <UiIcon name={props.fallbackIcon} size={29} strokeWidth={1.6} />
         )}
-        {owner && props.ended && props.endedLabel ? (
+        {web && owner && props.ended && props.endedLabel ? (
           <span className={styles.ownerEnded}>{props.endedLabel}</span>
         ) : null}
         {web && !owner && props.ended && props.endedLabel && <span className="web-ended">{props.endedLabel}</span>}
@@ -202,7 +203,7 @@ export default function ProjectSummaryCard(props: Props) {
               {storageNode}
             </span>
             <span className={styles.compactHelpRow}>
-              {props.helpLabel ? <span className={styles.help}>{props.helpLabel}</span> : null}
+              {web && props.helpLabel ? <span className={styles.help}>{props.helpLabel}</span> : null}
               {props.unread ? <span className={styles.unread} aria-hidden="true" /> : null}
             </span>
           </span>
@@ -214,7 +215,6 @@ export default function ProjectSummaryCard(props: Props) {
               {storageNode}
             </span>
             <span className={styles.titleActions}>
-              {!web && props.helpLabel ? <span className={styles.help}>{props.helpLabel}</span> : null}
               {props.unread ? <span className={styles.unread} aria-hidden="true" /> : null}
               {actionNode}
             </span>
@@ -258,12 +258,14 @@ export default function ProjectSummaryCard(props: Props) {
               aria-label={props.helpLabel || (help === "open"
                 ? (language === "zh" ? "求助中" : "Help requested")
                 : (language === "zh" ? "已解决" : "Resolved"))}
-              style={{color: help === "open" ? "#D97718" : "#52794C"}}>
+              style={{color: help === "open" ? "#A56A37" : "#52794C"}}>
               <UiIcon name={help === "open" ? "help-circle" : "check-circle"} size={16} />
             </span>
           ) : null}
-          {!web && !owner && props.ended && props.endedLabel ? (
-            <span className={styles.ended}>{props.endedLabel}</span>
+          {!web && props.ended && props.endedLabel ? (
+            <span style={{display: "inline-flex", flexShrink: 0, marginInlineStart: help === "open" || help === "resolved" ? 4 : "auto"}}>
+              <EndedMark />
+            </span>
           ) : null}
         </span>
       </span>

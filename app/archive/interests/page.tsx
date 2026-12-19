@@ -283,9 +283,9 @@ export function PlantInterestsContent({
 }
 
 const pageStyle: CSSProperties = { maxWidth: 720, margin: "0 auto", padding: "12px 12px 90px" };
-const headerStyle: CSSProperties = { minHeight: 42, display: "grid", gridTemplateColumns: "38px minmax(0, 1fr) auto", alignItems: "center", gap: 8, marginBottom: 10 };
+const headerStyle: CSSProperties = { minHeight: 42, display: "flex", alignItems: "center", gap: 8, marginBottom: 10 };
 const backLinkStyle: CSSProperties = { width: 36, height: 36, display: "grid", placeItems: "center", color: "#52634e", textDecoration: "none" };
-const titleStyle: CSSProperties = { margin: 0, color: "#253725", fontSize: 22, lineHeight: 1.25 };
+const titleStyle: CSSProperties = { flex: 1, margin: 0, color: "#253725", fontSize: 22, lineHeight: 1.25 };
 const guideLinkStyle: CSSProperties = { color: "#4f744d", fontSize: 13, fontWeight: 750, textDecoration: "none" };
 const mobileGuideLinkStyle: CSSProperties = { ...guideLinkStyle, maxWidth: 92, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 const listStyle: CSSProperties = { display: "grid", gap: 8 };

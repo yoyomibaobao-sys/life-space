@@ -134,6 +134,8 @@ test("profile links stay inside the shell and offline-readable information remai
   assert.equal(parseAndroidShellPath("/membership/refund")?.kind, "profile");
   assert.equal(parseAndroidShellPath("/profile/project-categories")?.kind, "project-categories");
   assert.equal(parseAndroidShellPath("/profile/recent")?.kind, "recent");
+  assert.equal(parseAndroidShellPath("/profile/activity")?.kind, "profile-activity");
+  assert.match(shell, /screen\.kind === "profile-activity"[\s\S]*?<MyActivityPanel/);
   assert.equal(parseAndroidShellPath("/profile/trash")?.kind, "trash");
   assert.equal(parseAndroidShellPath("/membership/benefits")?.kind, "membership-benefits");
   assert.equal(parseAndroidShellPath("/profile/data-security")?.kind, "data-security");

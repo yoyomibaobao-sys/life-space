@@ -137,16 +137,22 @@ export async function loadMarketPostDetail(
     ...rawMarketMedia,
   ]);
 
+  let viewCount = Number(row.view_count || 0);
   if (row.status === "active") {
-    void client
-      .from("market_posts")
-      .update({ view_count: Number(row.view_count || 0) + 1 })
-      .eq("id", row.id);
+    const { data: nextViewCount, error: viewError } = await client.rpc(
+      "increment_market_post_view_count",
+      { p_market_post_id: row.id },
+    );
+    if (!viewError && nextViewCount !== null) {
+      const count = Number(Array.isArray(nextViewCount) ? nextViewCount[0] : nextViewCount);
+      if (Number.isFinite(count)) viewCount = count;
+    }
   }
 
   return {
     item: {
       ...row,
+      view_count: viewCount,
       display_cover_image_url: displayPairs[0]?.display_url || null,
       display_cover_thumb_url: displayPairs[0]?.display_thumb_url || null,
     },

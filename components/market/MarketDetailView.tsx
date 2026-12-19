@@ -5,6 +5,7 @@ import styles from "./MarketDetailView.module.css";
 import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
 import InternalLink from "@/components/navigation/InternalLink";
 import MarketShareButton from "@/components/market/MarketShareControl";
+import { MarketFavoriteButton, useMarketFavorites } from "./MarketFavorite";
 import MarketCommentsSection from "@/components/market/MarketCommentsSection";
 import ArchiveLightbox from "@/components/archive-detail/ArchiveLightbox";
 import UiIcon from "@/components/ui/UiIcon";
@@ -34,6 +35,10 @@ export default function MarketDetailView({ payload, loading, working, online, on
   const marketMedia = payload?.marketMedia || [];
   const currentUserId = payload?.currentUserId || null;
   const isOwner = Boolean(currentUserId && item?.user_id === currentUserId);
+  const {rows: marks} = useMarketFavorites(isOwner || !item ? null : currentUserId, online, item?.id);
+  const favorite = currentUserId && !isOwner && item && marks && (item.status === "active" || marks.length > 0)
+    ? <MarketFavoriteButton key={item.id} userId={currentUserId} postId={item.id} saved={marks[0]} label />
+    : null;
   const [lightboxImages, setLightboxImages] = useState<LightboxImage[]>([]);
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
@@ -97,8 +102,6 @@ export default function MarketDetailView({ payload, loading, working, online, on
   const archiveName = archive?.title || "";
   const systemName = archive?.system_name || archive?.species_name_snapshot || "";
   const sourceArchiveId = sourceRecord?.archive_id || item.archive_id || "";
-  const sourceTime = sourceRecord?.photo_time ? formatSourceRecordTime(sourceRecord.photo_time) : "";
-  const sourceNoteText = sourceRecord?.note?.trim() || "";
   const hasSource = Boolean(archive || sourceRecord);
   const price = getMarketPrice(item);
   const updated = getMarketUpdatedTime(item);
@@ -129,21 +132,21 @@ export default function MarketDetailView({ payload, loading, working, online, on
           <section style={panelStyle} className={!android && (coverImageUrl || additionalMarketMedia.length) ? `market-listing-wide ${styles.webWidePanel}` : undefined}>
             <div className="listing-heading" style={{display:"contents"}}>
             {android ? <>
-              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"4px 12px",flexWrap:"wrap"}}>
-                <InternalLink href={isOwner ? "/archive" : `/user/${item.user_id}`} style={{...publisherLinkStyle,fontWeight:650}}>{profile?.username || t.market.unset_username}</InternalLink>
-                <div style={{...timeStyle,marginInlineStart:"auto",textAlign:"right",whiteSpace:"nowrap"}}>
-                  <div>{language === "zh" ? "发布" : "Posted"} {compactDate(item.published_at || item.created_at,false)}</div>
-                  {updated && <div>{language === "zh" ? "更新" : "Updated"} {compactDate(updated,true)}</div>}
-                </div>
+              <div style={{display:"flex",alignItems:"center",gap:"4px 8px",flexWrap:"wrap",fontSize:12,color:"#758070"}}>
+                <InternalLink href={isOwner ? "/archive" : `/user/${item.user_id}`} style={publisherLinkStyle}>{profile?.username || t.market.unset_username}</InternalLink>
+                <span>{language === "zh" ? "发布" : "Posted"} {compactDate(item.published_at || item.created_at,false)}</span>
+                {updated && <span>{language === "zh" ? "更新" : "Updated"} {compactDate(updated,false)}</span>}
+                <span style={{display:"flex",flex:"1 0 auto",alignItems:"center",justifyContent:"space-between",gap:6}}>
+                  <span>{language === "zh" ? "浏览" : "Views"} {item.view_count ?? 0}</span>
+                  {favorite}
+                </span>
               </div>
-              <div style={topRowStyle}>
-                <div style={badgeRowStyle}><span style={typeBadgeStyle}>{getMarketPostTypeLabel(item.post_type,language)}</span>
-                {price && <strong style={{fontSize:22,color:"#924a28"}}>{price}</strong>}
-                {item.status === "ended" && <span style={endedBadgeStyle}>{t.market.ended}</span>}</div>
+              <div style={badgeRowStyle}>
+                <span style={typeBadgeStyle}>{getMarketPostTypeLabel(item.post_type,language)}</span>
                 <span style={categoryBadgeStyle}>{getMarketItemCategoryLabel(item.item_category,language)}</span>
+                {price && <strong style={{fontSize:16,color:"#a65d37"}}>{price}</strong>}
+                {item.status === "ended" && <span style={endedBadgeStyle}>{t.market.ended}</span>}
               </div>
-              <div style={timeStyle}>{language === "zh" ? "浏览" : "Views"} {item.view_count ?? 0}</div>
-              {transaction}
             </> : !isMobileViewport ? <div className={styles.webHeader}>
               <h1 className={styles.webTitle}>{item.title}</h1>
               <div className={styles.webMetadata}>
@@ -151,7 +154,10 @@ export default function MarketDetailView({ payload, loading, working, online, on
                 <span>{language === "zh" ? "发布" : "Posted"} {compactDate(item.published_at || item.created_at, false)}</span>
                 {updated && <span>{language === "zh" ? "更新" : "Updated"} {compactDate(updated, false)}</span>}
                 <span>{language === "zh" ? "浏览" : "Views"} {item.view_count ?? 0}</span>
-                <MarketShareButton item={item} disabled={!online} />
+                <span style={{display:"inline-flex",alignItems:"center",gap:6}}>
+                  {favorite}
+                  <MarketShareButton item={item} disabled={!online} />
+                </span>
               </div>
               <div style={{ ...badgeRowStyle, alignItems: "center" }}>
                 <span style={typeBadgeStyle}>{getMarketPostTypeLabel(item.post_type, language)}</span>
@@ -166,6 +172,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
                   <span style={timeStyle}>{t.market.published_time}: {formatPreciseDateTime(item.published_at || item.created_at)}</span>
                   {updated ? <span style={timeStyle}>{t.market.last_updated_time}: {formatPreciseDateTime(updated)}</span> : null}
                 </div>
+                {favorite}
                 <MarketShareButton item={item} disabled={!online} />
               </div>
             </div>
@@ -243,17 +250,16 @@ export default function MarketDetailView({ payload, loading, working, online, on
               </section>
             ) : null}
 
-            {!android && transaction}
+            {transaction}
             {item.description ? (
               <section style={descriptionBlockStyle}>{item.description}</section>
             ) : null}
 
             {hasSource && sourceArchiveId ? <section style={summaryInlineStyle}>
               <span style={summaryLabelStyle}>{t.market.source_link}</span>
-              <InternalLink href={android && sourceRecord ? `/archive/${sourceArchiveId}?record=${sourceRecord.id}` : `/archive/${sourceArchiveId}`} style={archiveLinkStyle}>
-                {archiveName || (android ? t.market.view_source_record : language === "zh" ? "查看项目" : "View project")}{systemName ? ` · ${systemName}` : ""}{android && sourceTime ? ` · ${sourceTime}` : ""}
+              <InternalLink href={`/archive/${sourceArchiveId}`} style={archiveLinkStyle}>
+                {archiveName || (language === "zh" ? "查看项目" : "View project")}{systemName ? ` · ${systemName}` : ""}
               </InternalLink>
-              {android && sourceNoteText ? <span style={sourceInlineNoteStyle}>{sourceNoteText}</span> : null}
             </section> : null}
 
             {isOwner ? (

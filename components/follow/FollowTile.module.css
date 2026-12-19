@@ -9,6 +9,25 @@
   right: 0;
 }
 
+.webActions {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: auto;
+  flex: none;
+  gap: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: #687568;
+}
+.webActions > button {
+  min-height: 24px;
+  height: 24px;
+  width: 28px;
+  padding: 0;
+}
+.inlineActions { margin-inline-start: auto; flex: 0 0 auto; display: inline-flex; align-items: center; }
+.inlineActions :global(button) { width: 26px; height: 26px; }
+
 .dot {
   display: inline-block;
   width: 7px;

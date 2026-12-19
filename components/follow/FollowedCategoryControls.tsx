@@ -175,15 +175,15 @@ export function FollowedCategoryAssignmentMenu({
   }
 
   return (
-    <CardActions label={english ? "Assign category" : "归入分类"} panelClassName={web ? "categoryAssignment" : undefined}>
+    <CardActions label={english ? "Assign category" : "归入分类"} panelClassName="categoryAssignment">
       {extra}
       <span data-web-category-menu-heading style={menuHeadingStyle}>{english ? "Category" : "归入分类"}</span>
       <div role="radiogroup" aria-label={english ? "Category" : "归入分类"} style={{display:"grid",gap:web ? 2 : 3}}>
         <button type="button" role="radio" aria-checked={!selectedCategoryId} disabled={busy}
-          style={web ? compactMenuItemStyle : menuItemStyle} onClick={() => void choose(null)}>{english ? "Unclassified" : "未分类"}</button>
+          style={compactMenuItemStyle} onClick={() => void choose(null)}>{english ? "Unclassified" : "未分类"}</button>
         {categories.map(category => (
           <button key={category.id} type="button" role="radio" aria-checked={category.id === selectedCategoryId}
-            disabled={busy} style={web ? compactMenuItemStyle : menuItemStyle} onClick={() => void choose(category.id)}>{category.name}</button>
+            disabled={busy} style={compactMenuItemStyle} onClick={() => void choose(category.id)}>{category.name}</button>
         ))}
       </div>
     </CardActions>

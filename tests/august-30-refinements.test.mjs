@@ -512,7 +512,7 @@ test("mobile filters use compact independent help and one-line experience catego
 
 const uiCopy = {
   meta: { records: "记录", record_suffix: "条", duration_ended: "已结束", duration_ongoing: "进行中", day_suffix: "天", views: "浏览", follows: "关注", comments: "评论", photos: "照片", projects: "项目", bookmarks: "关注", helpful: "采纳", updated: "更新" },
-  archive_workspace: { set_private: "设为私密", set_public: "设为公开" },
+  archive_workspace: { set_private: "设为私密", set_public: "设为公开", ended: "已结束" },
 };
 const uiLoader = createLoader({
   "@/lib/i18n/useLanguage": { useLanguage: () => ({ language: "zh", t: uiCopy }) },
@@ -535,7 +535,8 @@ test("rendered project cards wrap full titles, omit guide names, and retain text
   assert.match(html, /越来越香， 甜甜的。/);
   assert.match(html, /<time/);
   assert.doesNotMatch(html, /不应出现的指引名|虫鱼生态|data-icon="view"/);
-  assert.match(html, /class="ended">已结束/);
+  assert.match(html, /<svg(?=[^>]*stroke="#808080")(?=[^>]*role="img")(?=[^>]*aria-label="已结束")/);
+  assert.doesNotMatch(html, /class="ended">已结束/);
 });
 
 test("detail views use readable 浏览 text and mobile list view counts are hidden", () => {

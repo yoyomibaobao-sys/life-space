@@ -11,9 +11,10 @@ import {
   type ExperienceCardVideoImageSelection,
 } from "@/lib/experience-card-video";
 import type { ExperienceCardDetail } from "@/lib/experience-card-types";
+import { useWeb } from "@/components/ui/WebCards";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
-function getPublicPlaybackSelection(detail: ExperienceCardDetail) {
+export function getPublicPlaybackSelection(detail: ExperienceCardDetail) {
   const mediaIds = detail.card.playback_media_ids;
   if (!Array.isArray(mediaIds)) return undefined;
   const selected = new Set(mediaIds);
@@ -41,6 +42,8 @@ export default function PublicExperiencePlayer({
   showMeta?: boolean;
 }) {
   const { language, t } = useLanguage();
+  const web = useWeb();
+  const appFullscreen = fullscreen && !web;
   const [playhead, setPlayhead] = useState(0);
   const [seeking, setSeeking] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -92,26 +95,26 @@ export default function PublicExperiencePlayer({
         {!fullscreen && currentScene.kind === "outro" ? <span style={outroShadeStyle} /> : null}
         {currentScene.kind === "intro" ? (
           <span style={{ ...introStyle, color: "#fff", fontWeight: 400, padding: 6, textShadow: subtitleShadow }}>
-            <span style={introBrandStyle}>{currentScene.subtitle}</span>
-            <strong style={{ ...introTitleStyle, fontWeight: 500 }}>{currentScene.title}</strong>
-            <span style={{ ...introAuthorStyle, opacity: 1 }}>{currentScene.text}</span>
+            <span style={appFullscreen ? {...introBrandStyle,...localCaptionStyle,justifySelf:"center"} : introBrandStyle}>{currentScene.subtitle}</span>
+            <strong style={{ ...introTitleStyle, fontWeight: 500, ...(appFullscreen ? {...localCaptionStyle,justifySelf:"center"} : {}) }}>{currentScene.title}</strong>
+            <span style={{ ...introAuthorStyle, opacity: 1, ...(appFullscreen ? {...localCaptionStyle,justifySelf:"center"} : {}) }}>{currentScene.text}</span>
           </span>
         ) : currentScene.kind === "outro" ? (
           <span style={{...introStyle, background:"transparent", color:"#fff", padding:6, textShadow:"0 1px 2px #101710, 0 0 3px #101710, 0 0 1px #101710"}}>
-            <strong style={introTitleStyle}>{currentScene.title}</strong>
-            <span style={introAuthorStyle}>{currentScene.text}</span>
+            <strong style={appFullscreen ? {...introTitleStyle,...localCaptionStyle,justifySelf:"center"} : introTitleStyle}>{currentScene.title}</strong>
+            <span style={appFullscreen ? {...introAuthorStyle,...localCaptionStyle,justifySelf:"center"} : introAuthorStyle}>{currentScene.text}</span>
             {currentScene.subtitle ? <span style={introBrandStyle}>{currentScene.subtitle}</span> : null}
           </span>
         ) : (
           <span style={fullscreen ? fullscreenRecordCaptionStyle : recordCaptionStyle}>
-            <span style={{...recordDateStyle,display:"flex",justifyContent:"space-between",gap:12}}>{currentScene.date}<span>{currentScene.imageIndex !== null && `${currentScene.imageIndex + 1}/${currentScene.imageCount}`}</span></span>
+            <span style={{...recordDateStyle,display:"flex",justifyContent:"space-between",gap:12}}><span style={appFullscreen ? localCaptionStyle : undefined}>{currentScene.date}</span><span>{!appFullscreen && currentScene.imageIndex !== null && `${currentScene.imageIndex + 1}/${currentScene.imageCount}`}</span></span>
             {currentScene.text ? (
-              <span style={recordTextStyle}>{currentScene.text}</span>
+              <span style={appFullscreen ? {...recordTextStyle, ...localCaptionStyle} : recordTextStyle}>{currentScene.text}</span>
             ) : null}
             {currentScene.tags.length > 0 ? (
               <span style={tagRowStyle}>
                 {currentScene.tags.map((tag) => (
-                  <span key={tag} style={tagStyle}>{tag}</span>
+                  <span key={tag} style={appFullscreen ? {...tagStyle,background:"rgba(25,35,25,.22)"} : tagStyle}>{tag}</span>
                 ))}
               </span>
             ) : null}
@@ -127,11 +130,12 @@ export default function PublicExperiencePlayer({
 
         {(currentScene.kind === "record" || (fullscreen && currentScene.kind === "intro")) ? (
           <span style={fullscreen ? fullscreenHeadingStyle : { ...fullscreenHeadingStyle, left: 12, top: 12, right: showMeta ? 12 : 62 }}>
-            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{fullscreen ? (
+            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...(appFullscreen ? localCaptionStyle : {}) }}>{fullscreen ? (
               <Link href={`/user/${detail.card.user_id}`} replace style={{ pointerEvents: "auto", color: "inherit", textDecoration: "none", paddingBlock: 8 }}>
                 {detail.author?.username || t.experience.default_user}
               </Link>
             ) : detail.author?.username || t.experience.default_user} · {detail.card.title}</span>
+            {appFullscreen && currentScene.kind === "record" && currentScene.imageIndex !== null ? <span style={{...localCaptionStyle,flexShrink:0}}>{currentScene.imageIndex+1}/{currentScene.imageCount}</span> : null}
             {currentScene.kind !== "record" && currentScene.imageCount > 0 ? <span style={{ flexShrink: 0 }}>{language === "en" ? `${currentScene.imageCount} photos` : `共${currentScene.imageCount}张`}</span> : null}
           </span>
         ) : null}
@@ -249,6 +253,7 @@ const fullscreenRecordCaptionStyle: CSSProperties = {
   bottom: "calc(46px + var(--app-safe-area-bottom, 0px))",
   gap: 4,
 };
+const localCaptionStyle: CSSProperties = { background: "rgba(25,35,25,.22)", borderRadius: 5, padding: "2px 5px", width: "fit-content", maxWidth: "100%" };
 const recordDateStyle: CSSProperties = { fontSize: 12, opacity: 0.82 };
 const recordTextStyle: CSSProperties = { fontSize: 16, lineHeight: 1.45, whiteSpace: "pre-line" };
 const tagRowStyle: CSSProperties = { display: "flex", gap: 6, flexWrap: "wrap" };

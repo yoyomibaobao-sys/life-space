@@ -16,7 +16,7 @@ test("Android owner cards separate visibility, ended and record help from the we
   assert.match(css, /data-app-owner[^}]*block-size: 2.5em;/);
 });
 
-test("Web owner cards keep a single-line ellipsis title with privacy and help in the second row", () => {
+test("Compact owner cards keep a single-line ellipsis title and use a help icon in the stats row", () => {
   const component = read("components/project/ProjectSummaryCard.tsx");
   const css = read("components/project/ProjectSummaryCard.module.css");
   const wrapper = read("components/archive-ui/ArchiveProjectCard.tsx");
@@ -41,7 +41,8 @@ test("Web owner cards keep a single-line ellipsis title with privacy and help in
   const secondRowHelp = header.indexOf("styles.compactHelpRow");
   assert.ok(firstRowTitle < firstRowAction && firstRowAction < secondRowVisibility && secondRowVisibility < secondRowHelp);
   assert.match(header, /{visibilityNode}/);
-  assert.match(header, /{props\.helpLabel \? <span className={styles\.help}>/);
+  assert.doesNotMatch(header, /\{props\.helpLabel \? <span className=\{styles\.help\}>/);
+  assert.match(component, /\(web \|\| !owner\) && <HelpMark state=\{webHelp\}/);
   assert.match(css, /\.compactTitleGrid\s*\{[\s\S]*display:\s*grid;[\s\S]*grid-template-columns:\s*minmax\(0,\s*1fr\) max-content/);
   assert.match(css, /\.compactTitleGrid \.title\s*\{[\s\S]*overflow:\s*hidden;[\s\S]*text-overflow:\s*ellipsis;[\s\S]*white-space:\s*nowrap;/);
   assert.match(css, /\.compactVisibilityRow\s*\{[\s\S]*grid-column:\s*1;[\s\S]*grid-row:\s*2;/);

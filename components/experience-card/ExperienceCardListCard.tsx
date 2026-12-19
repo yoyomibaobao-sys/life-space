@@ -90,7 +90,9 @@ export default function ExperienceCardListCard({
         <div className={styles.actionsRow}>
           <ProjectMetaLine
             commentCount={item.commentCount}
-            bookmarkCount={item.bookmarkCount}
+            followerCount={personal ? item.bookmarkCount : undefined}
+            bookmarkCount={personal ? undefined : item.bookmarkCount}
+            order={personal ? ["comment", "follow", "helpful"] : undefined}
             helpfulCount={item.helpfulCount}
             className={styles.interactionMeta}
           />

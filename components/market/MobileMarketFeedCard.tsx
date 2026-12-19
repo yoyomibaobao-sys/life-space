@@ -5,6 +5,7 @@ import { useWeb } from "@/components/ui/WebCards";
 import { AppCardContext, appCardDate } from "@/components/ui/AppCardContext";
 import InternalLink from "@/components/navigation/InternalLink";
 import MarketOwnerActions from "@/components/market/MarketOwnerActions";
+import { MarketFavoriteButton, type Favorite } from "./MarketFavorite";
 import type { MarketPostDisplayRow, MarketProfileBrief } from "@/lib/market-feed";
 import { formatMarketTime, getMarketCardTime, getMarketItemCategoryLabel, getMarketPostTypeLabel, getMarketPrice, formatMarketTransactionMethods } from "@/lib/market-types";
 import { getMarketCity } from "@/lib/market-region";
@@ -18,9 +19,11 @@ type Props = {
   online?: boolean;
   onChanged?: () => void | Promise<void>;
   showStatus?: boolean;
+  favorites?: Map<string, Favorite>;
+  favoritesOnly?: boolean;
 };
 
-export default function MobileMarketFeedCard({ item, profile, compact, currentUserId, online, onChanged, showStatus }: Props) {
+export default function MobileMarketFeedCard({ item, profile, compact, currentUserId, online, onChanged, showStatus, favorites, favoritesOnly }: Props) {
   const { language, t } = useLanguage();
   const app = useContext(AppCardContext);
   const web = useWeb();
@@ -32,7 +35,7 @@ export default function MobileMarketFeedCard({ item, profile, compact, currentUs
   const cover = item.display_cover_thumb_url || item.display_cover_image_url;
   const own = currentUserId === item.user_id;
   return (
-    <article style={mobileMarketCardStyle}>
+    <article style={favoritesOnly && item.status === "ended" ? {...mobileMarketCardStyle,opacity:0.7,filter:"grayscale(1)"} : mobileMarketCardStyle}>
       <InternalLink href={`/market/${item.id}`} aria-label={`${t.market.view}：${item.title}`}
         style={{ position: "absolute", inset: 0, zIndex: 1, borderRadius: 14 }} />
       {cover ? <img src={cover} alt="" style={imageStyle} loading="lazy" /> :
@@ -55,6 +58,10 @@ export default function MobileMarketFeedCard({ item, profile, compact, currentUs
             style={{ ...ellipsis, color: "#4f7b45", position: "relative", zIndex: 2, textDecoration: "none" }}>{profile.username}</InternalLink> : null}
           {showStatus ? <span style={{ whiteSpace: "nowrap", color: item.status === "ended" ? "#888" : "#4f7b45" }}>{item.status === "ended" ? t.market.ended : t.market.active}</span> : null}
           <div style={{ flex: 1 }} />
+          {currentUserId && !own && favorites && online && (
+            <MarketFavoriteButton userId={currentUserId} postId={item.id}
+              saved={favorites.get(item.id)} confirmRemove={favoritesOnly} />
+          )}
           <MarketOwnerActions item={item} currentUserId={currentUserId} online={online} onChanged={onChanged} />
         </div>
       </div>

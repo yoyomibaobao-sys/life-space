@@ -29,6 +29,7 @@ import {
   deleteExperienceCard,
   formatExperienceCardDate,
   getExperienceCardErrorText,
+  incrementExperienceCardViewCount,
   loadExperienceCard,
   publishExperienceCard,
   saveExperienceCard,
@@ -45,6 +46,7 @@ import { useLanguage } from "@/lib/i18n/useLanguage";
 type PendingAction = "publish" | "unpublish" | "delete" | null;
 
 const initialVideoStatus: ExperienceCardVideoPanelStatus = {
+  durationSeconds: null,
   hasVideo: false,
   generating: false,
   progress: 0,
@@ -77,6 +79,8 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
   const [membership, setMembership] = useState<MyMembership | null>(null);
   const [canManageExistingCard, setCanManageExistingCard] = useState(false);
   const loadEpoch = useRef(0);
+  const countedViewCardRef = useRef<string | null>(null);
+  const [viewCount, setViewCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [errorText, setErrorText] = useState("");
@@ -111,6 +115,13 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
       if (epoch !== loadEpoch.current) return;
       setViewerId(authError ? null : user?.id || null);
       setDetail(nextDetail);
+      setViewCount(Number(nextDetail?.card.view_count ?? 0));
+      if (nextDetail?.isPubliclyAvailable && countedViewCardRef.current !== id) {
+        countedViewCardRef.current = id;
+        void incrementExperienceCardViewCount(id).then((count) => {
+          if (epoch === loadEpoch.current && count !== null) setViewCount(count);
+        });
+      }
       const nextMembership = membershipResult && !membershipResult.error
         ? normalizeMembershipRpcResult(membershipResult.data) : null;
       setMembership(nextMembership?.user_id === user?.id ? nextMembership : null);
@@ -473,7 +484,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
               onStatusChange={setVideoStatus}
             />
           ) : (
-            <ExperienceCardVideoPanel detail={detail} readOnly integrated />
+            <ExperienceCardVideoPanel detail={detail} readOnly integrated onStatusChange={setVideoStatus} />
           )}
         </div>
 
@@ -756,6 +767,9 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
 
       <ExperienceCardInteractions
         webDetail
+        webStats={!routerless}
+        viewCount={viewCount ?? Number(detail.card.view_count || 0)}
+        durationSeconds={videoStatus.durationSeconds}
         cardId={detail.card.id}
         cardOwnerId={detail.card.user_id}
         currentUserId={viewerId}

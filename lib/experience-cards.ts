@@ -431,6 +431,17 @@ export async function deleteExperienceCard(cardId: string) {
   return firstBoolean(data);
 }
 
+export async function incrementExperienceCardViewCount(cardId: string): Promise<number | null> {
+  const { data, error } = await supabase.rpc("increment_experience_card_view_count", {
+    p_card_id: cardId,
+  });
+  if (error) return null;
+  const value = Array.isArray(data) ? data[0] : data;
+  if (value === null || value === undefined) return null;
+  const count = Number(value);
+  return Number.isFinite(count) ? count : null;
+}
+
 export async function loadExperienceCard(
   cardId: string
 ): Promise<ExperienceCardDetail | null> {

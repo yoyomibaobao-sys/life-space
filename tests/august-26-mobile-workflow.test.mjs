@@ -98,7 +98,7 @@ test("cycle trash preserves records, allows duplicate display names, and ignores
   assert.match(trashPage, /restoreLocalArchiveCycle/);
 });
 
-test("market publishing manages all images first and links to the exact source record", async () => {
+test("market publishing manages all images first and links only to the source project", async () => {
   const [createPage, editPage, detailPage, deleteButton, action] = await Promise.all([
     source("app/market/new/page.tsx"),
     source("app/market/[id]/edit/page.tsx"),
@@ -119,7 +119,8 @@ test("market publishing manages all images first and links to the exact source r
   assert.match(editPage, /handleUploadImages/);
   assert.match(editPage, /marketMedia\.map/);
   assert.match(editPage, /setMarketPostCover/);
-  assert.match(detailPage, /`\/archive\/\$\{sourceArchiveId\}\?record=\$\{sourceRecord\.id\}`/);
+  assert.ok(detailPage.includes('href={`/archive/${sourceArchiveId}`}'));
+  assert.doesNotMatch(detailPage, /\?record=|sourceRecord\??\.note/);
   assert.match(deleteButton, /from\("market_media"\)[\s\S]*?source_record_id/);
   assert.match(action, /isMarketPath/);
   assert.match(action, /href="\/market\/new"/);

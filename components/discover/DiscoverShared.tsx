@@ -6,6 +6,7 @@ import type { FeedItem } from "@/lib/discover-types";
 import CompactActivityTime from "@/components/ui/CompactActivityTime";
 import ProjectMetaLine from "@/components/ui/ProjectMetaLine";
 import UiIcon from "@/components/ui/UiIcon";
+import { HelpMark, useWeb } from "@/components/ui/WebCards";
 import {
   categoryLabel,
   getArchiveLifecycleStatus,
@@ -50,6 +51,8 @@ export function DefaultUserAvatar({ size = 30 }: { size?: number }) {
 
 export function HelpBadge() {
   const { t } = useLanguage();
+  const web = useWeb();
+  if (!web) return <HelpMark state="open" />;
   return (
     <span
       style={{

@@ -14,7 +14,7 @@ import { getCompactCardLocation } from "@/lib/card-location";
 import ProjectMetaLine from "@/components/ui/ProjectMetaLine";
 import UiIcon from "@/components/ui/UiIcon";
 import { AppCardContext, compactCategory } from "@/components/ui/AppCardContext";
-import { HelpMark, useWeb } from "@/components/ui/WebCards";
+import { EndedMark, HelpMark, useWeb } from "@/components/ui/WebCards";
 import InlineRecordSummary from "@/components/ui/InlineRecordSummary";
 import verticalCard from "@/components/ui/VerticalFeedCard.module.css";
 import styles from "@/components/discover/DiscoverProjectFeed.module.css";
@@ -79,7 +79,6 @@ export function DiscoverProjectCard({
   const href = `/archive/${item.archive_id}`;
   const label = `${t.discover.view_project_prefix}${title}`;
   const className = `${styles.card} ${verticalCard.card}`;
-  const stacked = app && review?.is_hidden && Boolean(item.archive_ended_at);
   const badge = review?.is_hidden && <span style={{display:"inline-flex",alignItems:"center",whiteSpace:"nowrap",
     color:"#973c26",fontSize:11,marginLeft:app ? "auto" : undefined}}>
     <ShieldBan/>已屏蔽</span>;
@@ -102,14 +101,14 @@ export function DiscoverProjectCard({
           </div>
         )}
 
-        {showCategoryBadge || item.has_public_help ? (
+        {showCategoryBadge || (!web && !app && item.has_public_help) ? (
           <div className={styles.imageMeta}>
             {showCategoryBadge ? (
               <span className={styles.categoryChip}>{app || web ? compactCategory(categoryLabel) : categoryLabel}</span>
             ) : null}
-            {item.has_public_help ? (
+            {!web && !app && item.has_public_help ? (
               <span className={styles.statusStack}>
-                {!web && item.has_public_help && <span className={styles.helpChip}>{t.discover.help_badge}</span>}
+                <span className={styles.helpChip}>{t.discover.help_badge}</span>
               </span>
             ) : null}
           </div>
@@ -129,7 +128,7 @@ export function DiscoverProjectCard({
           )}
         </div>
 
-        <div className="web-feed-stats" style={web ? undefined : stacked ? {display:"flex",alignItems:"center",gap:2} : {display:"contents"}}>
+        <div className="web-feed-stats" style={web ? undefined : app ? {display:"flex",alignItems:"center",gap:4,minWidth:0} : {display:"contents"}}>
         <ProjectMetaLine
           recordCount={item.public_record_count}
           durationDays={durationDays}
@@ -137,11 +136,10 @@ export function DiscoverProjectCard({
           followerCount={item.follower_count}
           order={["follow", "record", "duration"]}
           compactProjectStats
-          style={{ flexWrap: "nowrap", gap: stacked ? 3 : 8 }}
+          style={{ flexWrap: "nowrap", gap: app ? 4 : 8 }}
           className={styles.projectMeta}
         />
-          {stacked && badge}
-          {web && <HelpMark state={item.has_public_help ? "help" : resolved ? "resolved" : null} />}
+          {(web || app) && <HelpMark state={item.has_public_help ? "help" : resolved ? "resolved" : null} />}
         </div>
 
         <div className={styles.ownerRow}>
@@ -149,10 +147,10 @@ export function DiscoverProjectCard({
             {ownerName}
             {region ? ` · ${region}` : ""}
           </span>
-          {item.archive_ended_at && <span className={styles.endedLabel}>{t.archive_workspace.ended}</span>}
-          {review && (web || (review.is_hidden && !stacked)) && <span style={{marginLeft:item.archive_ended_at ? 0 : "auto", display:"inline-flex", alignItems:"center", gap:4,
+          {item.archive_ended_at && (web ? <span className={styles.endedLabel}>{t.archive_workspace.ended}</span> : <EndedMark />)}
+          {review && (web || review.is_hidden) && <span style={{marginLeft:item.archive_ended_at ? 0 : "auto", display:"inline-flex", alignItems:"center", gap:4,
             whiteSpace:"nowrap", fontSize:11, color:"#647263", position:"relative", zIndex:2, pointerEvents:"none"}}>
-            {!stacked && badge}
+            {badge}
             {web && <ReviewButton control={review} target=""/>}
           </span>}
         </div>
