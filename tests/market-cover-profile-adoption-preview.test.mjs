@@ -46,9 +46,8 @@ test("desktop profile preview has two visible adoption columns, three recent ite
   assert.match(css,/\[data-web-profile-preferences\] \[data-profile-preference-title\]/);
 });
 
-test("web market source links directly to the project without record text or time", () => {
+test("market source links directly to the project without record text or time on web and app", () => {
   const source = readFileSync("components/market/MarketDetailView.tsx","utf8");
-  assert.match(source,/android && sourceRecord \? `\/archive\/\$\{sourceArchiveId\}\?record=\$\{sourceRecord.id\}` : `\/archive\/\$\{sourceArchiveId\}`/);
-  assert.match(source,/android && sourceNoteText \?/);
-  assert.match(source,/android && sourceTime \?/);
+  assert.match(source,/href=\{`\/archive\/\$\{sourceArchiveId\}`\}/);
+  assert.doesNotMatch(source,/sourceNoteText|sourceTime|\?record=\$\{sourceRecord.id\}/);
 });

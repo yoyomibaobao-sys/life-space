@@ -593,18 +593,43 @@ svg[data-back-icon] {display:none !important;}
   padding:6px 0;
 }
 @media(min-width:760px) and (max-width:1120px) {
-  .ls-owner-grid > *,
-  .ls-resource-grid > article { min-height:141px !important; }
+  .ls-resource-grid > :is(.web-follow-project, [data-web-media-card="public"]) { min-height:141px !important; }
+}
+@media (min-width:760px) {
+  .ls-owner-grid > [data-owner-project] {
+    container-type: inline-size;
+    gap: clamp(5px, .65vw, 10px) !important;
+  }
   .ls-owner-grid > [data-owner-project] > div:first-child {
-    width:clamp(58px,8vw,88px) !important;
-    height:clamp(58px,8vw,88px) !important;
-    align-self:flex-start !important;
+    width: clamp(60px, 28cqi, 112px) !important;
+    height: auto !important;
+    align-self: stretch !important;
   }
-  .ls-owner-grid > [data-owner-project] > div:nth-child(2) > div:first-child {
-    flex-wrap:wrap !important;
-    gap:2px !important;
+  .ls-owner-grid .web-owner-copy > div:first-child {
+    gap: 4px !important;
+    flex-wrap: wrap !important;
   }
-  .owner-project-names { flex-basis:100%; }
+  .ls-owner-grid .owner-project-names {
+    flex: 1 1 90px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 42%);
+  }
+  .ls-owner-grid .web-feed-stats { gap: 3px; min-height: 21px; }
+  .ls-owner-grid .web-feed-stats > span:first-child { gap: 2px 5px !important; }
+  .ls-owner-grid .web-feed-stats > span:first-child > span { gap: 2px !important; white-space: nowrap; }
+  @container (max-width: 320px) {
+    .ls-owner-grid .web-owner-copy > div:first-child > span:first-child { padding-inline: 4px !important; }
+    .ls-owner-grid .web-owner-copy > .web-feed-stats { padding-right: 24px; }
+    .ls-owner-grid .web-feed-stats > span:first-child { column-gap: 3px !important; }
+    .ls-owner-grid .web-feed-stats > span:first-child svg { width: 12px; }
+    .ls-owner-grid .owner-project-menu > button:only-child { min-width: 26px; width: 26px; padding: 0; }
+  }
+  @container (max-width: 256px) {
+    .ls-owner-grid .web-feed-stats > span:first-child { column-gap: 2px !important; }
+    .ls-owner-grid .web-feed-stats > span:first-child > span { gap: 1px !important; }
+    .ls-owner-grid .web-feed-stats > span:first-child svg { width: 11px; }
+    .ls-owner-grid .web-owner-copy > .web-feed-stats { padding-right: 21px; }
+    .ls-owner-grid .owner-project-menu > button:only-child { min-width: 23px; width: 23px; }
+  }
 }
 
 /* Desktop alignment for the shared list routes. Android has a separate stylesheet. */
@@ -1105,11 +1130,17 @@ svg[data-back-icon] {display:none !important;}
 }
 
 
-/* Public media cards: desktop positions only. */
+/* Owner cards stack rows. Only public cards expose the four-column grid slots. */
 .web-media-author-link { display: none; }
 [data-web-media-menu] { display: contents; }
 @media (min-width: 760px) {
-  .app-main [data-web-media-card] {
+  .app-main [data-web-media-card="owner"] > div > a {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    gap: 4px;
+  }
+  .app-main [data-web-media-card="public"] {
     grid-template-columns: max-content max-content minmax(0,1fr) max-content !important;
     grid-template-rows: auto auto auto minmax(0,1fr) auto !important;
     align-content: stretch !important; align-items: start;
@@ -1123,7 +1154,7 @@ svg[data-back-icon] {display:none !important;}
   .app-main [data-web-media-author] .web-media-author-link { display: block; color: #697568; text-decoration: none; font-size: 11px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .app-main .web-media-author-link:hover { text-decoration: underline; color: #426b43; }
   .app-main [data-web-media-follow] { grid-column: 4; grid-row: 1; justify-self: end; align-self: center; min-height: 26px !important; font-size: 11px !important; padding-inline: 8px !important; }
-  .app-main [data-web-media-card] > h2 { grid-row: 2; grid-column: 1 / -1; }
+  .app-main [data-web-media-card="public"] > h2 { grid-row: 2; grid-column: 1 / -1; }
   .app-main [data-web-media-description] { grid-row: 3; grid-column: 1 / -1; }
   .app-main [data-web-media-credit] { grid-row: 4; grid-column: 1 / -1; }
   .app-main [data-web-media-open] { grid-column: 1 / 4; grid-row: 5; justify-self: start; align-self: center; font-size: 12px !important; }

@@ -95,7 +95,7 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
   const membership = snapshot.userId ? live?.membership || snapshot.membership : null;
   const profile = snapshot.userId ? live?.profile : null;
   const modules = mobileProfileNavigation({
-    language, native: true, signedIn, admin: Boolean(live?.isAdmin),
+    language, native: true, signedIn, admin: Boolean(live?.isAdmin), includeWebActivity: signedIn,
     legalLabel: t.profile.legal_rules_nav,
     feedbackLabel: t.feedback_and_contact,
     trashLabel: t.profile.modules.trash,
@@ -294,6 +294,7 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
         {online && live ? <input type="file" accept="image/*" hidden disabled={uploading} onChange={(event) => void uploadAvatar(event)} /> : null}
       </label>
       <div style={profileIdentityDetailsStyle}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:6,minWidth:0}}>
         {editingProfile === "username" ? (
           <input
             aria-label={t.profile.username}
@@ -307,19 +308,20 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
               if (event.key === "Enter") event.currentTarget.blur();
               if (event.key === "Escape") { event.preventDefault(); cancelInlineEdit(); }
             }}
-            style={{ ...profileIdentityInlineControlStyle, width: "100%", maxWidth: "100%", height: 30, minHeight: 30, flex: "none", fontSize: 16, fontWeight: 800 }}
+            style={{ ...profileIdentityInlineControlStyle, minWidth:0, height: 30, minHeight: 30, flex: "1 1 0", fontSize: 16, fontWeight: 800 }}
           />
         ) : (
           <button
             type="button"
             disabled={!online || !live}
             onClick={() => startEditing("username")}
-            style={{ ...androidProfileIdentityUsernameStyle, border: 0, padding: 0, background: "transparent", textAlign: "left", cursor: online && live ? "text" : "default" }}
+            style={{ ...androidProfileIdentityUsernameStyle, minWidth:0, overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",border: 0, padding: 0, background: "transparent", textAlign: "left", cursor: online && live ? "text" : "default" }}
           >
             {profile?.username || snapshot.username || t.profile.unset_username}
           </button>
         )}
-        {signedIn && membership && !hasActivePlus(membership) && !live?.isAdmin ? <InternalLink href="/membership/payment" style={{color:"#416c3a",fontSize:14,fontWeight:650}}>{language === "zh" ? "升级 Plus" : "Upgrade to Plus"}</InternalLink> : null}
+        {signedIn && membership && !hasActivePlus(membership) && !live?.isAdmin ? <InternalLink href="/membership/payment" style={{color:"#416c3a",fontSize:14,fontWeight:650,whiteSpace:"nowrap",flexShrink:0}}>{language === "zh" ? "升级 Plus" : "Upgrade to Plus"}</InternalLink> : null}
+        </div>
         {snapshot.email ? <div style={androidProfileIdentityEmailStyle} title={snapshot.email}>{snapshot.email}</div> : null}<div style={profileIdentityMembershipStyle}>{membershipLine}</div>
       </div>
     </>}

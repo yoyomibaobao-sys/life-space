@@ -49,7 +49,7 @@ export default function PublicVideoCardGallery({
   }
   function requestFollow(id: string, followed: boolean) {
     if (!viewerId || busy) return;
-    if (followed && native === false) {
+    if (followed) {
       setUnfollowTarget({ id, owner: viewerId });
       return;
     }
@@ -67,7 +67,7 @@ export default function PublicVideoCardGallery({
     <>
     <section className="ls-resource-grid" style={listStyle} aria-label={english ? "Public media items" : "公开媒体条目"}>
       {items.map((item) => (
-        <article key={item.id} data-web-media-card style={cardStyle}>
+        <article key={item.id} data-web-media-card="public" style={native ? mobileCardStyle : cardStyle}>
           <div data-web-media-meta style={metaStyle}>
             <span data-web-media-platform style={platformStyle}>{getVideoPlatformLabel(item.video_url, language)}</span>
             <span data-web-media-source style={sourceStyle}>
@@ -76,38 +76,36 @@ export default function PublicVideoCardGallery({
                 : (english ? "Original" : "原创")}
             </span>
           </div>
-          <h2 title={item.title} style={titleStyle}>{item.title}</h2>
-          {item.description ? <p data-web-media-description title={item.description} style={descriptionStyle}>{item.description}</p> : null}
+          <h2 title={item.title} style={native ? {...titleStyle,gridColumn:"1 / -1",fontSize:15,lineHeight:"20px"} : titleStyle}>{item.title}</h2>
+          {item.description ? <p data-web-media-description title={item.description} style={native ? {...descriptionStyle,gridColumn:"1 / -1"} : descriptionStyle}>{item.description}</p> : null}
           {item.source_type === "quoted" && item.source_credit ? (
-            <p data-web-media-credit title={item.source_credit} style={creditStyle}>{english ? "Source: " : "引用来源："}{item.source_credit}</p>
+            <p data-web-media-credit title={item.source_credit} style={native ? {...creditStyle,gridColumn:"1 / -1"} : creditStyle}>{english ? "Source: " : "引用来源："}{item.source_credit}</p>
           ) : null}
-          <div data-web-media-footer style={footerStyle}>
-            <span data-web-media-author style={authorStyle}>
-              {item.authorAvatarUrl ? (
+          <div data-web-media-footer style={native ? {display:"contents"} : footerStyle}>
+            <span data-web-media-author style={native ? {...authorStyle,gridArea:"1 / 2",overflow:"hidden"} : authorStyle}>
+              {native ? null : item.authorAvatarUrl ? (
                 <img src={item.authorAvatarUrl} alt="" width={24} height={24} style={avatarStyle} />
               ) : (
                 <span aria-hidden="true" style={avatarFallbackStyle}>{item.authorName.slice(0, 1)}</span>
               )}
-              <span data-web-media-mobile-author style={lineStyle}>{item.authorName}</span>
-              <InternalLink className="web-media-author-link" href={`/user/${encodeURIComponent(item.user_id)}`} title={item.authorName}>{item.authorName}</InternalLink>
+              <span data-web-media-mobile-author style={lineStyle}>{native ? <InternalLink href={`/user/${encodeURIComponent(item.user_id)}`} style={{color:"#52794c",textDecoration:"none"}}>{item.authorName}</InternalLink> : item.authorName}</span>
+              {!native && <InternalLink className="web-media-author-link" href={`/user/${encodeURIComponent(item.user_id)}`} title={item.authorName}>{item.authorName}</InternalLink>}
             </span>
             {viewerId && viewerId !== item.user_id && (followedList || marks?.user === viewerId) && (() => {
               const followed = followedList || Boolean(marks?.ids.has(item.id));
-              const webSwitch = native === false;
-              return <button data-web-media-follow data-web-follow-switch={webSwitch || undefined}
-                type="button" style={followButtonStyle}
-                role={webSwitch ? "switch" : undefined}
-                aria-checked={webSwitch ? followed : undefined}
-                aria-pressed={webSwitch ? undefined : followed}
-                aria-label={webSwitch ? (english ? "Follow video" : "关注视频") : undefined}
-                disabled={busy} title={webSwitch && followed ? (english ? "Switch off to unfollow" : "关闭开关可取消关注") : undefined}
+              return <button data-web-media-follow data-web-follow-switch="true"
+                type="button" style={native ? {...followButtonStyle,gridArea:"1 / 3",justifySelf:"end",gap:4,minHeight:26,padding:"2px 5px",fontSize:11} : followButtonStyle}
+                role="switch"
+                aria-checked={followed}
+                aria-label={english ? "Follow video" : "关注视频"}
+                disabled={busy} title={followed ? (english ? "Switch off to unfollow" : "关闭开关可取消关注") : undefined}
                 onClick={() => requestFollow(item.id, followed)}>
-                {webSwitch && <span data-web-follow-track aria-hidden="true"><span /></span>}
+                <span data-web-follow-track aria-hidden="true" style={native ? {display:"inline-flex",alignItems:"center",justifyContent:followed?"flex-end":"flex-start",width:23,height:13,padding:2,borderRadius:10,background:followed?"#52794c":"#d8e0d6"} : undefined}><span style={native ? {width:9,height:9,background:"#fff",borderRadius:"50%"} : undefined} /></span>
                 {followed ? (english ? "Following" : "已关注") : (english ? "Follow" : "关注")}
               </button>;
             })()}
-            {categoryAction ? <div data-web-media-menu>{categoryAction(item)}</div> : null}
-            <a data-web-media-open href={item.video_url} target="_blank" rel="noopener noreferrer" style={openLinkStyle}>
+            {categoryAction ? <div data-web-media-menu style={native ? {display:"block",gridColumn:3,justifySelf:"end",order:2} : undefined}>{categoryAction(item)}</div> : null}
+            <a data-web-media-open href={item.video_url} target="_blank" rel="noopener noreferrer" style={native ? {...openLinkStyle,gridColumn:"1 / 3",justifySelf:"start",fontSize:12,order:1} : openLinkStyle}>
               {english ? "Open video" : "打开视频"}
               <span aria-hidden="true">↗</span>
             </a>
@@ -115,7 +113,7 @@ export default function PublicVideoCardGallery({
         </article>
       ))}
     </section>
-    {native === false && <ConfirmDialog
+    <ConfirmDialog
       open={Boolean(unfollowTarget && unfollowTarget.owner === viewerId && items.some(item => item.id === unfollowTarget.id))}
       title={english ? "Unfollow this video?" : "取消关注此视频？"}
       message={english ? "It will be removed from your followed media library. You can follow it again later." : "取消后将从关注的媒体库中移除，之后可以重新关注。"}
@@ -127,7 +125,7 @@ export default function PublicVideoCardGallery({
         setUnfollowTarget(null);
         if (target && target.owner === viewerId && items.some(item => item.id === target.id)) return toggle(target.id, true);
       }}
-    />}
+    />
     </>
   );
 }
@@ -146,6 +144,10 @@ const cardStyle = {
   borderRadius: 16,
   background: "#fff",
   color: "#273527",
+} as const;
+const mobileCardStyle = {
+  ...cardStyle, gridTemplateColumns: "auto minmax(0, 1fr) auto",
+  alignItems: "center", minHeight: 0, gap: "4px 7px", padding: "8px 10px",
 } as const;
 const metaStyle = { display: "flex", alignItems: "center", flexWrap: "wrap", gap: 7 } as const;
 const platformStyle = {

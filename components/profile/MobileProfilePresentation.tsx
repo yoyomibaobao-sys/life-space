@@ -37,7 +37,7 @@ export function mobileProfileNavigation(input: {
     { value: "payment", label: en ? "Order progress" : "订单进度查询", section: "membership" },
     { href: "/membership/benefits", label: en ? "Membership types" : "会员类别说明", section: "membership" },
     { href: "/profile/recent", label: en ? "Browsing history" : "浏览历史", section: "data" },
-    ...(input.includeWebActivity && !input.native ? [{ href: "/profile/activity", label: en ? "Comments & messages" : "评论和留言", section: "data" as const }] : []),
+    ...(input.includeWebActivity ? [{ href: "/profile/activity", label: en ? "Comments & messages" : "评论和留言", section: "data" as const }] : []),
     { value: "backup", label: en ? "Backup & export" : "备份与导出", section: "data" },
     { href: "/profile/data-security", label: input.native ? (en ? "Data & security" : "数据与安全") : (en ? "Data rules" : "数据规则"), section: input.native ? "data" : "support" },
     { href: "/profile/trash", label: input.trashLabel, section: "data" },

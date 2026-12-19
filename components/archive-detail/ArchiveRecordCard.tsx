@@ -1,5 +1,5 @@
 "use client";
-import { useWeb } from "@/components/ui/WebCards";
+import { EndedMark, HelpMark, useWeb } from "@/components/ui/WebCards";
 import { defaultPhotoQuality, photoQualities, shortPhotoQualityLabel, type PhotoQuality } from "@/lib/record-photo-quality";
 import { localDateTimeInputToIso, toLocalDateTimeInputValue } from "@/lib/date-time";
 
@@ -500,7 +500,7 @@ export default function ArchiveRecordCard({
                     <span style={{ ...mobileRecordInlineStatusStyle(statusBadge.kind), fontSize: 13, whiteSpace: "nowrap" }}>
                       {statusBadge.label}
                     </span>)}
-                    {mode === "viewer" && archive.status === "ended" && <span style={mobileRecordVisibilityTextStyle}>{language === "zh" ? "已结束" : "Ended"}</span>}
+                    {mode === "viewer" && archive.status === "ended" && (web ? <span style={mobileRecordVisibilityTextStyle}>{language === "zh" ? "已结束" : "Ended"}</span> : <EndedMark />)}
                     {mode === "viewer" && <RecordReview id={item.id} />}
                     {recordMoreMenu}
                   </>) : webRecordLayout ? webStatus : <>{webStatus}{recordMoreMenu}</>}
@@ -1985,9 +1985,7 @@ function MobileRecordWebMetaRow({
             <option value="resolved">{copy.resolved}</option>
           </select>
         ) : statusBadge ? (
-          <span style={mobileRecordInlineStatusStyle(statusBadge.kind)}>
-            {statusBadge.label}
-          </span>
+          statusBadge.kind === "help" || statusBadge.kind === "resolved" ? <HelpMark state={statusBadge.kind} /> : <span style={mobileRecordInlineStatusStyle(statusBadge.kind)}>{statusBadge.label}</span>
         ) : (
           <span style={mobileRecordMetaTextStyle}>{copy.no_help}</span>
         )}

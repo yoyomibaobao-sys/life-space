@@ -384,7 +384,16 @@
 }
 .card[data-app-feed] .body { display: contents; }
 .card[data-app-feed] .projectMeta { padding: 0; }
-.card[data-app-feed] .ownerRow { min-height: 0; margin: 0; }
+.card[data-app-feed] .ownerRow { min-height: 0; margin: 0; align-self: stretch; }
+.card[data-app-feed] .ownerRow > .owner { flex: 1 1 0; }
+.card[data-app-feed] :global(.web-feed-stats) {
+  align-self: stretch;
+  justify-content: space-between;
+}
+.card[data-app-feed] :global(.web-feed-stats) > :global(.web-help-mark) {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
 
 /* Slightly finer card typography, desktop website only. */
 @media (min-width: 760px) {

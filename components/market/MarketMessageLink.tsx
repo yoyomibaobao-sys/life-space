@@ -96,7 +96,8 @@ const linkStyle: CSSProperties = {
 const compactLinkStyle: CSSProperties = {
   ...linkStyle,
   minHeight: 34,
-  padding: "6px 10px",
+  padding: "5px clamp(5px, 2vw, 10px)",
+  fontSize: "clamp(12px, 3.45vw, 14px)",
 };
 
 const badgeStyle: CSSProperties = {

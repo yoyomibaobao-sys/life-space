@@ -13,8 +13,8 @@ function QualityRow({ ownerId, language, grouped }: { ownerId: string; language:
   const [failed, setFailed] = useState(false);
   const label = language === "zh" ? "记录照片的默认画质" : "Default upload quality for record photos";
   return <div style={{ ...languageInlineStyle, ...(grouped ? mobileGroupedRowStyle : {}), flexWrap: "wrap" }}>
-    <label style={{ fontSize: 14, fontWeight: 500, color: "#334c32", display: "flex", flex: "1 1 100%", minWidth: 0, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-      <span data-profile-preference-title>{label}</span>
+    <label style={{ fontSize: 14, fontWeight: grouped ? 750 : 500, color: "#334c32", display: "flex", flex: "1 1 100%", minWidth: 0, alignItems: "center", justifyContent: "space-between", flexWrap: grouped ? "nowrap" : "wrap", gap: 8 }}>
+      <span data-profile-preference-title style={{minWidth:0}}>{grouped && language === "zh" ? <>记录照片的<br />默认画质</> : label}</span>
       <select value={quality} onChange={event => {
         const value = event.target.value as PhotoQuality;
         if (!photoQualities.includes(value)) return;

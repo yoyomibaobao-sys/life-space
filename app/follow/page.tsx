@@ -989,14 +989,6 @@ export default function FollowPage() {
           unread={hasUnread(`project:${item.id}`,item.latestRecordTime,item.followedAt)}
           onOpen={() => markRead(`project:${item.id}`, item.latestRecordTime)}
           actions={<FollowedCategoryAssignmentMenu web={web}
-            extra={!web ? <>
-              <button type="button" style={ghostButtonStyle} onClick={() => {
-                markRead(`project:${item.id}`,item.latestRecordTime);
-                navigate(`/archive/${item.id}`);
-              }}>{followT.view_records}</button>
-              <InternalLink style={textLinkStyle} href={`/user/${item.ownerId}`}>{followT.enter_space}</InternalLink>
-              <button type="button" style={ghostButtonStyle} onClick={() => setProjectConfirmId(item.id)}>{followT.unfollow}</button>
-            </> : undefined}
             categories={followedCategories.filter(category => category.scope === "records")}
             selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("records", item.id)] || null}
             language={language}
@@ -1055,6 +1047,7 @@ export default function FollowPage() {
       ) : null}
       <main data-desktop-collection="" style={isMobileViewport ? mobilePageStyle : pageStyle}>
       <section style={isMobileViewport ? mobilePanelStyle : panelStyle}>
+        <div style={isMobileViewport && !web ? {position:"sticky",top:"calc(50px + var(--app-safe-area-top, 0px))",zIndex:90,background:"#f8faf5"} : {display:"contents"}}>
         <WebCollectionControls name="follow">
         {!isMobileViewport ? <div data-web-primary-rail="follow" style={tabRowStyle}>
           <button
@@ -1233,6 +1226,7 @@ export default function FollowPage() {
           </>
         ) : null}
         </WebCollectionControls>
+        </div>
 
         {guestActions ? guestActions : loading ? (
           <div style={emptyWrapStyle}>{followT.loading}</div>
@@ -1656,12 +1650,12 @@ function MobileFollowProjectCard({
       systemName={item.displaySystemName}
       helpLabel={item.statusKind === "help" ? item.statusLabel : null}
       webHelp={item.statusKind === "help" ? "open" : resolved ? "resolved" : null}
-      ended={item.statusKind === "ended" || (web && item.ended)}
-      endedLabel={web && item.ended ? t.archive_workspace.ended : item.statusKind === "ended" ? item.statusLabel : null}
+      ended={item.statusKind === "ended" || item.ended}
+      endedLabel={item.ended ? t.archive_workspace.ended : item.statusKind === "ended" ? item.statusLabel : null}
       unread={unread}
       latestText={item.latestNote}
       latestTime={item.latestRecordTime}
-      followerCount={item.followerCount}
+      followerCount={web ? item.followerCount : undefined}
       recordCount={item.recordCount}
       durationDays={item.durationDays}
       ownerLine={`${item.ownerName}${item.ownerRegion ? ` · ${item.ownerRegion}` : ""}`}
@@ -2014,7 +2008,7 @@ const unreadDotStyle: React.CSSProperties = {
 const userActionButton: React.CSSProperties = {
   border: 0, background: "transparent", color: "#3d6538",
   display: "inline-flex", alignItems: "center", justifyContent: "center",
-  minHeight: 40, padding: "6px 16px", fontSize: 14, fontWeight: 600,
+  minHeight: 28, padding: "2px 16px", lineHeight: "20px", fontSize: 14, fontWeight: 600,
   textDecoration: "none", boxSizing: "border-box",
 };
 
@@ -2138,8 +2132,8 @@ const selectedUserActionStyle: React.CSSProperties = {
   display: "flex",
   justifyContent: "flex-start",
   alignItems: "center",
-  gap: 8,
-  margin: "8px 2px 12px",
+  gap: 4,
+  margin: "0 2px 4px",
 };
 
 const compactEmptyTextStyle: React.CSSProperties = {

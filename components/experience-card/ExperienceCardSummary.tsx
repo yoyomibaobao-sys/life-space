@@ -5,6 +5,7 @@ import Link from "@/components/navigation/InternalLink";
 import CompactActivityTime from "@/components/ui/CompactActivityTime";
 import type { ExperienceCardListItem } from "@/lib/experience-card-types";
 import { formatCompactPlaybackDuration } from "@/lib/experience-card-playback";
+import { useWeb } from "@/components/ui/WebCards";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import styles from "@/components/experience-card/ExperienceCardSummary.module.css";
 
@@ -17,7 +18,8 @@ export default function ExperienceCardSummary({
   gallery?: boolean;
   titleAction?: ReactNode;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const web = useWeb();
   const guideCategory = item.archiveCategory === "plant" ||
     item.archiveCategory === "system" ||
     item.archiveCategory === "insect_fish" ||
@@ -57,15 +59,14 @@ export default function ExperienceCardSummary({
         )}
       </span>
       <span className={styles.line}>
-        <span>{formatCompactPlaybackDuration(item.playbackDurationSeconds)}</span>
+        <span>{language === "en" ? "Duration " : "时长 "}{formatCompactPlaybackDuration(item.playbackDurationSeconds)}</span>
         {item.published_at ? <span aria-hidden="true">·</span> : null}
         {item.published_at ? <CompactActivityTime value={item.published_at} /> : null}
       </span>
       <span className={gallery ? `${styles.footer} ${styles.galleryFooter}` : styles.footer}>
         <span className={gallery ? `${styles.metrics} ${styles.galleryMetrics}` : styles.metrics}>
           {t.experience.follow_count} {item.bookmarkCount}
-          <span aria-hidden="true"> · </span>
-          {t.experience.adoption_count} {item.helpfulCount}
+          {(!gallery || web) && <><span aria-hidden="true"> · </span>{t.experience.adoption_count} {item.helpfulCount}</>}
         </span>
         <Link href={`/experience-cards/${item.id}`} className={gallery ? `${styles.details} ${styles.galleryDetails}` : styles.details}>
           {t.experience.open_details}<span aria-hidden="true"> &gt;</span>

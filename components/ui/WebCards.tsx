@@ -52,6 +52,18 @@ export function HelpButton({active, toggle}: {active:boolean; toggle:()=>void}) 
     <UiIcon name="help-circle" size={16}/>{language === "zh" ? "求助" : "Help"}
   </button>;
 }
+export function EndedMark() {
+  const label = useLanguage().t.archive_workspace.ended;
+  return (
+    <svg role="img" aria-label={label} width="16" height="16" viewBox="0 0 24 24"
+      fill="none" stroke="#808080" style={{ flexShrink: 0, verticalAlign: "middle" }}>
+      <title>{label}</title>
+      <circle cx="12" cy="12" r="10" strokeWidth="1.6" />
+      <path d="M6 12h12" strokeWidth="2.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function HelpMark({state}: {state?:string|null}) {
   const {language} = useLanguage();
   const open = state === "open" || state === "help";

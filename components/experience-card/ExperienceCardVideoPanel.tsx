@@ -11,6 +11,7 @@ import {
 } from "react";
 import { ExperienceFullscreenDetail } from "@/components/experience-card/PublicExperienceGallery";
 import PublicExperiencePlayer from "@/components/experience-card/PublicExperiencePlayer";
+import { formatCompactPlaybackDuration } from "@/lib/experience-card-playback";
 import { showToast } from "@/components/Toast";
 import { isAndroidNativeShare, shareMp4File } from "@/lib/android-native-share";
 import type {
@@ -20,7 +21,6 @@ import type {
 } from "@/lib/experience-card-types";
 import {
   buildExperienceCardVideoScenes,
-  formatExperienceCardVideoDuration,
   generateExperienceCardMp4,
   getExperienceCardVideoDuration,
   getExperienceCardVideoErrorText,
@@ -56,6 +56,7 @@ export type ExperienceCardVideoPanelHandle = {
 };
 
 export type ExperienceCardVideoPanelStatus = {
+  durationSeconds: number | null;
   hasVideo: boolean;
   generating: boolean;
   progress: number;
@@ -547,6 +548,7 @@ const ExperienceCardVideoPanel = forwardRef<
 
   useEffect(() => {
     onStatusChange?.({
+      durationSeconds: duration,
       hasVideo: Boolean(videoBlob && videoUrl),
       generating,
       progress,
@@ -556,6 +558,7 @@ const ExperienceCardVideoPanel = forwardRef<
     });
   }, [
     cacheLoading,
+    duration,
     generating,
     imageLoading,
     onStatusChange,
@@ -766,7 +769,7 @@ const ExperienceCardVideoPanel = forwardRef<
               </p>
             </div>
             <span style={durationStyle}>
-              {formatExperienceCardVideoDuration(duration, language)}
+              {language === "zh" ? "时长 " : "Duration "}{formatCompactPlaybackDuration(duration)}
             </span>
           </div>
 

@@ -889,7 +889,7 @@ export default function ProfilePage() {
           </div>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <Link href="/membership" style={secondaryLinkStyle}>
+            <Link href="/membership/payment" style={secondaryLinkStyle}>
               {membership ? t.profile.open_renew_info : t.profile.learn_cloud_membership}
             </Link>
           </div>

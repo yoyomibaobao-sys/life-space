@@ -26,6 +26,7 @@ import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
 import InternalLink from "@/components/navigation/InternalLink";
 import ProjectMetaLine from "@/components/ui/ProjectMetaLine";
 import UiIcon from "@/components/ui/UiIcon";
+import { mobileFollowStyle } from "@/components/ui/mobileFollowStyle";
 import type { ArchiveCategory } from "@/lib/archive-categories";
 import type {
   ArchiveCycle,
@@ -225,7 +226,7 @@ export default function ArchiveProjectDetailView({
       type="button"
       onClick={() => void onToggleFollow()}
       aria-pressed={isProjectFollowed}
-      style={mobileProjectFollowStyle(isProjectFollowed)}
+      style={mobileFollowStyle(isProjectFollowed)}
     >
       <UiIcon name="eye" size={15} />
       {language === "en" ? (isProjectFollowed ? "Following" : "Follow project") : (isProjectFollowed ? "已关注" : "关注项目")}
@@ -432,26 +433,6 @@ export default function ArchiveProjectDetailView({
   );
 }
 
-function mobileProjectFollowStyle(followed: boolean): CSSProperties {
-  return {
-    flexShrink: 0,
-    minHeight: 34,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 5,
-    border: followed ? "1px solid #cfe2c8" : "1px solid #c9d6c4",
-    borderRadius: 999,
-    background: followed ? "#edf7ea" : "#fff",
-    color: "#35693d",
-    padding: "0 10px",
-    fontSize: 12,
-    fontWeight: 650,
-    lineHeight: 1.15,
-    whiteSpace: "nowrap",
-    cursor: "pointer",
-  };
-}
 
 const mobileStickyProjectChromeStyle: CSSProperties = {
   position: "sticky",

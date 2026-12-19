@@ -6,6 +6,15 @@
   background: #fbfdf9;
 }
 
+.playbackStats {
+  display: inline-flex;
+  gap: 12px;
+  color: #566552;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .actionRow {
   display: flex;
   align-items: center;
@@ -30,6 +39,20 @@
   font-weight: 750;
 }
 
+.actionRow[data-web-stats-row] > :is(.staticMetric, .action) > svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.75;
+}
+
+.actionRow[data-web-stats-row] > :is(.staticMetric, .action) {
+  box-sizing: border-box;
+  flex: none;
+  white-space: nowrap;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
 .action {
   cursor: pointer;
 }
@@ -41,7 +64,8 @@
   cursor: pointer;
 }
 
-.action[aria-pressed="true"] {
+.action[aria-pressed="true"],
+.actionRow[data-web-stats-row] .action[aria-expanded="true"] {
   border-color: #a9c5a3;
   background: #edf6e9;
   color: #3f663a;

@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+const read = path => readFileSync(path, "utf8");
+
+test("Android discovery uses an ended icon and preserves web text and administrator long press", () => {
+  const card = read("components/discover/DiscoverProjectCard.tsx");
+  assert.match(card, /\(web \|\| app\) && <HelpMark/);
+  assert.match(card, /ownerRow[\s\S]*?archive_ended_at && \(web \? <span className=\{styles.endedLabel\}>\{t.archive_workspace.ended\}<\/span> : <EndedMark \/>/);
+  assert.match(card, /onPointerDown/);
+  assert.match(card, /review\.change/);
+});
+
+test("Android followed project puts category control on the footer and hides follow count", () => {
+  const card = read("components/follow/FollowProjectTile.tsx");
+  assert.match(card, /followerCount=\{app \? undefined : item\.followerCount\}/);
+  assert.match(card, /ownerRow[\s\S]*?app && actions && <span className=\{tile.inlineActions\}/);
+  assert.match(card, /\(web \|\| app\) && <HelpMark/);
+});
+test("Android experience details use compact comment interaction, playback metadata and real view count", () => {
+  const detail = read("components/experience-card/AndroidExperienceCardDetail.tsx");
+  const interactions = read("components/experience-card/ExperienceCardInteractions.tsx");
+  const player = read("components/experience-card/PublicExperiencePlayer.tsx");
+  assert.match(detail, /bookmarkTarget=\{bookmarkTarget\}/);
+  assert.match(detail, /onBookmarkCountChange=\{setBookmarkCount\}/);
+  assert.match(detail, /getExperienceCardVideoDuration\(scenes\)/);
+  assert.match(detail, /incrementExperienceCardViewCount/);
+  assert.match(detail, /viewCount/);
+  assert.match(interactions, /compactDetail = webDetail \|\| androidDetail/);
+  assert.match(interactions, /isPublic && !compactDetail/);
+  assert.match(player, /appFullscreen && currentScene.kind === "record" && currentScene.imageIndex !== null/);
+});

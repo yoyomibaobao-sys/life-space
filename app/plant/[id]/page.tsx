@@ -1726,7 +1726,9 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
     } catch (error) {
       setActionMessage({
         type: "error",
-        text: `${copy.add_action}${copy.action_failed_separator}${error instanceof Error ? error.message : String((error as { message?: string })?.message || "")}`,
+        text: (error as { code?: string } | null)?.code === "42501"
+          ? (language === "zh" ? "当前账号没有收藏此指引的权限。" : "This account cannot save this guide.")
+          : (language === "zh" ? "收藏失败，请稍后重试。" : "Could not save this guide. Please try again."),
       });
     } finally {
       setActionLoading(null);

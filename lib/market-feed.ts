@@ -34,6 +34,7 @@ export type MarketFeedParams = {
   categoryFilter?: "all" | MarketItemCategory;
   limit?: number;
   offset?: number;
+  favoriteIds?: string[];
 };
 
 export type MarketFeedResult = {
@@ -73,6 +74,7 @@ export async function fetchMarketFeed({
   categoryFilter = "all",
   limit = 80,
   offset,
+  favoriteIds,
 }: MarketFeedParams = {}): Promise<MarketFeedResult> {
   try {
     // Public browsing must not wait for the optional account lookup.
@@ -81,8 +83,9 @@ export async function fetchMarketFeed({
     let query = supabase
       .from("market_posts")
       .select("*")
-      .eq("status", "active")
       .order("created_at", { ascending: false });
+    // Saved listings may have ended. The existing post policy still gates visibility.
+    query = favoriteIds ? query.in("id", favoriteIds) : query.eq("status", "active");
     if (userId) query = query.eq("user_id", userId);
     query = offset === undefined ? query.limit(limit) : query.order("id",{ascending:false}).range(offset,offset+limit-1);
 
@@ -104,9 +107,11 @@ export async function fetchMarketFeed({
       };
     }
 
-    const rows = await attachMarketPostDisplayUrls(
-      (data || []) as MarketPostRow[],
-    );
+    const source = (data || []) as MarketPostRow[];
+    const rows = await attachMarketPostDisplayUrls(source).catch(error => {
+      if (!favoriteIds) throw error;
+      return source;
+    });
     const userIds = Array.from(new Set(rows.map((item) => item.user_id)));
     const archiveIds = Array.from(
       new Set(rows.map((item) => item.archive_id).filter(Boolean)),

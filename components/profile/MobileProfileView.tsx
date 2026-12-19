@@ -183,7 +183,7 @@ export default function MobileProfileView({
                 ) : null)}
                 <div style={profileIdentityBottomStyle}>
                   <InternalLink href="/profile/helpful" style={profileIdentityHelpfulStyle}>
-                    <span style={profileIdentityStatLabelStyle}>{language === "en" ? "Adopted" : "被采纳"}</span>
+                    <span style={profileIdentityStatLabelStyle}>{language === "en" ? "Adopted" : "被采纳"}<span style={{display:"inline-flex",alignItems:"center",verticalAlign:"middle",whiteSpace:"nowrap"}}>（<span style={{display:"inline-flex",color:"#39753a"}}><UiIcon name="helpful-filled" size={12} /></span>）</span></span>
                     <strong style={profileIdentityStatValueStyle}>{helpfulCount}</strong>
                   </InternalLink>
                   <div style={profileIdentityStatCellStyle}>

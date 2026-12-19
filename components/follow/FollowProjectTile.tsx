@@ -5,7 +5,7 @@ import ProjectMetaLine from "@/components/ui/ProjectMetaLine";
 import UiIcon, { type UiIconName } from "@/components/ui/UiIcon";
 import { AppCardContext, compactCategory } from "@/components/ui/AppCardContext";
 import { useLanguage } from "@/lib/i18n/useLanguage";
-import { HelpMark, useWeb } from "@/components/ui/WebCards";
+import { EndedMark, HelpMark, useWeb } from "@/components/ui/WebCards";
 import InlineRecordSummary from "@/components/ui/InlineRecordSummary";
 import vertical from "@/components/ui/VerticalFeedCard.module.css";
 import feed from "@/components/discover/DiscoverProjectFeed.module.css";
@@ -90,8 +90,7 @@ export default function FollowProjectTile({
           )}
           <div className={feed.imageMeta}>
             <span className={feed.categoryChip}>{app || web ? compactCategory(item.categoryLabel) : item.categoryLabel}</span>
-            {web && (item.ended || item.statusKind === "ended") && <span className={feed.endedChip}>{endLabel}</span>}
-            {!web && item.statusKind !== "normal" && (
+            {!web && !app && item.statusKind !== "normal" && (
               <span
                 className={
                   item.statusKind === "help" ? feed.helpChip : app && item.statusKind === "ended" ? feed.endedChip : feed.categoryChip
@@ -115,32 +114,38 @@ export default function FollowProjectTile({
               className={feed.summary}
             />
           </div>
-        <div className="web-feed-stats" style={web ? undefined : {display:"contents"}}>
+        <div className="web-feed-stats" style={web ? undefined : app ? {display:"flex",alignItems:"center",gap:4,minWidth:0} : {display:"contents"}}>
           <ProjectMetaLine
             recordCount={item.recordCount}
             durationDays={item.durationDays}
             ended={item.statusKind === "ended"}
-            followerCount={item.followerCount}
+            followerCount={app ? undefined : item.followerCount}
             order={["follow", "record", "duration"]}
             compactProjectStats
             style={{ flexWrap: "nowrap", gap: 8 }}
             className={feed.projectMeta}
           />
-          {web && <HelpMark state={item.statusKind} />}
+          {(web || app) && <HelpMark state={item.statusKind} />}
         </div>
-          <div className={feed.ownerRow} style={{ paddingRight: 40 }}>
+          <div className={feed.ownerRow} style={{ paddingRight: app || web ? 0 : 40, gap: app ? 2 : undefined }}>
             <InternalLink
               className={feed.owner}
               href={"/user/" + item.ownerId}
               style={{ textDecoration: "none" }}
             >
               {item.ownerName}
-              {item.ownerRegion && " · " + item.ownerRegion}
+              {item.ownerRegion && (app ? "·" : " · ") + item.ownerRegion}
             </InternalLink>
+            {web && <span className={tile.webActions} data-no-card-nav="true">
+              {(item.ended || item.statusKind === "ended") && <span>{endLabel}</span>}
+              {actions}
+            </span>}
+            {app && (item.ended || item.statusKind === "ended") && <EndedMark />}
+            {app && actions && <span className={tile.inlineActions} data-no-card-nav="true">{actions}</span>}
           </div>
         </div>
       </div>
-      {actions && <div className={tile.actions}>{actions}</div>}
+      {!app && !web && actions && <div className={tile.actions}>{actions}</div>}
     </article>
   );
 }

@@ -22,6 +22,8 @@ import MobileContentTopBar from "@/components/mobile/MobileContentTopBar";
 import MobileNetworkUnavailableState from "@/components/mobile/MobileNetworkUnavailableState";
 import MarketMessageLink from "@/components/market/MarketMessageLink";
 import MobileMarketFeedCard from "@/components/market/MobileMarketFeedCard";
+import { MarketFavoriteButton, useMarketFavorites, type Favorite } from "@/components/market/MarketFavorite";
+import { supabase } from "@/lib/supabase";
 import { WebCollectionControls } from "@/components/ui/WebCards";
 import { scoreMarketRegion } from "@/lib/market-region";
 import { useAndroidConnectivity } from "@/lib/android-connectivity";
@@ -47,6 +49,52 @@ export default function MarketPage() {
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const online = useAndroidConnectivity();
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const { rows, reload } = useMarketFavorites(currentUserId, online);
+  const favorites = useMemo(() => rows ? new Map(rows.flatMap(row =>
+    row.post_id ? [[row.post_id, row] as const] : [])) : undefined, [rows]);
+  const [saved, setSaved] = useState<{
+    source: Favorite[]; items: MarketPostDisplayRow[]; profiles: Map<string, ProfileBrief>;
+    unavailable: Favorite[]; failed?: boolean;
+  }>();
+
+  useEffect(() => {
+    const {data:{subscription}} = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" || event === "SIGNED_IN") {
+        setCurrentUserId(session?.user.id ?? null);
+        if (!session) { setFavoritesOnly(false); setSaved(undefined); }
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!favoritesOnly || !rows || !favorites || !currentUserId) return;
+    let cancelled = false;
+    const source = rows;
+    const ids = [...favorites.keys()];
+    async function readSaved() {
+      const posts = new Map<string, MarketPostDisplayRow>();
+      const authors = new Map<string, ProfileBrief>();
+      for (let i = 0; i < ids.length; i += 60) {
+        const result = await fetchMarketFeed({favoriteIds: ids.slice(i, i + 60)});
+        if (cancelled) return;
+        if (result.error) throw result.error;
+        result.items.forEach(post => posts.set(post.id, post));
+        result.profiles.forEach((profile, key) => authors.set(key, profile));
+      }
+      if (!cancelled) setSaved({
+        source, profiles: authors,
+        items: ids.flatMap(id => posts.get(id) ?? []).sort((a,b) =>
+          Number(a.status === "ended") - Number(b.status === "ended")),
+        unavailable: source.filter(row => !row.post_id || !posts.has(row.post_id)),
+      });
+    }
+    void readSaved().catch(() => {
+      if (!cancelled) setSaved({source, items:[], profiles:new Map(), unavailable:[], failed:true});
+    });
+    return () => { cancelled = true; };
+  }, [favoritesOnly, rows, favorites, currentUserId]);
 
   useEffect(() => {
     function updateViewportMode() {
@@ -115,7 +163,7 @@ export default function MarketPage() {
       }
     }
 
-    const stop = shellNavigate ? listenForRefresh("market", () => loadMarketPosts(true)) : undefined;
+    const stop = shellNavigate ? listenForRefresh("market", () => { reload(); return loadMarketPosts(true); }) : undefined;
     void loadMarketPosts();
     return () => {
       cancelled = true;
@@ -133,15 +181,21 @@ export default function MarketPage() {
     Number(locationFilter.trim() !== "") +
     Number(contentFilter.trim() !== "");
 
+  const activeSaved = saved && saved.source === rows ? saved : undefined;
+  const displayProfiles = favoritesOnly ? activeSaved?.profiles : profiles;
+  const invalid = favoritesOnly && !hasFilter ? activeSaved?.unavailable ?? [] : [];
   const visibleItems = useMemo(() => {
     const contentKeyword = contentFilter.trim().toLocaleLowerCase();
-    return items.map(item => ({
+    const feed = favoritesOnly ? (activeSaved?.items ?? []).filter(item =>
+      (typeFilter === "all" || item.post_type === typeFilter) &&
+      (categoryFilter === "all" || item.item_category === categoryFilter)) : items;
+    return feed.map(item => ({
       item,
-      score: scoreMarketRegion(item, profiles.get(item.user_id), locationFilter),
+      score: scoreMarketRegion(item, displayProfiles?.get(item.user_id), locationFilter),
     })).filter(({ item, score }) => score > 0 && (!contentKeyword ||
       [item.title, item.description].some(value => value?.toLocaleLowerCase().includes(contentKeyword))))
-      .sort((a, b) => b.score - a.score).map(({ item }) => item);
-  }, [items, profiles, locationFilter, contentFilter]);
+      .sort((a, b) => favoritesOnly ? 0 : b.score - a.score).map(({ item }) => item);
+  }, [items, displayProfiles, locationFilter, contentFilter, favoritesOnly, activeSaved, typeFilter, categoryFilter]);
 
   const stableDesktopHeader = !shellNavigate && !isMobileViewport;
 
@@ -186,7 +240,14 @@ export default function MarketPage() {
           )}
 
           {currentUserId || stableDesktopHeader ? (
-            <div style={headerActionStyle}>
+            <div style={isMobileViewport ? {...headerActionStyle, gap:4, flexWrap:"nowrap"} : headerActionStyle}>
+              <button type="button" aria-pressed={favoritesOnly} disabled={!currentUserId}
+                onClick={() => { if (!favoritesOnly) reload(); setFavoritesOnly(value => !value); }}
+                style={{...(isMobileViewport ? mobileMineButtonStyle : mineButtonStyle),
+                  cursor:"pointer", visibility:currentUserId ? "visible" : "hidden",
+                  ...(favoritesOnly ? {background:"#52794c",color:"#fff"} : {})}}>
+                {language === "zh" ? "我的收藏" : "Favorites"}
+              </button>
               {currentUserId ? (
                 <InternalLink
                   href="/market/mine"
@@ -280,26 +341,33 @@ export default function MarketPage() {
 
         </WebCollectionControls>
 
-        {loadError && online ? <section role="alert" style={emptyStyle}>
+        {online && (favoritesOnly ? rows === null || activeSaved?.failed : loadError) ? <section role="alert" style={emptyStyle}>
           {language === "zh" ? "集市暂时无法读取，请重试。" : "Market could not load. Please retry."}
-          <button type="button" onClick={() => setRetryKey((key) => key + 1)}>
+          <button type="button" onClick={() => favoritesOnly ? reload() : setRetryKey((key) => key + 1)}>
             {language === "zh" ? "重试" : "Retry"}
           </button>
         </section> : null}
-        {loading ? (
+        {(favoritesOnly ? online && rows !== null && !activeSaved : loading) ? (
           <section style={emptyStyle}>{t.market.loading}</section>
         ) : !online ? (
           <MobileNetworkUnavailableState onReconnect={onReconnect} />
-        ) : loadError && visibleItems.length === 0 ? null : visibleItems.length === 0 ? (
+        ) : (favoritesOnly ? rows === null || activeSaved?.failed : loadError && visibleItems.length === 0) ? null : visibleItems.length === 0 && !invalid.length ? (
           <section style={emptyStyle}>
-            {hasFilter ? t.market.empty_filtered : t.market.empty}
+            {hasFilter ? t.market.empty_filtered : favoritesOnly ? (language === "zh" ? "还没有收藏的集市信息" : "No favorites yet") : t.market.empty}
           </section>
         ) : (
           <section style={listStyle}>
             {visibleItems.map(item => (
-              <MobileMarketFeedCard key={item.id} item={item} profile={profiles.get(item.user_id)}
+              <MobileMarketFeedCard key={item.id} item={item} profile={displayProfiles?.get(item.user_id)}
+                favorites={favorites} favoritesOnly={favoritesOnly} showStatus={favoritesOnly && item.status === "ended"}
                 compact={isMobileViewport} currentUserId={currentUserId} online={online}
                 onChanged={() => setRetryKey(key => key + 1)} />
+            ))}
+            {currentUserId && invalid.map(row => (
+              <article key={row.id} style={{...emptyStyle,display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+                {language === "zh" ? "信息已失效" : "Listing unavailable"}
+                <MarketFavoriteButton userId={currentUserId} postId={row.post_id} saved={row} confirmRemove />
+              </article>
             ))}
           </section>
         )}
@@ -396,7 +464,8 @@ const mobileHeaderStyle: CSSProperties = {
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
-  gap: 8,
+  gap: 4,
+  overflowX: "auto",
   marginBottom: 8,
 };
 
@@ -443,11 +512,12 @@ const mineButtonStyle: CSSProperties = {
 
 const mobileMineButtonStyle: CSSProperties = {
   ...mineButtonStyle,
+  boxSizing: "border-box",
   minHeight: 34,
   display: "inline-flex",
   alignItems: "center",
-  padding: "6px 11px",
-  fontSize: 14,
+  padding: "5px clamp(5px, 2vw, 10px)",
+  fontSize: "clamp(12px, 3.45vw, 14px)",
 };
 
 const mobileFilterToggleStyle: CSSProperties = {
@@ -456,8 +526,9 @@ const mobileFilterToggleStyle: CSSProperties = {
   borderRadius: 999,
   background: "#fff",
   color: "#40583a",
-  padding: "6px 11px",
-  fontSize: 14,
+  flexShrink: 0,
+  padding: "5px clamp(5px, 2vw, 10px)",
+  fontSize: "clamp(12px, 3.45vw, 14px)",
   fontWeight: 700,
   cursor: "pointer",
   whiteSpace: "nowrap",

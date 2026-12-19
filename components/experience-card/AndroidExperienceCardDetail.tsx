@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import InternalLink from "@/components/navigation/InternalLink";
 import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
-import PublicExperiencePlayer from "@/components/experience-card/PublicExperiencePlayer";
+import PublicExperiencePlayer, { getPublicPlaybackSelection } from "@/components/experience-card/PublicExperiencePlayer";
 import { ExperienceFullscreenDetail } from "@/components/experience-card/PublicExperienceGallery";
 import ExperienceCardTimeline from "@/components/experience-card/ExperienceCardTimeline";
 import ExperienceCardInteractions from "@/components/experience-card/ExperienceCardInteractions";
-import { loadExperienceCard } from "@/lib/experience-cards";
+import { buildExperienceCardVideoScenes, getExperienceCardVideoDuration } from "@/lib/experience-card-video";
+import { formatCompactPlaybackDuration } from "@/lib/experience-card-playback";
+import { incrementExperienceCardViewCount, loadExperienceCard } from "@/lib/experience-cards";
 import type { ExperienceCardDetail } from "@/lib/experience-card-types";
 import { supabase } from "@/lib/supabase";
 import { useLanguage } from "@/lib/i18n/useLanguage";
@@ -25,6 +27,10 @@ export default function AndroidExperienceCardDetail({
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [bookmarkTarget, setBookmarkTarget] = useState<HTMLSpanElement | null>(null);
+  const [bookmarkCount, setBookmarkCount] = useState<number | null>(null);
+  const [viewCount, setViewCount] = useState<number | null>(null);
+  const countedViewCardRef = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -34,6 +40,13 @@ export default function AndroidExperienceCardDetail({
     ]).then(([value, auth]) => {
       if (!active) return;
       setDetail(value);
+      setViewCount((current) => current ?? Number(value?.card.view_count || 0));
+      if (value?.isPubliclyAvailable && countedViewCardRef.current !== cardId) {
+        countedViewCardRef.current = cardId;
+        void incrementExperienceCardViewCount(cardId).then((count) => {
+          if (active && count !== null) setViewCount(count);
+        });
+      }
       setViewerId(auth.data.user?.id || null);
       setFailed(!value);
       setLoading(false);
@@ -47,6 +60,7 @@ export default function AndroidExperienceCardDetail({
   }, [cardId]);
 
   const title = detail?.card.title || (language === "zh" ? "经验卡详情" : "Experience details");
+  const scenes = useMemo(() => detail ? buildExperienceCardVideoScenes(detail, getPublicPlaybackSelection(detail), undefined, "life-space.uk", language) : [], [detail, language]);
   const days = detail?.records.map(r => Date.parse(r.record_time)).filter(Number.isFinite) ?? [];
   const span = days.length ? 1 + Math.floor((Math.max(...days)-Math.min(...days))/86400000) : 0;
 
@@ -54,6 +68,7 @@ export default function AndroidExperienceCardDetail({
     <div data-android-shell-page="experience-detail">
       <MobilePageHeaderView
         title={title}
+        right={detail && viewerId !== detail.card.user_id ? <span ref={setBookmarkTarget} style={{display:"inline-flex"}} /> : undefined}
         titleText={title}
         showBack
         ariaLabel={language === "zh" ? "返回经验" : "Back to experience"}
@@ -66,9 +81,12 @@ export default function AndroidExperienceCardDetail({
       ) : (
         <main style={pageStyle}>
           <section style={heroStyle}>
-            <InternalLink href={`/user/${detail.card.user_id}`} style={titleStyle}>{detail.author?.username || (language === "zh" ? "用户" : "User")}</InternalLink>
-            <div style={metaStyle}>{[detail.archive.title,detail.archive.system_name || detail.archive.species_name_snapshot,
-              language === "zh" ? span+"天" : span+" days", (detail.card.playback_media_ids?.length ?? detail.records.reduce((n,r)=>n+r.media.filter(m=>m.type==="image").length,0))+(language === "zh" ? "张" : " photos")].filter(Boolean).join(" · ")}</div>
+            <div style={{...metaStyle,display:"flex",alignItems:"center",gap:4,whiteSpace:"nowrap"}}>
+              <InternalLink href={`/user/${detail.card.user_id}`} style={metaLinkStyle}>{detail.author?.username || (language === "zh" ? "用户" : "User")}</InternalLink>
+              <span>·</span><InternalLink href={`/archive/${detail.archive.id}`} style={metaLinkStyle}>{detail.archive.title}</InternalLink>
+              {(detail.archive.system_name || detail.archive.species_name_snapshot) ? <><span>·</span><InternalLink href={detail.archive.category === "plant" && detail.archive.species_id ? `/plant/${detail.archive.species_id}` : `/discover/search?type=projects&category=${encodeURIComponent(detail.archive.category || "")}&name=${encodeURIComponent(detail.archive.system_name || detail.archive.species_name_snapshot || "")}`} style={metaLinkStyle}>{detail.archive.system_name || detail.archive.species_name_snapshot}</InternalLink></> : null}
+            </div>
+            <div style={metaStyle}>{language === "zh" ? "浏览 " : "Views "}{viewCount ?? Number(detail.card.view_count || 0)} · {language === "zh" ? "关注 " : "Follows "}{bookmarkCount ?? "—"} · <span style={{whiteSpace:"nowrap"}}>{language === "zh" ? "时长 " : "Duration "}{formatCompactPlaybackDuration(getExperienceCardVideoDuration(scenes))}</span> · {(scenes[0]?.imageCount ?? 0)}{language === "zh" ? "张" : " photos"} · {span}{language === "zh" ? "天" : " days"}</div>
             {detail.card.description ? <p style={descriptionStyle}>{detail.card.description}</p> : null}
           </section>
 
@@ -98,6 +116,9 @@ export default function AndroidExperienceCardDetail({
             cardOwnerId={detail.card.user_id}
             currentUserId={viewerId}
             isPublic={detail.isPubliclyAvailable}
+            androidDetail
+            bookmarkTarget={bookmarkTarget}
+            onBookmarkCountChange={setBookmarkCount}
           />
         </main>
       )}
@@ -131,13 +152,7 @@ const heroStyle: CSSProperties = {
   background: "#fff",
 };
 
-const titleStyle: CSSProperties = {
-  margin: 0,
-  color: "#263826",
-  fontSize: 20,
-  lineHeight: 1.35,
-  fontWeight: 850,
-};
+const metaLinkStyle: CSSProperties = { color: "#52794c", fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 };
 
 const metaStyle: CSSProperties = {
   marginTop: 5,

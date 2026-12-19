@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import styles from "@/components/experience-card/ExperienceCardInteractions.module.css";
 import { showToast } from "@/components/Toast";
 import UiIcon from "@/components/ui/UiIcon";
+import { mobileFollowStyle } from "@/components/ui/mobileFollowStyle";
 import { formatPreciseDateTime } from "@/lib/date-time";
+import { formatCompactPlaybackDuration } from "@/lib/experience-card-playback";
 import type {
   ExperienceCardCommentRow,
   ExperienceCardInteractionSummary,
@@ -40,14 +43,27 @@ export default function ExperienceCardInteractions({
   currentUserId,
   isPublic,
   webDetail = false,
+  webStats = false,
+  viewCount,
+  durationSeconds,
+  androidDetail = false,
+  bookmarkTarget,
+  onBookmarkCountChange,
 }: {
   cardId: string;
   cardOwnerId: string;
   currentUserId: string | null;
   isPublic: boolean;
   webDetail?: boolean;
+  webStats?: boolean;
+  viewCount?: number;
+  durationSeconds?: number | null;
+  androidDetail?: boolean;
+  bookmarkTarget?: HTMLElement | null;
+  onBookmarkCountChange?: (count: number) => void;
 }) {
   const { language, t } = useLanguage();
+  const compactDetail = webDetail || androidDetail;
   const [summary, setSummary] = useState<Summary>(emptySummary);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -72,6 +88,7 @@ export default function ExperienceCardInteractions({
       return;
     }
     const row = ((data || [])[0] || null) as ExperienceCardInteractionSummary | null;
+    onBookmarkCountChange?.(Number(row?.bookmark_count || 0));
     setSummary({
       commentCount: Number(row?.comment_count || 0),
       bookmarkCount: Number(row?.bookmark_count || 0),
@@ -141,7 +158,7 @@ export default function ExperienceCardInteractions({
   }
 
   function toggleComments() {
-    if (!webDetail) {
+    if (!compactDetail) {
       setCommentsOpen((value) => !value);
       return;
     }
@@ -152,7 +169,7 @@ export default function ExperienceCardInteractions({
 
   function cancelComposer() {
     setComposerOpen(false);
-    if (webDetail) setCommentsOpen(false);
+    if (compactDetail) setCommentsOpen(false);
   }
 
   async function toggleBookmark() {
@@ -214,7 +231,7 @@ export default function ExperienceCardInteractions({
     setSubmitting(false);
     if (error) return showToast(t.experience.comment_send_failed);
     setCommentText("");
-    if (!webDetail) setComposerOpen(false);
+    if (!compactDetail) setComposerOpen(false);
     showToast(t.experience.comment_sent);
     await Promise.all([loadComments(), loadSummary()]);
   }
@@ -238,20 +255,44 @@ export default function ExperienceCardInteractions({
       className={styles.section}
       aria-label={t.experience.interactions_aria}
     >
-      <div className={styles.actionRow}>
-        {isOwner ? (
+      <div className={styles.actionRow} data-web-stats-row={webStats || undefined}>
+        {webStats ? (
+          <>
+            <span className={styles.staticMetric}>
+              <UiIcon name="clock" size={15} />
+              {language === "zh" ? "时长" : "Duration"} {durationSeconds == null ? "—" : formatCompactPlaybackDuration(durationSeconds)}
+            </span>
+            <span className={styles.staticMetric}>
+              <UiIcon name="view" size={15} />
+              {language === "zh" ? "浏览" : "Views"} {viewCount ?? "—"}
+            </span>
+          </>
+        ) : webDetail && (
+          <span className={styles.playbackStats}>
+            <span>{language === "zh" ? "浏览" : "Views"} {viewCount ?? "—"}</span>
+            <span>{language === "zh" ? "时长" : "Duration"} {durationSeconds == null ? "—" : formatCompactPlaybackDuration(durationSeconds)}</span>
+          </span>
+        )}
+        {androidDetail ? (bookmarkTarget && !isOwner ? createPortal(
+          <button type="button" aria-pressed={summary.bookmarkedByMe} onClick={() => void toggleBookmark()} style={mobileFollowStyle(summary.bookmarkedByMe)}>
+            <UiIcon name="eye" size={15} />
+            {language === "en" ? (summary.bookmarkedByMe ? "Following" : "Follow experience") : (summary.bookmarkedByMe ? "已关注" : "关注经验")}
+          </button>, bookmarkTarget) : null) : isOwner ? (
           <span className={styles.staticMetric} aria-label={`${t.experience.bookmarked_metric} ${summary.bookmarkCount}`}>
-            <UiIcon name="bookmark" size={15} /> {t.experience.bookmarked_metric} {summary.bookmarkCount}
+            <UiIcon name={webStats ? "follow" : webDetail ? "eye" : "bookmark"} size={15} /> {t.experience.bookmarked_metric} {summary.bookmarkCount}
           </span>
         ) : (
           <button
             type="button"
-            className={styles.action}
+            className={webDetail && !webStats ? undefined : styles.action}
+            style={webDetail && !webStats ? mobileFollowStyle(summary.bookmarkedByMe) : undefined}
             aria-pressed={summary.bookmarkedByMe}
             onClick={() => void toggleBookmark()}
           >
-            <UiIcon name={summary.bookmarkedByMe ? "bookmark-filled" : "bookmark"} size={15} />
-            {summary.bookmarkedByMe ? t.experience.saved : t.experience.bookmark} {summary.bookmarkCount}
+            <UiIcon name={webStats ? (summary.bookmarkedByMe ? "user-check" : "follow") : webDetail ? "eye" : summary.bookmarkedByMe ? "bookmark-filled" : "bookmark"} size={15} />
+            {webDetail && !webStats
+              ? language === "en" ? (summary.bookmarkedByMe ? "Following experience" : "Follow experience") : (summary.bookmarkedByMe ? "已关注经验" : "关注经验")
+              : summary.bookmarkedByMe ? t.experience.saved : t.experience.bookmark} {summary.bookmarkCount}
           </button>
         )}
 
@@ -286,7 +327,7 @@ export default function ExperienceCardInteractions({
           </span>
         )}
 
-        {isPublic && !webDetail ? (
+        {isPublic && !compactDetail ? (
           <button
             type="button"
             className={styles.writeAction}
@@ -297,7 +338,7 @@ export default function ExperienceCardInteractions({
         ) : null}
       </div>
 
-      {!isOwner && (!webDetail || !isPublic) ? (
+      {!isOwner && (!compactDetail || !isPublic) ? (
         <p className={styles.hint}>
           {isPublic
             ? t.experience.helpful_hint
@@ -336,7 +377,7 @@ export default function ExperienceCardInteractions({
                 </div>
                 <p className={styles.commentContent}>{comment.content}</p>
               </article>
-            )) : !webDetail ? <div className={styles.empty}>{t.experience.no_comments}</div> : null}
+            )) : !compactDetail ? <div className={styles.empty}>{t.experience.no_comments}</div> : null}
           </div>
 
           {composerOpen ? (
@@ -345,10 +386,10 @@ export default function ExperienceCardInteractions({
                 <div className={styles.empty}>{t.experience.preview_comments_disabled}</div>
               ) : canWrite ? (
                 <>
-                  {!webDetail && <label htmlFor={`experience-comment-${cardId}`} className={styles.empty}>{t.experience.write_comment}</label>}
+                  {!compactDetail && <label htmlFor={`experience-comment-${cardId}`} className={styles.empty}>{t.experience.write_comment}</label>}
                   <textarea
                     id={`experience-comment-${cardId}`}
-                    aria-label={webDetail ? t.experience.write_comment : undefined}
+                    aria-label={compactDetail ? t.experience.write_comment : undefined}
                     className={styles.textarea}
                     maxLength={1000}
                     value={commentText}
@@ -374,7 +415,7 @@ export default function ExperienceCardInteractions({
                 </div>
               )}
             </div>
-          ) : !webDetail ? (
+          ) : !compactDetail ? (
             <button
               type="button"
               className={styles.action}

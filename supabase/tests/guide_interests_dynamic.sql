@@ -114,23 +114,24 @@ end;
 $$;
 reset role;
 
--- Registered non-members cannot add saves, even by directly calling PostgREST.
+-- Free accounts may save their own guides, including repeated clicks.
 select set_config('request.jwt.claim.sub', (select free_user::text from guide_interests_test_context), true);
 set local role authenticated;
 do $$
 declare c guide_interests_test_context%rowtype;
 begin
   select * into c from guide_interests_test_context;
-  begin
-    insert into public.user_guide_interests (user_id, guide_id) values (c.free_user, c.active_guide);
-    raise exception 'non-member bypassed cloud-access requirement';
-  exception when insufficient_privilege then null;
-  end;
+  insert into public.user_guide_interests (user_id, guide_id) values (c.free_user, c.active_guide);
+  insert into public.user_guide_interests (user_id, guide_id) values (c.free_user, c.active_guide)
+    on conflict (user_id, guide_id) do nothing;
+  if (select count(*) from public.user_guide_interests) <> 1 then
+    raise exception 'Free save was not unique and private';
+  end if;
 end;
 $$;
 reset role;
 
--- Expiry blocks adding, not access to or removal of previously saved items.
+-- Falling back to Free preserves both adding and removing saves.
 select set_config('request.jwt.claim.sub', (select expired_user::text from guide_interests_test_context), true);
 set local role authenticated;
 do $$
@@ -140,11 +141,8 @@ begin
   if (select count(*) from public.user_guide_interests) <> 1 then
     raise exception 'expired member lost their existing saved list';
   end if;
-  begin
-    insert into public.user_guide_interests (user_id, guide_id) values (c.expired_user, c.approved_guide);
-    raise exception 'expired member added a new saved guide';
-  exception when insufficient_privilege then null;
-  end;
+  insert into public.user_guide_interests (user_id, guide_id) values (c.expired_user, c.approved_guide);
+  delete from public.user_guide_interests where user_id = c.expired_user and guide_id = c.approved_guide;
   delete from public.user_guide_interests where user_id = c.expired_user and guide_id = c.active_guide;
   if exists (select 1 from public.user_guide_interests) then
     raise exception 'expired member could not remove their save';

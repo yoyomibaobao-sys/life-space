@@ -192,6 +192,9 @@
 
 .gallery { row-gap:7.5px; }
 .previewCard .previewBody {padding:5px 8px;}
+@media (max-width: 759px) {
+  .previewCard .previewBody { flex-basis: auto; }
+}
 .previewMedia .previewCategoryBadge {
   font-size:13px; font-weight:600; line-height:16px; border-radius:6px;
   background:rgb(255 255 255 / 92%);color:#3f5044;max-width:calc(100% - 65px);

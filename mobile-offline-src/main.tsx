@@ -206,6 +206,7 @@ import MobileSearchField from "@/components/search/MobileSearchField";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 import filterStyles from "@/components/ui/CategoryFilterRow.module.css";
 import ProfileFlowersContent from "@/components/profile/ProfileFlowersContent";
+import MyActivityPanel from "@/components/profile/MyActivityPanel";
 import { ShellPageOptions } from "@/components/navigation/ShellPageOptions";
 import FollowRoute from "@/app/follow/page";
 import MarketPage from "@/app/market/page";
@@ -419,6 +420,7 @@ type Screen =
   | { kind: "adoption-sources"; sent: boolean }
   | { kind: "project-categories" }
   | { kind: "recent" }
+  | { kind: "profile-activity" }
   | { kind: "trash" }
   | { kind: "membership-payment" }
   | { kind: "membership-benefits" }
@@ -887,7 +889,7 @@ function App() {
 
   function returnToProfile() {
     const profileChild = [
-      "adoption-sources", "project-categories", "recent", "trash", "membership-payment",
+      "adoption-sources", "project-categories", "recent", "profile-activity", "trash", "membership-payment",
       "membership-benefits", "data-security", "legal", "feedback", "app-update",
       "settings", "about", "admin-memberships", "admin-guides", "admin-support",
     ].includes(screen.kind);
@@ -1837,7 +1839,7 @@ function App() {
       openOnlineWeb(pathname, search);
       return true;
     }
-    if (routed.kind === "recent" || routed.kind === "trash") {
+    if (routed.kind === "recent" || routed.kind === "trash" || routed.kind === "profile-activity") {
       setScreen({ kind: routed.kind });
       return true;
     }
@@ -3795,6 +3797,7 @@ function App() {
           </MobileShellErrorBoundary>
         </div>
       ) : null}
+      {screen.kind === "profile-activity" ? <section data-android-shell-page="profile-activity"><MobilePageHeaderView title={language === "zh" ? "评论和留言" : "Comments & messages"} showBack ariaLabel={copy.back} onBack={returnToProfile} /><div style={{padding:"10px 12px"}}>{online && cloudUserId ? <MyActivityPanel key={cloudUserId} ownerId={cloudUserId} /> : <p>{language === "zh" ? "请联网并登录后查看评论和留言。" : "Connect and sign in to view comments and messages."}</p>}</div></section> : null}
       {screen.kind === "recent" ? <AndroidRecentBrowse
         online={online}
         onBack={returnToProfile}
