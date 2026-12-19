@@ -363,7 +363,10 @@
 .card[data-app-feed] .imageMeta { padding: 6px; }
 .card[data-app-feed] .imageMeta > .categoryChip:first-child {
   width: fit-content;
-  padding: 3px 6px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 70%);
+  color: #263b2d;
   font-size: 12px;
   font-weight: 500;
 }

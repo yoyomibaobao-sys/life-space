@@ -535,7 +535,7 @@ test("rendered project cards wrap full titles, omit guide names, and retain text
   assert.match(html, /越来越香， 甜甜的。/);
   assert.match(html, /<time/);
   assert.doesNotMatch(html, /不应出现的指引名|虫鱼生态|data-icon="view"/);
-  assert.match(html, /<svg role="img" aria-label="已结束"[^>]*stroke="#808080"/);
+  assert.match(html, /<svg(?=[^>]*stroke="#808080")(?=[^>]*role="img")(?=[^>]*aria-label="已结束")/);
   assert.doesNotMatch(html, /class="ended">已结束/);
 });
 

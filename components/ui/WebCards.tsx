@@ -55,12 +55,7 @@ export function HelpButton({active, toggle}: {active:boolean; toggle:()=>void}) 
 export function EndedMark() {
   const label = useLanguage().t.archive_workspace.ended;
   return (
-    <svg role="img" aria-label={label} width="16" height="16" viewBox="0 0 24 24"
-      fill="none" stroke="#808080" style={{ flexShrink: 0, verticalAlign: "middle" }}>
-      <title>{label}</title>
-      <circle cx="12" cy="12" r="10" strokeWidth="1.6" />
-      <path d="M6 12h12" strokeWidth="2.8" strokeLinecap="round" />
-    </svg>
+    <UiIcon name="ended" size={16} label={label} stroke="#808080" style={{verticalAlign:"middle"}} />
   );
 }
 

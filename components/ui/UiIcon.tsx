@@ -26,6 +26,7 @@ export type UiIconName =
   | "edit"
   | "eye"
   | "eye-off"
+  | "ended"
   | "fish"
   | "flower"
   | "user-check"
@@ -113,6 +114,8 @@ function IconPaths({ name }: { name: UiIconName }) {
     case "eye":
     case "view":
       return <><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" /><circle cx="12" cy="12" r="2.7" /></>;
+    case "ended":
+      return <><circle cx="12" cy="12" r="10" strokeWidth="1.6" /><path d="M6 12h12" strokeWidth="2.8" /></>;
     case "eye-off":
       return <><path d="M3 3 21 21M10.6 6.1A10 10 0 0 1 12 6c6 0 9.5 6 9.5 6a15 15 0 0 1-2.2 2.9M6.7 6.7C4 8.5 2.5 12 2.5 12s3.5 6 9.5 6a9 9 0 0 0 3-.5M10.2 10.2a2.7 2.7 0 0 0 3.6 3.6" /></>;
     case "fish":
