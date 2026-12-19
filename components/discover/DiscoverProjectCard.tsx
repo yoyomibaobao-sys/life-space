@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { ReviewButton, ShieldBan, type Review } from "@/components/ui/Moderation";
 import { useContext, useState, useRef, useEffect } from "react";
 import {
@@ -63,7 +64,7 @@ export function DiscoverProjectCard({
   const region = projectRegion || profileRegion;
   const showImage = Boolean(item.display_image_url) && item.display_image_url !== failedUrl;
 
-  const menu = useRef<HTMLDialogElement>(null);
+  const [pending, setPending] = useState<Review | null>(null);
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
   const origin = useRef({x:0,y:0});
   const suppress = useRef(false);
@@ -72,10 +73,11 @@ export function DiscoverProjectCard({
     hold.current = null;
   }
   useEffect(() => {
+    setPending(null);
     if (!app || !review) return;
     window.addEventListener("scroll", cancel, true);
     return () => { cancel(); window.removeEventListener("scroll", cancel, true); };
-  }, [app, Boolean(review), item.latest_public_record_id]);
+  }, [app, Boolean(review), review?.is_hidden, item.latest_public_record_id]);
   const href = `/archive/${item.archive_id}`;
   const label = `${t.discover.view_project_prefix}${title}`;
   const className = `${styles.card} ${verticalCard.card}`;
@@ -162,42 +164,61 @@ export function DiscoverProjectCard({
       <Link href={href} aria-label={label} style={{position:"absolute",inset:0,zIndex:1}}/>
     </div>
   );
+  if (app && review && onOpen) {
+    // A native link/image long press can be consumed by Android before click.
+    function requestReview() {
+      cancel();
+      suppress.current = true;
+      setPending(review ?? null);
+    }
+    return <>
+      <div role="link" tabIndex={0} aria-label={label} className={className}
+        data-app-feed="true" data-app-review="true"
+        onPointerDown={event => {
+          cancel();
+          if (!event.isPrimary || event.button !== 0) return;
+          suppress.current = false;
+          origin.current = { x: event.clientX, y: event.clientY };
+          hold.current = setTimeout(requestReview, 450);
+        }}
+        onPointerMove={event => {
+          if (Math.hypot(event.clientX - origin.current.x, event.clientY - origin.current.y) > 10) cancel();
+        }}
+        onPointerUp={cancel} onPointerCancel={cancel} onPointerLeave={cancel}
+        onContextMenu={event => {
+          event.preventDefault();
+          if (hold.current !== null && !suppress.current) requestReview();
+        }}
+        onClick={event => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!suppress.current && !pending) onOpen();
+        }}
+        onKeyDown={event => {
+          if (event.key === "Enter") onOpen();
+          if (event.key === "ContextMenu") requestReview();
+        }}>
+        {content}
+      </div>
+      {pending && <ConfirmDialog open title={title}
+        message={pending.is_hidden ? "确认恢复这条记录？" : "确认屏蔽这条记录？"}
+        confirmText={pending.is_hidden ? "恢复" : "屏蔽"} danger={!pending.is_hidden}
+        onClose={() => setPending(null)}
+        onConfirm={() => {
+          setPending(null);
+          if (review.version === pending.version && review.is_hidden === pending.is_hidden)
+            return review.change("app-dialog");
+        }} />}
+    </>;
+  }
   return (
-    <>
     <Link href={href} aria-label={label} className={className}
       data-shell-handled={onOpen ? "true" : undefined}
       data-web-feed={web || undefined} data-app-feed={app || undefined}
-      {...(app && review ? {
-        style: { WebkitTouchCallout:"none" as const, userSelect:"none" as const },
-        onPointerDown(e: React.PointerEvent) {
-          cancel();
-          if (!e.isPrimary || e.button !== 0) return;
-          suppress.current = false;
-          origin.current = {x:e.clientX,y:e.clientY};
-          hold.current = setTimeout(() => {
-            suppress.current = true;
-            menu.current?.showModal();
-          }, 550);
-        },
-        onPointerMove(e: React.PointerEvent) {
-          if (Math.hypot(e.clientX-origin.current.x,e.clientY-origin.current.y)>10) cancel();
-        },
-        onPointerUp:cancel, onPointerCancel:cancel, onPointerLeave:cancel,
-        onContextMenu(e: React.MouseEvent) { e.preventDefault(); },
-      } : {})}
       onClick={event => {
-        if (suppress.current) { event.preventDefault(); event.stopPropagation(); suppress.current=false; return; }
         if (onOpen) { event.preventDefault(); onOpen(); }
       }}>
       {content}
     </Link>
-    {app && review && <dialog ref={menu} style={{border:0,borderRadius:14,padding:16}}>
-      <button type="button" style={{color:"#385738",background:"white",border:0,padding:12}}
-        onClick={() => {menu.current?.close(); void review.change();}}>
-        {review.is_hidden ? "恢复这条记录" : "屏蔽这条记录"}
-      </button>
-      <button type="button" style={{background:"white",border:0,padding:12}} onClick={() => menu.current?.close()}>取消</button>
-    </dialog>}
-    </>
   );
 }

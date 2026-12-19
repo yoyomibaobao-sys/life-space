@@ -303,7 +303,7 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
                     type="button"
                     disabled={busyId === item.id}
                     onClick={() => setDeleteTarget(item as CardListItem)}
-                    style={dangerButtonStyle}
+                    data-danger={androidPortraitCards || undefined} style={dangerButtonStyle}
                   >
                     {t.experience.delete}
                   </button>

@@ -1,16 +1,18 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { AppCardContext } from "./AppCardContext";
 import UiIcon from "./UiIcon";
 import type { DiscoveryProjectFeedItem } from "@/lib/discover-project-types";
 
 
 type State = { is_hidden: boolean; version: number };
 type Snapshot = { scope: string | null; actor: string; project?: State; records: Record<string, State> };
-export type Review = State & { change: () => Promise<void> };
+export type Review = State & { change: (confirmation?: "app-dialog") => Promise<void> };
 export const RecordReviews = createContext<(id: string) => Review | undefined>(() => undefined);
 
 export function useReview(ids: string[], archive: string | null = null, enabled = true) {
+  const appFeed = useContext(AppCardContext) && !archive;
   const key = JSON.stringify(ids);
   const [actor, setActor] = useState("");
   const [loaded, setLoaded] = useState<{ actor: string; rows: DiscoveryProjectFeedItem[] }>();
@@ -42,6 +44,8 @@ export function useReview(ids: string[], archive: string | null = null, enabled 
       if (!active || admin.error || admin.data !== true) return;
       const { enrichDiscoveryProjectMedia, enrichDiscoveryProjectViewCounts, normalizeDiscoveryProjectFeedRow } = await import("@/lib/discover-project-feed");
       const rows: DiscoveryProjectFeedItem[] = [];
+      // Android can moderate visible records before hidden-card media resolves.
+      if (appFeed) setLoaded({ actor, rows: [] });
       if (!archive) {
         // Only in component memory. Never persist privileged results in the feed cache.
         for (let start = 0; active; start += 100) {
@@ -54,11 +58,11 @@ export function useReview(ids: string[], archive: string | null = null, enabled 
       }
       if (!active) return;
       const cards = rows.length ? await enrichDiscoveryProjectMedia(await enrichDiscoveryProjectViewCounts(rows)) : rows;
-      if (active) setLoaded({ actor, rows: cards });
+      if (active && (!appFeed || cards.length)) setLoaded({ actor, rows: cards });
     }
-    void load().catch(() => { if (active) setStatus(undefined); });
+    void load().catch(() => { if (active && !appFeed) setStatus(undefined); });
     return () => { active = false; };
-  }, [actor, enabled, archive, revision]);
+  }, [actor, enabled, archive, revision, appFeed]);
 
   useEffect(() => {
     if (!enabled || !loaded || loaded.actor !== actor) return;
@@ -79,9 +83,10 @@ export function useReview(ids: string[], archive: string | null = null, enabled 
   function review(id: string, project = false): Review | undefined {
     const state = valid && (project ? status?.project : status?.records?.[id]);
     if (!state) return;
-    return { ...state, async change() {
+    return { ...state, async change(confirmation) {
       const hide = !state.is_hidden;
-      if (busy.current || !window.confirm("确认" + (hide ? "屏蔽" : "恢复") + (project ? "该项目" : "这条记录") + "？")) return;
+      if (busy.current) return;
+      if (!(appFeed && confirmation === "app-dialog") && !window.confirm("确认" + (hide ? "屏蔽" : "恢复") + (project ? "该项目" : "这条记录") + "？")) return;
       busy.current = true;
       try {
         const { supabase } = await import("@/lib/supabase");
