@@ -1299,8 +1299,8 @@ begin
   select cycle.ok, cycle.error_code
   into v_ok, v_error_code
   from public.create_archive_cycle(c.expired_archive_id, now()) as cycle;
-  if coalesce(v_ok, false) or v_error_code <> 'membership_inactive' then
-    raise exception 'expired account started a new archive cycle';
+  if v_ok is distinct from false or v_error_code is distinct from 'cloud_capacity_exceeded' then
+    raise exception 'over-capacity account must not start a new archive cycle';
   end if;
 
   -- R03(5) MKT-08/13/15/17C: downgrade does not permit manual writes.
