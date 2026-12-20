@@ -47,7 +47,11 @@ test("crop cycles stay opt-in and support concurrent rename, trash, and restore"
   assert.match(localOwned, /onRenameCycle=\{canEditArchive && cycleEnabled/);
   assert.match(localDetail, /restoreLocalArchiveCycle/);
   assert.match(timeline, /copy\.rename_cycle/);
-  assert.match(timeline, /cycleDateStyle[\s\S]*?<details style=\{\{ \.\.\.cycleMoreStyle, marginLeft: "auto"/);
+  assert.match(timeline, /cycleDateStyle[^]*?<CardActions label=\{t.nav.more_actions\}/);
+  assert.match(timeline, /ungrouped: true/);
+  assert.match(timeline, /recordCountText\(ungroupedRecords.length\)/);
+  assert.match(timeline, /recordCountText\(cycleRecords.length\)/);
+  assert.equal(timeline.match(/style=\{cycleChevronStyle\}/g)?.length, 2);
   assert.match(timeline, /cycle\.display_name \|\| terminology\.cycleLabel/);
   assert.match(localDb, /display_name: normalizeOptionalText\(displayName\)\?\.slice\(0, 80\) \|\| null/);
   assert.match(localDb, /trashed_cycles\?: LocalArchiveCycleTrash\[\]/);
@@ -149,7 +153,8 @@ test("User Information edits in place and dedicated pages return consistently", 
   assert.match(profile, /role="switch"|<ProfileLanguageSwitch/);
   assert.match(presentation, /languageSwitchThumbStyle/);
   assert.match(profile, /scrollIntoView\(\{ behavior: "smooth", block: "start" \}\)/);
-  for (const page of [payment, benefits, recent, followers, trash]) {
+  assert.ok(followers.includes('redirect("/profile")'));
+  for (const page of [payment, benefits, recent, trash]) {
     assert.match(page, /href="\/profile"/);
   }
   assert.match(supportCenter, /href="\/profile"/);
@@ -364,8 +369,8 @@ test("Alipay is direct on-page payment and never falls back to email", async () 
   assert.match(payment, /order\?\.payment_destination_label/);
   assert.match(payment, /option === "alipay" && !ALIPAY_PAYMENT_READY/);
   assert.doesNotMatch(payment, /alipayMailHref|mailto:[^\n]*alipay/i);
-  assert.match(membership, /domestic_payment_summary/);
-  assert.match(membership, /overseas_payment_summary/);
+  assert.doesNotMatch(membership, /domestic_payment_summary/);
+  assert.doesNotMatch(membership, /overseas_payment_summary/);
   assert.doesNotMatch(membership, /domestic_before_email|overseas_after_email/);
   assert.doesNotMatch(zhCopy, /邮件获取支付宝|通过邮件获取支付宝收款方式/);
   assert.match(zhCopy, /不能只看用户上传的截图/);

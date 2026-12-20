@@ -20,7 +20,7 @@ test("space and Market notifications stay in separate surfaces", async () => {
     zhCopy,
   ] = await Promise.all([
     source("lib/notification-types.ts"),
-    source("app/notifications/page.tsx"),
+    source("components/NotificationsContent.tsx"),
     source("components/mobile/MobileNotificationLink.tsx"),
     source("components/navbar.tsx"),
     source("app/market/page.tsx"),

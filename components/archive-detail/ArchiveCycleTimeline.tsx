@@ -10,7 +10,7 @@ import {
   toLocalDateInputValue,
 } from "@/lib/archive-cycle-dates";
 import { getArchiveCycleTerminology } from "@/lib/archive-cycle-terminology";
-import UiIcon from "@/components/ui/UiIcon";
+import CardActions from "@/components/experience-card/CardActions";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
 type CycleDateUpdate = {
@@ -55,7 +55,7 @@ export default function ArchiveCycleTimeline({
   const { language, t } = useLanguage();
   const copy = t.archive;
   const terminology = getArchiveCycleTerminology(category, language);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({ ungrouped: true });
   const [startDialogOpen, setStartDialogOpen] = useState(false);
   const [startDate, setStartDate] = useState("");
   const [cycleToEnd, setCycleToEnd] = useState<ArchiveCycle | null>(null);
@@ -119,6 +119,9 @@ export default function ArchiveCycleTimeline({
     );
   }
 
+  const recordCountText = (count: number) => language === "en"
+    ? count + (count === 1 ? " record" : " records")
+    : count + copy.record_unit;
   const startActionLabel = cycles.length === 0
     ? terminology.firstAction
     : terminology.newAction;
@@ -171,11 +174,9 @@ export default function ArchiveCycleTimeline({
                       {cycle.status === "active" ? copy.ongoing : copy.ended}
                     </span>
                     <span style={cycleCountStyle}>
-                      {language === "en"
-                        ? `${cycleRecords.length} ${copy.record_unit}`
-                        : `${cycleRecords.length}${copy.record_unit}`}
-                    </span>
-                    <span aria-hidden="true" style={cycleChevronStyle}><UiIcon name={isExpanded ? "chevron-up" : "chevron-down"} size={15} /></span>
+                    {recordCountText(cycleRecords.length)}
+                    <span aria-hidden="true" style={cycleChevronStyle}>{isExpanded ? "▾" : "▸"}</span>
+                  </span>
                   </button>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -186,15 +187,16 @@ export default function ArchiveCycleTimeline({
                       ? `${startedText || copy.today} ${copy.started_suffix}`
                       : `${startedText || copy.today}${copy.started_suffix}`}
                 </span>
-                {canManage && <details style={{ ...cycleMoreStyle, marginLeft: "auto" }}>
-                  <summary style={cycleMoreSummaryStyle} aria-label={t.nav.more_actions}><UiIcon name="more" size={20} /></summary>
-                  <div data-ls-dropdown="cycle" style={{ position: "absolute", right: 0, zIndex: 3, display: "grid", gap: 6, background: "white", padding: 8, width: "max-content", borderRadius: 8 }}>
-                    {onRenameCycle && <button type="button" style={adjustDateButtonStyle} disabled={busy} onClick={e => { e.currentTarget.closest("details")?.removeAttribute("open"); openRenameDialog(cycle); }}>{copy.rename_cycle}</button>}
-                    {onUpdateCycleDates && <button type="button" style={adjustDateButtonStyle} disabled={busy} onClick={e => { e.currentTarget.closest("details")?.removeAttribute("open"); openAdjustDialog(cycle); }}>{copy.adjust_date}</button>}
-                    {cycle.status === "active" && onEndCycle && <button type="button" style={adjustDateButtonStyle} disabled={busy} onClick={e => { e.currentTarget.closest("details")?.removeAttribute("open"); openEndDialog(cycle); }}>{terminology.endAction}</button>}
-                    {onDeleteCycle && <button type="button" style={adjustDateButtonStyle} disabled={busy} onClick={e => { e.currentTarget.closest("details")?.removeAttribute("open"); setCycleToDelete(cycle); }}>{terminology.deleteAction}</button>}
+                {canManage && (
+                  <div style={{ marginLeft: "auto", flexShrink: 0 }}>
+                    <CardActions label={t.nav.more_actions}>
+                      {onRenameCycle && <button type="button" disabled={busy} onClick={() => openRenameDialog(cycle)}>{copy.rename_cycle}</button>}
+                      {onUpdateCycleDates && <button type="button" disabled={busy} onClick={() => openAdjustDialog(cycle)}>{copy.adjust_date}</button>}
+                      {cycle.status === "active" && onEndCycle && <button type="button" disabled={busy} onClick={() => openEndDialog(cycle)}>{terminology.endAction}</button>}
+                      {onDeleteCycle && <button type="button" data-danger="true" style={{color:"#b95650"}} disabled={busy} onClick={() => setCycleToDelete(cycle)}>{terminology.deleteAction}</button>}
+                    </CardActions>
                   </div>
-                </details>}
+                )}
                 </div>
 
                 {isExpanded ? (
@@ -223,11 +225,9 @@ export default function ArchiveCycleTimeline({
               >
                 <span style={cycleTitleStyle}>{terminology.unassignedTitle}</span>
                 <span style={cycleCountStyle}>
-                  {language === "en"
-                    ? `${ungroupedRecords.length} ${copy.item_unit}`
-                    : `${ungroupedRecords.length}${copy.item_unit}`}
+                  {recordCountText(ungroupedRecords.length)}
+                  <span aria-hidden="true" style={cycleChevronStyle}>{expanded.ungrouped ? "▾" : "▸"}</span>
                 </span>
-                <span aria-hidden="true" style={cycleChevronStyle}><UiIcon name={expanded.ungrouped ? "chevron-up" : "chevron-down"} size={15} /></span>
               </button>
               {expanded.ungrouped ? (
                 <ArchiveTimeline mobileMode={mobileMode}>
@@ -464,61 +464,11 @@ const cycleHeaderStyle: CSSProperties = {
   textAlign: "left",
 };
 const cycleTitleStyle: CSSProperties = { fontSize: 16, fontWeight: 820 };
-const cycleCountStyle: CSSProperties = { color: "#71806f", fontSize: 13 };
-const cycleChevronStyle: CSSProperties = { marginLeft: "auto", color: "#6e806b", fontSize: 16 };
+const cycleCountStyle: CSSProperties = { display: "inline-flex", alignItems: "center", gap: 5, whiteSpace: "nowrap", color: "#71806f", fontSize: 13 };
+const cycleChevronStyle: CSSProperties = { lineHeight: 1, color: "#6e806b", fontSize: 16 };
 const cycleDateStyle: CSSProperties = { marginTop: 5, color: "#758373", fontSize: 14, lineHeight: 1.45 };
 const cycleRecordsStyle: CSSProperties = { marginTop: 10 };
 const cycleEmptyStyle: CSSProperties = { padding: "10px 12px", color: "#899486", fontSize: 13 };
-const adjustDateButtonStyle: CSSProperties = {
-  flexShrink: 0,
-  border: 0,
-  background: "transparent",
-  color: "#61745e",
-  fontSize: 13.5,
-  textDecoration: "underline",
-  cursor: "pointer",
-};
-const cycleActionGroupStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "flex-end",
-  flexWrap: "nowrap",
-  gap: 5,
-  flexShrink: 0,
-  marginLeft: "auto",
-};
-const deleteCycleButtonStyle: CSSProperties = {
-  position: "absolute",
-  zIndex: 3,
-  top: 38,
-  right: 0,
-  width: "max-content",
-  minWidth: 116,
-  minHeight: 42,
-  border: 0,
-  borderRadius: 9,
-  background: "#fff7f6",
-  color: "#a0524b",
-  padding: "8px 11px",
-  fontSize: 13,
-  fontWeight: 700,
-  textAlign: "left",
-  whiteSpace: "nowrap",
-  cursor: "pointer",
-};
-const cycleMoreStyle: CSSProperties = { position: "relative", flexShrink: 0 };
-const cycleMoreSummaryStyle: CSSProperties = {
-  width: 34,
-  height: 34,
-  display: "grid",
-  placeItems: "center",
-  border: "1px solid #e0e7dd",
-  borderRadius: 999,
-  background: "#fff",
-  color: "#667462",
-  cursor: "pointer",
-  listStyle: "none",
-};
 const dialogFieldsStyle: CSSProperties = { display: "grid", gap: 10 };
 const dateFieldStyle: CSSProperties = { display: "grid", gap: 6, color: "#4f5e4f", fontSize: 13 };
 const dateInputStyle: CSSProperties = {

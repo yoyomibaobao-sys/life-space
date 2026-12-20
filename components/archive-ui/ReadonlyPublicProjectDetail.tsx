@@ -60,9 +60,9 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, cu
     if (!currentUserId) return;
     void Promise.all([
       supabase.from("archive_follows").select("archive_id").eq("archive_id", item.archive_id).eq("user_id", currentUserId).maybeSingle(),
-      supabase.from("archive_follows").select("archive_id", { count: "exact", head: true }).eq("archive_id", item.archive_id),
+      supabase.from("archive_follower_counts").select("follower_count").eq("archive_id", item.archive_id).maybeSingle(),
     ]).then(([own, count]) => {
-      if (active && !own.error) setFollow({ scope: followScope, followed: Boolean(own.data), count: count.count || 0 });
+      if (active && !own.error) setFollow({ scope: followScope, followed: Boolean(own.data), count: Number(count.data?.follower_count || 0) });
     }).catch(() => undefined);
     return () => { active = false; };
   }, [item.archive_id, currentUserId, followScope]);

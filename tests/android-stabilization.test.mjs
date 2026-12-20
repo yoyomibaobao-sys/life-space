@@ -104,7 +104,11 @@ test("route registry handles all profile, user and membership destinations", () 
     assert.equal(getAndroidRouteCapability(route), "online-controller");
     assert.equal(parseAndroidShellPath(route)?.kind, "adoption-sources");
   }
-  for (const route of ["/profile/followers", "/membership",
+  assert.equal(getAndroidRouteCapability("/membership"), "online-controller");
+  assert.equal(parseAndroidShellPath("/membership")?.kind, "membership-overview");
+  assert.equal(getAndroidRouteCapability("/notifications"), "online-controller");
+  assert.equal(parseAndroidShellPath("/notifications")?.kind, "notifications");
+  for (const route of ["/profile/followers",
     "/user/person/profile"]) {
     assert.equal(getAndroidRouteCapability(route), "online-web");
     assert.equal(parseAndroidShellPath(route)?.kind, "network-required");

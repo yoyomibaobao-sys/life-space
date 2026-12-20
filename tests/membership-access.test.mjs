@@ -152,7 +152,7 @@ test("the launch cloud plan is fixed at 1 GB and 30 active market posts", async 
   assert.match(admin, /preset\.key !== "trial" \|\| selected\?\.plan === "trial"/);
   assert.match(membershipPage, /t\.membership_page/);
   assert.match(zhCopy, /¥64 \/ 年 \| US\$8 \/ 年/);
-  assert.match(zhCopy, /集市同时发布 30 条/);
+  assert.match(zhCopy, /集市最多 30 条信息同时在线/);
 });
 
 test("membership orders keep fixed prices, private Alipay proof, and transactional confirmation", async () => {

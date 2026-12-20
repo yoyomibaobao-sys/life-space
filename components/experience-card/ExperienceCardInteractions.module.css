@@ -1,18 +1,59 @@
-.section {
-  margin: 0 0 14px;
-  padding: 13px 14px;
-  border: 1px solid #e1e8de;
-  border-radius: 15px;
-  background: #fbfdf9;
+.titleActions { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
+.titleActions[data-app-actions-row] { gap: 4px; }
+.titleActions[data-app-actions-row] > button { padding-inline: 6px !important; gap: 3px !important; }
+.helpfulButton {
+  border: 1px solid #548350 !important;
+  color: #326632 !important;
+  background: #fff !important;
 }
-
-.playbackStats {
-  display: inline-flex;
-  gap: 12px;
-  color: #566552;
-  font-size: 12px;
+.helpfulButton[aria-pressed="true"] {
+  background: #e2f2df !important;
+  color: #26652d !important;
+}
+.helpfulButton:focus-visible { outline: 2px solid #548350; outline-offset: 2px; }
+.helpfulButton:active { background: #d4eacb !important; }
+.helpfulButton:disabled { opacity: .7; }
+.section { margin-top: 10px; min-width: 0; }
+.metrics {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 13px;
   font-weight: 600;
+  color: #637062;
+  padding-block: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.metrics > span {
+  cursor: default;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   white-space: nowrap;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  padding: 0;
+  min-height: 28px;
+}
+.metrics button { cursor: pointer; }
+.metrics button[aria-pressed=true] { color: #36703a; }
+.metrics[data-app-metrics] {
+  justify-content: flex-start;
+  gap: 2px clamp(5px, 2vw, 12px);
+  font-size: 12px;
+}
+.metrics[data-app-metrics] > * { gap: 3px; }
+.metrics[data-app-metrics] > button {
+  margin-inline-start: auto;
+  padding-inline: 7px !important;
+  gap: 3px !important;
+}
+@media (max-width: 360px) {
+  .metrics[data-app-metrics] { column-gap: 5px; }
+  .metrics[data-app-metrics] > span > svg { width: 13px; height: 13px; }
 }
 
 .actionRow {
@@ -39,20 +80,6 @@
   font-weight: 750;
 }
 
-.actionRow[data-web-stats-row] > :is(.staticMetric, .action) > svg {
-  width: 14px;
-  height: 14px;
-  stroke-width: 1.75;
-}
-
-.actionRow[data-web-stats-row] > :is(.staticMetric, .action) {
-  box-sizing: border-box;
-  flex: none;
-  white-space: nowrap;
-  line-height: 1.25;
-  font-variant-numeric: tabular-nums;
-}
-
 .action {
   cursor: pointer;
 }
@@ -65,7 +92,7 @@
 }
 
 .action[aria-pressed="true"],
-.actionRow[data-web-stats-row] .action[aria-expanded="true"] {
+.actionRow .action[aria-expanded="true"] {
   border-color: #a9c5a3;
   background: #edf6e9;
   color: #3f663a;
@@ -235,10 +262,6 @@
 }
 
 @media (max-width: 520px) {
-  .section {
-    padding: 11px;
-  }
-
   .actionRow {
     gap: 6px;
   }

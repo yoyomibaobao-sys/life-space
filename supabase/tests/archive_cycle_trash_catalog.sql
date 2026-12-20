@@ -50,14 +50,15 @@ begin
   )) into v_wrapper_definition;
 
   if v_wrapper_definition not like '%security definer%'
-     or v_wrapper_definition not like '%public.is_user_membership_active(v_user_id)%'
+     or v_wrapper_definition not like '%auth.uid() is null%'
+     or v_wrapper_definition not like '%not coalesce(public.can_add_own_cloud_content(), false)%'
      or v_wrapper_definition not like '%private.create_archive_cycle_unchecked%'
      or has_function_privilege(
        'authenticated',
        'private.create_archive_cycle_unchecked(uuid,timestamp with time zone)',
        'execute'
      ) then
-    raise exception 'archive cycle creation wrapper does not enforce active cloud access';
+    raise exception 'archive cycle creation wrapper does not enforce authenticated cloud capacity';
   end if;
 
   select lower(pg_get_functiondef(

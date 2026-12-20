@@ -286,17 +286,14 @@ function Content({ id }: { id: string }) {
       setArchiveGroupLabel(null);
 
       const [followerResult, categorySettingsResult] = await readArchiveWithDeadline(Promise.all([
-        supabase
-          .from("archive_follows")
-          .select("id", { count: "exact", head: true })
-          .eq("archive_id", archiveData.id),
+        supabase.from("archive_follower_counts").select("follower_count").eq("archive_id", archiveData.id).maybeSingle(),
         getCloudArchiveCategoryDepths(archiveData.user_id).catch((settingsError) => {
           console.error("load archive category settings error:", settingsError);
           return { ...DEFAULT_ARCHIVE_CATEGORY_DEPTHS };
         }),
       ]));
       if (cancelled) return;
-      setProjectFollowerCount(Number(followerResult.count || 0));
+      setProjectFollowerCount(Number(followerResult.data?.follower_count || 0));
       setCategoryDepths(categorySettingsResult);
 
       if (isOwnerView) {
@@ -1744,7 +1741,9 @@ saveRecentArchiveBrowse({
       if (!result?.ok || !result.cycle_no) {
         console.error("create archive cycle rejected", result?.error_code);
         showToast(
-          result?.error_code === "cycle_number_conflict"
+          result?.error_code === "cloud_capacity_exceeded"
+            ? archiveCopy.cloud_read_only_action
+            : result?.error_code === "cycle_number_conflict"
             ? recordCopy.cycle_changed_retry
             : cycleTerminology.startFailure
         );
@@ -2025,6 +2024,7 @@ saveRecentArchiveBrowse({
           archiveId={activeArchive.id}
           isOwner={isOwner}
           canCreate={isOwner && hasActivePlus(ownerMembership)}
+                freeMember={isOwner && Boolean(ownerMembership) && !hasActivePlus(ownerMembership)}
           onCountChange={setExperienceCardCount}
         />
       }

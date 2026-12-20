@@ -28,6 +28,7 @@ export default function ArchiveDetailHeader({
   archiveSubcategoryLabel,
   archiveGroupLabel,
   latestUpdate,
+  endedDays,
   recordCount,
   encyclopediaHref,
   linkSystemNameInAttributes = true,
@@ -61,6 +62,7 @@ export default function ArchiveDetailHeader({
   archiveSubcategoryLabel?: string | null;
   archiveGroupLabel?: string | null;
   latestUpdate?: string | null;
+  endedDays?: number | null;
   recordCount: number;
   encyclopediaHref?: string | null;
   linkSystemNameInAttributes?: boolean;
@@ -89,12 +91,17 @@ export default function ArchiveDetailHeader({
   const archiveCategory = normalizeArchiveCategory(archive.category);
   const createdAtText = formatDate(archive.created_at) || copy.none;
   const latestUpdateDisplay = formatDate(latestUpdate) || copy.none;
-  const ongoingDays = getOngoingDays(archive.created_at);
-  const durationText = ongoingDays
-    ? language === "en"
-      ? `${copy.ongoing_days_prefix} ${ongoingDays} ${copy.days_suffix}`
-      : `${copy.ongoing_days_prefix} ${ongoingDays} ${copy.days_suffix}`
+  const ongoingDays = endedDays === undefined ? getOngoingDays(archive.created_at) : endedDays;
+  let durationText = ongoingDays
+    ? `${copy.ongoing_days_prefix} ${ongoingDays} ${copy.days_suffix}`
     : copy.none;
+  if (endedDays !== undefined) {
+    durationText = endedDays === null
+      ? copy.ended
+      : language === "zh"
+        ? `${copy.ended} · 持续${endedDays}天`
+        : `${copy.ended} · ${endedDays} ${endedDays === 1 ? "day" : "days"}`;
+  }
   const systemNameText = archiveDisplayName || copy.not_filled;
   const systemNameLabel =
     archiveCategory === "plant"

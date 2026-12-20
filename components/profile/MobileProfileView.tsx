@@ -29,7 +29,6 @@ import {
   profileIdentityEmailStyle,
   profileIdentityHelpfulStyle,
   profileIdentityLocationRowStyle,
-  profileIdentityMemberNumberStyle,
   profileIdentityStatCellStyle,
   profileIdentityStatLabelStyle,
   profileIdentityStatValueStyle,
@@ -50,6 +49,7 @@ export default function MobileProfileView({
   avatarUrl,
   username,
   accountNumber,
+  followerCount,
   helpfulCount,
   userType,
   membershipText,
@@ -83,6 +83,7 @@ export default function MobileProfileView({
   avatarUrl?: string | null;
   username: string;
   accountNumber: string;
+  followerCount?: number | null;
   helpfulCount: string;
   userType: string;
   membershipText?: string | null;
@@ -168,9 +169,6 @@ export default function MobileProfileView({
                         ) : (
                           <span style={androidProfileIdentityAvatarFallbackStyle}><UiIcon name="sprout" size={24} /></span>
                         )}
-                        {accountNumber && accountNumber !== "—" ? (
-                          <span style={profileIdentityMemberNumberStyle}>{accountNumber}</span>
-                        ) : null}
                       </div>
                       <div style={profileIdentityDetailsStyle}>
                         <div style={androidProfileIdentityUsernameStyle}>{username}</div>{email ? <div style={androidProfileIdentityEmailStyle} title={email}>{email}</div> : null}
@@ -181,7 +179,17 @@ export default function MobileProfileView({
                 {identityAfterStats || (locationText ? (
                   <div style={profileIdentityLocationRowStyle}>{locationText}</div>
                 ) : null)}
-                <div style={profileIdentityBottomStyle}>
+                <div style={{ ...profileIdentityBottomStyle, gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
+              <div style={profileIdentityStatCellStyle}>
+                <span style={profileIdentityStatLabelStyle}>{language === "zh" ? "会员编号" : "Member no."}</span>
+                <strong style={profileIdentityStatValueStyle}>{accountNumber || "—"}</strong>
+              </div>
+              <div style={profileIdentityStatCellStyle}>
+                <span style={profileIdentityStatLabelStyle}>{language === "zh" ? "关注我的人数" : "Followers"}</span>
+                <strong style={profileIdentityStatValueStyle}>{followerCount == null ? "—" : String(followerCount) + (language === "zh" ? "人" : "")}</strong>
+              </div>
+            </div>
+            <div style={profileIdentityBottomStyle}>
                   <InternalLink href="/profile/helpful" style={profileIdentityHelpfulStyle}>
                     <span style={profileIdentityStatLabelStyle}>{language === "en" ? "Adopted" : "被采纳"}<span style={{display:"inline-flex",alignItems:"center",verticalAlign:"middle",whiteSpace:"nowrap"}}>（<span style={{display:"inline-flex",color:"#39753a"}}><UiIcon name="helpful-filled" size={12} /></span>）</span></span>
                     <strong style={profileIdentityStatValueStyle}>{helpfulCount}</strong>
@@ -218,6 +226,7 @@ export default function MobileProfileView({
                   }}
                 >
                   <IdentityStat label={language === "en" ? "Member no." : "会员编号"} value={accountNumber} />
+                  <IdentityStat label={language === "en" ? "Followers" : "关注我的人数"} value={followerCount == null ? "—" : String(followerCount) + (language === "zh" ? "人" : "")} />
                   <IdentityStat
                     label={language === "en" ? "Suggestions adopted" : "被采纳的次数"}
                     value={helpfulCount}

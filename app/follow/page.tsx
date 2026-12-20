@@ -7,6 +7,7 @@ import { followedVideoHead } from "@/lib/android-personal-previews";
 import { loadFollowedVideoCards, type VideoCardListItem } from "@/lib/video-cards";
 
 import {
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -22,7 +23,8 @@ import { PUBLIC_PROFILE_SELECT } from "@/lib/domain-types";
 import { showToast } from "@/components/Toast";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import PublicExperienceGallery from "@/components/experience-card/PublicExperienceGallery";
-import { compactCategory } from "@/components/ui/AppCardContext";
+import { AppCardContext, compactCategory } from "@/components/ui/AppCardContext";
+import { endedProjectDays } from "@/lib/archive-detail-utils";
 import { HelpButton, HelpMark, useResolvedProjects, useWeb, WebCollectionControls } from "@/components/ui/WebCards";
 import FollowProjectTile from "@/components/follow/FollowProjectTile";
 import feed from "@/components/discover/DiscoverProjectFeed.module.css";
@@ -145,7 +147,7 @@ type FollowProjectCard = {
   latestNote: string;
   latestRecordTime: string | null;
   recordCount: number;
-  durationDays: number;
+  durationDays: number | null;
   followerCount: number;
   statusLabel: string;
   ended?: boolean;
@@ -199,6 +201,7 @@ export default function FollowPage() {
     users: "",
   });
   const web = useWeb();
+  const app = useContext(AppCardContext);
   const [projectStatus, setProjectStatus] = useState<ProjectStatusFilter>("all");
   const [projectCards, setProjectCards] = useState<FollowProjectCard[]>(preview?.projects ?? []);
   const [userCards, setUserCards] = useState<FollowUserCard[]>(preview?.users ?? []);
@@ -424,8 +427,8 @@ export default function FollowPage() {
         : Promise.resolve({ data: [] as ExperienceCardRow[], error: null });
 
       const followerCountsPromise = archiveIds.length
-        ? supabase.from("archive_follows").select("archive_id").in("archive_id", archiveIds)
-        : Promise.resolve({ data: [] as { archive_id: string }[], error: null });
+        ? supabase.from("archive_follower_counts").select("archive_id,follower_count").in("archive_id", archiveIds)
+        : Promise.resolve({ data: [] as { archive_id: string; follower_count: number }[], error: null });
 
       const [
         archivesResult,
@@ -450,7 +453,7 @@ export default function FollowPage() {
       (followerCountsResult.data || []).forEach((row) => {
         const archiveId = String(row.archive_id || "");
         if (!archiveId) return;
-        followerCountMap.set(archiveId, (followerCountMap.get(archiveId) || 0) + 1);
+        followerCountMap.set(archiveId, Number(row.follower_count));
       });
 
       if (savedCardsResult.error) {
@@ -579,7 +582,9 @@ export default function FollowPage() {
             latestNote: latestRecord?.note?.trim() || "",
             latestRecordTime: latestRecord?.record_time || archive.last_record_time || null,
             recordCount: Number(archive.record_count || 0),
-            durationDays: getDurationDays(archive.created_at, endBase),
+            durationDays: app && archive.status === "ended"
+              ? endedProjectDays(archive.created_at, latestRecord?.record_time ? [{ record_time: latestRecord.record_time }] : [])
+              : getDurationDays(archive.created_at, endBase),
             followerCount: followerCountMap.get(archive.id) || 0,
             statusLabel: getProjectStatusLabel(archive.help_status, archive.status, followT),
             ended: archive.status === "ended",

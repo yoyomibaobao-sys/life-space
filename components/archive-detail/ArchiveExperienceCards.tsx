@@ -13,6 +13,7 @@ import type {
   ExperienceCardListItem,
   ExperienceCardRow,
 } from "@/lib/experience-card-types";
+import { ResourceAccessNotice } from "@/components/ui/PersonalResourceState";
 import { supabase } from "@/lib/supabase";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
@@ -20,6 +21,7 @@ type ArchiveExperienceCardsProps = {
   archiveId: string;
   isOwner: boolean;
   canCreate?: boolean;
+  freeMember?: boolean;
   onCountChange?: (count: number) => void;
 };
 
@@ -31,6 +33,7 @@ export default function ArchiveExperienceCards({
   archiveId,
   isOwner,
   canCreate = isOwner,
+  freeMember = false,
   onCountChange,
 }: ArchiveExperienceCardsProps) {
   const { t } = useLanguage();
@@ -146,7 +149,8 @@ export default function ArchiveExperienceCards({
         ) : null}
       </div>
 
-      {!loading && items.length === 0 ? (
+      {isOwner && freeMember && <ResourceAccessNotice />}
+      {!loading && items.length === 0 && !freeMember ? (
         <div style={emptyStyle}>
           {isOwner
             ? t.experience.empty_owner

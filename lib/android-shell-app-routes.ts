@@ -26,8 +26,10 @@ export type AndroidShellRouteKind =
   | "archive"
   | "local-archive"
   | "recent"
+  | "notifications"
   | "profile-activity"
   | "trash"
+  | "membership-overview"
   | "membership-payment"
   | "membership-benefits"
   | "data-security"
@@ -71,8 +73,8 @@ export function getAndroidRouteCapability(pathname: string): AndroidRouteCapabil
       path === "/archive" || path === "/local/archive" || path === "/archive/interests" || path === "/profile/project-categories" ||
       path === "/feedback" || path === "/app-update" || path === "/membership/payment" || path === "/membership/refund" ||
       /^\/local\/archive\//.test(path) || /^\/plant\//.test(path)) return "hybrid";
-  if (path === "/planting-timing") return "online-controller";
-  if (path === "/profile/helpful" || path === "/profile/flowers" || path === "/profile/activity") return "online-controller";
+  if (path === "/membership" || path === "/planting-timing") return "online-controller";
+  if (path === "/notifications" || path === "/profile/helpful" || path === "/profile/flowers" || path === "/profile/activity") return "online-controller";
   if (path === "/login" || path === "/register" || path === "/admin/memberships" ||
       path === "/admin/guides" || path === "/admin/support" || path === "/report") return "online-controller";
   if (path === "/plant" || path === "/" || path === "/about" || path === "/membership/benefits" || path === "/profile/data-security" || path === "/legal" ||
@@ -207,8 +209,10 @@ export function parseAndroidShellPath(
   if (path === "/profile/helpful" || path === "/profile/flowers") return { kind: "adoption-sources" };
   if (path === "/profile/project-categories") return { kind: "project-categories" };
   if (path === "/profile/recent") return { kind: "recent" };
+  if (path === "/notifications") return { kind: "notifications" };
   if (path === "/profile/activity") return { kind: "profile-activity" };
   if (path === "/profile/trash") return { kind: "trash" };
+  if (path === "/membership") return { kind: "membership-overview" };
   if (path === "/membership/payment") return { kind: "membership-payment" };
   if (path === "/membership/refund") return { kind: "profile" };
   if (path === "/membership/benefits") return { kind: "membership-benefits" };

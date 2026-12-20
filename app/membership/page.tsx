@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/navigation/InternalLink";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { supabase } from "@/lib/supabase";
 import { formatStorage } from "@/lib/user-profile-shared";
@@ -8,6 +8,7 @@ import {
   formatMembershipDate,
   getMembershipEndDate,
   getDaysRemaining,
+  hasActivePlus,
   getUserTypeLabel,
   getMembershipStatusLabel,
   getMembershipSummary,
@@ -21,6 +22,7 @@ import { buildLoginHref } from "@/lib/auth-return";
 export default function MembershipPage() {
   const { language, t } = useLanguage();
   const [membership, setMembership] = useState<MyMembership | null>(null);
+  const [usedBytes, setUsedBytes] = useState<number | null>(null);
   const [userEmail, setUserEmail] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
   const [authFailed, setAuthFailed] = useState(false);
@@ -43,6 +45,7 @@ export default function MembershipPage() {
     let active = true;
     async function loadMembership() {
       setLoading(true);
+      setUsedBytes(null);
       setAuthFailed(false);
       setMembershipLoadFailed(false);
       try {
@@ -55,9 +58,14 @@ export default function MembershipPage() {
           setMembership(null);
           return;
         }
-        const result = await supabase.rpc("get_my_membership");
+        const [result, usage] = await Promise.all([
+          supabase.rpc("get_my_membership"),
+          supabase.from("profiles").select("storage_used").eq("id", user.id).maybeSingle(),
+        ]);
         if (!active) return;
         const member = result.error ? null : normalizeMembershipRpcResult(result.data);
+        const used = usage.error ? null : usage.data?.storage_used;
+        if (used != null && Number.isFinite(Number(used)) && Number(used) >= 0) setUsedBytes(Number(used));
         setMembershipLoadFailed(!member);
         setMembership(member);
       } catch {
@@ -87,22 +95,18 @@ export default function MembershipPage() {
     return formatStorage(Number(membership.storage_limit_bytes));
   }, [membership?.storage_limit_bytes, t.membership_page.none]);
 
+  const limit = Number(membership?.storage_limit_bytes);
+  const remaining = usedBytes !== null && Number.isFinite(limit) && limit > 0 ? limit - usedBytes : null;
+  const storageHint = remaining !== null && remaining < 0
+    ? (language === "zh" ? "超出 " : "Over limit by ") + formatStorage(-remaining)
+    : (language === "zh" ? "剩余 " : "Remaining ") + (remaining === null ? "—" : formatStorage(remaining));
+
   const marketQuotaText = membership
     ? `${Number(membership.market_post_limit || 0)}${t.membership_page.simultaneous_posts_suffix}`
     : t.membership_page.zero_posts;
   const isLocalFreeUser = Boolean(userId && !membership && !membershipLoadFailed);
   return (
     <main style={isMobileViewport ? mobilePageStyle : pageStyle}>
-      <section style={isMobileViewport ? mobileHeroStyle : heroStyle}>
-        <div className="mobile-app-desktop-only" style={eyebrowStyle}>{t.membership_page.eyebrow}</div>
-        <h1 className="mobile-app-desktop-only" style={isMobileViewport ? mobileTitleStyle : titleStyle}>{t.membership_page.title}</h1>
-        <p style={isMobileViewport ? mobileSubtitleStyle : subtitleStyle}>
-          {isMobileViewport
-            ? t.membership_page.mobile_subtitle
-            : t.membership_page.subtitle}
-        </p>
-      </section>
-
       {loading ? (
         <section style={isMobileViewport ? mobileCardStyle : cardStyle}>{t.membership_page.reading_status}</section>
       ) : authFailed ? (
@@ -150,9 +154,7 @@ export default function MembershipPage() {
             <InfoItem
               label={t.membership_page.storage_capacity}
               value={membershipLoadFailed ? "—" : membership ? storageLimitText : "0 B"}
-              hint={
-                t.membership_page.cloud_storage_hint
-              }
+              hint={storageHint}
               compact={isMobileViewport}
             />
             <InfoItem
@@ -172,27 +174,13 @@ export default function MembershipPage() {
           {shouldShowRenewalNotice ? (
             <div style={renewalNoticeStyle}>
               <strong>{t.membership_page.membership_reminder}</strong>{renewalNoticeText}
-              <div style={{ marginTop: 8 }}>
-                {t.membership_page.payment_action_hint}{" "}
-                <Link href="/membership/payment" style={inlineLinkStyle}>
-                  {t.membership_page.open_payment_page}
-                </Link>
-              </div>
             </div>
           ) : null}
 
           <div style={isMobileViewport ? mobileActionRowStyle : actionRowStyle}>
-            {isMobileViewport ? (
-              <Link href="/membership/payment" style={primaryButtonStyle}>
-                {membership
-                  ? t.membership_page.renew_now
-                  : t.membership_page.open_now}
-              </Link>
-            ) : (
-              <a href="#payment" style={primaryButtonStyle}>
-                {membership ? t.membership_page.view_renewal : t.membership_page.view_opening}
-              </a>
-            )}
+            <Link href="/membership/payment" style={primaryButtonStyle}>
+              {hasActivePlus(membership) ? t.membership_page.renew_now : language === "zh" ? "升级为 Plus 会员" : "Upgrade to Plus"}
+            </Link>
             <Link href="/profile" style={secondaryButtonStyle}>
               {t.membership_page.back_to_profile}
             </Link>
@@ -235,91 +223,20 @@ export default function MembershipPage() {
         </section>
       )}
 
-      {isMobileViewport ? (
-        <section style={mobileBenefitsCardStyle}>
-          <div style={sectionLabelStyle}>{t.membership_page.core_benefits_title}</div>
-          <div style={mobileMembershipPricesStyle}>
-            <strong style={mobileMembershipPriceStyle}>
-              {t.membership_page.domestic_price}
-            </strong>
-            <span style={mobileMembershipOverseasPriceStyle}>
-              {t.membership_page.overseas_price}
-            </span>
-          </div>
-          <ul style={mobileCoreBenefitsStyle}>
-            {t.membership_page.plans[2].mobile_items.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-          <Link href="/membership/benefits" style={mobileBenefitsLinkStyle}>
-            {t.membership_page.view_benefits_rules}
-          </Link>
-        </section>
-      ) : (
-        <>
-          <section style={plansGridStyle}>
-            {t.membership_page.plans.map((plan, index) => (
-              <PlanCard
-                key={plan.title}
-                {...plan}
-                featured={index === 2}
-                compact={false}
-              />
-            ))}
-          </section>
-
-          <section id="payment" style={paymentCardStyle}>
-            <div>
-              <div style={sectionLabelStyle}>{t.membership_page.payment_label}</div>
-              <h2 style={noteTitleStyle}>{t.membership_page.payment_title}</h2>
-              <p style={mutedTextStyle}>{t.membership_page.payment_intro}</p>
-            </div>
-
-            <div style={paymentGridStyle}>
-              <div style={paymentItemStyle}>
-                <div style={paymentTitleStyle}>{t.membership_page.domestic_users}</div>
-                <div style={paymentPriceStyle}>{t.membership_page.domestic_price}</div>
-                <p style={paymentDescStyle}>{t.membership_page.domestic_payment_summary}</p>
-                <Link href="/membership/payment" style={paymentPageLinkStyle}>
-                  {t.membership_page.open_payment_page}
-                </Link>
-              </div>
-
-              <div style={paymentItemStyle}>
-                <div style={paymentTitleStyle}>{t.membership_page.overseas_users}</div>
-                <div style={paymentPriceStyle}>{t.membership_page.overseas_price}</div>
-                <p style={paymentDescStyle}>{t.membership_page.overseas_payment_summary}</p>
-                <Link href="/membership/payment" style={paymentPageLinkStyle}>
-                  {t.membership_page.open_payment_page}
-                </Link>
-              </div>
-            </div>
-
-            <div style={adminContactStyle}>
-              {t.membership_page.admin_email}
-              <a href="mailto:yoyomibaobao@gmail.com" style={inlineLinkStyle}>
-                yoyomibaobao@gmail.com
-              </a>
-            </div>
-
-            <div style={customStorageStyle}>
-              <strong>{t.membership_page.more_storage_label}</strong>
-              {t.membership_page.more_storage_text}
-            </div>
-          </section>
-
-          <section style={noteCardStyle}>
-            <h2 style={noteTitleStyle}>{t.membership_page.data_protection_title}</h2>
-            <DataProtectionList style={ruleListStyle} />
-          </section>
-          <section style={noteCardStyle}>
-            <h2 style={noteTitleStyle}>{t.membership_page.rules_title}</h2>
-            <ul style={ruleListStyle}>
-              {t.membership_page.rules.map((rule) => <li key={rule}>{rule}</li>)}
-            </ul>
-          </section>
-        </>
-      )}
+      <section style={plansGridStyle}>
+        {t.membership_page.plans.map((plan, index) => (
+          <PlanCard
+            key={plan.title}
+            {...plan}
+            featured={index === 2}
+            compact={isMobileViewport}
+          />
+        ))}
+      </section>
+      <section style={noteCardStyle}>
+        <h2 style={noteTitleStyle}>{t.membership_page.data_protection_title}</h2>
+        <DataProtectionList style={ruleListStyle} />
+      </section>
     </main>
   );
 }
@@ -349,7 +266,6 @@ function PlanCard({
   price,
   description,
   items,
-  mobile_items,
   featured = false,
   compact = false,
 }: {
@@ -361,7 +277,6 @@ function PlanCard({
   featured?: boolean;
   compact?: boolean;
 }) {
-  const visibleItems = compact ? mobile_items || items.slice(0, 3) : items;
 
   return (
     <article style={compact ? mobilePlanCardStyle(featured) : planCardStyle(featured)}>
@@ -369,9 +284,9 @@ function PlanCard({
         <h2 style={compact ? mobilePlanTitleStyle : planTitleStyle}>{title}</h2>
         <div style={compact ? mobilePlanPriceStyle : planPriceStyle}>{price}</div>
       </div>
-      <p style={compact ? mobilePlanDescStyle : planDescStyle}>{description}</p>
+      {description && <p style={compact ? mobilePlanDescStyle : planDescStyle}>{description}</p>}
       <ul style={compact ? mobilePlanListStyle : planListStyle}>
-        {visibleItems.map((item) => (
+        {items.map((item) => (
           <li key={item}>{item}</li>
         ))}
       </ul>
@@ -389,49 +304,6 @@ const mobilePageStyle: CSSProperties = {
   maxWidth: 760,
   margin: "0 auto",
   padding: "14px 12px 28px",
-};
-
-const heroStyle: CSSProperties = {
-  marginBottom: 14,
-};
-
-const mobileHeroStyle: CSSProperties = {
-  marginBottom: 12,
-};
-
-const eyebrowStyle: CSSProperties = {
-  color: "#5f7d4c",
-  fontSize: 13,
-  fontWeight: 700,
-  letterSpacing: 1,
-  marginBottom: 8,
-};
-
-const titleStyle: CSSProperties = {
-  margin: 0,
-  color: "#1f2a1f",
-  fontSize: 26,
-  lineHeight: 1.2,
-};
-
-const mobileTitleStyle: CSSProperties = {
-  ...titleStyle,
-  fontSize: 25,
-};
-
-const subtitleStyle: CSSProperties = {
-  maxWidth: 760,
-  margin: "8px 0 0",
-  color: "#5d6b57",
-  fontSize: 14,
-  lineHeight: 1.6,
-};
-
-const mobileSubtitleStyle: CSSProperties = {
-  ...subtitleStyle,
-  marginTop: 7,
-  fontSize: 13,
-  lineHeight: 1.55,
 };
 
 const cardStyle: CSSProperties = {
@@ -460,44 +332,6 @@ const mobileStatusCardStyle: CSSProperties = {
   display: "grid",
   gap: 12,
   marginBottom: 12,
-};
-
-const trialNoticeStyle: CSSProperties = {
-  ...cardStyle,
-  marginBottom: 20,
-  background: "#f7faf3",
-};
-
-const trialClaimCardStyle: CSSProperties = {
-  border: "1px solid #d7e5d0",
-  borderRadius: 16,
-  background: "#f7faf3",
-  padding: "14px 16px",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  gap: 14,
-  flexWrap: "wrap",
-};
-
-const trialClaimTitleStyle: CSSProperties = {
-  color: "#243123",
-  fontSize: 16,
-};
-
-const trialClaimTextStyle: CSSProperties = {
-  margin: "6px 0 0",
-  color: "#6f7b69",
-  fontSize: 13,
-  lineHeight: 1.6,
-};
-
-const trialClaimStatusStyle: CSSProperties = {
-  margin: "6px 0 0",
-  color: "#3f6f3d",
-  fontSize: 13,
-  fontWeight: 700,
-  lineHeight: 1.5,
 };
 
 const sectionLabelStyle: CSSProperties = {
@@ -620,12 +454,6 @@ const primaryButtonStyle: CSSProperties = {
   fontWeight: 700,
 };
 
-const paymentPageLinkStyle: CSSProperties = {
-  ...primaryButtonStyle,
-  alignSelf: "flex-start",
-  marginTop: "auto",
-};
-
 const secondaryButtonStyle: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
@@ -642,7 +470,7 @@ const secondaryButtonStyle: CSSProperties = {
 
 const plansGridStyle: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
   gap: 14,
   marginBottom: 20,
 };
@@ -722,56 +550,6 @@ const mobilePlanListStyle: CSSProperties = {
   lineHeight: 1.6,
 };
 
-const paymentCardStyle: CSSProperties = {
-  ...cardStyle,
-  display: "grid",
-  gap: 16,
-  marginBottom: 20,
-  background: "#fffdf7",
-};
-
-const paymentGridStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-  gap: 12,
-};
-
-const paymentItemStyle: CSSProperties = {
-  border: "1px solid #efe6c8",
-  borderRadius: 16,
-  background: "#fffaf0",
-  padding: 14,
-};
-
-const paymentTitleStyle: CSSProperties = {
-  color: "#6f5b24",
-  fontSize: 13,
-  fontWeight: 800,
-  marginBottom: 6,
-};
-
-const paymentPriceStyle: CSSProperties = {
-  color: "#2d3828",
-  fontSize: 22,
-  fontWeight: 900,
-  marginBottom: 8,
-};
-
-const paymentDescStyle: CSSProperties = {
-  margin: 0,
-  color: "#6f6655",
-  fontSize: 14,
-  lineHeight: 1.7,
-};
-
-const adminContactStyle: CSSProperties = {
-  borderTop: "1px solid #efe6c8",
-  paddingTop: 12,
-  color: "#6f6655",
-  fontSize: 14,
-  lineHeight: 1.7,
-};
-
 const inlineLinkStyle: CSSProperties = {
   color: "#356b34",
   fontWeight: 800,
@@ -806,54 +584,4 @@ const localFreeNoticeStyle: CSSProperties = {
   color: "#4f6849",
   fontSize: 14,
   lineHeight: 1.7,
-};
-
-const customStorageStyle: CSSProperties = {
-  marginTop: 14,
-  padding: "12px 14px",
-  borderRadius: 14,
-  background: "#f7f2e7",
-  color: "#5e503d",
-  fontSize: 14,
-  lineHeight: 1.7,
-};
-
-const mobileBenefitsCardStyle: CSSProperties = {
-  ...mobileCardStyle,
-  display: "grid",
-  gap: 12,
-  background: "#f8fbf5",
-};
-
-const mobileMembershipPricesStyle: CSSProperties = {
-  display: "grid",
-  gap: 1,
-};
-
-const mobileMembershipPriceStyle: CSSProperties = {
-  color: "#243123",
-  fontSize: 20,
-  fontWeight: 900,
-  lineHeight: 1.35,
-};
-
-const mobileMembershipOverseasPriceStyle: CSSProperties = {
-  color: "#6d7b68",
-  fontSize: 13,
-  fontWeight: 700,
-  lineHeight: 1.4,
-};
-
-const mobileCoreBenefitsStyle: CSSProperties = {
-  margin: 0,
-  paddingLeft: 20,
-  color: "#465541",
-  fontSize: 14,
-  lineHeight: 1.75,
-};
-
-const mobileBenefitsLinkStyle: CSSProperties = {
-  ...secondaryButtonStyle,
-  width: "100%",
-  boxSizing: "border-box",
 };

@@ -137,3 +137,12 @@
   :global(.app-main) .summary.gallerySummary { line-height: 13.34px; }
   :global(.app-main) .gallerySummary .galleryTitle { line-height: 17.25px; }
 }
+@media (min-width: 760px) {
+  :global(.app-main) .summary.gallerySummary {
+    grid-template-rows: 18px repeat(3, auto);
+    align-content: center;
+    row-gap: 3px;
+  }
+  :global(.app-main) .gallerySummary > .galleryTitle { align-self: center; }
+  :global(.app-main) .galleryTitleRow .galleryTitleAction { height: 18px; overflow: visible; }
+}

@@ -19,6 +19,7 @@ import {
   type VideoCardCategory,
   type VideoCardRow,
 } from "@/lib/video-cards";
+import { ResourceAccessNotice, ResourceEmptyState } from "@/components/ui/PersonalResourceState";
 import { hasActivePlus, normalizeMembershipRpcResult } from "@/lib/membership";
 import { supabase } from "@/lib/supabase";
 
@@ -238,8 +239,6 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
     back: english ? "My projects" : "我的项目",
     create: english ? "Add media" : "添加媒体",
     createMediaCard: english ? "Add media card" : "新建媒体卡",
-    plusOnly: english ? "Only Plus members can create media items." : "媒体条目仅限 Plus 会员创建。",
-    upgrade: english ? "View Plus" : "查看 Plus 会员",
     all: english ? "All" : "全部",
     manage: english ? "Manage categories" : "管理分类",
     hideManage: english ? "Close category management" : "收起分类管理",
@@ -259,7 +258,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
     public: english ? "Public" : "公开",
     original: english ? "Original" : "原创",
     quoted: english ? "Quoted" : "引用",
-    empty: english ? "No media items yet." : "还没有媒体条目。",
+    empty: english ? "No media items yet." : "还没有媒体条目",
     emptyFilter: english ? "No cards in this category." : "这个分类下还没有媒体条目。",
     externalOnly: english
       ? "External links only. LifeSpace does not upload, host, download, or play videos inside the app."
@@ -285,24 +284,23 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
         } : undefined} />
 
       </div>
-      <header style={headerStyle}>
+      <header style={embeddedSpace && !isPlus ? {display:"none"} : headerStyle}>
         {!embeddedSpace && <div>
           <p style={{ margin: "0 0 6px" }}><Link href="/archive">{copy.back}</Link></p>
           <h1 style={titleStyle}>{copy.title}</h1>
         </div>}
-        {membershipReady && (isPlus ? (
+        {membershipReady && isPlus && (
           mobileMode ? <Link href="/video-cards/new" style={{ ...openLinkStyle, padding: "8px 12px", border: "1px solid #b8cbb7", borderRadius: 18, background: "#f4f8f1", marginRight: "auto" }}>{copy.create}</Link> : null
-        ) : (
-          <Link href="/membership" className="secondary-button">{copy.upgrade}</Link>
-        ))}
+        )}
       </header>
+      {membershipReady && !isPlus && <ResourceAccessNotice media />}
 
 
       {errorText ? <p role="alert" style={errorStyle}>{errorText}</p> : null}
 
       {loading ? <p role="status">{english ? "Loading…" : "加载中…"}</p> : (
         <>
-        {filteredCards.length === 0 ? <section style={emptyStyle}>{query ? (english ? "No matching media items." : "没有匹配的媒体条目。") : cards.length === 0 ? copy.empty : copy.emptyFilter}</section> : null}
+        {filteredCards.length === 0 ? <ResourceEmptyState>{query ? (english ? "No matching media items." : "没有匹配的媒体条目。") : cards.length === 0 ? copy.empty : copy.emptyFilter}</ResourceEmptyState> : null}
         {(filteredCards.length > 0 || (!mobileMode && membershipReady && isPlus)) ? (
         <section className="ls-owner-grid">
           {filteredCards.map((card) => {
@@ -417,5 +415,4 @@ const desktopMenuStyle = { position: "relative" as const, justifySelf: "end", wi
 const menuDividerStyle = { height: 1, margin: "4px 0", background: "var(--border)" } as const;
 const menuLinkStyle = { padding: "8px", color: "var(--foreground)", fontSize: 13, textDecoration: "none" } as const;
 const menuDeleteStyle = { padding: "8px", border: 0, borderRadius: 7, background: "transparent", color: "var(--danger)", textAlign: "left" as const, fontSize: 13 } as const;
-const emptyStyle = { padding: "38px 16px", border: "1px solid var(--border)", borderRadius: 16, background: "var(--surface)", color: "var(--muted)", textAlign: "center" as const } as const;
 const errorStyle = { color: "var(--danger)", fontSize: 13 } as const;

@@ -1,7 +1,9 @@
 "use client";
 
 
-import type { CSSProperties, ReactNode } from "react";
+import { useContext, useMemo, type CSSProperties, type ReactNode } from "react";
+import { AppCardContext } from "@/components/ui/AppCardContext";
+import { endedProjectDays } from "@/lib/archive-detail-utils";
 import { RecordReviews, ReviewButton, useReview } from "@/components/ui/Moderation";
 import ArchiveCycleTimeline from "@/components/archive-detail/ArchiveCycleTimeline";
 import ArchiveDetailHeader from "@/components/archive-detail/ArchiveDetailHeader";
@@ -26,7 +28,7 @@ import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
 import InternalLink from "@/components/navigation/InternalLink";
 import ProjectMetaLine from "@/components/ui/ProjectMetaLine";
 import UiIcon from "@/components/ui/UiIcon";
-import { mobileFollowStyle } from "@/components/ui/mobileFollowStyle";
+import { mobileFollowStyle, projectPageFollowStyle } from "@/components/ui/mobileFollowStyle";
 import type { ArchiveCategory } from "@/lib/archive-categories";
 import type {
   ArchiveCycle,
@@ -221,6 +223,11 @@ export default function ArchiveProjectDetailView({
   extra?: ReactNode;
   dialogs?: ReactNode;
 }) {
+  const endedInApp = useContext(AppCardContext) && archive.status === "ended";
+  const endedDays = useMemo(
+    () => endedInApp ? endedProjectDays(archive.created_at, records) : undefined,
+    [endedInApp, archive.created_at, records],
+  );
   const followButton = capabilities.canFollow && onToggleFollow ? (
     <button
       type="button"
@@ -244,6 +251,11 @@ export default function ArchiveProjectDetailView({
   const titleNode = (
     <span style={archiveProjectDetailHeaderTitleStyle}>
       <span style={archiveProjectDetailHeaderProjectStyle}>{archive.title}</span>
+      {endedInApp && (
+        <span style={{ display: "block", color: "#697569", fontSize: 12, lineHeight: "16px", fontWeight: 500 }}>
+          {language === "zh" ? "已结束" : "Ended"}
+        </span>
+      )}
     </span>
   );
 
@@ -313,7 +325,7 @@ export default function ArchiveProjectDetailView({
             viewCount={viewCount}
             textViewCount
             recordCount={recordCount}
-            durationDays={durationDays}
+            durationDays={durationDays !== null && endedInApp ? endedDays : durationDays}
             ended={archive.status === "ended"}
             order={["view", "follow", "record", "duration"]}
             style={{ minWidth: 0, flex: "1 1 auto", gap: "5px 10px", fontSize: 13 }}
@@ -349,6 +361,7 @@ export default function ArchiveProjectDetailView({
                 archiveSubcategoryLabel={archiveSubcategoryLabel}
                 archiveGroupLabel={archiveGroupLabel}
                 latestUpdate={latestUpdate}
+                endedDays={endedDays}
                 recordCount={recordCount}
                 encyclopediaHref={encyclopediaHref}
                 linkSystemNameInAttributes={false}
@@ -465,25 +478,7 @@ const projectPageTitleStyle: CSSProperties = {
   whiteSpace: "nowrap",
 };
 
-function projectPageFollowStyle(followed: boolean): CSSProperties {
-  return {
-    minHeight: 34,
-    flexShrink: 0,
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 5,
-    border: followed ? "1px solid #cfe2c8" : "1px solid #c9d6c4",
-    borderRadius: 999,
-    background: followed ? "#edf7ea" : "#fff",
-    color: "#35693d",
-    padding: "0 10px",
-    fontSize: 12.5,
-    fontWeight: 650,
-    whiteSpace: "nowrap",
-    cursor: "pointer",
-  };
-}
+
 
 const archiveDetailAnchorStyle: CSSProperties = {
   scrollMarginTop: 12,

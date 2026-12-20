@@ -130,6 +130,7 @@ test("experience list and administrator tools stay inside the Android shell", ()
 
 test("profile links stay inside the shell and offline-readable information remains available", () => {
   const shell = read("mobile-offline-src/main.tsx");
+  assert.equal(parseAndroidShellPath("/membership")?.kind, "membership-overview");
   assert.equal(parseAndroidShellPath("/membership/payment")?.kind, "membership-payment");
   assert.equal(parseAndroidShellPath("/membership/refund")?.kind, "profile");
   assert.equal(parseAndroidShellPath("/profile/project-categories")?.kind, "project-categories");

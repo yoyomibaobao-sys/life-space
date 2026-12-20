@@ -382,9 +382,12 @@ test("experience-card creation and editing share one inline full-record picker",
   assert.ok(detail.includes("<WebReturnLink"));
   assert.doesNotMatch(detail, /<span style=\{sourceLabelStyle\}>项目<\/span>/);
   assert.doesNotMatch(detail, /<span style=\{sourceLabelStyle\}>系统名<\/span>/);
-  assert.match(detail, /if \(category === "plant" && speciesId\) return `\/plant\/\$\{speciesId\}`/);
-  assert.match(detail, /params\.set\("type", "projects"\)/);
-  assert.match(detail, /return `\/discover\/search\?\$\{params\.toString\(\)\}`/);
+  const overview = await source("components/experience-card/ExperienceOverview.tsx");
+  assert.match(detail, /getSystemNameHref/);
+  assert.match(overview, /if \(category === "plant" && speciesId\) return `\/plant\/\$\{speciesId\}`/);
+  assert.match(overview, /params\.set\("q", systemName\)/);
+  assert.match(overview, /params\.set\("section", category\)/);
+  assert.match(overview, /return `\/plant\?\$\{params\.toString\(\)\}`/);
   assert.match(detail, /detail\.archive\.title/);
   assert.doesNotMatch(detail, /\{href \? <UiIcon name="arrow-right"/);
   assert.match(editWorkspace, /<ExperienceCardEditor/);

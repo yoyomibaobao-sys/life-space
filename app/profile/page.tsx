@@ -1057,6 +1057,7 @@ export default function ProfilePage() {
           avatarUrl={profile.avatar_url ? String(profile.avatar_url) : null}
           username={username || t.profile.unset_username}
           accountNumber={formatAccountNumber(profile.account_number) || "—"}
+          followerCount={profileStats?.followerCount}
           helpfulCount={language === "en"
             ? String(profileStats?.receivedFlowerCount || 0)
             : `${profileStats?.receivedFlowerCount || 0}次`}
@@ -1281,10 +1282,11 @@ export default function ProfilePage() {
               ...identityStatsStyle,
               gridTemplateColumns: isMobileViewport
                 ? "repeat(2, minmax(0, 1fr))"
-                : "repeat(4, minmax(0, 1fr))",
+                : "repeat(5, minmax(0, 1fr))",
             }}
           >
             <IdentityStat label={language === "en" ? "Member no." : "会员编号"} value={formatAccountNumber(profile.account_number) || "—"} />
+            <IdentityStat label={language === "en" ? "Followers" : "关注我的人数"} value={profileStats?.followerCount == null ? "—" : String(profileStats.followerCount) + (language === "zh" ? "人" : "")} />
             <IdentityStat
               label={language === "en" ? "Suggestions adopted" : "被采纳的次数"}
               adoptionMarker

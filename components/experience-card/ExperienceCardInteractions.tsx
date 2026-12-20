@@ -6,9 +6,8 @@ import { createPortal } from "react-dom";
 import styles from "@/components/experience-card/ExperienceCardInteractions.module.css";
 import { showToast } from "@/components/Toast";
 import UiIcon from "@/components/ui/UiIcon";
-import { mobileFollowStyle } from "@/components/ui/mobileFollowStyle";
+import { mobileFollowStyle, projectPageFollowStyle } from "@/components/ui/mobileFollowStyle";
 import { formatPreciseDateTime } from "@/lib/date-time";
-import { formatCompactPlaybackDuration } from "@/lib/experience-card-playback";
 import type {
   ExperienceCardCommentRow,
   ExperienceCardInteractionSummary,
@@ -45,7 +44,7 @@ export default function ExperienceCardInteractions({
   webDetail = false,
   webStats = false,
   viewCount,
-  durationSeconds,
+  statsTarget,
   androidDetail = false,
   bookmarkTarget,
 }: {
@@ -56,13 +55,14 @@ export default function ExperienceCardInteractions({
   webDetail?: boolean;
   webStats?: boolean;
   viewCount?: number;
-  durationSeconds?: number | null;
+  statsTarget: HTMLElement | null;
   androidDetail?: boolean;
   bookmarkTarget?: HTMLElement | null;
 }) {
   const { language, t } = useLanguage();
   const compactDetail = webDetail || androidDetail;
   const appMetrics = androidDetail || (webDetail && !webStats);
+  const [marking, setMarking] = useState(false);
   const [summary, setSummary] = useState<Summary>(emptySummary);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -247,88 +247,52 @@ export default function ExperienceCardInteractions({
     await Promise.all([loadComments(), loadSummary()]);
   }
 
+  const helpfulButton = isPublic && !isOwner && (
+    <button type="button" className={styles.helpfulButton} aria-pressed={summary.helpfulByMe}
+      style={webStats ? projectPageFollowStyle(summary.helpfulByMe) : mobileFollowStyle(summary.helpfulByMe)}
+      disabled={marking} onClick={async () => {
+        setMarking(true);
+        try { await toggleHelpful(); } finally { setMarking(false); }
+      }}>
+      <UiIcon name={summary.helpfulByMe ? "helpful-filled" : "helpful"} size={16} />
+      {t.experience.helpful}
+    </button>
+  );
+
   return (
     <section
       id="experience-card-interactions"
       className={styles.section}
       aria-label={t.experience.interactions_aria}
     >
-      <div className={styles.actionRow} data-web-stats-row={webStats || undefined} data-app-metrics={appMetrics || undefined}>
-        {webStats ? (
-          <>
-            <span className={styles.staticMetric}>
-              <UiIcon name="clock" size={15} />
-              {language === "zh" ? "时长" : "Duration"} {durationSeconds == null ? "—" : formatCompactPlaybackDuration(durationSeconds)}
-            </span>
-            <span className={styles.staticMetric}>
-              <UiIcon name="view" size={15} />
-              {language === "zh" ? "浏览" : "Views"} {viewCount ?? "—"}
-            </span>
-          </>
-        ) : appMetrics && (
-          <span className={styles.staticMetric} aria-label={`${language === "zh" ? "浏览" : "Views"} ${viewCount ?? "—"}`}>
-            <UiIcon name="view" size={15} /> {viewCount ?? "—"}
-          </span>
-        )}
-        {androidDetail && (
-          <span className={styles.staticMetric} aria-label={`${t.experience.bookmarked_metric} ${summary.bookmarkCount}`}>
-            <UiIcon name="follow" size={15} /> {summary.bookmarkCount}
-          </span>
-        )}
-        {androidDetail ? (bookmarkTarget && !isOwner ? createPortal(
-          <button type="button" aria-pressed={summary.bookmarkedByMe} onClick={() => void toggleBookmark()} style={mobileFollowStyle(summary.bookmarkedByMe)}>
-            <UiIcon name="eye" size={15} />
-            {language === "en" ? (summary.bookmarkedByMe ? "Following" : "Follow experience") : (summary.bookmarkedByMe ? "已关注" : "关注经验")}
-          </button>, bookmarkTarget) : null) : isOwner ? (
-          <span className={styles.staticMetric} aria-label={`${t.experience.bookmarked_metric} ${summary.bookmarkCount}`}>
-            <UiIcon name={webStats || appMetrics ? "follow" : "bookmark"} size={15} /> {!appMetrics && t.experience.bookmarked_metric} {summary.bookmarkCount}
-          </span>
-        ) : (
-          <button
-            type="button"
-            className={styles.action}
-            aria-label={appMetrics ? t.experience.bookmarked_metric + " " + summary.bookmarkCount : undefined}
-            aria-pressed={summary.bookmarkedByMe}
+      {bookmarkTarget && !isOwner && isPublic && createPortal(
+        <span className={styles.titleActions} data-app-actions-row={appMetrics || undefined}>
+          <button type="button" aria-pressed={summary.bookmarkedByMe}
+            data-web-project-follow={webStats || undefined}
             onClick={() => void toggleBookmark()}
-          >
-            <UiIcon name={webStats || appMetrics ? (summary.bookmarkedByMe ? "user-check" : "follow") : summary.bookmarkedByMe ? "bookmark-filled" : "bookmark"} size={15} />
-            {!appMetrics && (summary.bookmarkedByMe ? t.experience.saved : t.experience.bookmark)} {summary.bookmarkCount}
+            style={webStats ? projectPageFollowStyle(summary.bookmarkedByMe) : mobileFollowStyle(summary.bookmarkedByMe)}>
+            <UiIcon name="eye" size={15} />
+            {language === "en" ? (summary.bookmarkedByMe ? "Following" : "Follow") : (summary.bookmarkedByMe ? "已关注" : "关注")}
           </button>
-        )}
-
-        {isOwner ? (
-          <span className={styles.staticMetric} aria-label={`${t.experience.helpful} ${summary.helpfulCount}`}>
-            <UiIcon name="helpful" size={15} /> {!appMetrics && t.experience.helpful} {summary.helpfulCount}
-          </span>
-        ) : (
-          <button
-            type="button"
-            className={styles.action}
-            aria-label={appMetrics ? t.experience.helpful + " " + summary.helpfulCount : undefined}
-            aria-pressed={summary.helpfulByMe}
-            onClick={() => void toggleHelpful()}
-          >
-            <UiIcon name={summary.helpfulByMe ? "helpful-filled" : "helpful"} size={15} />
-            {!appMetrics && (summary.helpfulByMe ? t.experience.marked : t.experience.helpful)} {summary.helpfulCount}
-          </button>
-        )}
-
+          {webStats && helpfulButton}
+        </span>, bookmarkTarget)}
+      {statsTarget && createPortal(
+        <div className={styles.metrics} data-app-metrics={appMetrics || undefined}>
+          <span>{t.meta.views} {viewCount ?? "—"}</span>
+          <span><UiIcon name="follow" size={15} />{t.experience.bookmarked_metric} {summary.bookmarkCount}</span>
+          <span><UiIcon name="helpful" size={15} />{t.experience.helpful} {summary.helpfulCount}</span>
+          {appMetrics && helpfulButton}
+        </div>, statsTarget)}
+      <div className={styles.actionRow}>
         {isPublic ? (
-          <button
-            type="button"
-            className={styles.action}
-            aria-label={appMetrics ? t.experience.comments + " " + summary.commentCount : undefined}
-            aria-expanded={commentsOpen}
-            onClick={toggleComments}
-          >
-            <UiIcon name="comment" size={15} /> {!appMetrics && t.experience.comments} {summary.commentCount}
+          <button type="button" className={styles.action} aria-expanded={commentsOpen} onClick={toggleComments}>
+            <UiIcon name="comment" size={15} /> {t.experience.comments} {summary.commentCount}
           </button>
         ) : (
-          <span className={styles.staticMetric} aria-label={appMetrics ? t.experience.comments + " " + summary.commentCount : undefined}>
-            <UiIcon name="comment" size={15} /> {!appMetrics && t.experience.comments} {summary.commentCount}
+          <span className={styles.staticMetric}>
+            <UiIcon name="comment" size={15} /> {t.experience.comments} {summary.commentCount}
           </span>
         )}
-
         {isPublic && !compactDetail ? (
           <button
             type="button"
