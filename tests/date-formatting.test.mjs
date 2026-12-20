@@ -11,7 +11,7 @@ test("dates use one numeric card and precise-time contract", async () => {
     source("lib/date-time.ts"),
     source("lib/activity-time.ts"),
     source("lib/archive-page-utils.ts"),
-    source("app/notifications/page.tsx"),
+    source("components/NotificationsContent.tsx"),
     source("lib/market-types.ts"),
     source("components/market/MarketDetailView.tsx"),
     source("lib/user-profile-shared.ts"),

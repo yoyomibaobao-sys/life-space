@@ -77,6 +77,7 @@ type UserSpaceGroupTag = {
 };
 
 type ArchiveFollowIdRow = {
+  follower_count: number;
   archive_id: string;
 };
 
@@ -126,25 +127,19 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
   const [region, setRegion] = useState("");
   const [marketCount, setMarketCount] = useState<number | null>(null);
   const [videoCount, setVideoCount] = useState<number | null>(null);
-  const [following, setFollowing] = useState<number | null>(null);
-  const [followers, setFollowers] = useState<number | null>(null);
   const [sources, setSources] = useState<Array<{id:string; title:string; href:string}> | null>(null);
   useEffect(() => {
     let active = true;
     void Promise.all([
       supabase.from("market_posts").select("id", { count:"exact", head:true }).eq("user_id", userId).eq("status","active"),
       supabase.from("video_cards").select("id", { count:"exact", head:true }).eq("user_id",userId).eq("visibility","public"),
-      supabase.from("follows").select("id", { count:"exact", head:true }).eq("following_id",userId),
-      supabase.from("follows").select("id", { count:"exact", head:true }).eq("follower_id",userId),
       supabase.from("comment_flowers")
         .select("id,record:records!inner(id,note,visibility,archive:archives!inner(id,title,is_public))")
         .eq("receiver_user_id",userId).is("revoked_at",null).eq("record.visibility","public").eq("record.archive.is_public",true),
-    ]).then(([market, videos, follows, outgoing, marks]) => {
+    ]).then(([market, videos, marks]) => {
       if (!active) return;
       setMarketCount(market.count);
       setVideoCount(videos.count);
-      setFollowers(follows.count);
-      setFollowing(outgoing.count);
       if (!marks.error) {
         const rows = marks.data as unknown as Array<{id:string; record:{id:string; note:string | null; archive:{id:string;title:string}}}>;
         setSources(rows.map(({id,record}) => ({id, title:record.note || record.archive.title,
@@ -244,8 +239,8 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
                 .order("record_time", { ascending: false }),
           archiveIds.length > 0
             ? supabase
-                .from("archive_follows")
-                .select("archive_id")
+                .from("archive_follower_counts")
+                .select("archive_id,follower_count")
                 .in("archive_id", archiveIds)
             : Promise.resolve({ data: [] as ArchiveFollowIdRow[] }),
         ]);
@@ -260,7 +255,7 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
       setArchiveFollowerCounts(
         ((followerCountsResult.data || []) as ArchiveFollowIdRow[]).reduce<Record<string, number>>(
           (counts, row) => {
-            counts[row.archive_id] = (counts[row.archive_id] || 0) + 1;
+            counts[row.archive_id] = Number(row.follower_count);
             return counts;
           },
           {},
@@ -454,7 +449,6 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
         return;
       }
       setIsFollowingUser(false);
-      setFollowers(n => n === null ? null : Math.max(0,n-1));
       return;
     }
 
@@ -468,7 +462,6 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
       return;
     }
     setIsFollowingUser(true);
-    setFollowers(n => n === null ? null : n+1);
   }
 
   const visibleCards = authorCards?.owner === userId && authorCards.viewer === viewerId ? authorCards.cards : null;
@@ -521,8 +514,6 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
           </div>
           <div className={info.stats}>
             {([
-              ["users", following, language === "zh" ? "关注" : "Following"],
-              ["user", followers, language === "zh" ? "被关注" : "Followers"],
               ["check", adoptionCount, language === "zh" ? "被采纳" : "Adoptions"],
             ] as const).map(([icon, count, label]) => (
               <div key={icon}>

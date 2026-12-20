@@ -3,7 +3,7 @@
 import MobileProfileView from "@/components/profile/MobileProfileView";
 import { formatStorage } from "@/lib/user-profile-shared";
 import { formatMembershipDate, getMembershipEndDate, getUserTypeLabel } from "@/lib/membership";
-import { parseAccountNumber } from "@/lib/account-number";
+import { formatAccountNumber } from "@/lib/account-number";
 import { buildRegionDisplay } from "@/lib/region-shared";
 import type { OfflineProfileSnapshot } from "@/lib/android-offline-profile";
 import { offlineProfileModuleHintStyle, type MobileProfileModule, type MobileProfileNavItem } from "@/components/profile/MobileProfilePresentation";
@@ -35,10 +35,7 @@ export default function OfflineAndroidProfilePage({
     },
     language,
   );
-  const parsedAccountNumber = parseAccountNumber(snapshot.accountNumber);
-  const accountNumber = parsedAccountNumber
-    ? `No.${String(parsedAccountNumber.registrationSequence).padStart(5, "0")}`
-    : "";
+  const accountNumber = formatAccountNumber(snapshot.accountNumber);
   const membershipEndDate = getMembershipEndDate(snapshot.membership);
   const hasMembershipTerm = Boolean(
     membershipEndDate && snapshot.membership && ["trial", "basic", "large"].includes(String(snapshot.membership.plan)),

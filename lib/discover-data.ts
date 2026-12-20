@@ -66,18 +66,18 @@ export async function enrichDiscoverFeedItems(nextItems: FeedItem[]) {
   if (archiveIds.length > 0) {
     const [{ data: archiveRows }, { data: followRows }] = await Promise.all([
       supabase.from("archives").select("id, created_at").in("id", archiveIds),
-      supabase.from("archive_follows").select("archive_id").in("archive_id", archiveIds),
+      supabase.from("archive_follower_counts").select("archive_id,follower_count").in("archive_id", archiveIds),
     ]);
 
     (archiveRows || []).forEach((row: { id: string; created_at: string | null }) => {
       archiveCreatedAtMap.set(row.id, row.created_at || null);
     });
 
-    (followRows || []).forEach((row: { archive_id: string | null }) => {
+    (followRows || []).forEach((row: { archive_id: string | null; follower_count: number }) => {
       if (!row.archive_id) return;
       archiveFollowerCountMap.set(
         row.archive_id,
-        (archiveFollowerCountMap.get(row.archive_id) || 0) + 1
+        Number(row.follower_count)
       );
     });
   }

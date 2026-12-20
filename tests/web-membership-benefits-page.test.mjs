@@ -13,15 +13,17 @@ test("data protection list is consistent across web and Android app", async () =
     read("components/profile/AndroidProfileInfoPage.tsx"),
   ]);
 
-  assert.ok(list.includes("const DATA_PROTECTION_ITEM_INDICES = [0, 3, 5];"));
+  assert.ok(list.includes("const DATA_PROTECTION_ITEM_INDICES = [0, 3, 5, 6];"));
   assert.ok(list.includes("<li key={index}>"));
   assert.ok(list.includes("<strong key="));
-  assert.ok(list.includes("不因会员到期、取消或退款而自动清除"));
+  assert.ok(list.includes("不因会员到期而自动清除"));
   assert.ok(list.includes("不因降级改变历史照片画质"));
   assert.ok(list.includes("恢复相应容量和会员权益"));
-  assert.ok(list.includes("is not automatically removed due to membership expiry, cancellation or refund"));
+  assert.ok(list.includes("is not automatically removed when your membership expires"));
   assert.ok(list.includes("Downgrading does not change the quality of existing photos."));
   assert.ok(list.includes("the corresponding storage and benefits are restored"));
+  assert.match(await read("lib/i18n/zh.ts"), /集市中正在发布的信息会自动结束，文字和照片保留。.*手动重新发布/);
+  assert.match(await read("lib/i18n/en.ts"), /active marketplace listings end automatically.*republish them manually/);
   assert.doesNotMatch(list, /value=/);
 
   for (const page of [benefitsPage, membershipPage, androidPage]) {

@@ -34,6 +34,24 @@ export function getDayNumber(start: string, current: string) {
   return Math.max(1, Math.floor(diff / (1000 * 60 * 60 * 24)) + 1);
 }
 
+// Use the visible timeline only, regardless of sort order or project edit time.
+export function endedProjectDays(
+  createdAt: string | null | undefined,
+  records: readonly { record_time: string }[],
+) {
+  if (!createdAt || !Number.isFinite(Date.parse(createdAt))) return null;
+  let latestTime = -Infinity;
+  let latest: string | undefined;
+  for (const record of records) {
+    const time = Date.parse(record.record_time);
+    if (time > latestTime) {
+      latestTime = time;
+      latest = record.record_time;
+    }
+  }
+  return latest ? getDayNumber(createdAt, latest) : null;
+}
+
 export function getDisplayName(
   archive: ArchiveDetailArchive | null | undefined,
   species: PlantSpeciesLite | null | undefined

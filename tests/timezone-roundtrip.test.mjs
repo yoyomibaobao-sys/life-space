@@ -50,3 +50,17 @@ test("photo offsets take precedence over the viewing device; missing offsets use
   assert.equal(runInZone("Asia/Shanghai", `photo.capturedAtFromMetadata({DateTimeOriginal:"2026:09:07 13:30:00"})`), "2026-09-07T05:30:00.000Z");
   assert.equal(runInZone("UTC", `photo.capturedAtFromMetadata({DateTimeOriginal:"2026:02:30 13:30:00",OffsetTimeOriginal:"+08:00"})`), null);
 });
+
+test("Ended projects count through the newest visible record in local calendar days", () => {
+  assert.deepEqual(runInZone("Asia/Shanghai", `[
+    detail.endedProjectDays("2026-11-30T15:59:00Z", [
+      {record_time:"2026-11-30T15:59:00Z"},
+      {record_time:"2026-12-01T16:01:00Z"},
+      {record_time:"invalid"},
+      {record_time:"2026-12-01T11:00:00Z"}
+    ]),
+    detail.endedProjectDays("2026-11-30T00:00:00Z", [{record_time:"2026-11-30T02:00:00Z"}]),
+    detail.endedProjectDays("2026-11-30", []),
+    detail.endedProjectDays(null, [{record_time:"2026-12-01"}])
+  ]`), [3, 1, null, null]);
+});

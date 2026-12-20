@@ -32,7 +32,7 @@ type DiscoveryArchiveCountRow = {
   planting_region: unknown;
 };
 
-type DiscoveryArchiveFollowRow = { archive_id: string | null };
+type DiscoveryArchiveFollowRow = { follower_count: number; archive_id: string | null };
 
 type DiscoveryProfileLocationRow = {
   id: string;
@@ -98,7 +98,7 @@ export async function enrichDiscoveryProjectViewCounts(
       .select("id, view_count, planting_region")
       .in("id", archiveIds)
       .eq("is_public", true),
-    supabase.from("archive_follows").select("archive_id").in("archive_id", archiveIds),
+    supabase.from("archive_follower_counts").select("archive_id,follower_count").in("archive_id", archiveIds),
     ownerIds.length
       ? supabase
           .from("public_profiles")
@@ -127,7 +127,7 @@ export async function enrichDiscoveryProjectViewCounts(
   ((followResult.data || []) as DiscoveryArchiveFollowRow[]).forEach((row) => {
     const archiveId = String(row.archive_id || "");
     if (!archiveId) return;
-    followerMap.set(archiveId, (followerMap.get(archiveId) || 0) + 1);
+    followerMap.set(archiveId, Number(row.follower_count));
   });
   const profileMap = new Map(
     ((profileResult.data || []) as DiscoveryProfileLocationRow[]).map((row) => [

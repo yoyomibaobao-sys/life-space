@@ -22,7 +22,7 @@ type Project = {
   latestNote: string;
   latestRecordTime: string | null;
   recordCount: number;
-  durationDays: number;
+  durationDays: number | null;
   followerCount: number;
   ended?: boolean;
   statusLabel: string;
@@ -90,6 +90,9 @@ export default function FollowProjectTile({
           )}
           <div className={feed.imageMeta}>
             <span className={feed.categoryChip}>{app || web ? compactCategory(item.categoryLabel) : item.categoryLabel}</span>
+            {app && (
+              <span className={tile.imageHelp}><HelpMark state={item.statusKind} /></span>
+            )}
             {!web && !app && item.statusKind !== "normal" && (
               <span
                 className={
@@ -118,14 +121,15 @@ export default function FollowProjectTile({
           <ProjectMetaLine
             recordCount={item.recordCount}
             durationDays={item.durationDays}
-            ended={item.statusKind === "ended"}
+            ended={item.statusKind === "ended" || (app && item.ended)}
             followerCount={app ? undefined : item.followerCount}
             order={["follow", "record", "duration"]}
             compactProjectStats
             style={{ flexWrap: "nowrap", gap: 8 }}
             className={feed.projectMeta}
           />
-          {(web || app) && <HelpMark state={item.statusKind} />}
+          {web && <HelpMark state={item.statusKind} />}
+          {app && (item.ended || item.statusKind === "ended") && <EndedMark />}
         </div>
           <div className={feed.ownerRow} style={{ paddingRight: app || web ? 0 : 40, gap: app ? 2 : undefined }}>
             <InternalLink
@@ -140,7 +144,6 @@ export default function FollowProjectTile({
               {(item.ended || item.statusKind === "ended") && <span>{endLabel}</span>}
               {actions}
             </span>}
-            {app && (item.ended || item.statusKind === "ended") && <EndedMark />}
             {app && actions && <span className={tile.inlineActions} data-no-card-nav="true">{actions}</span>}
           </div>
         </div>

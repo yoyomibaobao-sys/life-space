@@ -1,5 +1,7 @@
 "use client";
 
+import { ResourceAccessNotice, ResourceEmptyState } from "@/components/ui/PersonalResourceState";
+import { hasActivePlus, normalizeMembershipRpcResult } from "@/lib/membership";
 import { personalExperienceHead, readPersonalExperience } from "@/lib/android-personal-previews";
 import { firstScreen, previewExperienceCards } from "@/lib/android-first-screen";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
@@ -37,10 +39,12 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
   const [loading, setLoading] = useState(!preview);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CardListItem | null>(null);
+  const [freeMember, setFreeMember] = useState(false);
   const [canManageExistingCard, setCanManageExistingCard] = useState(false);
 
   async function load() {
     setLoading(!preview && !items.length);
+    setFreeMember(false);
     setCanManageExistingCard(false);
     const {
       data: { user },
@@ -52,10 +56,15 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
       return;
     }
 
+    async function checkPlan(ownerId: string) {
+      const result = await supabase.rpc("get_my_membership");
+      const plan = result.error ? null : normalizeMembershipRpcResult(result.data);
+      setFreeMember(plan?.user_id === ownerId && !hasActivePlus(plan));
+    }
     if (cacheOwner && mineOnly) {
       try {
         if (user.id !== cacheOwner) return;
-        const [head, permission] = await Promise.all([personalExperienceHead(user.id,language),supabase.rpc("can_manage_existing_experience_card")]);
+        const [head, permission] = await Promise.all([personalExperienceHead(user.id,language),supabase.rpc("can_manage_existing_experience_card"),checkPlan(user.id)]);
         if (!head) return;
         setCanManageExistingCard(!permission.error && (Array.isArray(permission.data) ? permission.data[0] : permission.data) === true);
         setItems(head); setLoading(false);
@@ -79,6 +88,7 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
         .eq("user_id", user.id)
         .order("created_at", { ascending: false }),
       supabase.rpc("can_manage_existing_experience_card"),
+      checkPlan(user.id),
     ]);
     if (cacheOwner && cardsError) { setLoading(false); return; }
     const lifecycleAllowed = lifecycleResult && !lifecycleResult.error
@@ -218,22 +228,23 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
       </nav>}
 
       </div>
+      {freeMember && activeTab === "mine" && <ResourceAccessNotice />}
       {loading ? (
         <section style={emptyStyle}>{t.experience.reading}</section>
       ) : visibleItems.length === 0 ? (
-        <section style={emptyStyle}>
-          <h2 style={emptyTitleStyle}>
+        <ResourceEmptyState>
+          <div>
             {query ? (language === "zh" ? "没有匹配的经验卡" : "No matching Experience Cards") : activeTab === "mine" ? t.experience.no_cards : t.experience.no_saved_cards}
-          </h2>
-          {!query && <p style={mutedStyle}>
+          </div>
+          {!query && !(freeMember && activeTab === "mine") && <p style={mutedStyle}>
             {activeTab === "mine"
               ? t.experience.no_cards_hint
               : t.experience.no_saved_cards_hint}
           </p>}
-          {!query && activeTab === "mine" ? (
+          {!query && !freeMember && activeTab === "mine" ? (
             <InternalLink href="/archive" style={primaryLinkStyle}>{t.experience.choose_project}</InternalLink>
           ) : null}
-        </section>
+        </ResourceEmptyState>
       ) : (
         <section className={mineOnly ? "ls-owner-grid" : "ls-resource-grid"} style={mineOnly ? undefined : listStyle}>
           {visibleItems.map((item) => (
@@ -461,9 +472,4 @@ const emptyStyle: CSSProperties = {
   border: "1px solid #e0e8dd",
   borderRadius: 18,
   background: "#fff",
-};
-
-const emptyTitleStyle: CSSProperties = {
-  margin: "0 0 7px",
-  fontSize: 20,
 };

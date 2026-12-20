@@ -30,7 +30,7 @@
 }
 .stats {
   display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
+  grid-template-columns: minmax(0,1fr);
   padding: 14px 0;
   margin: 8px 0 4px;
   border-block: 1px solid #e5ece1;

@@ -392,7 +392,7 @@ export default function ArchivePage() {
           .from("plant_species_aliases")
           .select("species_id, alias_name, normalized_name, alias_type, relation_type, plant_species!inner(is_active)")
           .eq("plant_species.is_active", true),
-        supabase.from("archive_follows").select("archive_id"),
+        supabase.from("archive_follower_counts").select("archive_id,follower_count").eq("owner_id", user.id),
         supabase.rpc("get_my_membership"),
         supabase
           .from("experience_cards")
@@ -467,11 +467,11 @@ export default function ArchivePage() {
       const archiveIds = ((archivesData || []) as ArchiveItem[]).map((item) => item.id).filter(Boolean);
       const archiveIdSet = new Set(archiveIds);
       const followerCountMap = new Map<string, number>();
-      ((archiveFollowRows || []) as { archive_id?: string | null }[])
+      ((archiveFollowRows || []) as { archive_id?: string | null; follower_count: number }[])
         .filter((row) => row.archive_id && archiveIdSet.has(row.archive_id))
         .forEach((row) => {
           const archiveId = String(row.archive_id);
-          followerCountMap.set(archiveId, (followerCountMap.get(archiveId) || 0) + 1);
+          followerCountMap.set(archiveId, Number(row.follower_count));
         });
       const archiveItems = (archivesData || []) as ArchiveItem[];
       const latestRecordMap = new Map<string, LatestArchiveRecord>();

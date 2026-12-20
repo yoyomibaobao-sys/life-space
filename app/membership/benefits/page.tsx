@@ -51,7 +51,7 @@ export default function MembershipBenefitsPage() {
 
       <details style={detailsStyle}>
         <summary style={summaryStyle}>{localPlan.title} · {localPlan.price}</summary>
-        <p style={detailsBodyStyle}>{localPlan.description}</p>
+        {localPlan.description && <p style={detailsBodyStyle}>{localPlan.description}</p>}
         <ul style={listStyle}>
           {localPlan.items.map((item) => <li key={item}>{item}</li>)}
         </ul>

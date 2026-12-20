@@ -1253,3 +1253,47 @@ svg[data-back-icon] {display:none !important;}
     padding-block: 0 !important;
   }
 }
+
+/* Experience details: keep actions together and reserve a full row for project names. */
+.app-main [data-experience-toolbar] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 8px 0 12px;
+}
+.app-main [data-experience-toolbar] > span { display: inline-flex; margin-left: auto; }
+.app-main [data-experience-toolbar] button {
+  box-sizing: border-box;
+  min-height: 32px !important;
+  border: 1px solid #82a17a !important;
+  background: #fff !important;
+  border-radius: 999px !important;
+  padding: 0 10px !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  gap: 4px !important;
+}
+.app-main [data-experience-toolbar] button:is(:hover,[aria-pressed="true"]) {
+  background: #e8f3e5 !important;
+  border-color: #65925e !important;
+}
+.app-main [data-experience-toolbar] button svg { width: 15px; height: 15px; }
+.app-main [data-experience-overview] {
+  align-items: baseline;
+  row-gap: 6px !important;
+  padding-top: 12px;
+  border-top: 1px solid #e7ece4;
+}
+.app-main [data-experience-overview] > [data-wide-project] {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+.app-main [data-experience-overview] > a { min-height: 0 !important; }
+.app-main [data-experience-overview] > a:not(:hover):not(:focus-visible) strong {
+  text-decoration: none !important;
+}
+@media (max-width: 540px) {
+  .app-main [data-experience-overview] { grid-template-columns: minmax(0,1fr) !important; }
+}

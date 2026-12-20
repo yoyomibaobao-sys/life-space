@@ -10,7 +10,7 @@ export type UserProfileStats = {
   publicArchiveCount: number;
   endedArchiveCount: number;
   followingCount: number;
-  followerCount: number;
+  followerCount: number | null;
   projectFollowCount: number;
   planCount: number;
   planNames: string[];
@@ -129,7 +129,7 @@ async function loadUserProfileDataWithProfile(
       .eq("user_id", userId)
       .order("last_record_time", { ascending: false }),
     supabase.from("follows").select("*", { count: "exact", head: true }).eq("follower_id", userId),
-    supabase.from("follows").select("*", { count: "exact", head: true }).eq("following_id", userId),
+    supabase.rpc("get_my_follower_count"),
     supabase.from("archive_follows").select("*", { count: "exact", head: true }).eq("user_id", userId),
     supabase
       .from("user_plant_plans")
@@ -215,7 +215,7 @@ async function loadUserProfileDataWithProfile(
       publicArchiveCount: publicArchives.length,
       endedArchiveCount: endedArchives.length,
       followingCount: followingResult.count || 0,
-      followerCount: followerResult.count || 0,
+      followerCount: followerResult.error || followerResult.data == null ? null : Number(followerResult.data),
       projectFollowCount: archiveFollowsResult.count || 0,
       planCount: plans.length,
       planNames,

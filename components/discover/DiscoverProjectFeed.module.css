@@ -381,16 +381,16 @@
 }
 .card[data-app-feed] .textRegion {
   position: relative;
-  justify-content: space-between;
+  justify-content: flex-start;
   margin-inline: 8px;
-  padding-block: 3px;
+  padding-block: 2px;
   gap: 2px;
 }
 .card[data-app-feed] .body { display: contents; }
 .card[data-app-feed] .summary { display: block; position: relative; line-height: 1.2; }
-.card[data-app-feed] .projectMeta, .card[data-app-feed] .owner { line-height: 1.2; }
-.card[data-app-feed] .projectMeta { padding: 0; }
-.card[data-app-feed] .ownerRow { min-height: 0; margin: 0; align-self: stretch; }
+.card[data-app-feed] .owner { line-height: 1.2; }
+.card[data-app-feed] .projectMeta { padding: 0; line-height: 1.2 !important; }
+.card[data-app-feed] .ownerRow { min-height: 18px; margin: auto 0 0; align-self: stretch; }
 .card[data-app-feed] .ownerRow > .owner { flex: 1 1 0; }
 .card[data-app-feed] :global(.web-feed-stats) {
   align-self: stretch;
@@ -398,6 +398,7 @@
 }
 .card[data-app-feed] :global(.web-feed-stats) > :global(.web-help-mark) {
   margin-inline-start: auto;
+  display: inline-flex;
   flex-shrink: 0;
 }
 

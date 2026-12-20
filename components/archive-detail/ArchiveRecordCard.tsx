@@ -1,5 +1,5 @@
 "use client";
-import { EndedMark, HelpMark, useWeb } from "@/components/ui/WebCards";
+import { HelpMark, useWeb } from "@/components/ui/WebCards";
 import { defaultPhotoQuality, photoQualities, shortPhotoQualityLabel, type PhotoQuality } from "@/lib/record-photo-quality";
 import { localDateTimeInputToIso, toLocalDateTimeInputValue } from "@/lib/date-time";
 
@@ -500,7 +500,7 @@ export default function ArchiveRecordCard({
                     <span style={{ ...mobileRecordInlineStatusStyle(statusBadge.kind), fontSize: 13, whiteSpace: "nowrap" }}>
                       {statusBadge.label}
                     </span>)}
-                    {mode === "viewer" && archive.status === "ended" && (web ? <span style={mobileRecordVisibilityTextStyle}>{language === "zh" ? "已结束" : "Ended"}</span> : <EndedMark />)}
+                    {web && mode === "viewer" && archive.status === "ended" && <span style={mobileRecordVisibilityTextStyle}>{language === "zh" ? "已结束" : "Ended"}</span>}
                     {mode === "viewer" && <RecordReview id={item.id} />}
                     {recordMoreMenu}
                   </>) : webRecordLayout ? webStatus : <>{webStatus}{recordMoreMenu}</>}

@@ -267,7 +267,7 @@ export default function PlantIndexPage() {
   return <PlantDirectoryPage {...props} offlineDirectory={directory} />;
 }
 
-function PlantDirectoryPage({ offline = false, offlineDirectory = EMPTY_OFFLINE_GUIDE_DIRECTORY, offlineSignedIn = false, cacheOwnerId }: PlantIndexProps) {
+function PlantDirectoryPage({ initialGuideSearch, offline = false, offlineDirectory = EMPTY_OFFLINE_GUIDE_DIRECTORY, offlineSignedIn = false, cacheOwnerId }: PlantIndexProps) {
   const shellNavigate = useInternalNavigate();
   const { language, t } = useLanguage();
   const categoryLabels = t.plant.categories as Record<string, string>;
@@ -352,7 +352,7 @@ function PlantDirectoryPage({ offline = false, offlineDirectory = EMPTY_OFFLINE_
       }
 
       try {
-        const initialParams = new URLSearchParams(window.location.search);
+        const initialParams = new URLSearchParams(initialGuideSearch ?? window.location.search);
         const initialSection = initialParams.get("section");
         const initialQuery = String(initialParams.get("q") || "").trim();
         if (

@@ -222,6 +222,8 @@ import { ExperienceCardContent } from "@/app/experience-cards/[id]/page";
 import ExperienceCardEditor from "@/components/experience-card/ExperienceCardEditor";
 import AndroidProfileController from "@/components/profile/AndroidProfileController";
 import AndroidProfileInfoPage, { type AndroidProfileInfoKind } from "@/components/profile/AndroidProfileInfoPage";
+import NotificationsContent from "@/components/NotificationsContent";
+import MembershipPage from "@/app/membership/page";
 import MembershipPaymentPage from "@/app/membership/payment/page";
 import { AndroidUpdateNotice } from "@/components/AppUpdateNotifier";
 import AndroidAppUpdatePage from "@/app/app-update/page";
@@ -412,7 +414,7 @@ type Screen =
   | { kind: "market-edit"; id: string }
   | { kind: "market-detail"; id: string }
   | { kind: "planting-timing" }
-  | { kind: "guides" }
+  | { kind: "guides"; initialGuideSearch?: string }
   | { kind: "interests"; section: string }
   | { kind: "plant-detail"; id: string }
   | { kind: "guide-detail"; guideKey: string; guideId?: string }
@@ -420,8 +422,10 @@ type Screen =
   | { kind: "adoption-sources"; sent: boolean }
   | { kind: "project-categories" }
   | { kind: "recent" }
+  | { kind: "notifications" }
   | { kind: "profile-activity" }
   | { kind: "trash" }
+  | { kind: "membership-overview" }
   | { kind: "membership-payment" }
   | { kind: "membership-benefits" }
   | { kind: "data-security" }
@@ -1839,7 +1843,7 @@ function App() {
       openOnlineWeb(pathname, search);
       return true;
     }
-    if (routed.kind === "recent" || routed.kind === "trash" || routed.kind === "profile-activity") {
+    if (routed.kind === "notifications" || routed.kind === "recent" || routed.kind === "trash" || routed.kind === "profile-activity") {
       setScreen({ kind: routed.kind });
       return true;
     }
@@ -1869,6 +1873,10 @@ function App() {
     }
     if (routed.kind === "interests") {
       setScreen({ kind: "interests", section: routed.id || "plant" });
+      return true;
+    }
+    if (routed.kind === "membership-overview") {
+      setScreen({ kind: "membership-overview" });
       return true;
     }
     if (routed.kind === "membership-benefits") {
@@ -1998,7 +2006,7 @@ function App() {
       return true;
     }
     if (routed.kind === "guides") {
-      setScreen({ kind: "guides" });
+      setScreen({ kind: "guides", initialGuideSearch: search });
       return true;
     }
     if (routed.kind === "plant-detail" && routed.id) {
@@ -3736,7 +3744,7 @@ function App() {
       ) : null}
       {screen.kind === "guides" ? (
         <div key={JSON.stringify([previewOwner,language,online])} data-android-shell-page="guides">
-          <PlantPage offline={!online || offlineOwnerRead} offlineDirectory={directory} offlineSignedIn={Boolean(readOwnerContext?.userId)} cacheOwnerId={auth.explicitSignedOut ? null : readOwnerContext?.userId} />
+          <PlantPage offline={!online || offlineOwnerRead} offlineDirectory={directory} offlineSignedIn={Boolean(readOwnerContext?.userId)} cacheOwnerId={auth.explicitSignedOut ? null : readOwnerContext?.userId} initialGuideSearch={screen.initialGuideSearch} />
         </div>
       ) : null}
       {screen.kind === "profile" && !hasAuthenticatedIdentity ? (
@@ -3797,6 +3805,9 @@ function App() {
           </MobileShellErrorBoundary>
         </div>
       ) : null}
+      {screen.kind === "notifications" ? <section data-android-shell-page="notifications">
+        {online ? <NotificationsContent /> : <MobileNetworkUnavailableState onReconnect={() => void reconnect()} />}
+      </section> : null}
       {screen.kind === "profile-activity" ? <section data-android-shell-page="profile-activity"><MobilePageHeaderView title={language === "zh" ? "评论和留言" : "Comments & messages"} showBack ariaLabel={copy.back} onBack={returnToProfile} /><div style={{padding:"10px 12px"}}>{online && cloudUserId ? <MyActivityPanel key={cloudUserId} ownerId={cloudUserId} /> : <p>{language === "zh" ? "请联网并登录后查看评论和留言。" : "Connect and sign in to view comments and messages."}</p>}</div></section> : null}
       {screen.kind === "recent" ? <AndroidRecentBrowse
         online={online}
@@ -3807,6 +3818,10 @@ function App() {
         online={online} onBack={returnToProfile} onRequireLogin={() => openCloudLogin("trash")}
         onLocalChanged={() => loadList()}
         onCloudRestored={async () => { await loadCloudList(cloudUserId); }} /> : null}
+      {screen.kind === "membership-overview" ? <section data-android-shell-page="membership-overview">
+        <MobilePageHeaderView title={language === "zh" ? "会员方案" : "Membership"} titleText={language === "zh" ? "会员方案" : "Membership"} showBack ariaLabel={copy.back} onBack={() => goBackInShell({ kind: "list" })} />
+        {online ? <MembershipPage /> : <MobileNetworkUnavailableState onReconnect={() => void reconnect()} />}
+      </section> : null}
       {screen.kind === "membership-payment" ? <div data-android-membership-payment="true">
         <MobilePageHeaderView title={language === "zh" ? "开通 Plus 会员" : "Cloud Membership"} titleText={language === "zh" ? "开通 Plus 会员" : "Cloud Membership"}
           showBack ariaLabel={language === "zh" ? "返回" : "Back"} onBack={returnToProfile} />

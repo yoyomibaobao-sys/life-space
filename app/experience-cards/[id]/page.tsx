@@ -1,5 +1,6 @@
 "use client";
 
+import { OverviewItem, getSystemNameHref, overviewItemStyle, overviewLabelStyle, overviewValueStyle } from "@/components/experience-card/ExperienceOverview";
 import { formatCompactPlaybackDuration } from "@/lib/experience-card-playback";
 import InternalLink from "@/components/navigation/InternalLink";
 import {
@@ -81,6 +82,8 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
   const [canManageExistingCard, setCanManageExistingCard] = useState(false);
   const loadEpoch = useRef(0);
   const countedViewCardRef = useRef<string | null>(null);
+  const [statsTarget, setStatsTarget] = useState<HTMLDivElement | null>(null);
+  const [bookmarkTarget, setBookmarkTarget] = useState<HTMLSpanElement | null>(null);
   const [viewCount, setViewCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -471,6 +474,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
         </WebReturnLink>
       </header>
 
+      {routerless && <div ref={setStatsTarget} />}
       <section style={heroStyle} aria-label={t.experience.finished_aria}>
         <div style={videoColumnStyle}>
           {isOwner ? (
@@ -527,7 +531,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
               </div>
             </div>
           ) : (
-            <h1 style={titleStyle}>
+            <h1 style={{ ...titleStyle, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               {canEditCard ? (
                 <button
                   type="button"
@@ -543,8 +547,13 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
               )}
             </h1>
           )}
-
-          <div style={overviewGridStyle} data-app-overview={routerless || undefined}>
+          {!routerless && (
+            <div data-experience-toolbar>
+              <div ref={setStatsTarget} />
+              {!isOwner && <span ref={setBookmarkTarget} />}
+            </div>
+          )}
+          <div style={overviewGridStyle} data-experience-overview={routerless ? undefined : true} data-app-overview={routerless || undefined}>
             <OverviewItem
               label={t.experience.user}
               value={authorName}
@@ -552,6 +561,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
             />
             <OverviewItem
               label={t.experience.project}
+              wide={!routerless}
               value={detail.archive.title || t.experience.view_project}
               href={`/archive/${detail.archive.id}`}
             />
@@ -565,14 +575,14 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
               value={recordSummary}
             />
             <OverviewItem
+              label={language === "zh" ? "播放时长" : "Duration"}
+              value={videoStatus.durationSeconds == null ? "—" : formatCompactPlaybackDuration(videoStatus.durationSeconds)}
+            />
+            <OverviewItem
               label={t.experience.created}
               value={createdDate || t.experience.time_missing}
             />
-            {routerless && <OverviewItem
-              label={language === "zh" ? "播放时长：" : "Duration:"}
-              value={videoStatus.durationSeconds == null ? "—" : formatCompactPlaybackDuration(videoStatus.durationSeconds)}
-            />}
-            <div style={overviewStatusItemStyle}>
+            {isOwner && <div style={overviewStatusItemStyle}>
               <span style={overviewLabelStyle}>{t.experience.status}</span>
               {canManageExistingCard ? (
                 <div
@@ -600,7 +610,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
               ) : (
                 <strong style={overviewValueStyle}>{isPublished ? t.experience.public : t.experience.private}</strong>
               )}
-            </div>
+            </div>}
             {isOwner || detail.card.description ? (
               <div style={overviewDescriptionItemStyle}>
                 <span style={overviewLabelStyle}>{t.experience.description}</span>
@@ -750,6 +760,17 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
               </button>
             </div>
           ) : null}
+          <ExperienceCardInteractions
+            webDetail
+            webStats={!routerless}
+            viewCount={viewCount ?? Number(detail.card.view_count || 0)}
+            statsTarget={statsTarget}
+            bookmarkTarget={bookmarkTarget}
+            cardId={detail.card.id}
+            cardOwnerId={detail.card.user_id}
+            currentUserId={viewerId}
+            isPublic={detail.isPubliclyAvailable}
+          />
         </article>
       </section>
 
@@ -769,17 +790,6 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
       ) : null}
 
       {errorText ? <section style={errorStyle}>{errorText}</section> : null}
-
-      <ExperienceCardInteractions
-        webDetail
-        webStats={!routerless}
-        viewCount={viewCount ?? Number(detail.card.view_count || 0)}
-        durationSeconds={videoStatus.durationSeconds}
-        cardId={detail.card.id}
-        cardOwnerId={detail.card.user_id}
-        currentUserId={viewerId}
-        isPublic={detail.isPubliclyAvailable}
-      />
 
       {!isOwner ? <AndroidAppDownloadPrompt /> : null}
 
@@ -918,57 +928,6 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
 
 function getCardShareUrl(cardId: string) {
   return publicExperienceCardUrl(window.location.origin, cardId);
-}
-
-function OverviewItem({
-  label,
-  value,
-  href,
-}: {
-  label: string;
-  value: string;
-  href?: string | null;
-}) {
-  const content = (
-    <>
-      <span style={overviewLabelStyle}>{label}</span>
-      <strong style={overviewValueStyle}>{value}</strong>
-    </>
-  );
-
-  return href ? (
-    <InternalLink href={href} style={{ ...overviewItemStyle, ...overviewLinkItemStyle }}>
-      {content}
-    </InternalLink>
-  ) : (
-    <div style={overviewItemStyle}>{content}</div>
-  );
-}
-
-function getSystemNameHref({
-  category,
-  speciesId,
-  systemName,
-}: {
-  category: string | null;
-  speciesId: string | null;
-  systemName: string;
-}) {
-  if (!systemName) return null;
-  if (category === "plant" && speciesId) return `/plant/${speciesId}`;
-
-  const params = new URLSearchParams();
-  params.set("type", "projects");
-  if (
-    category === "plant" ||
-    category === "system" ||
-    category === "insect_fish" ||
-    category === "other"
-  ) {
-    params.set("category", category);
-  }
-  params.set("name", systemName);
-  return `/discover/search?${params.toString()}`;
 }
 
 const pageStyle: CSSProperties = {
@@ -1113,37 +1072,7 @@ const overviewGridStyle: CSSProperties = {
   gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
   columnGap: 18,
   rowGap: 8,
-  marginTop: 19,
-};
-
-const overviewItemStyle: CSSProperties = {
-  minWidth: 0,
-  display: "grid",
-  gridTemplateColumns: "56px minmax(0, 1fr)",
-  alignItems: "baseline",
-  gap: 8,
-  padding: "2px 0",
-};
-
-const overviewLinkItemStyle: CSSProperties = {
-  color: "inherit",
-  textDecoration: "none",
-};
-
-const overviewLabelStyle: CSSProperties = {
-  color: "#879283",
-  fontSize: 12,
-  lineHeight: 1.45,
-  whiteSpace: "nowrap",
-};
-
-const overviewValueStyle: CSSProperties = {
-  minWidth: 0,
-  color: "#42513f",
-  fontSize: 13,
-  lineHeight: 1.45,
-  fontWeight: 750,
-  overflowWrap: "anywhere",
+  marginTop: 10,
 };
 
 const overviewDescriptionItemStyle: CSSProperties = {
@@ -1294,6 +1223,10 @@ const secondaryButtonStyle: CSSProperties = {
 };
 
 const visibilityToggleStyle: CSSProperties = {
+  justifySelf: "start",
+  width: "fit-content",
+  maxWidth: "100%",
+  boxSizing: "border-box",
   minHeight: 30,
   display: "inline-flex",
   alignItems: "stretch",

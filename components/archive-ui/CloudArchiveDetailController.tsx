@@ -587,7 +587,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
           ? `${copy.experience_cards} (${experienceCardCount})`
           : `${copy.experience_cards}（${experienceCardCount}）`
       }
-      experienceContent={<ArchiveExperienceCards archiveId={archiveId} isOwner canCreate={canCreateExperience && hasLiveAccess()} onCountChange={setExperienceCardCount} />}
+      experienceContent={<ArchiveExperienceCards archiveId={archiveId} isOwner canCreate={canCreateExperience && hasLiveAccess()} freeMember={!canCreateExperience && (membershipState === "allowed" || membershipState === "denied")} onCountChange={setExperienceCardCount} />}
       onToggleArchiveVisibility={() => void change(async () => {
         const result = await supabase.rpc(archive.is_public ? "make_my_archive_private" : "make_my_archive_public", { p_archive_id: archiveId });
         if (result.error || result.data !== true) throw result.error || new Error(recordCopy.visibility_update_failed);
@@ -637,7 +637,11 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       emptyRecordsText={copy.no_records_owner}
       onStartCycle={(startedAt) => change(async () => {
         const result = await supabase.rpc("create_archive_cycle", { p_archive_id: archiveId, p_started_at: startedAt });
-        if (result.error) throw result.error;
+        const created = Array.isArray(result.data) ? result.data[0] : result.data;
+        if (result.error || !created?.ok || !created.cycle_no) {
+          showToast(created?.error_code === "cloud_capacity_exceeded" ? copy.cloud_read_only_action : term.startFailure);
+          throw result.error || new Error(term.startFailure);
+        }
       })}
       onEndCycle={(cycle, endedAt) => updateCycle(cycle, { status: "ended", ended_at: endedAt })}
       onUpdateCycleDates={(cycle, dates) => updateCycle(cycle, { started_at: dates.startedAt, ended_at: dates.endedAt })}

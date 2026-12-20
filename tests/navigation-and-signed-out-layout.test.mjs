@@ -363,14 +363,9 @@ test("mobile account actions, membership copy, and plant names stay compact", as
   assert.doesNotMatch(navbar, /mobileMeMenuOpen|mobileMeMoreButtonStyle|mobileMeMenuStyle/);
 
   assert.doesNotMatch(membership, /t\.membership_page\.business_/);
-  assert.match(membership, /mobileBenefitsCardStyle/);
-  assert.match(membership, /href="\/membership\/payment"/);
-  assert.match(membership, /href="\/membership\/benefits"/);
-  assert.ok(
-    membership.indexOf('href="/membership/payment"') <
-      membership.indexOf('href="/membership/benefits"'),
-  );
-  assert.doesNotMatch(membership, /mobileBenefitsActionsStyle/);
+  assert.match(membership, /plans\.map/);
+  assert.match(membership, /href="\/membership\/payment"[^>]*>\s*\{hasActivePlus\(membership\)[^}]*升级为 Plus 会员/);
+  assert.doesNotMatch(membership, /#payment|membership_page\.(eyebrow|subtitle|mobile_subtitle|rules_title)|paymentCardStyle/);
   assert.match(payment, /payment_page_title/);
   assert.match(payment, /domestic_payment_action/);
   assert.match(payment, /overseas_payment_action/);
@@ -739,7 +734,7 @@ test("legacy user profile routes merge into the canonical user space", async () 
   assert.match(archiveDetail, /style=\{attributeCreatorLinkStyle\}/);
   const detailView = await source("components/archive-ui/ArchiveProjectDetailView.tsx");
   assert.match(detailView, /style=\{projectPageFollowStyle\(isProjectFollowed\)\}/);
-  assert.match(detailView, /background: followed \? "#edf7ea" : "#fff"/);
+  assert.match((await source("components/ui/mobileFollowStyle.ts")).split("export function projectPageFollowStyle")[1], /background: followed \? "#edf7ea" : "#fff"/);
 });
 
 test("page headings omit copy that only restates the visible interface", async () => {

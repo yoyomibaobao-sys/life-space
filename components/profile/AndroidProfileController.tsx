@@ -25,7 +25,7 @@ import UiIcon from "@/components/ui/UiIcon";
 import { buildLocationTextFromFields, buildRegionDisplay, getCountryName, getLocalizedCountryOptions, getRegionOptions, hasPresetRegions } from "@/lib/region-shared";
 import { loadAndroidProfileLive } from "@/lib/android-profile-controller";
 import type { OfflineProfileSnapshot } from "@/lib/android-offline-profile";
-import { parseAccountNumber } from "@/lib/account-number";
+import { formatAccountNumber } from "@/lib/account-number";
 import { formatStorage } from "@/lib/user-profile-shared";
 import { formatMembershipDate, getMembershipEndDate, getUserTypeLabel, hasActivePlus } from "@/lib/membership";
 import { useLanguage } from "@/lib/i18n/useLanguage";
@@ -106,10 +106,7 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
   const userType = getUserTypeLabel({ signedIn: Boolean(snapshot.userId), membership,
     loading: false, failed: Boolean(error) }, language);
   const needNetwork = language === "zh" ? "需要联网。" : "A network connection is required.";
-  const parsedAccountNumber = parseAccountNumber(profile?.account_number || snapshot.accountNumber);
-  const accountNumber = parsedAccountNumber
-    ? `No.${String(parsedAccountNumber.registrationSequence).padStart(5, "0")}`
-    : "";
+  const accountNumber = formatAccountNumber(profile?.account_number || snapshot.accountNumber);
   const membershipEndDate = getMembershipEndDate(membership);
   const hasMembershipTerm = Boolean(
     membershipEndDate && membership && ["trial", "basic", "large"].includes(String(membership.plan)),
@@ -275,6 +272,7 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
     email={snapshot.email} avatarUrl={profile?.avatar_url || snapshot.avatarUrl}
     username={profile?.username || snapshot.username || t.profile.unset_username}
     accountNumber={accountNumber}
+    followerCount={live?.stats.followerCount}
     helpfulCount={live ? String(live.stats.receivedFlowerCount) : "—"}
     userType={userType}
     membershipLine={membershipLine}
@@ -290,7 +288,7 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
         {profile?.avatar_url || snapshot.avatarUrl
           ? <img src={profile?.avatar_url || snapshot.avatarUrl || ""} alt="" style={androidProfileIdentityAvatarStyle} />
           : <span style={androidProfileIdentityAvatarFallbackStyle}><UiIcon name="sprout" size={24} /></span>}
-        {accountNumber ? <span style={profileIdentityMemberNumberStyle}>{uploading ? t.profile.uploading : accountNumber}</span> : null}
+        {uploading ? <span style={profileIdentityMemberNumberStyle}>{t.profile.uploading}</span> : null}
         {online && live ? <input type="file" accept="image/*" hidden disabled={uploading} onChange={(event) => void uploadAvatar(event)} /> : null}
       </label>
       <div style={profileIdentityDetailsStyle}>

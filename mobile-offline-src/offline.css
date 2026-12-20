@@ -462,14 +462,6 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
 [data-app-overview] > div > strong { white-space: nowrap; }
 [data-app-overview] [role=group] { justify-self:start; max-width:100%; box-sizing:border-box; }
 [data-app-overview] [role=group] button { min-width:0 !important; white-space:nowrap; }
-#experience-card-interactions [data-app-metrics] {
-  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px;
-}
-#experience-card-interactions [data-app-metrics] > :is(button,span) {
-  box-sizing:border-box; min-width:0; min-height:32px; padding:3px 0;
-  justify-content:center; gap:3px; white-space:nowrap; font-size:12px;
-}
-
 [data-app-review] {
   -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
   touch-action: pan-y pinch-zoom;

@@ -25,12 +25,14 @@ test("detail playback duration uses the player and views belong to interactions,
   assert.match(panel, /durationSeconds: duration,/);
   assert.equal(web.match(/onStatusChange=\{setVideoStatus\}/g)?.length, 2);
   assert.doesNotMatch(web.split("const recordSummary = [")[1].split("]")[0], /viewCount|浏览/);
-  assert.match(web, /durationSeconds=\{videoStatus.durationSeconds\}/);
+  assert.match(web, /formatCompactPlaybackDuration\(videoStatus.durationSeconds\)/);
   assert.match(web, /webStats=\{!routerless\}/);
-  assert.match(interactions, /styles.actionRow[\s\S]*?name="clock"[\s\S]*?时长[\s\S]*?formatCompactPlaybackDuration[\s\S]*?name="view"[\s\S]*?viewCount/);
-  assert.match(interactions, /webStats \|\| appMetrics \? "follow"[\s\S]*?name="helpful"[\s\S]*?name="comment"/);
-  assert.match(app, /播放时长：[^\n]*formatCompactPlaybackDuration/);
-  assert.match(web, /routerless && <OverviewItem[^]*?播放时长：[^]*?formatCompactPlaybackDuration\(videoStatus.durationSeconds\)/);
+  assert.match(interactions, /styles.metrics[^]*?t\.meta\.views[^]*?name="follow"[^]*?name="helpful"[^]*?styles.actionRow[^]*?name="comment"/);
+  assert.doesNotMatch(interactions.split("<div className={styles.actionRow}>")[1], /summary.helpfulCount|summary.bookmarkCount|durationSeconds/);
+  assert.match(app, /播放时长[^\n]*formatCompactPlaybackDuration/);
+  assert.match(web, /播放时长[^]*?formatCompactPlaybackDuration\(videoStatus.durationSeconds\)[^]*?t.experience.created/);
+  assert.match(web, /readerActionRowStyle[^]*?<ExperienceCardInteractions[^]*?<\/article>/);
+  assert.match(app, /ref=\{setStatsTarget\}[^]*?<PublicExperiencePlayer[^]*?<OverviewItem[^]*?<ExperienceCardInteractions/);
 });
 
 test("web and Android details record the view and Android displays it first", () => {
@@ -39,6 +41,18 @@ test("web and Android details record the view and Android displays it first", ()
   assert.match(web, /incrementExperienceCardViewCount\(id\)/);
   assert.match(app, /incrementExperienceCardViewCount\(cardId\)/);
   assert.match(app, /<ExperienceCardInteractions[^]*?viewCount=\{viewCount/);
-  const row = readFileSync("components/experience-card/ExperienceCardInteractions.tsx", "utf8").split(") : appMetrics && (")[1];
-  assert.match(row, /name="view"[^]*?viewCount[^]*?name="follow"[^]*?summary.bookmarkCount/);
+  const row = readFileSync("components/experience-card/ExperienceCardInteractions.tsx", "utf8").split("className={styles.metrics}")[1];
+  assert.doesNotMatch(row.split("name=\"follow\"")[0], /name="(?:view|eye)"/);
+  assert.match(row, /t\.meta\.views[^]*?viewCount[^]*?name="follow"[^]*?summary.bookmarkCount/);
+});
+
+test("Only other public cards expose one Helpful action in the web title or Android stats row", () => {
+  const code = readFileSync("components/experience-card/ExperienceCardInteractions.tsx", "utf8");
+  const [metrics, actions] = code.split("<div className={styles.actionRow}>");
+  assert.match(metrics, /styles.metrics[^]*?summary.helpfulCount/);
+  assert.doesNotMatch(metrics.split("className={styles.metrics}")[1], /<button/);
+  assert.match(metrics, /const helpfulButton = isPublic && !isOwner[^]*?aria-pressed=\{summary.helpfulByMe\}[^]*?toggleHelpful\(\)[^]*?"helpful-filled" : "helpful"[^]*?t.experience.helpful/);
+  assert.match(metrics, /bookmarkTarget && !isOwner && isPublic && createPortal[^]*?toggleBookmark\(\)[^]*?webStats && helpfulButton[^]*?summary.helpfulCount[^]*?appMetrics && helpfulButton/);
+  assert.doesNotMatch(actions, /summary.helpfulCount|toggleHelpful/);
+  assert.match(actions, /name="comment"/);
 });

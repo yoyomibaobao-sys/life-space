@@ -9,11 +9,6 @@ export type SocialProfileSummary = {
   flower_count?: number | null;
 };
 
-export type FollowCountSummary = {
-  followingCount: number;
-  followerCount: number;
-};
-
 export type RecentArchiveItem = {
   title: string;
   last_record_time: string | null;
@@ -41,27 +36,6 @@ export function getRecentArchiveTitles(items: RecentArchiveItem[], count = 3) {
 
 export function getTimeValue(value?: string | null) {
   return value ? new Date(value).getTime() : 0;
-}
-
-export async function loadFollowCountSummary(
-  supabase: SupabaseClient,
-  targetUserId: string
-): Promise<FollowCountSummary> {
-  const [{ count: followingCount }, { count: followerCount }] = await Promise.all([
-    supabase
-      .from("follows")
-      .select("*", { count: "exact", head: true })
-      .eq("follower_id", targetUserId),
-    supabase
-      .from("follows")
-      .select("*", { count: "exact", head: true })
-      .eq("following_id", targetUserId),
-  ]);
-
-  return {
-    followingCount: followingCount || 0,
-    followerCount: followerCount || 0,
-  };
 }
 
 export async function loadUserFollowState(
