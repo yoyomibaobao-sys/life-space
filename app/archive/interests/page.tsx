@@ -119,7 +119,7 @@ export function PlantInterestsContent({
       setLoadError(Boolean(error || guideResult.error));
       setGuideInterests((guideResult.data || []) as unknown as GuideInterestRow[]);
       if (error) {
-        showToast(t.plant_lists.read_interests_failed + error.message);
+        showToast(t.plant_lists.read_interests_failed.replace(/[：:]\s*$/, ""));
         setInterests([]);
       } else {
         setInterests(data || []);
@@ -177,7 +177,7 @@ export function PlantInterestsContent({
     }
 
     if (error) {
-      showToast(t.plant_lists.remove_failed_prefix + error.message);
+      showToast(t.plant_lists.remove_failed_prefix.replace(/[：:]\s*$/, ""));
       return;
     }
     setInterests((items) => items.filter((item) => item.id !== removeTarget.id));

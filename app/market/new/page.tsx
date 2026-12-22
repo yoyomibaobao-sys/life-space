@@ -1,4 +1,5 @@
 "use client";
+import { marketImageNotice } from "@/lib/user-notice";
 
 import Link from "@/components/navigation/InternalLink";
 import {
@@ -521,9 +522,7 @@ export function NewMarketPostContent({
         setErrorMsg(
           (await isStorageUploadMaintenance())
             ? t.market.upload_maintenance
-            : uploadError instanceof Error
-              ? uploadError.message
-              : t.market.image_upload_failed,
+            : marketImageNotice(uploadError, language, t.market),
         );
         return;
       }

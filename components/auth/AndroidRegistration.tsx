@@ -1,5 +1,7 @@
 "use client";
+import MobileNetworkUnavailableState from "@/components/mobile/MobileNetworkUnavailableState";
 
+import { authNotice } from "@/lib/user-notice";
 import { useRef, useState, type FormEvent } from "react";
 import AuthCaptcha, { AUTH_CAPTCHA_ENABLED } from "@/components/AuthCaptcha";
 import AndroidProfileInfoPage from "@/components/profile/AndroidProfileInfoPage";
@@ -50,7 +52,7 @@ export function AndroidRegistration({ online, onBack, onLogin, onLocalUse, onCon
         setMessage(cause.includes("already registered") || cause.includes("been registered") ? t.auth.already_registered
           : cause.includes("password") ? t.auth.register_failed_password
           : cause.includes("failed to fetch") || cause.includes("network") || cause.includes("load failed")
-            ? t.auth.network_local_fallback : `${t.auth.register_failed_prefix}${error.message}`);
+            ? t.auth.network_local_fallback : authNotice(error.message, language, "register"));
         return;
       }
       if (data.user && (data.user.identities ?? []).length === 0) { setMessage(t.auth.already_registered); return; }
@@ -96,7 +98,7 @@ export function AndroidRegistration({ online, onBack, onLogin, onLocalUse, onCon
               : "I separately consent to overseas processing of account information and cloud content I choose to upload (see Privacy Notice)."}</span>
           </label>
           <AuthCaptcha compact action="register" onTokenChange={setCaptchaToken} resetKey={resetKey} />
-          {message ? <p role="alert" className="project-meta">{message}</p> : null}
+          {!online ? <MobileNetworkUnavailableState /> : message ? <p role="alert" className="project-meta">{message}</p> : null}
           <div className="submit-row"><button type="submit" className="primary-button" disabled={loading || !online}>{loading ? t.auth.processing : t.register}</button></div>
         </form>
         <div className="action-row" style={{ marginTop: 12 }}>
@@ -119,7 +121,7 @@ export function AndroidRegistrationEmail({ email, online, onLogin, onBack }: {
   onLogin: () => void;
   onBack: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState(0);
   const [lastSentTime, setLastSentTime] = useState(0);
@@ -138,7 +140,7 @@ export function AndroidRegistrationEmail({ email, online, onLogin, onBack }: {
       const { error } = await supabase.auth.resend({ type: "signup", email,
         options: { captchaToken: captchaToken || undefined, emailRedirectTo: buildAuthEmailRedirect("signup", "/archive") },
       });
-      if (error) setMessage(`${t.auth.send_failed_prefix}${error.message}`);
+      if (error) setMessage(authNotice(error.message, language, "send"));
       else { setLastSentTime(Date.now()); setMessage(t.auth.confirmation_sent); }
     } catch { setMessage(t.auth.network_error); }
     finally { busy.current = false; setCaptchaToken(null); setResetKey((value) => value + 1); setLoading(false); }
@@ -149,7 +151,7 @@ export function AndroidRegistrationEmail({ email, online, onLogin, onBack }: {
       <h1>{t.auth.confirm_email_title}</h1><p>{t.auth.confirm_email_intro}</p>
       <p style={{ overflowWrap: "anywhere" }}>{t.auth.current_email_prefix}{email}</p>
       <AuthCaptcha action="resend" onTokenChange={setCaptchaToken} resetKey={resetKey} />
-      {message ? <p role="status">{message}</p> : null}
+      {!online ? <MobileNetworkUnavailableState /> : message ? <p role="status">{message}</p> : null}
       <div className="action-row" style={{ justifyContent: "center" }}>
         <button type="button" className="secondary-button" disabled={loading || !online} onClick={() => void resend()}>{loading ? t.auth.processing : t.auth.resend_confirmation}</button>
         <button type="button" className="primary-button" onClick={onLogin}>{t.auth.return_login}</button>

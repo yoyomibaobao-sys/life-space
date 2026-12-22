@@ -1,5 +1,6 @@
 "use client";
 
+import { authNotice } from "@/lib/user-notice";
 import Link from "next/link";
 import { useState } from "react";
 import { registerAccount } from "@/lib/registration";
@@ -27,6 +28,7 @@ function isNetworkError(message: string) {
 
 function getErrorMessage(
   message: string,
+  language: string,
   copy: {
     already_registered: string;
     register_failed_password: string;
@@ -43,12 +45,12 @@ function getErrorMessage(
     return copy.register_failed_password;
   }
 
-  return `${copy.register_failed_prefix}${message}`;
+  return authNotice(message, language, "register");
 }
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -107,7 +109,7 @@ export default function RegisterPage() {
           return;
         }
 
-        setMessage(getErrorMessage(error.message, t.auth));
+        setMessage(getErrorMessage(error.message, language, t.auth));
         return;
       }
 

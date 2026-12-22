@@ -1,5 +1,6 @@
 "use client";
 
+import { authNotice } from "@/lib/user-notice";
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -11,7 +12,7 @@ import AuthCaptcha, { AUTH_CAPTCHA_ENABLED } from "@/components/AuthCaptcha";
 function CheckEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const email = useMemo(() => searchParams.get("email")?.trim() || "", [searchParams]);
   const type = searchParams.get("type") || "signup";
@@ -54,7 +55,7 @@ function CheckEmailContent() {
       });
 
       if (error) {
-        setMessage(`${t.auth.send_failed_prefix}${error.message}`);
+        setMessage(authNotice(error.message, language, "send"));
         return;
       }
 
@@ -173,7 +174,7 @@ function CheckEmailContent() {
 
 
 export default function CheckEmailPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   return (
     <Suspense

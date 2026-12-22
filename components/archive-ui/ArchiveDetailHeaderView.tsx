@@ -221,7 +221,7 @@ export default function ArchiveDetailHeaderView({
 
       cancelFieldEdit();
     } catch (err) {
-      setFieldError(err instanceof Error ? err.message : t.error);
+      setFieldError(t.error);
     } finally {
       setSavingField(null);
     }

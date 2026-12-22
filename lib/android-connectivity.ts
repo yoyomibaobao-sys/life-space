@@ -373,16 +373,13 @@ export function subscribeAndroidConnectivity(listener: Listener) {
   };
 }
 
+const serverStatus: AndroidConnectivitySnapshot = { transportStatus: "connected", serviceStatus: "reachable", status: "online", generation: 0 };
+
 export function useAndroidConnectivityStatus() {
   return useSyncExternalStore(
     subscribeAndroidConnectivity,
     getAndroidConnectivitySnapshot,
-    (): AndroidConnectivitySnapshot => ({
-      transportStatus: "connected",
-      serviceStatus: "reachable",
-      status: "online",
-      generation: 0,
-    }),
+    () => serverStatus,
   );
 }
 

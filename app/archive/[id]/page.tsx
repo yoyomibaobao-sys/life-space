@@ -1,4 +1,5 @@
 "use client";
+import { photoNotice } from "@/lib/user-notice";
 import ProjectRecordReportPicker from "@/components/support/ProjectRecordReportPicker";
 
 import PlantingRegionEditor from "@/components/archive/PlantingRegionEditor";
@@ -1143,7 +1144,7 @@ saveRecentArchiveBrowse({
 
   function saveMobileGuideSelection(selection: SystemNameSelection) {
     void saveArchiveSystemNameSelection(selection).catch((error) => {
-      const message = error instanceof Error ? error.message : archiveCopy.save_retry;
+      const message = archiveCopy.save_retry;
       setMobileArchiveError(message);
     });
   }
@@ -1416,6 +1417,7 @@ saveRecentArchiveBrowse({
     );
 
     const uploadedMedia: MediaItem[] = [];
+    let pendingConfirmation = false;
 
     for (const [index, item] of preparedFiles.entries()) {
       const file = item.file;
@@ -1568,6 +1570,7 @@ saveRecentArchiveBrowse({
 
           if (reconcileReadError || !reconciledMedia) {
             console.error("add record reconciled media read error:", reconcileReadError);
+            pendingConfirmation = true;
             showToast(recordCopy.save_state_pending);
             continue;
           }
@@ -1580,6 +1583,7 @@ saveRecentArchiveBrowse({
           showToast(recordCopy.partial_save_failed);
           continue;
         } else {
+          pendingConfirmation = true;
           showToast(recordCopy.save_state_pending);
           continue;
         }
@@ -1614,10 +1618,14 @@ saveRecentArchiveBrowse({
         )
       );
       if (options.successMessage !== null) {
-        showToast(options.successMessage ?? recordCopy.photo_added);
+        if (uploadedMedia.length === acceptedFiles.length) {
+          showToast(options.successMessage ?? recordCopy.photo_added);
+        } else {
+          showToast(photoNotice(uploadedMedia.length, acceptedFiles.length, language, recordCopy.photo_added));
+        }
       }
     } else {
-      if (options.emptyMessage !== null) {
+      if (!pendingConfirmation && options.emptyMessage !== null) {
         showToast(options.emptyMessage ?? recordCopy.no_photo_uploaded);
       }
     }

@@ -1,5 +1,6 @@
 "use client";
 
+import { authNotice } from "@/lib/user-notice";
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
 import { supabase } from "@/lib/supabase";
@@ -26,6 +27,7 @@ function isNetworkError(message: string) {
 
 function getLoginErrorMessage(
   message: string,
+  language: string,
   copy: {
     invalid_credentials: string;
     email_not_confirmed: string;
@@ -42,12 +44,12 @@ function getLoginErrorMessage(
     return copy.email_not_confirmed;
   }
 
-  return `${copy.login_failed_prefix}${message}`;
+  return authNotice(message, language, "login");
 }
 
 export default function LoginPage() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const isNativeApp = useIsNativeApp();
 
   const [email, setEmail] = useState("");
@@ -113,7 +115,7 @@ export default function LoginPage() {
           return;
         }
 
-        setMessage(getLoginErrorMessage(error.message, t.auth));
+        setMessage(getLoginErrorMessage(error.message, language, t.auth));
         return;
       }
 
@@ -147,7 +149,7 @@ export default function LoginPage() {
 
       if (isNativeApp && serverLoginSucceeded) {
         const detail = error instanceof Error ? error.message : String(error);
-        setMessage(getLoginErrorMessage(detail, t.auth));
+        setMessage(getLoginErrorMessage(detail, language, t.auth));
       } else {
         setMessage(t.auth.network_local_fallback);
         setShowLocalFallback(true);
@@ -189,7 +191,7 @@ export default function LoginPage() {
       });
 
       if (error) {
-        setMessage(`${t.auth.send_failed_prefix}${error.message}`);
+        setMessage(authNotice(error.message, language, "send"));
         return;
       }
 

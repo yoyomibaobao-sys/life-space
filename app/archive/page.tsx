@@ -271,7 +271,7 @@ export default function ArchivePage() {
         ? "请重新连接 LifeSpace 本地数据文件夹；旧版本地项目仍可使用。"
         : "");
     } catch (err) {
-      if (stillCurrent()) setLocalError(err instanceof Error ? err.message : t.archive_workspace.read_local_failed);
+      if (stillCurrent()) setLocalError(t.archive_workspace.read_local_failed);
     } finally {
       if (stillCurrent()) setLocalLoading(false);
     }
@@ -1140,7 +1140,7 @@ export default function ArchivePage() {
           : t.archive_workspace.no_unowned_projects
       );
     } catch (err) {
-      showToast(err instanceof Error ? err.message : t.archive_workspace.ownership_failed);
+      showToast(t.archive_workspace.ownership_failed);
     } finally {
       setMarkingLocalOwner(false);
     }
@@ -1160,7 +1160,7 @@ export default function ArchivePage() {
       await loadLocalArchives(currentOwnerContext);
       showToast(t.archive_workspace.marked_as_mine);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : t.archive_workspace.ownership_failed);
+      showToast(t.archive_workspace.ownership_failed);
     }
   }
 
@@ -1570,7 +1570,7 @@ export default function ArchivePage() {
       }
       await Promise.all([loadLocalArchives(currentOwnerContext), loadData()]);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : t.archive.pending_sync_incomplete);
+      showToast(t.archive.pending_sync_incomplete);
     } finally { setW5UploadingKey(null); }
   }
 
@@ -1646,9 +1646,7 @@ export default function ArchivePage() {
       showToast(t.archive_workspace.local_subcategory_added);
     } catch (error) {
       showToast(
-        error instanceof Error
-          ? error.message
-          : t.archive_workspace.local_subcategory_add_failed
+        t.archive_workspace.local_subcategory_add_failed
       );
     }
   }
@@ -1672,9 +1670,7 @@ export default function ArchivePage() {
       showToast(t.archive_workspace.local_subcategory_deleted);
     } catch (error) {
       showToast(
-        error instanceof Error
-          ? error.message
-          : t.archive_workspace.local_subcategory_delete_failed
+        t.archive_workspace.local_subcategory_delete_failed
       );
     }
   }
@@ -1705,9 +1701,7 @@ export default function ArchivePage() {
       showToast(t.archive_workspace.local_subcategory_renamed);
     } catch (error) {
       showToast(
-        error instanceof Error
-          ? error.message
-          : t.archive_workspace.local_subcategory_rename_failed
+        t.archive_workspace.local_subcategory_rename_failed
       );
     }
   }
@@ -1731,7 +1725,7 @@ export default function ArchivePage() {
       showToast(t.archive_workspace.local_group_added);
     } catch (error) {
       showToast(
-        error instanceof Error ? error.message : t.archive_workspace.local_group_add_failed
+        t.archive_workspace.local_group_add_failed
       );
     }
   }
@@ -1757,9 +1751,7 @@ export default function ArchivePage() {
       showToast(t.archive_workspace.local_group_deleted);
     } catch (error) {
       showToast(
-        error instanceof Error
-          ? error.message
-          : t.archive_workspace.local_group_delete_failed
+        t.archive_workspace.local_group_delete_failed
       );
     }
   }
@@ -1788,9 +1780,7 @@ export default function ArchivePage() {
       showToast(t.archive_workspace.local_group_renamed);
     } catch (error) {
       showToast(
-        error instanceof Error
-          ? error.message
-          : t.archive_workspace.local_group_rename_failed
+        t.archive_workspace.local_group_rename_failed
       );
     }
   }
@@ -1811,9 +1801,7 @@ export default function ArchivePage() {
       showToast(t.archive_workspace.local_project_renamed);
     } catch (error) {
       showToast(
-        error instanceof Error
-          ? error.message
-          : t.archive_workspace.local_project_rename_failed
+        t.archive_workspace.local_project_rename_failed
       );
     }
   }
@@ -1853,9 +1841,7 @@ export default function ArchivePage() {
       showToast(t.archive_workspace.local_system_name_updated);
     } catch (error) {
       showToast(
-        error instanceof Error
-          ? error.message
-          : t.archive_workspace.local_system_name_update_failed
+        t.archive_workspace.local_system_name_update_failed
       );
     } finally {
       setSavingLocalSystemArchiveId(null);
@@ -1887,9 +1873,7 @@ export default function ArchivePage() {
       showToast(t.archive_workspace.local_category_updated);
     } catch (error) {
       showToast(
-        error instanceof Error
-          ? error.message
-          : t.archive_workspace.local_category_update_failed
+        t.archive_workspace.local_category_update_failed
       );
     }
   }
@@ -1905,9 +1889,7 @@ export default function ArchivePage() {
       showToast(t.archive_workspace.local_group_updated);
     } catch (error) {
       showToast(
-        error instanceof Error
-          ? error.message
-          : t.archive_workspace.local_group_update_failed
+        t.archive_workspace.local_group_update_failed
       );
     }
   }
@@ -1921,9 +1903,7 @@ export default function ArchivePage() {
       showToast(t.archive_workspace.local_project_deleted);
     } catch (error) {
       showToast(
-        error instanceof Error
-          ? error.message
-          : t.archive_workspace.local_project_delete_failed
+        t.archive_workspace.local_project_delete_failed
       );
     }
   }
@@ -1947,9 +1927,7 @@ export default function ArchivePage() {
       );
     } catch (error) {
       showToast(
-        error instanceof Error
-          ? error.message
-          : t.archive.local_update_failed,
+        t.archive.local_update_failed,
       );
     }
   }
@@ -2011,7 +1989,7 @@ export default function ArchivePage() {
         }
       }
     } catch (error) {
-      showToast(error instanceof Error ? error.message : (language === "zh" ? "操作失败" : "Operation failed"));
+      showToast((language === "zh" ? "操作失败" : "Operation failed"));
     } finally {
       setTaxonomyDecision(null);
       setTaxonomyBusy(false);

@@ -87,7 +87,7 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
     void loadAndroidProfileLive(snapshot.userId).then((data) => {
       if (active) setLive(data);
     }).catch((cause) => {
-      if (active) setError(cause instanceof Error ? cause.message : String(cause));
+      if (active) setError(language === "zh" ? "操作未确认，请刷新查看后再试。" : "Operation unconfirmed. Refresh before trying again.");
     }).finally(()=>{if(active)setPaymentLoading(false)});
     return () => { active = false; };
   }, [online, snapshot.userId, paymentRefreshVersion]);
@@ -171,7 +171,7 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
       setLive(await loadAndroidProfileLive(snapshot.userId));
       onProfileSaved?.();
       setEditingProfile((current) => current === mode ? null : current);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+    } catch (cause) { setError(language === "zh" ? "操作未确认，请刷新查看后再试。" : "Operation unconfirmed. Refresh before trying again."); }
     finally { setSavingProfile(false); }
   }
 
@@ -194,7 +194,7 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
       if (update.error) throw update.error;
       setLive(await loadAndroidProfileLive(snapshot.userId));
       onProfileSaved?.();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+    } catch (cause) { setError(language === "zh" ? "操作未确认，请刷新查看后再试。" : "Operation unconfirmed. Refresh before trying again."); }
     finally { setUploading(false); event.target.value = ""; }
   }
 

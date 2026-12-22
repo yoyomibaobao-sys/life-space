@@ -1,4 +1,5 @@
 "use client";
+import { marketImageNotice } from "@/lib/user-notice";
 
 import Link from "@/components/navigation/InternalLink";
 import {
@@ -383,7 +384,7 @@ export function EditMarketPostContent({ id, onRequireLogin, onSaved }: { id: str
           await rollbackReservedMarketImage(uploaded);
         }
         failureCount += 1;
-        lastError = error instanceof Error ? error.message : t.market.image_upload_failed;
+        lastError = marketImageNotice(error, language, t.market);
       }
     }
 

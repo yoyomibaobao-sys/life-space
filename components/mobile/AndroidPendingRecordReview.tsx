@@ -84,7 +84,7 @@ export default function AndroidPendingRecordReview({
     void getLocalArchiveDetail(archiveId, owner).then((value) => {
       if (active) setDetail(value?.archive.local_owner_user_id === owner.userId ? value : null);
     }).catch((reason) => {
-      if (active) setError(reason instanceof Error ? reason.message : "Unable to load pending records");
+      if (active) setError(language === "zh" ? "待上传记录读取失败，请重新打开。" : "Unable to load pending records. Reopen this page.");
     }).finally(() => {
       if (active) setLoading(false);
     });
@@ -109,7 +109,7 @@ export default function AndroidPendingRecordReview({
       setDetail(next?.archive.local_owner_user_id === owner.userId ? next : null);
       await onChanged?.();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "无法核实上传结果，本机记录已保留。");
+      setError(language === "zh" ? "无法核实上传结果，本机记录已保留。" : "Upload unconfirmed. Local record retained.");
     } finally { setBusyId(null); }
   }
 
@@ -130,8 +130,7 @@ export default function AndroidPendingRecordReview({
       setSelectedId(null);
       await onChanged?.();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message :
-        (language === "zh" ? "未能确认安全删除，记录已保留。" : "Cancellation was not verified; record retained."));
+      setError((language === "zh" ? "未能确认安全删除，记录已保留。" : "Cancellation was not verified; record retained."));
     } finally {
       setBusyId(null);
     }
