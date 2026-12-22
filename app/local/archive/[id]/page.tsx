@@ -239,7 +239,7 @@ export default function LocalArchiveDetailPage() {
       setLocalRecordItems(nextDetail ? buildLocalRecordItems(nextDetail.records) : []);
       setError(nextDetail ? "" : archiveCopy.local_not_found);
     } catch (err) {
-      setError(err instanceof Error ? err.message : archiveCopy.local_read_failed);
+      setError(archiveCopy.local_read_failed);
     } finally {
       setLoading(false);
     }
@@ -551,7 +551,7 @@ export default function LocalArchiveDetailPage() {
       );
       await loadDetail();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : recordCopy.local_save_failed);
+      showToast(recordCopy.local_save_failed);
     } finally {
       setSaving(false);
     }
@@ -569,7 +569,7 @@ export default function LocalArchiveDetailPage() {
       showToast(cycleTerminology.startSuccess(cycle.cycle_no));
       await loadDetail();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : cycleTerminology.startFailure);
+      showToast(cycleTerminology.startFailure);
     } finally {
       setCycleBusy(false);
     }
@@ -583,7 +583,7 @@ export default function LocalArchiveDetailPage() {
       showToast(cycleTerminology.endSuccess(cycle.cycle_no));
       await loadDetail();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : cycleTerminology.endFailure);
+      showToast(cycleTerminology.endFailure);
     } finally {
       setCycleBusy(false);
     }
@@ -605,7 +605,7 @@ export default function LocalArchiveDetailPage() {
       showToast(cycleTerminology.datesUpdated(cycle.cycle_no));
       await loadDetail();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : recordCopy.adjust_failed);
+      showToast(recordCopy.adjust_failed);
     } finally {
       setCycleBusy(false);
     }
@@ -624,7 +624,7 @@ export default function LocalArchiveDetailPage() {
       showToast(archiveCopy.cycle_name_saved);
       await loadDetail();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : archiveCopy.cycle_name_failed);
+      showToast(archiveCopy.cycle_name_failed);
     } finally {
       setCycleBusy(false);
     }
@@ -665,7 +665,7 @@ export default function LocalArchiveDetailPage() {
     } catch (err) {
       console.error("restore local archive cycle failed", err);
       showToast(
-        err instanceof Error ? err.message : archiveCopy.cycle_restore_failed
+        archiveCopy.cycle_restore_failed
       );
     } finally {
       setCycleBusy(false);
@@ -685,7 +685,7 @@ export default function LocalArchiveDetailPage() {
       }
       await loadDetail();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : recordCopy.local_record_delete_failed);
+      showToast(recordCopy.local_record_delete_failed);
     }
   }
 
@@ -697,7 +697,7 @@ export default function LocalArchiveDetailPage() {
       showToast(archiveCopy.local_project_deleted);
       router.push("/archive?source=local");
     } catch (err) {
-      showToast(err instanceof Error ? err.message : archiveCopy.local_project_delete_failed);
+      showToast(archiveCopy.local_project_delete_failed);
     }
   }
 
@@ -715,7 +715,7 @@ export default function LocalArchiveDetailPage() {
       showToast(archiveCopy.ownership_marked);
       await loadDetail();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : archiveCopy.ownership_failed);
+      showToast(archiveCopy.ownership_failed);
     }
   }
 
@@ -838,7 +838,7 @@ export default function LocalArchiveDetailPage() {
     } catch (err) {
       setTransferError(archiveCopy.transfer_incomplete);
       setTransferErrorDetail(
-        err instanceof Error ? err.message : archiveCopy.transfer_failed
+        archiveCopy.transfer_failed
       );
       await loadDetail();
     } finally {
@@ -864,7 +864,7 @@ export default function LocalArchiveDetailPage() {
       );
       showToast(successMessage);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : archiveCopy.local_update_failed);
+      showToast(archiveCopy.local_update_failed);
       throw err;
     }
   }
@@ -888,7 +888,7 @@ export default function LocalArchiveDetailPage() {
       setDetail((current) => current ? { ...current, archive: nextArchive } : current);
       showToast(archiveCopy.cycle_setting_saved);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : archiveCopy.cycle_setting_failed);
+      showToast(archiveCopy.cycle_setting_failed);
     } finally {
       setCycleSettingsSaving(false);
     }
@@ -904,7 +904,7 @@ export default function LocalArchiveDetailPage() {
       setDetail((current) => current ? { ...current, archive: nextArchive } : current);
       showToast(archiveCopy.saved);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : archiveCopy.local_update_failed);
+      showToast(archiveCopy.local_update_failed);
     } finally {
       setOwnerSettingsBusy(false);
     }

@@ -15,7 +15,7 @@ export default function MembershipPaymentSuccessPage() {
     <main style={pageStyle}>
       <section style={cardStyle}>
         <div style={markStyle}>
-          <UiIcon name="check" size={28} strokeWidth={2.4} />
+          <UiIcon name="clock" size={28} strokeWidth={2.4} />
         </div>
         <h1 style={titleStyle}>{copy.success_title}</h1>
         <p style={bodyStyle}>{copy.success_body}</p>

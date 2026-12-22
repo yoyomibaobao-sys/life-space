@@ -1,3 +1,4 @@
+import { authNotice, connectionNotice } from "@/lib/user-notice";
 import { AppCardContext } from "@/components/ui/AppCardContext";
 import { installAppDropdowns } from "./app-dropdowns";
 import PlantingRegionField from "@/components/archive/PlantingRegionField";
@@ -688,6 +689,7 @@ function OfflineProjectCategorySettings({
   cloudUserId: string | null;
   onBack: () => void;
 }) {
+  const { language } = useLanguage();
   const [activeSpace, setActiveSpace] = useState<ArchiveCategorySpace>(
     () => "cloud",
   );
@@ -707,7 +709,7 @@ function OfflineProjectCategorySettings({
     void getCloudArchiveCategoryDepths(ownerUserId).then((depths) => {
       if (active) setCloudDepths(depths);
     }).catch((cause) => {
-      if (active) setError(cause instanceof Error ? cause.message : String(cause));
+      if (active) setError(language === "zh" ? "操作未确认，请刷新查看后再试。" : "Operation unconfirmed. Refresh before trying again.");
     }).finally(() => { if (active) setCloudLoading(false); });
     return () => { active = false; };
   }, [activeSpace, cloudAvailable, ownerUserId]);
@@ -725,7 +727,7 @@ function OfflineProjectCategorySettings({
       if (activeSpace === "cloud") await saveCloudArchiveCategoryDepths(ownerUserId, cloudDepths);
       else await saveLocalArchiveCategoryDepths(localDepths, ownerUserId);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(language === "zh" ? "操作未确认，请刷新查看后再试。" : "Operation unconfirmed. Refresh before trying again.");
     } finally {
       setSaving(false);
     }
@@ -887,7 +889,12 @@ function App() {
     goList();
   }
   function openCloudLogin(returnTo: Extract<Screen, { kind: "cloud-login" }>["returnTo"], archiveId?: string, returnPath?: string) {
-    if (!online) { showToast(copy.needNetwork); return; }
+    if (!online) {
+      const state = getAndroidConnectivitySnapshot();
+      showToast(connectionNotice(state, language));
+      if (state.status === "offline") void recheckAndroidConnectivity();
+      return;
+    }
     setScreen({ kind: "cloud-login", returnTo, archiveId, returnPath });
   }
 
@@ -2157,7 +2164,7 @@ function App() {
         result.taxonomyWarning || (result.success ? copy.uploadSuccess : result.error || copy.uploadFailed),
       );
     } catch (error) {
-      showToast(error instanceof Error ? error.message : copy.uploadFailed);
+      showToast(copy.uploadFailed);
     } finally {
       setUploadFeedback(undefined);
       setSyncingArchiveId(null);
@@ -2185,7 +2192,7 @@ function App() {
       if (!result.success) showToast(result.error || copy.uploadFailed);
       window.dispatchEvent(new Event("lifespace-cloud-sync-complete"));
     } catch (error) {
-      showToast(error instanceof Error ? error.message : copy.uploadFailed);
+      showToast(copy.uploadFailed);
     } finally { setUploadFeedback(undefined); setSyncingArchiveId(null); }
   }
 
@@ -2206,7 +2213,7 @@ function App() {
       if (warning) setTaxonomySyncWarning(warning);
       showToast(warning || (results.every((result) => result.success) ? copy.uploadSuccess : copy.uploadFailed));
     } catch (error) {
-      showToast(error instanceof Error ? error.message : copy.uploadFailed);
+      showToast(copy.uploadFailed);
     } finally {
       setUploadFeedback(undefined);
       setSyncingArchiveId(null);
@@ -2234,7 +2241,7 @@ function App() {
       window.dispatchEvent(new Event("lifespace-cloud-sync-complete"));
       showToast(results.every((result) => result.success) ? copy.uploadSuccess : copy.uploadFailed);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : copy.uploadFailed);
+      showToast(copy.uploadFailed);
     } finally {
       setUploadFeedback(undefined);
       setSyncingArchiveId(null);
@@ -2272,7 +2279,7 @@ function App() {
         ? failed.error || copy.uploadFailed
         : (language === "zh" ? "项目已上传，待上传记录仍保留在本机。" : "Project uploaded; pending records remain on this device.")));
     } catch (error) {
-      showToast(error instanceof Error ? error.message : copy.uploadFailed);
+      showToast(copy.uploadFailed);
     } finally {
       setUploadFeedback(undefined);
       setSyncingArchiveId(null);
@@ -2304,7 +2311,7 @@ function App() {
       showToast(language === "zh" ? "已上传到云端" : "Uploaded to cloud");
       setScreen({ kind: "cloud-detail", archiveId: result.cloudArchiveId }, true);
     } catch (error) {
-      setTransferError(error instanceof Error ? error.message : copy.uploadFailed);
+      setTransferError(copy.uploadFailed);
       await loadList(authenticatedOwnerContext);
     } finally {
       setTransferRunning(false);
@@ -2338,7 +2345,7 @@ function App() {
       showToast(copy.deleted);
       goList();
     } catch (error) {
-      showToast(error instanceof Error ? error.message : copy.readFailed);
+      showToast(copy.readFailed);
     }
   }
 
@@ -2357,7 +2364,7 @@ function App() {
       await loadList();
       showToast(copy.deleted);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : copy.readFailed);
+      showToast(copy.readFailed);
     }
   }
 
@@ -2592,7 +2599,7 @@ function App() {
       }
       return true;
     } catch (error) {
-      showToast(error instanceof Error ? error.message : copy.cloudLoadFailed);
+      showToast(copy.cloudLoadFailed);
       return false;
     }
   }
@@ -2749,7 +2756,7 @@ function App() {
       else await discardUnattemptedPendingArchiveEdit(item.summaries[0].local_archive_id, authenticatedOwnerContext);
       await loadList(authenticatedOwnerContext);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : (language === "zh" ? "安全条件未通过，已保留原件" : "Unsafe to cancel; local data preserved"));
+      showToast((language === "zh" ? "安全条件未通过，已保留原件" : "Unsafe to cancel; local data preserved"));
     } finally { setSyncingArchiveId(null); }
   }
 
@@ -2827,9 +2834,11 @@ function App() {
         } else return;
         await refresh();
       } catch (error) {
-        const detail = error && typeof error === "object" && "message" in error &&
-          typeof error.message === "string" ? error.message : null;
-        showToast(detail || (language === "zh" ? "云项目更新失败，请检查权限或网络。" : "Cloud project update failed; check permissions or connection."));
+        const expired = error && typeof error === "object" && "message" in error &&
+          typeof error.message === "string" && /jwt expired|session expired/i.test(error.message);
+        showToast(expired
+          ? (language === "zh" ? "登录已过期，请重新登录。" : "Your session expired. Sign in again.")
+          : (language === "zh" ? "项目更新失败，请检查权限或网络。" : "Project update failed. Check permissions or connection."));
       }
     };
     const moveCloudToTrash = async () => {
@@ -2844,8 +2853,7 @@ function App() {
         }
         await refresh();
       } catch (error) {
-        const detail = error instanceof Error ? error.message : null;
-        showToast(detail || (language === "zh" ? "移入云回收站失败，请稍后重试。" : "Cloud trash operation failed; try again later."));
+        showToast((language === "zh" ? "移入云回收站失败，请稍后重试。" : "Cloud trash operation failed; try again later."));
       }
     };
     return <MobileArchiveActions
@@ -2873,7 +2881,7 @@ function App() {
           message: language === "zh" ? "将这个本地项目移入回收站？" : "Move this local project to trash?",
           action: () => {
             void setLocalProjectTrashed(archive.id, true, ownerContext)
-              .then(() => loadList()).catch((cause) => showToast(cause instanceof Error ? cause.message : String(cause)));
+              .then(() => loadList()).catch((cause) => showToast(language === "zh" ? "操作未确认，请刷新查看后再试。" : "Operation unconfirmed. Refresh before trying again."));
           },
         });
       } : source === "cloud" ? () => {
@@ -3049,7 +3057,7 @@ function App() {
         language={language} onLanguageChange={toggleLanguage}
         onBack={screen.kind === "about" ? returnToProfile : undefined}
         onRegister={screen.kind === "welcome" ? () => { markAndroidWelcomeCompleted(); setScreen({ kind: "register" }); } : auth.status === "signed-out" ? () => setScreen({ kind: "register" }) : undefined}
-        onLogin={screen.kind === "welcome" ? () => { markAndroidWelcomeCompleted(); openCloudLogin("profile"); } : auth.status === "signed-out" ? () => openCloudLogin("profile") : undefined}
+        onLogin={screen.kind === "welcome" ? () => { if (online) markAndroidWelcomeCompleted(); openCloudLogin("profile"); } : auth.status === "signed-out" ? () => openCloudLogin("profile") : undefined}
         onLocalUse={undefined}
         onBrowseHome={screen.kind === "about" ? () => setScreen({ kind: "activity" }) : undefined}
       /> : null}
@@ -4199,7 +4207,7 @@ function AndroidLocalTrash({ ownerContext, online, onBack, onRequireLogin, onLoc
       setItems(cycles);
       setProjects(archives);
       if (cloud.ok) setCloudItems(cloud.items);
-    }).catch((cause) => { if (active) setError(String(cause)); });
+    }).catch((cause) => { if (active) setError(language === "zh" ? "回收站读取失败，请重新打开。" : "Could not load trash. Reopen it to retry."); });
     return () => { active = false; };
   }, [online, ownerContext]);
 
@@ -4256,7 +4264,7 @@ function AndroidLocalTrash({ ownerContext, online, onBack, onRequireLogin, onLoc
       // or SAF cycles as a side effect of emptying the online cloud trash.
       await refreshTrash();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(language === "zh" ? "操作未确认，请刷新查看后再试。" : "Operation unconfirmed. Refresh before trying again.");
     } finally {
       setWorking(false);
     }
@@ -4303,13 +4311,17 @@ function AndroidLocalTrash({ ownerContext, online, onBack, onRequireLogin, onLoc
                 await refreshTrash();
               }
             })
-              .catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)))
+              .catch((cause) => setError(cause instanceof Error && cause.message === "restore_denied" ? "restore_denied" : "restore_unconfirmed"))
               .finally(() => setWorking(false));
           }}>{language === "zh" ? "恢复" : "Restore"}</button> : null}
       </article>)}
     </div>
     {!unified.length ? <p className="panel empty">{language === "zh" ? "回收站为空" : "Trash is empty"}</p> : null}
-    {error ? <p className="notice warning" role="alert">{error}</p> : null}
+    {error ? <p className="notice warning" role="alert">{error === "restore_denied"
+          ? (language === "zh" ? "无法恢复，请检查当前账号是否有权限。" : "Restore denied. Check your account permissions.")
+          : error === "restore_unconfirmed"
+            ? (language === "zh" ? "恢复结果未确认，请先查看项目列表。" : "Restore unconfirmed. Check your projects first.")
+            : error}</p> : null}
     <AppConfirmDialog
       open={clearConfirmOpen}
       title={language === "zh" ? "清空回收站" : "Empty trash"}
@@ -4420,7 +4432,7 @@ function CloudProjectRuntime({ archiveId, online, readOwnerContext, authenticate
       const next = await resolveLocalArchiveDetail(localId, { userId: owner });
       setCached(next.detail);
       await onCacheChanged();
-    } catch (error) { showToast(error instanceof Error ? error.message : (language === "zh" ? "删除未完成，记录已保留。" : "Deletion not completed; record retained.")); }
+    } catch (error) { showToast((language === "zh" ? "删除未完成，记录已保留。" : "Deletion not completed; record retained.")); }
   }
   const controller = showLiveCloud && cloudControllerOwnerId ? <CloudArchiveDetailController
     key={`${archiveId}:${cloudControllerOwnerId}`}
@@ -4515,10 +4527,10 @@ function CloudLogin({
     const normalizedEmail = emailInputRef.current?.value.trim().toLowerCase() || "";
     const password = passwordInputRef.current?.value || "";
     if (!normalizedEmail || !password) return;
-    if (!online) { setMessage(t.auth.network_local_fallback); return; }
+    if (!online) { void recheckAndroidConnectivity(); return; }
     if (!AUTH_CAPTCHA_ENABLED || !captchaToken) {
       setMessage(!AUTH_CAPTCHA_ENABLED
-        ? "人机验证配置不可用，请稍后重试。"
+        ? authNotice("captcha", language, "login")
         : copy.captchaRequired);
       return;
     }
@@ -4552,7 +4564,7 @@ function CloudLogin({
   }
 
   async function sendPasswordRecovery() {
-    if (!online) { setMessage(t.auth.network_local_fallback); return; }
+    if (!online) { void recheckAndroidConnectivity(); return; }
     const normalizedEmail = emailInputRef.current?.value.trim().toLowerCase() || "";
     if (!normalizedEmail) { setMessage(t.auth.enter_email); return; }
     if (Date.now() - lastRecoverySentAt < 30000) { setMessage(t.auth.retry_after_30_seconds); return; }
@@ -4569,7 +4581,7 @@ function CloudLogin({
       const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
         redirectTo: buildAuthEmailRedirect("recovery"), captchaToken,
       });
-      if (error) setMessage(`${t.auth.send_failed_prefix}${error.message}`);
+      if (error) setMessage(authNotice(error.message, language, "send"));
       else { setLastRecoverySentAt(Date.now()); setMessage(t.auth.reset_email_sent); }
     } catch { setMessage(t.auth.network_error); }
     finally {
@@ -4647,7 +4659,7 @@ function CloudLogin({
               ? "正在进行人机验证；验证可能自动完成，无需勾选。"
               : "Verification is running; it may complete automatically without a checkbox.")}
         </p> : null}
-        {message ? <p className="project-meta" role="alert">{message}</p> : null}
+        {!online ? <MobileNetworkUnavailableState /> : message ? <p className="project-meta" role="alert">{message}</p> : null}
         <div className="submit-row">
           <button type="submit" className="primary-button" disabled={submitting || !online}>
             {submitting ? copy.loading : copy.login}
@@ -4717,7 +4729,7 @@ function ProjectForm({
     let active = true;
     void Promise.all([loadCloudProjectTaxonomy(owner.userId), getCloudArchiveCategoryDepths(owner.userId)]).then(([entries, depths]) => {
       if (active) { setLiveTaxonomy(entries); setLiveDepths(depths); }
-    }).catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : copy.cloudLoadFailed); });
+    }).catch((cause) => { if (active) setError(copy.cloudLoadFailed); });
     return () => { active = false; };
   }, [destination, owner?.userId, copy.cloudLoadFailed]);
   const taxonomy = destination === "local-only" ? localTaxonomy : destination === "live-cloud" ? liveTaxonomy : cloudTaxonomy;
@@ -4867,7 +4879,7 @@ function ProjectForm({
         await onSaved(created);
       }
     } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : copy.readFailed);
+      setError(copy.readFailed);
     } finally {
       setBusy(false);
     }
@@ -5026,7 +5038,7 @@ function RecordForm({ copy, archive, language, record, allowOfflineAppend = fals
           : readImageCapturedAt(file)));
         onNext?.({ files, capturedAt: imageCapturedAt, source: draftSource, note, timeMode, recordTime, customTime,
           visibility, splitByDate, qualities: new Map(qualities) });
-      } catch (e) { setError(e instanceof Error ? e.message : copy.readFailed); }
+      } catch (e) { setError(copy.readFailed); }
       finally { setBusy(false); }
       return;
     }
@@ -5094,7 +5106,7 @@ function RecordForm({ copy, archive, language, record, allowOfflineAppend = fals
         }
       }
       await onSaved();
-    } catch (e) { setError(e instanceof Error ? e.message : copy.readFailed); } finally { setBusy(false); }
+    } catch (e) { setError(copy.readFailed); } finally { setBusy(false); }
   }
   useEffect(() => {
     if (!autoSubmit || autoSubmitStarted.current) return;
@@ -5150,7 +5162,19 @@ function RecordForm({ copy, archive, language, record, allowOfflineAppend = fals
 }
 
 installAppDropdowns();
-createRoot(document.getElementById("root")!).render(<AppCardContext.Provider value={true}><App /></AppCardContext.Provider>);
+function RecoverableApp() {
+  const { language } = useLanguage();
+  const zh = language === "zh";
+  return <MobileShellErrorBoundary routeKind="app"
+    title={zh ? "页面暂时无法打开" : "Page unavailable"}
+    message={zh ? "请重新打开应用。如刚提交过内容，请先查看结果，避免重复提交。" : "Reload the app. Check recent submissions before retrying."}
+    backLabel={zh ? "重新打开" : "Reload app"}
+    onBack={() => window.location.reload()}>
+    <AppCardContext.Provider value={true}><App /></AppCardContext.Provider>
+  </MobileShellErrorBoundary>;
+}
+
+createRoot(document.getElementById("root")!).render(<RecoverableApp />);
 
 function useRecentlyVisibleList(visible: boolean, scope: string) {
   const [savedScope, setSavedScope] = useState("");

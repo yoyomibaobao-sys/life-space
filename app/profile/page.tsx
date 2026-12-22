@@ -515,7 +515,7 @@ export default function ProfilePage() {
     setSaving(false);
 
     if (error) {
-      setErrorMsg(error.message || t.profile.save_failed);
+      setErrorMsg(t.profile.save_failed);
       showToast(t.profile.save_failed);
       return;
     }
@@ -596,7 +596,7 @@ export default function ProfilePage() {
       setEditingMobileField((current) => current === field ? null : current);
       void refreshProfile(user.id);
     } catch (error) {
-      setErrorMsg(error instanceof Error ? error.message : t.profile.save_failed);
+      setErrorMsg(t.profile.save_failed);
       showToast(t.profile.save_failed);
     } finally { setSaving(false); }
   }

@@ -282,14 +282,14 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     let active = true;
     void reload().catch((cause) => {
       if (!active) return;
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(language === "zh" ? "项目暂时无法读取，请稍后重试。" : "Could not load this project. Try again later.");
       if (!editorAuthorized.current) setStatus("error");
     });
     return () => { active = false; };
   }, [reload, suspended, auth, hasLiveAccess]);
 
   useEffect(() => {
-    const refresh = () => { void reload().catch((cause) => setError(String(cause))); };
+    const refresh = () => { void reload().catch((cause) => setError(language === "zh" ? "项目暂时无法读取，请稍后重试。" : "Could not load this project. Try again later.")); };
     window.addEventListener("lifespace-cloud-sync-complete", refresh);
     return () => window.removeEventListener("lifespace-cloud-sync-complete", refresh);
   }, [reload]);
@@ -404,7 +404,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     title={status === "not-found" ? (language === "zh" ? "找不到项目" : "Project not found") : (language === "zh" ? "项目读取失败" : "Could not load project")}
     message={error || (language === "zh" ? "请联网重试。" : "Connect and retry.")}
     backLabel={t.nav.back} retryLabel={language === "zh" ? "重试" : "Retry"}
-    onBack={onBack} onRetry={() => void reload().catch((cause) => setError(String(cause)))}
+    onBack={onBack} onRetry={() => void reload().catch((cause) => setError(language === "zh" ? "项目暂时无法读取，请稍后重试。" : "Could not load this project. Try again later."))}
   />;
 
   const { archive, records, cycles, subTags, groupTags, depths } = detail;

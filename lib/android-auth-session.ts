@@ -6,7 +6,9 @@ export function formatBundledLoginError(error: unknown, language: "zh" | "en") {
   if (authError?.code === "invalid_credentials" || authError?.message === "Invalid login credentials") {
     return language === "zh" ? "邮箱或密码不正确" : "Incorrect email or password";
   }
-  return authError?.message || (language === "zh" ? "请稍后重试" : "Please try again");
+  if (authError?.code === "email_not_confirmed") return language === "zh" ? "请先验证邮箱" : "Verify your email first";
+  if (/captcha|turnstile/i.test(authError?.message || "")) return language === "zh" ? "请重新验证，若仍失败请稍后再试" : "Repeat verification or try later";
+  return language === "zh" ? "请稍后重试" : "Please try again later";
 }
 
 export async function restoreBundledSession(client: typeof supabase = supabase, online = isAndroidOnline()) {
