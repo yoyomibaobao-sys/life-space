@@ -256,6 +256,7 @@ export default function MobileProfileView({
           {showAndroidVersion ? <AndroidAppVersionEntry /> : null}
 
           <section
+            data-account-settings
             aria-label={language === "en" ? "Preferences" : "常用设置"}
             style={mobileProfileGroupStyle}
           >

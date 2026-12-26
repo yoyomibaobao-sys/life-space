@@ -984,7 +984,7 @@ export default function FollowPage() {
 
   if (prepare && !visible) return null;
   const projectTiles = activeTab === "projects" && (
-    <div className={feed.grid}>
+    <div className={feed.grid} data-follow-cards>
       {filteredProjectCards.map(item => (
         <FollowProjectTile key={item.id} item={item}
           unread={hasUnread(`project:${item.id}`,item.latestRecordTime,item.followedAt)}
@@ -1354,7 +1354,7 @@ export default function FollowPage() {
                   </button>
                 </div>
               ) : selectedUserProjects.length ? (
-                <div style={mobileProjectListStyle}>
+                <div data-follow-cards style={mobileProjectListStyle}>
                   {selectedUserProjects.map((item) => (
                     <MobileFollowProjectCard
                       key={`${item.ownerId}-${item.id}`}

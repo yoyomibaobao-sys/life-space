@@ -35,7 +35,8 @@ import { cloudExportRequest, estimateAndroidCloudExport, saveAndroidCloudExport 
 
 type Live = Awaited<ReturnType<typeof loadAndroidProfileLive>>;
 
-export default function AndroidProfileController({ snapshot, online, signedIn, offlineStatus = false, onBack, onLogout, onLogin, onProfileSaved, localSpaceVisible, onLocalSpaceVisibilityChange, initialModule }: {
+export default function AndroidProfileController({ snapshot, online, signedIn, offlineStatus = false, onBack, onLogout, onLogin, onProfileSaved, localSpaceVisible, onLocalSpaceVisibilityChange, initialModule, exitSave }: {
+  exitSave?: { current: (() => Promise<boolean>) | null };
   snapshot: OfflineProfileSnapshot;
   online: boolean;
   offlineStatus?: boolean;
@@ -78,7 +79,12 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
   const [cityName, setCityName] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploading, setUploading] = useState(false);
-  useEffect(() => { if (!online) setEditingProfile(null); }, [online]);
+  const pendingSave = useRef<Promise<boolean> | null>(null);
+  useEffect(() => {
+    if (!exitSave || !editingProfile) return;
+    exitSave.current = saveProfile;
+    return () => { exitSave.current = null; };
+  });
   useEffect(() => {
     if (!online || !snapshot.userId) { setLive(null); return; }
     let active = true;
@@ -118,14 +124,18 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
     : userType;
 
   const locationParts = {
-    countryCode: profile?.country_code || snapshot.countryCode,
-    countryName: profile?.country_name || snapshot.countryName,
-    regionName: profile?.region_name || snapshot.regionName,
-    cityName: profile?.city_name || snapshot.cityName,
+    countryCode: profile ? profile.country_code || "" : snapshot.countryCode,
+    countryName: profile ? profile.country_name || "" : snapshot.countryName,
+    regionName: profile ? profile.region_name || "" : snapshot.regionName,
+    cityName: profile ? profile.city_name || "" : snapshot.cityName,
     location: profile?.location || snapshot.location,
   };
   function startEditing(field: "username" | "country" | "region" | "city") {
     if (!online || !live) return;
+    if (editingProfile) {
+      if (editingProfile !== field) void saveProfile().then(ok => { if (ok) setEditingProfile(field); });
+      return;
+    }
     cancelBlurSaveRef.current = false;
     setName(profile?.username || "");
     setCountryCode(locationParts.countryCode || "");
@@ -147,12 +157,24 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
     if (event.key === "Escape") { event.preventDefault(); cancelInlineEdit(); }
     else if (event.key === "Enter" && !(event.target instanceof HTMLSelectElement)) { event.currentTarget.blur(); }
   }
-  async function saveProfile() {
-    if (!online || !snapshot.userId || !live || savingProfile || !editingProfile) return;
+  function saveProfile(): Promise<boolean> {
+    if (pendingSave.current) return pendingSave.current;
+    pendingSave.current = persistEdit().finally(() => { pendingSave.current = null; });
+    return pendingSave.current;
+  }
+  async function persistEdit(): Promise<boolean> {
+    if (!editingProfile || cancelBlurSaveRef.current) return true;
+    if (!online || !snapshot.userId || !live) { setError(needNetwork); return false; }
     const mode = editingProfile;
     const nextName = name.trim();
-    if (mode === "username" && nextName.length < 2) { setError(t.profile.username_too_short); return; }
-    if (mode === "country" && countryCode === "OTHER" && !countryName.trim()) { setError(t.profile.custom_country_required); return; }
+    const unchanged = mode === "username" ? nextName === (profile?.username || "")
+      : mode === "country" ? countryCode === (locationParts.countryCode || "") &&
+        (countryCode !== "OTHER" || countryName.trim() === locationParts.countryName)
+      : mode === "region" ? regionName.trim() === (locationParts.regionName || "")
+      : cityName.trim() === (locationParts.cityName || "");
+    if (unchanged) { setEditingProfile(null); return true; }
+    if (mode === "username" && nextName.length < 2) { setError(t.profile.username_too_short); return false; }
+    if (mode === "country" && countryCode === "OTHER" && !countryName.trim()) { setError(t.profile.custom_country_required); return false; }
     setSavingProfile(true);
     setError("");
     try {
@@ -168,10 +190,14 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
             : { city_name: fields.cityName || null, location: buildLocationTextFromFields(fields, language) || null };
       const result = await supabase.from("profiles").update(patch).eq("id", snapshot.userId).select("id").single();
       if (result.error) throw result.error;
-      setLive(await loadAndroidProfileLive(snapshot.userId));
+      setLive(current => current && current.profile ? { ...current, profile: { ...current.profile, ...patch } } : current);
       onProfileSaved?.();
       setEditingProfile((current) => current === mode ? null : current);
-    } catch (cause) { setError(language === "zh" ? "操作未确认，请刷新查看后再试。" : "Operation unconfirmed. Refresh before trying again."); }
+      return true;
+    } catch {
+      setError(language === "zh" ? "资料未保存，请检查网络后重试。" : "Changes not saved. Check your connection and try again.");
+      return false;
+    }
     finally { setSavingProfile(false); }
   }
 
@@ -312,6 +338,7 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
           <button
             type="button"
             disabled={!online || !live}
+            data-profile-name
             onClick={() => startEditing("username")}
             style={{ ...androidProfileIdentityUsernameStyle, minWidth:0, overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",border: 0, padding: 0, background: "transparent", textAlign: "left", cursor: online && live ? "text" : "default" }}
           >
@@ -320,11 +347,13 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
         )}
         {signedIn && membership && !hasActivePlus(membership) && !live?.isAdmin ? <InternalLink href="/membership/payment" style={{color:"#416c3a",fontSize:14,fontWeight:650,whiteSpace:"nowrap",flexShrink:0}}>{language === "zh" ? "升级 Plus" : "Upgrade to Plus"}</InternalLink> : null}
         </div>
-        {snapshot.email ? <div style={androidProfileIdentityEmailStyle} title={snapshot.email}>{snapshot.email}</div> : null}<div style={profileIdentityMembershipStyle}>{membershipLine}</div>
+        <div style={profileIdentityMembershipStyle}>{membershipLine}</div>
       </div>
     </>}
     identityAfterStats={(
-      <div style={{ ...profileIdentityLocationRowStyle, flexWrap: "wrap", gap: 4 }} data-android-profile-inline-location="true">
+      <>
+      {snapshot.email ? <div style={{ ...androidProfileIdentityEmailStyle, marginTop: 5, fontSize: 12 }} title={snapshot.email}>{snapshot.email}</div> : null}
+      <div style={{ ...profileIdentityLocationRowStyle, gap: 4 }} data-android-profile-inline-location="true">
         <span onBlur={finishInlineEdit} style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
           {editingProfile === "country" ? (
             <>
@@ -359,7 +388,7 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
               style={profileIdentityInlineControlStyle} />) :
             <button type="button" disabled={!online || !live} onClick={() => startEditing("region")}
               aria-label={t.profile.region} style={{ ...profileIdentityLocationButtonStyle, cursor: online && live ? "text" : "default" }}>
-              {locationParts.regionName || t.profile.region}
+              {locationParts.regionName || (language === "zh" ? "省/州" : t.profile.region)}
             </button>}
         </span>
         <span aria-hidden="true">·</span>
@@ -374,6 +403,7 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
         </span>
         {!online && snapshot.userId ? <span>{language === "zh" ? "联网后编辑资料" : "Connect to edit your profile"}</span> : null}
       </div>
+      </>
     )}
 
     error={error ? <p role="alert">{error}</p> : null}
@@ -395,7 +425,8 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
       </div>
     ) : null}
     </>}
-    modules={modules} activeModule={module}
+    modules={membership && hasActivePlus(membership) ? modules.map(item => item.href === "/membership/payment"
+      ? { ...item, label: language === "zh" ? "续费 Plus 会员" : "Renew Plus membership" } : item) : modules} activeModule={module}
     paymentRefresh={online && signedIn ? () => setPaymentRefreshVersion(v=>v+1) : undefined}
     paymentLoading={paymentLoading}
     onModuleChange={(next) => setModule((current) => current === next ? null : next)}

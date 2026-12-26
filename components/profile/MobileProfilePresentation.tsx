@@ -131,7 +131,7 @@ export function MobileProfileModuleTabs({
       { key: "admin", title: language === "en" ? "Administration" : "管理" },
     ] as const;
     return (
-      <div style={{ display: "grid", gap: 12 }}>
+      <div data-account-groups style={{ display: "grid", gap: 12 }}>
         {groups.map((group) => ({
           ...group,
           items: modules.filter((item) => item.section === group.key),

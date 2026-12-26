@@ -7,10 +7,9 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { showToast } from "@/components/Toast";
 import ArchiveProjectDetailView from "@/components/archive-ui/ArchiveProjectDetailView";
 import ArchiveExperienceCards from "@/components/archive-detail/ArchiveExperienceCards";
-import GuardedRecordImage from "@/components/archive-detail/GuardedRecordImage";
 import ArchiveRecordCard from "@/components/archive-detail/ArchiveRecordCard";
 import ProjectRecordReportPicker from "@/components/support/ProjectRecordReportPicker";
-import ArchiveProjectDetailStatus, { ArchiveProjectDetailLoading } from "@/components/archive-ui/ArchiveProjectDetailStatus";
+import ArchiveProjectDetailStatus from "@/components/archive-ui/ArchiveProjectDetailStatus";
 import type { ArchiveProjectDetailTabId } from "@/components/archive-ui/archiveProjectDetailLayout";
 import type { ArchiveDetailArchive, LightboxImage, RecordItem } from "@/lib/archive-detail-types";
 import type { ArchiveCategory } from "@/lib/archive-categories";
@@ -32,10 +31,11 @@ function getReturnPosition(scope: string): ReturnPosition | undefined {
 }
 
 // Public, local, cached and live owner details share the same presentation tree.
-export default function ReadonlyPublicProjectDetail({ item, language, onBack, currentUserId, androidCompactChrome = false }: {
+export default function ReadonlyPublicProjectDetail({ item, language, onBack, onReady, currentUserId, androidCompactChrome = false }: {
   item: ReadonlyPublicProjectSummary;
   language: "zh" | "en";
   onBack: () => void;
+  onReady?: () => void;
   currentUserId?: string | null;
   androidCompactChrome?: boolean;
 }) {
@@ -155,16 +155,10 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, cu
     const frame = requestAnimationFrame(() => window.scrollTo(0, position.y));
     return () => cancelAnimationFrame(frame);
   }, [loading, archive, followScope]);
-  if (loading) return <ArchiveProjectDetailLoading>
-    <header style={{display:"flex", alignItems:"center", gap:12}}>
-      <button type="button" className="secondary-button" onClick={onBack}>{t.nav.back}</button>
-      <strong>{item.archive_title}</strong>
-    </header>
-    <section aria-busy="true" style={{padding:16, marginTop:16, borderRadius:16, background:"#fff"}}>
-      {item.display_image_url && <GuardedRecordImage src={item.display_image_url} alt="" fetchPriority="high"
-        style={{width:132,height:132,objectFit:"cover",borderRadius:12}} />}
-    </section>
-  </ArchiveProjectDetailLoading>;
+  useEffect(() => {
+    if (!loading) onReady?.();
+  }, [loading, onReady]);
+  if (loading || onReady) return null;
   if (error || !archive) return <ArchiveProjectDetailStatus status="error"
     title={language === "zh" ? "无法读取公开项目" : "Could not load project"}
     message={language === "zh" ? "请联网后重试。" : "Reconnect and retry."}

@@ -821,7 +821,25 @@ function App() {
     return previewOwner && ["list", "activity", "experience", "guides", "my-experience", "video-cards", "following"].includes(kind)
       ? JSON.stringify([previewOwner, language, kind]) : null;
   }
+  const profileExitSave = useRef<(() => Promise<boolean>) | null>(null);
+  const profileLeaving = useRef(false);
+  function deferProfileExit(leave: () => void) {
+    const save = profileExitSave.current;
+    if (screenRef.current.kind !== "profile" || !save) return false;
+    if (!profileLeaving.current) {
+      profileLeaving.current = true;
+      void save().then(ok => {
+        profileLeaving.current = false;
+        if (ok && screenRef.current.kind === "profile") {
+          profileExitSave.current = null;
+          leave();
+        }
+      });
+    }
+    return true;
+  }
   function setScreen(next: Screen, replace = false) {
+    if (deferProfileExit(() => setScreen(next, replace))) return;
     const leaving = screenRef.current;
     const previousKey = listScrollKey(leaving.kind);
     if (previousKey) recentScroll.current.set(previousKey, window.scrollY);
@@ -928,6 +946,10 @@ function App() {
   useEffect(() => {
     window.history.replaceState({ offlineScreen: { kind: "list" }, scrollY: 0 }, "", "#list");
     const back = (event: PopStateEvent) => {
+      if (deferProfileExit(() => window.history.back())) {
+        window.history.pushState({ offlineScreen: screenRef.current, scrollY: window.scrollY }, "", "#profile");
+        return;
+      }
       if (pendingFlowRef.current) {
         const job = pendingFlowRef.current;
         pendingFlowRef.current = null;
@@ -1049,6 +1071,11 @@ function App() {
   const [transferError, setTransferError] = useState("");
   const [activityItems, setActivityItems] = useState<DiscoveryProjectFeedItem[]>([]);
   const [publicDetailItem, setPublicDetailItem] = useState<DiscoveryProjectFeedItem | null>(null);
+  const [pendingPublicSource, setPendingPublicSource] = useState<Screen | null>(null);
+  const openingPublic = pendingPublicSource === screen && online && !!publicDetailItem;
+  useEffect(() => {
+    if (pendingPublicSource && !openingPublic) setPendingPublicSource(null);
+  }, [pendingPublicSource, openingPublic]);
   const [publicDetailBack, setPublicDetailBack] = useState<"activity" | "discover-search">("activity");
   const [activityLoading, setActivityLoading] = useState(false);
   const [activityError, setActivityError] = useState(false);
@@ -1817,7 +1844,8 @@ function App() {
     }
     setPublicDetailItem(item.thumbnail_url ? { ...item, display_image_url: item.thumbnail_url } : item);
     setPublicDetailBack(back);
-    setScreen({ kind: "public-detail" });
+    if (screen.kind === back && online) setPendingPublicSource(screen);
+    else setScreen({ kind: "public-detail" });
   }
 
   function openOnlineWeb(pathname: string, search = "") {
@@ -3589,11 +3617,17 @@ function App() {
         </div>
       </> : null}
 
-      {screen.kind === "public-detail" ? (
+      {screen.kind === "public-detail" || openingPublic ? (
         !online ? (
           <MobileNetworkUnavailableState onReconnect={reconnect} />
         ) : publicDetailItem ? (
-          <ReadonlyPublicProjectDetail item={publicDetailItem} language={language} currentUserId={cloudUserId} onBack={() => goBackInShell({ kind: publicDetailBack })} />
+          <ReadonlyPublicProjectDetail key={publicDetailItem.archive_id} item={publicDetailItem} language={language} currentUserId={cloudUserId}
+            onReady={openingPublic ? () => {
+              if (screenRef.current !== pendingPublicSource) return;
+              setPendingPublicSource(null);
+              setScreen({ kind: "public-detail" });
+            } : undefined}
+            onBack={() => goBackInShell({ kind: publicDetailBack })} />
         ) : null
       ) : null}
 
@@ -3790,6 +3824,8 @@ function App() {
           >
             <AndroidProfileController
               initialModule={screen.module}
+              key={readOwnerContext?.userId}
+              exitSave={profileExitSave}
               snapshot={buildOfflineProfileSnapshot({
                 owner: readOwnerContext as StoredLocalOwnerContext | null,
                 profile: readOwnerContext?.userId === owner?.userId ? spaceProfile : null,

@@ -69,7 +69,7 @@ export default function PublicExperienceGallery({
 
   return (
     <>
-      <section className={styles.gallery} aria-label={t.experience.public_feed}>
+      <section className={styles.gallery} data-experience-cards aria-label={t.experience.public_feed}>
         {items.map((item, index) => (
           <article
             key={item.id}

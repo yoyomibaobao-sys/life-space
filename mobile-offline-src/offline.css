@@ -538,10 +538,96 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
   border-radius: var(--radius-lg);
 }
 .app-detail-frame > div:not(:first-child) { border-radius: 12px; height: 64px; background: var(--card); }
+[data-android-shell-page="following"] [data-app-feed] h2,
+[data-android-shell-page="market-mine"] [data-app-market-copy] h2 {
+  margin-block: 0 !important;
+  font-size: 14px !important;
+  line-height: 1.25 !important;
+}
+[data-mobile-profile-view] main > section > section:first-of-type { margin-top: 0 !important; padding: 9px !important; }
+[data-mobile-profile-view] [data-profile-name] { font-size: 16px !important; font-weight: 600 !important; max-width: 100% !important; }
+/* Compact account groups without shrinking touch targets. */
+[data-mobile-profile-view] main > section, [data-account-groups] { gap: 6px !important; }
+[data-account-groups] > section, [data-account-settings] { padding-block: 4px !important; }
+[data-account-groups] h2 { margin: 4px 12px 0 !important; }
+[data-account-groups] nav { gap: 0 !important; margin: 0 !important; padding: 0 !important; }
+[data-account-groups] nav > a,
+[data-account-groups] nav > div > button[aria-expanded],
+[data-account-settings] > * {
+  min-height: 44px !important;
+  padding: 3px 10px !important;
+  box-sizing: border-box;
+}
+[data-account-groups] nav > a > span,
+[data-account-groups] nav button[aria-expanded] > span,
+[data-account-settings] :is(#language-settings > span, [data-profile-preference-title], strong) {
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.3 !important;
+}
+[data-account-settings] button span, [data-account-settings] select { font-size: 13px !important; }
+[data-account-settings] select { padding-inline: 4px !important; }
+[data-android-profile-inline-location] {
+  display: grid !important;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);
+  margin-top: 6px !important;
+  padding-top: 4px !important;
+}
+[data-android-profile-inline-location] > span { min-width: 0; justify-content: center; }
+[data-android-profile-inline-location] :is(select,input,button) {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  padding-inline: 2px !important;
+  font-size: 13px !important;
+  overflow-wrap: anywhere;
+}
+[data-android-profile-inline-location] :is(input,select) { flex: 1 1 100% !important; }
+[data-android-profile-inline-location] > span:nth-child(6) { grid-column: 1 / -1; }
+[data-android-profile-inline-location] ~ div {
+  grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+  padding-top: 0 !important;
+  margin-top: 6px !important;
+  border-top: 0 !important;
+}
+[data-android-profile-inline-location] ~ div > * > span { font-size: 12px !important; }
+[data-android-profile-inline-location] ~ div strong { font-size: 13px !important; font-weight: 600 !important; }
+[data-android-shell-page="following"] :is([data-follow-cards],[data-experience-cards],.ls-resource-grid),
+[data-market-posts] { row-gap: 6px !important; }
+[data-android-shell-page="market"] main { padding-top: 3px !important; }
+[data-android-shell-page="market"] [data-app-filter-header] :is(a,button) {
+  min-height: 32px !important;
+  padding-block: 2px !important;
+}
+[data-android-shell-page="market-mine"] [data-mobile-page-header] {
+  min-height: calc(40px + var(--app-safe-area-top)) !important;
+  padding-block: var(--app-safe-area-top) 0 !important;
+}
+[data-android-shell-page="market-mine"] [data-mobile-page-header] h1 {
+  margin: 0 !important;
+  line-height: 1.25 !important;
+}
+[data-android-shell-page="following"] main,
+[data-android-shell-page="market-mine"] main { padding-top: 6px !important; }
+[data-android-shell-page="market-mine"] main > div > section:not([data-market-posts]) {
+  margin-bottom: 6px !important;
+  gap: 6px !important;
+}
+[data-android-shell-page="market-mine"] main header + section { padding-block: 6px !important; }
+[data-market-posts] [data-app-market-copy] {
+  justify-content: flex-start !important;
+  gap: 3px !important;
+}
+[data-android-shell-page="following"] [data-app-category-row] { margin-block: 2px !important; }
+[data-android-shell-page="following"] [data-app-category-row] button { padding-block: 2px !important; }
+[data-web-primary-rail="personal"] [data-space-count] {
+  font-size: .82em !important;
+  font-weight: 400 !important;
+  font-variant-numeric: tabular-nums;
+}
 [data-web-primary-rail="personal"] {
   grid-template-columns: minmax(0,1.24fr) minmax(0,1.05fr) minmax(0,0.95fr) 36px !important;
-  gap: 1px !important;
-  padding-block: 0 !important;
+  gap: 3px !important;
+  padding-block: 2px !important;
 }
 [data-web-primary-rail="personal"] > :is(a,button) {
   font-family: "Noto Sans CJK SC", "Microsoft YaHei", "Heiti SC", system-ui, sans-serif !important;

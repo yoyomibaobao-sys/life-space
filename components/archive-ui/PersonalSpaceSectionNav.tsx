@@ -46,7 +46,7 @@ export default function PersonalSpaceSectionNav({ active, language, projectCount
     {entries.map(({ key, href, label, count, action }) => {
       const selected = active === key;
       const style = { minWidth: 0, padding: "7px 2px", textAlign: "center" as const, fontSize: "var(--space-tab-size, var(--mobile-section-tab-size, 14px))", whiteSpace: "nowrap" as const, fontWeight: (selected ? "var(--mobile-section-tab-active-weight, 700)" : "var(--mobile-section-tab-weight, 600)") as CSSProperties["fontWeight"], lineHeight: 1.2, color: selected ? "#284e36" : "#586454", background: "transparent", border: 0, borderBottom: selected ? "2px solid #4f7252" : "2px solid transparent", textDecoration: "none", cursor: "pointer" };
-      const content = <>{label}{count === undefined ? "" : " " + count}</>;
+      const content = <>{label}{count === undefined ? "" : <span data-space-count>{" " + count}</span>}</>;
       return action ? <button key={key} type="button" aria-current={selected ? "page" : undefined} style={style} onClick={action}>{content}</button> : <InternalLink key={key} href={href} aria-current={selected ? "page" : undefined} style={style}>{content}</InternalLink>;
     })}
     {createProjectSlot ? <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 120 }}>{createProjectSlot}</span> : null}

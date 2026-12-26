@@ -358,7 +358,7 @@ export default function MarketPage() {
             {hasFilter ? t.market.empty_filtered : favoritesOnly ? (language === "zh" ? "还没有收藏的集市信息" : "No favorites yet") : t.market.empty}
           </section>
         ) : (
-          <section style={listStyle}>
+          <section data-market-posts style={listStyle}>
             {visibleItems.map((item, index) => (
               <MobileMarketFeedCard eager={index < 3} key={item.id} item={item} profile={displayProfiles?.get(item.user_id)}
                 favorites={favorites} favoritesOnly={favoritesOnly} showStatus={favoritesOnly && item.status === "ended"}
