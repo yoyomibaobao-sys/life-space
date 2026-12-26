@@ -31,10 +31,15 @@ export function requestList<T>(scope: string, load: () => Promise<T>, background
   return entry.request;
 }
 
+const warming = new Set<string>();
 export function warmThumbnails(urls: (string | null | undefined)[]) {
-  for (const url of [...new Set(urls)].slice(0, 8)) {
-    if (!url || !/^https:\/\//i.test(url)) continue;
+  if (typeof Image === "undefined") return;
+  for (const url of new Set(urls)) {
+    if (warming.size >= 8) break;
+    if (!url || !/^https:\/\//i.test(url) || warming.has(url)) continue;
     const image = new Image();
+    warming.add(url);
+    image.onload = image.onerror = () => { warming.delete(url); };
     image.fetchPriority = "low";
     image.src = url;
   }

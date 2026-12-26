@@ -1284,6 +1284,7 @@ export default function FollowPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedUserId("all")}
+                  aria-pressed={selectedUserId === "all"}
                   style={followedUserAllButtonStyle(selectedUserId === "all", web)}
                 >
                   <span>{followT.status_all}</span>
@@ -1606,6 +1607,7 @@ function MobileFollowProjectCard({
   onOpen: () => void;
 }) {
   const web = useWeb();
+  const native = useContext(AppCardContext);
   const { t } = useLanguage();
   return (
     <ProjectSummaryCard
@@ -1615,7 +1617,7 @@ function MobileFollowProjectCard({
       cover={item.coverUrl ? { kind: "url", url: item.coverUrl } : null}
       imageAlt={item.title}
       fallbackIcon={item.categoryIcon}
-      categoryLabel={item.categoryLabel}
+      categoryLabel={native ? compactCategory(item.categoryLabel) : item.categoryLabel}
       title={item.title}
       systemName={item.displaySystemName}
       helpLabel={item.statusKind === "help" ? item.statusLabel : null}

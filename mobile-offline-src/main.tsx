@@ -2403,8 +2403,7 @@ function App() {
       if (isPendingCloudSyncStatus(record.sync.status)) await cancelNeverUploadedCloudRecord(recordId, { userId: ownerId });
       else if (detail.archive.local_role !== "cloud-offline-cache") await deleteLocalRecord(recordId);
       else return;
-      await loadDetail(archiveId);
-      await loadList();
+      await Promise.all([loadDetail(archiveId), loadList()]);
       showToast(copy.deleted);
     } catch (error) {
       showToast(copy.readFailed);
@@ -3008,6 +3007,15 @@ function App() {
     : "—";
   const hasAuthenticatedIdentity = Boolean(readOwnerContext?.userId);
   const showGuestProfileWelcome = screen.kind === "profile" && !hasAuthenticatedIdentity;
+  const verifiedUserId = online && auth.verification === "verified" && !auth.explicitSignedOut ? cloudUserId : null;
+  const freeNotice = Boolean(verifiedUserId && membership?.user_id === verifiedUserId && !hasActivePlus(membership));
+  const openingProject = screen.kind === "cloud-detail" && liveCloudWorkspace && loadedCloudOwner === verifiedUserId
+    ? cloudArchives.find(row => row.id === screen.archiveId) : undefined;
+  const openingCard = useMemo(() => {
+    if (!verifiedUserId || screen.kind !== "experience-detail" || screen.returnTo !== "my-experience") return;
+    const cards = firstScreen(verifiedUserId, language, "my-experience").read<ExperienceCardListItem[]>();
+    return Array.isArray(cards) ? cards.find(card => card.id === screen.id) : undefined;
+  }, [screen, verifiedUserId, language]);
   const membershipLabel = readOwnerContext && (!online || offlineOwnerRead) ? (language === "zh" ? "离线" : "Offline") : getUserTypeLabel(
     { signedIn: hasAuthenticatedIdentity, membership: hasAuthenticatedIdentity ? membership : null },
     language,
@@ -3455,6 +3463,7 @@ function App() {
           title={language === "zh" ? "无法打开云项目" : "Could not open cloud project"}
           message={language === "zh" ? "项目详情加载失败。" : "The project failed to render."}
           backLabel={copy.mySpace} onBack={() => goBackInShell({ kind: "list" })}>
+          <ShellPageOptions detailPreview={openingProject ? { title: openingProject.title || copy.project, cover: liveCloudCardImageUrl(openingProject) } : undefined}>
           <CloudProjectRuntime
             key={screen.archiveId}
             archiveId={screen.archiveId}
@@ -3469,8 +3478,10 @@ function App() {
             }}
             onCacheChanged={async () => {
               if (!readOwnerContext) return;
-              await loadList(readOwnerContext);
-              if (online && authenticatedOwnerContext) await loadCloudList(authenticatedOwnerContext.userId);
+              await Promise.all([
+                loadList(readOwnerContext),
+                online && authenticatedOwnerContext ? loadCloudList(authenticatedOwnerContext.userId) : undefined,
+              ]);
             }}
             onAddRecord={(id) => setScreen({ kind: "new-record", archiveId: id })}
             onDeleteArchive={(id) => void handleDeleteArchive(id)}
@@ -3484,6 +3495,7 @@ function App() {
             addRecordRequest={detailAddRecordRequest?.archiveId === screen.archiveId ? detailAddRecordRequest.nonce : 0}
             onQuickAddSaved={() => setQuickAddDraft(null)}
           />
+          </ShellPageOptions>
 
         </MobileShellErrorBoundary>
       ) : null}
@@ -3730,7 +3742,7 @@ function App() {
 
       {screen.kind === "market" || screen.kind === "market-detail" ? (
         <div data-android-shell-page="market" hidden={screen.kind !== "market"}>
-          <ShellPageOptions key={JSON.stringify([previewOwner, language])} cacheOwner={previewOwner} onReconnect={reconnect}>{online ? <MarketPage /> : <MobileNetworkUnavailableState onReconnect={reconnect} />}</ShellPageOptions>
+          <ShellPageOptions key={JSON.stringify([previewOwner, language, verifiedUserId])} verifiedUserId={verifiedUserId} cacheOwner={previewOwner} onReconnect={reconnect}>{online ? <MarketPage /> : <MobileNetworkUnavailableState onReconnect={reconnect} />}</ShellPageOptions>
         </div>
       ) : null}
 
@@ -3762,10 +3774,10 @@ function App() {
         online={online} onBack={backFromMarketDetail} /> : null}
 
       {!online && (screen.kind === "my-experience" || screen.kind === "video-cards") ? <>{sharedSpaceControls}<MobileNetworkUnavailableState onReconnect={reconnect} /></> : null}
-      {online && (screen.kind === "video-cards" || (online && auth.status === "signed-in" && cloudUserId && screen.kind === "my-experience")) ? <div key={"video-cards-" + cloudUserId + "-" + auth.status + "-" + online} style={{ display: screen.kind === "video-cards" ? "contents" : "none" }}><MyVideoCardsContent mobileMode visible={screen.kind === "video-cards"} key={JSON.stringify([previewOwner,language])} cacheOwner={previewOwner} embeddedSpace spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={requireVideoLogin} /></div> : null}
+      {online && (screen.kind === "video-cards" || (online && auth.status === "signed-in" && cloudUserId && screen.kind === "my-experience")) ? <div key={"video-cards-" + cloudUserId + "-" + auth.status + "-" + online} style={{ display: screen.kind === "video-cards" ? "contents" : "none" }}><MyVideoCardsContent mobileMode visible={screen.kind === "video-cards"} key={JSON.stringify([previewOwner,language])} cacheOwner={previewOwner} freeNotice={freeNotice} embeddedSpace spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={requireVideoLogin} /></div> : null}
       {screen.kind === "video-editor" ? <VideoCardEditorContent key={screen.id || "new"} cardId={screen.id}
         onRequireLogin={requireVideoLogin} onSaved={() => { if (cloudUserId && online) void loadShellIdentity(cloudUserId); setScreen({ kind: "video-cards" }); }} /> : null}
-      {online && (screen.kind === "my-experience" || keepExperience || (online && auth.status === "signed-in" && cloudUserId && screen.kind === "video-cards")) ? <div key={"my-experience-" + cloudUserId + "-" + auth.status + "-" + online} style={{ display: screen.kind === "my-experience" ? "contents" : "none" }}><MyExperienceCardsContent visible={screen.kind === "my-experience"} key={JSON.stringify([previewOwner,language])} cacheOwner={previewOwner} mineOnly embeddedSpace androidPortraitCards spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={() => openCloudLogin("profile", undefined, "/experience-cards")} /></div> : null}
+      {online && (screen.kind === "my-experience" || keepExperience || (online && auth.status === "signed-in" && cloudUserId && screen.kind === "video-cards")) ? <div key={"my-experience-" + cloudUserId + "-" + auth.status + "-" + online} style={{ display: screen.kind === "my-experience" ? "contents" : "none" }}><MyExperienceCardsContent visible={screen.kind === "my-experience"} key={JSON.stringify([previewOwner,language])} cacheOwner={previewOwner} freeNotice={freeNotice} mineOnly embeddedSpace androidPortraitCards spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={() => openCloudLogin("profile", undefined, "/experience-cards")} /></div> : null}
       {screen.kind === "experience-new" ? (() => {
         const params = new URLSearchParams((screen.search || "").replace(/^\?/, ""));
         return <div data-android-shell-page="experience-new">
@@ -3784,6 +3796,7 @@ function App() {
         </div>;
       })() : null}
       {screen.kind === "experience-detail" ? !online ? <MobileNetworkUnavailableState onReconnect={reconnect} /> : screen.returnTo === "my-experience" ? (
+        <ShellPageOptions detailPreview={openingCard ? { title: openingCard.title, cover: openingCard.thumbnailUrl || openingCard.coverUrl } : undefined}>
         <ExperienceCardContent key={screen.id} id={screen.id} routerless
           onBack={() => goBackInShell({ kind: "my-experience" })}
           onMissingUser={() => openCloudLogin("profile", undefined, "/experience-cards")}
@@ -3791,6 +3804,7 @@ function App() {
             const url = new URL(href, "https://life-space.uk");
             if (!applyShellPath(url.pathname, url.search)) setScreen({ kind: "my-experience" });
           }} />
+        </ShellPageOptions>
       ) : (
         <AndroidExperienceCardDetail key={screen.id} cardId={screen.id} onBack={() => goBackInShell({ kind: "experience" })} />
       ) : null}
@@ -3974,7 +3988,7 @@ function App() {
         onLogin={() => openCloudLogin("profile")}
         onLocalUse={undefined}
         onConfirmEmail={(email) => setScreen({ kind: "check-email", email })}
-        onSignedIn={(userId) => { void loadShellIdentity(userId); setScreen({ kind: "list" }, true); }} /> : null}
+        onSignedIn={() => { setScreen({ kind: "list" }, true); }} /> : null}
       {screen.kind === "check-email" ? <AndroidRegistrationEmail email={screen.email} online={online}
         onBack={() => goBackInShell({ kind: "register" })}
         onLogin={() => openCloudLogin("profile")} /> : null}

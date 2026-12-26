@@ -2,6 +2,7 @@
 import { useShellPageOptions } from "@/components/navigation/ShellPageOptions";
 
 import { listenForRefresh } from "@/lib/android-list-refresh";
+import { fitMarketToolbar } from "@/lib/fit-market-toolbar";
 import { marketHead } from "@/lib/android-personal-previews";
 import { firstScreen } from "@/lib/android-first-screen";
 import InternalLink, { useInternalNavigate } from "@/components/navigation/InternalLink";
@@ -29,7 +30,7 @@ import { scoreMarketRegion } from "@/lib/market-region";
 import { useAndroidConnectivity } from "@/lib/android-connectivity";
 
 export default function MarketPage() {
-  const { cacheOwner, onReconnect } = useShellPageOptions();
+  const { cacheOwner, verifiedUserId, onReconnect } = useShellPageOptions();
   const shellNavigate = useInternalNavigate();
   const { language, t } = useLanguage();
   const cache = firstScreen(cacheOwner, language, "market");
@@ -39,7 +40,7 @@ export default function MarketPage() {
   const [loading, setLoading] = useState(!preview);
   const [loadError, setLoadError] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(verifiedUserId ?? null);
 
   const [typeFilter, setTypeFilter] = useState<"all" | MarketPostType>("all");
   const [categoryFilter, setCategoryFilter] =
@@ -221,7 +222,7 @@ export default function MarketPage() {
       <main data-desktop-collection="" style={isMobileViewport ? mobilePageStyle : pageStyle}>
       <div className="desktop-market-shell" style={shellStyle}>
         <WebCollectionControls name="market">
-        <header data-app-filter-header style={isMobileViewport ? mobileHeaderStyle : stableDesktopHeader ? { ...headerStyle, minHeight: 44 } : headerStyle}>
+        <header data-app-filter-header ref={shellNavigate && isMobileViewport ? fitMarketToolbar : undefined} style={isMobileViewport ? mobileHeaderStyle : stableDesktopHeader ? { ...headerStyle, minHeight: 44 } : headerStyle}>
           {isMobileViewport ? (
             <button
               type="button"

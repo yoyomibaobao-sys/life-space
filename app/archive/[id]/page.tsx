@@ -191,6 +191,7 @@ function Content({ id }: { id: string }) {
   const [showUnfollowProjectConfirm, setShowUnfollowProjectConfirm] = useState(false);
   const [projectFollowSubmitting, setProjectFollowSubmitting] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const deletionRevision = useRef(0);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [activeDetailTab, setActiveDetailTab] = useState<ArchiveDetailTab>("records");
   const [experienceCardCount, setExperienceCardCount] = useState(0);
@@ -262,6 +263,11 @@ function Content({ id }: { id: string }) {
       }
 
       const isOwnerView = currentUserId === archiveData.user_id;
+      if (!archiveData.is_public && !isOwnerView) {
+        setExperienceCardCount(0);
+        setArchiveLoadState("unavailable");
+        return;
+      }
       setArchive(archiveData as ArchiveDetailArchive);
       if (isOwnerView && currentUserId) {
         const [membershipResult, recordEditResult] = await Promise.all([
@@ -286,16 +292,36 @@ function Content({ id }: { id: string }) {
       setArchiveSubcategoryLabel(null);
       setArchiveGroupLabel(null);
 
-      const [followerResult, categorySettingsResult] = await readArchiveWithDeadline(Promise.all([
-        supabase.from("archive_follower_counts").select("follower_count").eq("archive_id", archiveData.id).maybeSingle(),
-        getCloudArchiveCategoryDepths(archiveData.user_id).catch((settingsError) => {
-          console.error("load archive category settings error:", settingsError);
-          return { ...DEFAULT_ARCHIVE_CATEGORY_DEPTHS };
-        }),
-      ]));
+      const [timeline, followerResult, categorySettingsResult, cardCount, { data: profile }, subTag, groupTag, species, follow] =
+        await readArchiveWithDeadline(Promise.all([
+          loadCloudArchiveTimeline(archiveData.id, isOwnerView),
+          supabase.from("archive_follower_counts").select("follower_count").eq("archive_id", archiveData.id).maybeSingle(),
+          getCloudArchiveCategoryDepths(archiveData.user_id).catch((settingsError) => {
+            console.error("load archive category settings error:", settingsError);
+            return { ...DEFAULT_ARCHIVE_CATEGORY_DEPTHS };
+          }),
+          supabase.from("experience_cards").select("id", { count: "exact", head: true }).eq("archive_id", archiveData.id),
+          supabase.from("public_profiles").select("username, avatar_url").eq("id", archiveData.user_id).maybeSingle(),
+          archiveData.sub_tag_id ? supabase.from("sub_tags").select("name").eq("id", archiveData.sub_tag_id).maybeSingle() : null,
+          archiveData.group_tag_id ? supabase.from("group_tags").select("name").eq("id", archiveData.group_tag_id).maybeSingle() : null,
+          archiveData.species_id ? supabase.from("plant_species")
+            .select("id, common_name, scientific_name, family, slug, category, sub_category, growth_type, entry_type, is_active, sort_order")
+            .eq("id", archiveData.species_id).maybeSingle() : null,
+          currentUserId && !isOwnerView ? supabase.from("archive_follows").select("id")
+            .eq("archive_id", archiveData.id).eq("user_id", currentUserId).maybeSingle() : null,
+        ]));
       if (cancelled) return;
       setProjectFollowerCount(Number(followerResult.data?.follower_count || 0));
       setCategoryDepths(categorySettingsResult);
+      setCycles(timeline.cycles);
+      setRecords(timeline.records);
+      setArchiveLoadState("ready");
+      setArchiveSubcategoryLabel(subTag?.data?.name || null);
+      setArchiveGroupLabel(groupTag?.data?.name || null);
+      setSpecies((species?.data || null) as PlantSpeciesLite | null);
+      setUsername(profile?.username || "");
+      setOwnerAvatarUrl(profile?.avatar_url || null);
+      setIsProjectFollowed(Boolean(follow?.data));
 
       if (isOwnerView) {
         const [subTagResult, groupTagResult] = await Promise.all([
@@ -318,40 +344,7 @@ function Content({ id }: { id: string }) {
         setOwnerGroupTags([]);
       }
 
-      if (archiveData.sub_tag_id) {
-        const { data: subTagData } = await supabase
-          .from("sub_tags")
-          .select("name")
-          .eq("id", archiveData.sub_tag_id)
-          .maybeSingle();
-        if (cancelled) return;
-        setArchiveSubcategoryLabel(subTagData?.name || null);
-      }
-
-      if (archiveData.group_tag_id) {
-        const { data: groupTagData } = await supabase
-          .from("group_tags")
-          .select("name")
-          .eq("id", archiveData.group_tag_id)
-          .maybeSingle();
-        if (cancelled) return;
-        setArchiveGroupLabel(groupTagData?.name || null);
-      }
-
-      if (!archiveData.is_public && !isOwnerView) {
-        setCycles([]);
-        setRecords([]);
-        setExperienceCardCount(0);
-        setArchiveLoadState("unavailable");
-        return;
-      }
-
-      const { count: visibleExperienceCardCount, error: experienceCardCountError } =
-        await supabase
-          .from("experience_cards")
-          .select("id", { count: "exact", head: true })
-          .eq("archive_id", archiveData.id);
-      if (cancelled) return;
+      const { count: visibleExperienceCardCount, error: experienceCardCountError } = cardCount;
 
       if (experienceCardCountError) {
         console.error(
@@ -390,49 +383,6 @@ saveRecentArchiveBrowse({
         }
       }
 
-      if (archiveData.species_id) {
-        const { data: speciesData } = await supabase
-          .from("plant_species")
-          .select(
-            "id, common_name, scientific_name, family, slug, category, sub_category, growth_type, entry_type, is_active, sort_order"
-          )
-          .eq("id", archiveData.species_id)
-          .maybeSingle();
-        if (cancelled) return;
-        setSpecies((speciesData || null) as PlantSpeciesLite | null);
-      } else {
-        setSpecies(null);
-      }
-
-      const { data: profile } = await supabase
-        .from("public_profiles")
-        .select("username, avatar_url")
-        .eq("id", archiveData.user_id)
-        .maybeSingle();
-      if (cancelled) return;
-
-      setUsername(profile?.username || "");
-      setOwnerAvatarUrl(profile?.avatar_url || null);
-
-      if (currentUserId && !isOwnerView) {
-        const { data: archiveFollow } = await supabase
-          .from("archive_follows")
-          .select("id")
-          .eq("archive_id", archiveData.id)
-          .eq("user_id", currentUserId)
-          .maybeSingle();
-        if (cancelled) return;
-
-        setIsProjectFollowed(Boolean(archiveFollow));
-      } else {
-        setIsProjectFollowed(false);
-      }
-
-      const timeline = await readArchiveWithDeadline(loadCloudArchiveTimeline(archiveData.id, isOwnerView));
-      if (cancelled) return;
-      setCycles(timeline.cycles);
-      setRecords(timeline.records);
-      setArchiveLoadState("ready");
       } catch (error) {
         if (cancelled) return;
         console.warn("archive detail load failed", error);
@@ -444,7 +394,7 @@ saveRecentArchiveBrowse({
     }
 
     void load();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; deletionRevision.current++; };
   }, [id, reloadKey]);
 
 
@@ -2184,8 +2134,28 @@ saveRecentArchiveBrowse({
             onAddMedia={handleAddMediaToRecord}
             isMobileViewport={isMobileViewport}
             onRecordDeleted={(recordId) => {
+              if (!isOwner || activeArchive.id !== id) return;
               setRecords((prev) => prev.filter((record) => record.id !== recordId));
-              setReloadKey((value) => value + 1);
+              setHelpTarget(null);
+              const revision = ++deletionRevision.current;
+              // The server already confirmed deletion. Keep the other records and their images mounted.
+              void readArchiveWithDeadline(Promise.all([
+                supabase.from("archives").select("record_count,last_record_time")
+                  .eq("id", id).eq("user_id", activeArchive.user_id).maybeSingle(),
+                supabase.from("experience_cards").select("id", { count: "exact", head: true }).eq("archive_id", id),
+              ])).then(([summary, cards]) => {
+                if (revision !== deletionRevision.current) return;
+                if (summary.error || !summary.data) {
+                  setReloadKey(value => value + 1);
+                  return;
+                }
+                const { record_count, last_record_time } = summary.data;
+                setArchive(current => current?.id === id && current.user_id === activeArchive.user_id
+                  ? { ...current, record_count, last_record_time } : current);
+                if (!cards.error) setExperienceCardCount(cards.count ?? 0);
+              }).catch(() => {
+                if (revision === deletionRevision.current) setReloadKey(value => value + 1);
+              });
             }}
             cycleOptions={cycleEnabled ? cycleOptions : []}
             onCycleChange={handleRecordCycleChange}

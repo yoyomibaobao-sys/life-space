@@ -33,7 +33,7 @@ type ConfirmTarget =
   | { kind: "category"; id: string; label: string }
   | null;
 
-export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigation = false, embeddedSpace = false, mobileMode = false, spaceControls, searchQuery = "", cacheOwner, visible = true }: { onRequireLogin: () => void; showSpaceNavigation?: boolean; embeddedSpace?: boolean; mobileMode?: boolean; spaceControls?: ReactNode; visible?: boolean; cacheOwner?: string | null; searchQuery?: string }) {
+export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigation = false, embeddedSpace = false, mobileMode = false, spaceControls, searchQuery = "", cacheOwner, freeNotice = false, visible = true }: { onRequireLogin: () => void; showSpaceNavigation?: boolean; embeddedSpace?: boolean; mobileMode?: boolean; spaceControls?: ReactNode; visible?: boolean; freeNotice?: boolean; cacheOwner?: string | null; searchQuery?: string }) {
   const [nativeApp, setNativeApp] = useState(false);
   useEffect(() => { setNativeApp(Capacitor.isNativePlatform()); }, []);
   const { language } = useLanguage();
@@ -298,7 +298,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
           mobileMode ? <Link href="/video-cards/new" style={{ ...openLinkStyle, padding: "8px 12px", border: "1px solid #b8cbb7", borderRadius: 18, background: "#f4f8f1", marginRight: "auto" }}>{copy.create}</Link> : null
         )}
       </header>
-      {membershipReady && !isPlus && <ResourceAccessNotice media />}
+      {(membershipReady ? !isPlus : freeNotice) && <ResourceAccessNotice media />}
 
 
       {errorText ? <p role="alert" style={errorStyle}>{errorText}</p> : null}

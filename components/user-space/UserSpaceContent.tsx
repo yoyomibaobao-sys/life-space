@@ -1,7 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { loadPublicVideoCards, type VideoCardListItem } from "@/lib/video-cards";
 import PublicVideoCardGallery from "@/components/video-card/PublicVideoCardGallery";
@@ -103,27 +103,29 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
   const [publicVideos, setPublicVideos] = useState<{ owner: string; cards: VideoCardListItem[] } | null>(null);
   const [publicMarket, setPublicMarket] = useState<{ owner: string; items: MarketPostDisplayRow[]; profiles: Map<string, MarketProfileBrief> } | null>(null);
   useEffect(() => {
+    if (section !== "videos" || publicVideos?.owner === userId) return;
     let active = true;
     void loadPublicVideoCards(userId).then(cards => {
       if (active) setPublicVideos({ owner: userId, cards });
     }).catch(error => { console.error("Unable to load author media items", error); });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, section, publicVideos?.owner]);
 
   useEffect(() => {
     let active = true;
-    void fetchMarketFeed({ userId, limit: 40 }).then(result => {
+    void fetchMarketFeed({ userId, limit: 40, sessionManagedByPage: true }).then(result => {
       if (active) setPublicMarket({ owner: userId, items: result.items, profiles: result.profiles });
     }).catch(error => { console.error("Unable to load author market listings", error); });
     return () => { active = false; };
   }, [userId]);
 
   async function refreshPublicMarket() {
-    const result = await fetchMarketFeed({ userId, limit: 40 });
+    const result = await fetchMarketFeed({ userId, limit: 40, sessionManagedByPage: true });
     setPublicMarket({ owner: userId, items: result.items, profiles: result.profiles });
   }
 
   const [viewerId, setViewerId] = useState<string | null>(null);
+  const [viewerReady, setViewerReady] = useState(false);
   const [region, setRegion] = useState("");
   const [marketCount, setMarketCount] = useState<number | null>(null);
   const [videoCount, setVideoCount] = useState<number | null>(null);
@@ -147,11 +149,11 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
       }
     });
     return () => { active = false; };
-  }, [userId, viewerId]);
+  }, [userId]);
   const [username, setUsername] = useState("");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   useEffect(() => {
-
+    if (!viewerReady) return;
     let active = true;
     void (async () => {
       const {data, error} = await supabase.from("experience_cards").select("*").eq("user_id",userId).eq("status","published").order("updated_at",{ascending:false});
@@ -162,7 +164,7 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
       if (active) setAuthorCards({owner:userId,viewer:viewerId,cards});
     })().catch(error => { console.error("Unable to load author experience cards",error); });
     return () => {active = false;};
-  },[userId,viewerId,language]);
+  },[userId,viewerId,viewerReady,language]);
 
   const [isFollowingUser, setIsFollowingUser] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
@@ -180,45 +182,44 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
     ...DEFAULT_ARCHIVE_CATEGORY_DEPTHS,
   });
 
-  const loadingRef = useRef(false);
-
-  async function loadData() {
-    if (loadingRef.current) return;
-    loadingRef.current = true;
-
-    try {
-      setCategoryDepths(
-        await getCloudArchiveCategoryDepths(userId).catch(() => ({
-          ...DEFAULT_ARCHIVE_CATEGORY_DEPTHS,
-        })),
-      );
-      const { data: profile } = await supabase
-        .from("public_profiles")
+  async function loadData(active: () => boolean) {
+    const [depths, , { data: archivesData }, { data: { user } }] = await Promise.all([
+      getCloudArchiveCategoryDepths(userId).catch(() => ({ ...DEFAULT_ARCHIVE_CATEGORY_DEPTHS })),
+      supabase.from("public_profiles")
         .select("username, avatar_url, country_name, region_name, city_name")
-        .eq("id", userId)
-        .maybeSingle();
-
-      setRegion([...new Set([profile?.country_name, profile?.region_name, profile?.city_name].filter(Boolean))].join(" · "));
-      setUsername(profile?.username || "");
-      setAvatarUrl(profile?.avatar_url || null);
-
-      const { data: archivesData } = await supabase
-        .from("archives")
-        .select("*")
-        .eq("user_id", userId)
-        .eq("is_public", true)
-        .order("created_at", { ascending: false });
-
-      const safeArchives = (archivesData || []) as UserSpaceArchive[];
-      setArchives(safeArchives);
-
-      const archiveIds = safeArchives.map((a) => a.id);
-
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      setViewerId(user?.id || null);
-
+        .eq("id", userId).maybeSingle()
+        .then(({ data: profile }) => {
+          if (!active()) return;
+          setRegion([...new Set([profile?.country_name, profile?.region_name, profile?.city_name].filter(Boolean))].join(" · "));
+          setUsername(profile?.username || "");
+          setAvatarUrl(profile?.avatar_url || null);
+        }),
+      supabase.from("archives").select("*").eq("user_id", userId)
+        .eq("is_public", true).order("created_at", { ascending: false }),
+      supabase.auth.getUser(),
+    ]);
+    if (!active()) return;
+    setViewerReady(true);
+    setCategoryDepths(depths);
+    const safeArchives = (archivesData || []) as UserSpaceArchive[];
+    setArchives(safeArchives);
+    const archiveIds = safeArchives.map((a) => a.id);
+    setViewerId(user?.id || null);
+    const loadFollow = async () => {
+      if (user?.id && user.id !== userId) {
+        const { data: userFollow } = await supabase
+          .from("follows")
+          .select("following_id")
+          .eq("follower_id", user.id)
+          .eq("following_id", userId)
+          .maybeSingle();
+        if (!active()) return;
+        setIsFollowingUser(Boolean(userFollow));
+      } else {
+        setIsFollowingUser(false);
+      }
+    };
+    const loadProjects = async () => {
       const [subTagResult, groupTagResult, recordsResult, followerCountsResult] =
         await Promise.all([
           supabase
@@ -244,14 +245,12 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
                 .in("archive_id", archiveIds)
             : Promise.resolve({ data: [] as ArchiveFollowIdRow[] }),
         ]);
-
+      if (!active()) return;
       setSubTags((subTagResult.data || []) as UserSpaceSubTag[]);
       setGroupTags((groupTagResult.data || []) as UserSpaceGroupTag[]);
-      setRecords(
-        await attachRecordMediaDisplayUrls(
-          (recordsResult.data || []) as UserSpaceRecord[]
-        )
-      );
+      const mediaRecords = await attachRecordMediaDisplayUrls((recordsResult.data || []) as UserSpaceRecord[]);
+      if (!active()) return;
+      setRecords(mediaRecords);
       setArchiveFollowerCounts(
         ((followerCountsResult.data || []) as ArchiveFollowIdRow[]).reduce<Record<string, number>>(
           (counts, row) => {
@@ -261,20 +260,8 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
           {},
         ),
       );
-      if (user?.id && user.id !== userId) {
-        const { data: userFollow } = await supabase
-          .from("follows")
-          .select("following_id")
-          .eq("follower_id", user.id)
-          .eq("following_id", userId)
-          .maybeSingle();
-        setIsFollowingUser(Boolean(userFollow));
-      } else {
-        setIsFollowingUser(false);
-      }
-    } finally {
-      loadingRef.current = false;
-    }
+    };
+    await Promise.all([loadFollow(), loadProjects()]);
   }
 
   async function attachRecordMediaDisplayUrls(
@@ -308,7 +295,9 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
   }
 
   useEffect(() => {
-    loadData();
+    let active = true;
+    void loadData(() => active).catch(() => { if (active) setViewerReady(true); });
+    return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 

@@ -79,8 +79,7 @@ export default function AndroidExperienceCardDetail({
       />
       {loading ? (
         <section aria-busy="true" className="app-detail-frame">
-          {preview?.coverUrl ? <img src={preview.coverUrl} alt="" fetchPriority="high" /> : <div />}
-          <div /><div />
+          {preview?.coverUrl ? <img src={preview.coverUrl} alt="" fetchPriority="high" /> : null}
         </section>
       ) : failed || !detail ? (
         <section style={stateStyle}>{language === "zh" ? "这张经验卡暂时无法加载。" : "This experience card is unavailable."}</section>

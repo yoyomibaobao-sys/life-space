@@ -73,7 +73,7 @@ test("mobile followed-user projects use one tappable project-card format", async
   assert.match(followPage, /function MobileFollowProjectCard\(/);
   assert.match(followPage, /<ProjectSummaryCard/);
   assert.match(followPage, /href=\{`\/archive\/\$\{item\.id\}`\}/);
-  assert.match(followPage, /categoryLabel=\{item\.categoryLabel\}/);
+  assert.match(followPage, /categoryLabel=\{native \? compactCategory\(item\.categoryLabel\) : item\.categoryLabel\}/);
   assert.match(followPage, /title=\{item\.title\}[\s\S]*?systemName=\{item\.displaySystemName\}/);
   assert.match(followPage, /latestText=\{item\.latestNote\}[\s\S]*?latestTime=\{item\.latestRecordTime\}/);
   assert.match(followPage, /recordCount=\{item\.recordCount\}[\s\S]*?durationDays=\{item\.durationDays\}/);

@@ -36,14 +36,15 @@ function renderedExperienceDetail(screen, onBack) {
   const end = shell.indexOf('{screen.kind === "guides" ?', start);
   assert.ok(start > 0 && end > start);
   const fragment = shell.slice(start, end);
-  const transformed = transformSync(`function render(screen, setScreen) { const goBackInShell = setScreen; const online = true; return (<React.Fragment>${fragment}</React.Fragment>); }`, {
+  const transformed = transformSync(`function render(screen, setScreen) { const goBackInShell = setScreen; const online = true; const openingCard = { title: "Card" }; const ShellPageOptions = "test-options"; return (<React.Fragment>${fragment}</React.Fragment>); }`, {
     loader: "tsx", format: "cjs", jsx: "transform", jsxFactory: "React.createElement", jsxFragment: "React.Fragment",
   }).code;
   const ExperienceCardContent = function ExperienceCardContent() {};
   const AndroidExperienceCardDetail = function AndroidExperienceCardDetail() {};
   const render = new Function("React", "ExperienceCardContent", "AndroidExperienceCardDetail", "openCloudLogin", "applyShellPath", `${transformed}; return render;`)(React, ExperienceCardContent, AndroidExperienceCardDetail, () => {}, () => false);
   const tree = render(screen, onBack);
-  return React.Children.toArray(tree.props.children).find((child) => child?.props?.onBack);
+  const route = React.Children.toArray(tree.props.children)[0];
+  return route?.type === "test-options" ? route.props.children : route;
 }
 
 test("personal and public experience routes remain distinct and their detail back handlers return to the originating list", () => {

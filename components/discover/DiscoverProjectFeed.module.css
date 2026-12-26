@@ -361,6 +361,13 @@
 
 /* Android discovery and followed projects share the same image and copy tracks. */
 .card[data-app-feed] .imageMeta { padding: 6px; }
+:global([data-android-shell-page="following"] [data-follow-cards] [data-summary-category]) {
+  top: 6px;
+  left: 6px;
+  border: 0;
+  backdrop-filter: blur(5px);
+}
+:global([data-android-shell-page="following"] [data-follow-cards] [data-summary-category]),
 .card[data-app-feed] .imageMeta > .categoryChip:first-child {
   width: fit-content;
   padding: 1px 4px;

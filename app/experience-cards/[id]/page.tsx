@@ -111,9 +111,11 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
     setMembership(null);
     setCanManageExistingCard(false);
     try {
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
-      const [nextDetail, membershipResult, lifecycleResult] = await Promise.all([
-        loadExperienceCard(id),
+      const [{ data: { user }, error: authError }, nextDetail] = await Promise.all([
+        supabase.auth.getUser(), loadExperienceCard(id),
+      ]);
+      if (epoch !== loadEpoch.current) return;
+      const [membershipResult, lifecycleResult] = await Promise.all([
         user && !authError ? supabase.rpc("get_my_membership") : Promise.resolve(null),
         user && !authError ? supabase.rpc("can_manage_existing_experience_card") : Promise.resolve(null),
       ]);
@@ -344,11 +346,11 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
       if (action === "publish") {
         await publishExperienceCard(detail.card.id);
         showToast(t.experience.card_published);
-        await reload();
+        await reload(false);
       } else if (action === "unpublish") {
         await unpublishExperienceCard(detail.card.id);
         showToast(t.experience.card_private);
-        await reload();
+        await reload(false);
       } else {
         await deleteExperienceCard(detail.card.id);
         showToast(t.experience.deleted_toast);

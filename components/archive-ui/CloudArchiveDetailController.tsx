@@ -365,7 +365,11 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     if (typeof work !== "function") return updateStatus(work);
     setBusy(true);
     setError("");
-    try { await work(); if (!hasLiveAccess()) return; await reload(); if (hasLiveAccess()) await onCacheChanged(); }
+    try {
+      await work();
+      if (!hasLiveAccess()) return;
+      await Promise.all([reload(), onCacheChanged()]);
+    }
     catch (cause) {
       const message = getBehaviorRestrictionErrorText(cause, language) || failure;
       console.warn("Cloud detail update failed", cause);

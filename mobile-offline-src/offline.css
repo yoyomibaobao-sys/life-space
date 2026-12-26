@@ -15,12 +15,14 @@
   --page-pad-x: 16px;
   --radius-lg: 14px;
   --mobile-section-tab-size: 15px;
-  --mobile-section-tab-weight: 680;
-  --mobile-section-tab-active-weight: 850;
+  --mobile-section-tab-weight: 500;
+  --mobile-section-tab-active-weight: 600;
   --space-tab-size: var(--mobile-section-tab-size);
   --app-category-font-size: 14px;
-  --app-category-font-weight: 600;
-  --app-tertiary-font-size: 13.5px;
+  --app-category-font-weight: 400;
+  --app-category-active-weight: 500;
+  --app-tertiary-font-size: 14px;
+  --app-toolbar-font-size: 13px;
   --app-rail-top: 36px;
   --app-rail-control: 32px;
   --app-tertiary-font-weight: 500;
@@ -373,7 +375,17 @@ button:disabled { opacity: 0.55; }
 .space-sections button, .space-create { border:0; background:transparent; color:#365838; font:inherit; font-weight:600; white-space:nowrap; padding:6px 4px; }
 .space-sections button[aria-current] { box-shadow:inset 0 -2px #567e51; }
 .space-sections button:last-child { margin-left:auto; }
-.space-create { background:#4f784c; color:white; border-radius:18px; padding-inline:12px; }
+.space-create {
+  position: relative;
+  background: #4f784c;
+  color: white;
+  border-radius: 18px;
+  padding: 0 10px;
+  min-height: 30px;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.space-create::after { content: ""; position: absolute; inset: -6px 0; }
 .workspace-tools input[type=search] { border:1px solid #d8dfd4; border-radius:16px; padding:5px 10px; font:inherit; width:100%; }
 
 /* Android review: stronger selected bottom navigation */
@@ -529,7 +541,7 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
   font-weight: var(--app-dialog-button-weight);
 }
 .app-detail-frame { padding: 12px; display: grid; gap: 12px; }
-.app-detail-frame > img, .app-detail-frame > div:first-child, .app-list-frame {
+.app-detail-frame > img {
   display: block;
   width: 100%;
   height: min(42vw, 200px);
@@ -537,7 +549,7 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
   background: var(--card);
   border-radius: var(--radius-lg);
 }
-.app-detail-frame > div:not(:first-child) { border-radius: 12px; height: 64px; background: var(--card); }
+.app-detail-frame:empty, .app-list-frame:empty { padding: 0; background: transparent; }
 [data-android-shell-page="following"] [data-app-feed] h2,
 [data-android-shell-page="market-mine"] [data-app-market-copy] h2 {
   margin-block: 0 !important;
@@ -549,7 +561,7 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
 /* Compact account groups without shrinking touch targets. */
 [data-mobile-profile-view] main > section, [data-account-groups] { gap: 6px !important; }
 [data-account-groups] > section, [data-account-settings] { padding-block: 4px !important; }
-[data-account-groups] h2 { margin: 4px 12px 0 !important; }
+[data-account-groups] h2 { margin: 4px 12px 0 !important; font-size: 13px !important; }
 [data-account-groups] nav { gap: 0 !important; margin: 0 !important; padding: 0 !important; }
 [data-account-groups] nav > a,
 [data-account-groups] nav > div > button[aria-expanded],
@@ -561,7 +573,7 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
 [data-account-groups] nav > a > span,
 [data-account-groups] nav button[aria-expanded] > span,
 [data-account-settings] :is(#language-settings > span, [data-profile-preference-title], strong) {
-  font-size: 13.5px !important;
+  font-size: 14px !important;
   font-weight: 500 !important;
   line-height: 1.3 !important;
 }
@@ -589,14 +601,31 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
   margin-top: 6px !important;
   border-top: 0 !important;
 }
-[data-android-profile-inline-location] ~ div > * > span { font-size: 12px !important; }
-[data-android-profile-inline-location] ~ div strong { font-size: 13px !important; font-weight: 600 !important; }
+[data-android-profile-inline-location] ~ div > * > span { font-size: 13px !important; }
+[data-android-profile-inline-location] ~ div strong { font-size: clamp(13px, 4vw, 14px) !important; font-weight: 600 !important; }
 [data-android-shell-page="following"] :is([data-follow-cards],[data-experience-cards],.ls-resource-grid),
 [data-market-posts] { row-gap: 6px !important; }
 [data-android-shell-page="market"] main { padding-top: 3px !important; }
-[data-android-shell-page="market"] [data-app-filter-header] :is(a,button) {
-  min-height: 32px !important;
-  padding-block: 2px !important;
+[data-app-filter-header] { flex-wrap: wrap; }
+[data-app-filter-header] > div { margin-left: auto; max-width: 100%; flex-wrap: wrap !important; }
+[data-app-filter-header] :is(a,button) { padding-inline: clamp(3px, 1.6vw, 9px) !important; }
+[data-app-filter-header][data-fit]:not([data-fit="wrap"]),
+[data-app-filter-header][data-fit]:not([data-fit="wrap"]) > div {
+  flex-wrap: nowrap !important;
+}
+[data-app-filter-header][data-fit]:not([data-fit="normal"]) :is(a,button) {
+  padding-inline: 2px !important;
+  gap: 2px !important;
+}
+[data-app-filter-header]:is([data-fit="small"],[data-fit="wrap"]) { --app-toolbar-font-size: 12px; }
+@media (max-width: 350px) {
+  :is([data-guide-toolbar], [data-guide-directory] > div:first-child) { gap: 3px !important; }
+  :is([data-guide-toolbar], [data-guide-directory] > div:first-child, [data-guide-results]) :is(a,button[aria-expanded],select) {
+    padding-inline: 4px !important;
+  }
+}
+@media (max-width: 319px) {
+  [data-guide-controls], [data-guide-results] { --app-toolbar-font-size: 12px; }
 }
 [data-android-shell-page="market-mine"] [data-mobile-page-header] {
   min-height: calc(40px + var(--app-safe-area-top)) !important;
@@ -646,12 +675,60 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
   font-weight: var(--app-category-font-weight) !important;
   line-height: 1.25 !important;
 }
-[data-android-shell-page="market"] header button[aria-expanded],
-[data-android-shell-page="guides"] button[aria-expanded] {
-  font-size: var(--app-tertiary-font-size) !important;
-  font-weight: var(--app-tertiary-font-weight) !important;
-  line-height: 1.4 !important;
+[data-web-primary-rail="personal"] > [aria-current="page"] {
+  font-weight: var(--mobile-section-tab-active-weight) !important;
 }
+:is([data-app-category-row], [data-web-secondary-rail], [data-app-taxonomy]) button:is([aria-pressed="true"],[aria-current="page"]) {
+  --app-category-font-weight: var(--app-category-active-weight);
+}
+[data-android-shell-page="guides"] [data-app-category-row] {
+  background: #f7faf5;
+  border-radius: 0;
+  margin-bottom: 4px;
+}
+[data-android-shell-page="guides"] [data-app-category-row] button {
+  min-height: var(--app-rail-control);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+}
+[data-android-shell-page="guides"] [data-app-category-row] button[aria-current="page"] {
+  background: #e8f3e5;
+  color: #2f673a;
+}
+[data-guide-controls], [data-guide-mobile-controls] {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+[data-guide-list] { margin-top: 0 !important; }
+[data-guide-results] { margin-block: 6px !important; }
+[data-guide-grid] { row-gap: 6px !important; }
+[data-guide-grid] :is(h3,strong) {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+}
+[data-guide-secondary] { font-size: 12px !important; }
+:is([data-guide-toolbar], [data-guide-directory] > div:first-child) > label:first-child {
+  height: var(--app-rail-control);
+  padding-inline: 6px;
+  gap: 4px;
+}
+[data-app-filter-header] :is(a,button),
+[data-guide-results] :is(a,button),
+:is([data-guide-toolbar], [data-guide-directory] > div:first-child) :is(select,button[aria-expanded]) {
+  box-sizing: border-box;
+  min-height: var(--app-rail-control) !important;
+  height: var(--app-rail-control) !important;
+  padding-block: 0 !important;
+  font-size: var(--app-toolbar-font-size) !important;
+  font-weight: var(--app-tertiary-font-weight) !important;
+  line-height: 1.25 !important;
+}
+[data-follow-cards] [data-summary-title] { font-size: 14px; font-weight: 600; }
 [data-app-primary-tabs] {
   min-height: calc(var(--app-rail-top) + var(--app-safe-area-top)) !important;
   padding-block: calc(1px + var(--app-safe-area-top)) 0 !important;

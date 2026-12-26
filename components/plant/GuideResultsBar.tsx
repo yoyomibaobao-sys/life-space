@@ -19,7 +19,7 @@ export default function GuideResultsBar({
 }) {
   const { t } = useLanguage();
   return (
-    <div className={styles.resultsBar}>
+    <div data-guide-results className={styles.resultsBar}>
       <span className={styles.resultCount} role="status" aria-live="polite" aria-atomic="true">
         {loading ? t.plant.loading : `${global ? `${t.plant.global_scope} · ` : ""}${count}${t.plant.result_count_short}`}
       </span>

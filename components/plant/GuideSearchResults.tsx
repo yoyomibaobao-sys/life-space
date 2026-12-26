@@ -49,7 +49,7 @@ export default function GuideSearchResults({
       {loading ? <p className={styles.notice}>{copy.loading}</p> : matches.length === 0 ? (
         <p className={styles.notice}>{loadError ? t.plant.search_retry : t.plant.no_global_results}</p>
       ) : (
-        <div className={styles.grid}>
+        <div data-guide-grid className={styles.grid}>
           {matches.slice(0, visibleCount).map((match) => {
             const name = match.kind === "plant"
               ? match.plant.common_name || match.plant.scientific_name || t.plant.unnamed
@@ -65,7 +65,7 @@ export default function GuideSearchResults({
                   <strong className={styles.name}>{name}</strong>
                   <span className={styles.category}>{getArchiveCategoryLabel(match.category, language)}</span>
                 </span>
-                {secondaryName && secondaryName !== name ? <span className={styles.secondaryName}>{secondaryName}</span> : null}
+                {secondaryName && secondaryName !== name ? <span data-guide-secondary className={styles.secondaryName}>{secondaryName}</span> : null}
                 <span className={styles.summary}>{summary}</span>
               </Link>
             );

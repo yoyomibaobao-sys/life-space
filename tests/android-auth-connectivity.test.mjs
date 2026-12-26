@@ -407,7 +407,8 @@ test("explicit logout then unified login clears signed-out and restores authenti
   assert.equal(auth.resolveAuthenticatedOwnerContext(harness.controller.getSnapshot(), { userId: owner.id })?.userId, owner.id);
   const shell = read("mobile-offline-src/main.tsx");
   assert.match(shell, /screen\.kind === "cloud-login" \? <CloudLogin/);
-  assert.match(shell, /onSuccess=\{\(userId\) => \{[\s\S]*?loadShellIdentity\(userId\)/);
+  assert.match(shell, /online && auth\.status === "signed-in" && auth\.sessionUserId && !auth\.explicitSignedOut\) \{\s*void loadShellIdentity\(auth\.sessionUserId\)/);
+  assert.doesNotMatch(shell.slice(shell.indexOf("onSuccess={(userId)"), shell.indexOf('screen.kind === "check-email" ?', shell.indexOf("onSuccess={(userId)"))), /loadShellIdentity\(userId\)/);
   assert.match(shell, /openCloudLogin\("list-cloud"\)/);
   assert.match(shell, /openCloudLogin\("profile"\)/);
   assert.match(shell, /openCloudLogin\("project-destination"\)/);

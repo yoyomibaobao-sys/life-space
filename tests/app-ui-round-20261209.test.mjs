@@ -48,7 +48,7 @@ test("public user market cards load in both web and app user spaces", () => {
   assert.ok(feed.includes('if (userId) query = query.eq("user_id", userId)'));
   assert.ok(page.includes("mobileMode = false"));
   assert.ok(!page.includes("if (!mobileMode) return;"));
-  assert.ok(page.includes("void fetchMarketFeed({ userId, limit: 40 })"));
+  assert.ok(page.includes("void fetchMarketFeed({ userId, limit: 40, sessionManagedByPage: true })"));
   assert.ok(page.includes("publicMarket?.owner === userId && publicMarket.items.length > 0"));
   assert.match(page, /MobileMarketFeedCard/);
   assert.match(page, /mobileMarketListStyle/);

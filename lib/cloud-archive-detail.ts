@@ -99,14 +99,15 @@ export async function resolveCloudArchiveRoute(
   if (!archive || archive.trashed_at) return null;
   if (!archive.is_public) return { ownerId: archive.user_id, publicSummary: null };
 
-  const profile = await client.from("public_profiles")
-    .select("username").eq("id", archive.user_id).maybeSingle();
+  const [profile, covers] = await Promise.all([
+    client.from("public_profiles").select("username").eq("id", archive.user_id).maybeSingle(),
+    resolveMediaDisplayPairs(client, [{
+      url: archive.cover_image_url,
+      path: archive.cover_image_path,
+      thumb_path: archive.cover_thumb_path,
+    }]),
+  ]);
   if (profile.error) throw profile.error;
-  const covers = await resolveMediaDisplayPairs(client, [{
-    url: archive.cover_image_url,
-    path: archive.cover_image_path,
-    thumb_path: archive.cover_thumb_path,
-  }]);
   return {
     ownerId: archive.user_id,
     publicSummary: {
