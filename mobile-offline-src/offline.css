@@ -111,7 +111,8 @@ button:disabled { opacity: 0.55; }
 .section-title h1, .section-title h2 { margin: 0; font-size: 22px; }
 .count { color: var(--muted); font-size: 14px; }
 
-.project-list { display: grid; gap: 6px; }
+.project-list, .ls-owner-grid { display: grid; gap: 6px; }
+.ls-owner-grid { grid-template-columns: minmax(0, 1fr); }
 .android-discover-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
 .record-list { display: grid; }
 .panel {

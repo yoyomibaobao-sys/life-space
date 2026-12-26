@@ -505,6 +505,7 @@ test("mobile filters use compact independent help and one-line experience catego
   assert.match(css, /\.experience \{[^}]*1fr 1fr 1\.65fr 1\.65fr 1fr/);
   assert.match(css, /font-size: var\(--app-category-font-size, 14px\)/);
   const nativeCss = source("mobile-offline-src/offline.css");
+  assert.match(nativeCss, /\.project-list, \.ls-owner-grid \{ display: grid; gap: 6px; \}/);
   assert.match(nativeCss, /--mobile-section-tab-size: 15px;/);
   assert.match(nativeCss, /--app-category-font-size: 14px;/);
   assert.match(nativeCss, /--app-tertiary-font-size: 13.5px;/);
