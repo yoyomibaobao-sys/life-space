@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { Capacitor } from "@capacitor/core";
+import { useEffect, useState, type ReactNode } from "react";
 import FlatCategoryRail from "@/components/archive-ui/FlatCategoryRail";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import CardActions from "@/components/experience-card/CardActions";
@@ -38,6 +39,8 @@ export function FollowedCategoryControls({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<FollowedContentCategory | null>(null);
+  const [nativeApp, setNativeApp] = useState(false);
+  useEffect(() => { setNativeApp(Capacitor.isNativePlatform()); }, []);
 
   const copy = {
     all: english ? "All" : "全部",
@@ -127,7 +130,7 @@ export function FollowedCategoryControls({
   return (
     <>
       <div data-no-card-nav="true" data-web-follow-category-controls={web ? "true" : undefined} onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
-        <FlatCategoryRail categories={categories} selected={selectedCategoryId} language={language} webTypography={web} createLabel={web ? copy.newCategory : undefined}
+        <FlatCategoryRail categories={categories} selected={selectedCategoryId} language={language} webTypography={web} createLabel={nativeApp ? (english ? copy.newCategory : "新增分类") : web ? copy.newCategory : undefined} createSubmitLabel={nativeApp && !english ? "新增分类" : undefined}
           hideAllLabel={false} trailingSlot={trailingSlot}
           onSelect={onSelectCategory} onCreate={userId ? addCategory : undefined}
           onRename={userId ? async (id, name) => {

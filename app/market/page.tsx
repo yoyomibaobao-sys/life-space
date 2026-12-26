@@ -60,7 +60,7 @@ export default function MarketPage() {
 
   useEffect(() => {
     const {data:{subscription}} = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT" || event === "SIGNED_IN") {
+      if (event === "INITIAL_SESSION" || event === "SIGNED_OUT" || event === "SIGNED_IN") {
         setCurrentUserId(session?.user.id ?? null);
         if (!session) { setFavoritesOnly(false); setSaved(undefined); }
       }
@@ -77,7 +77,7 @@ export default function MarketPage() {
       const posts = new Map<string, MarketPostDisplayRow>();
       const authors = new Map<string, ProfileBrief>();
       for (let i = 0; i < ids.length; i += 60) {
-        const result = await fetchMarketFeed({favoriteIds: ids.slice(i, i + 60)});
+        const result = await fetchMarketFeed({sessionManagedByPage:true, favoriteIds: ids.slice(i, i + 60)});
         if (cancelled) return;
         if (result.error) throw result.error;
         result.items.forEach(post => posts.set(post.id, post));
@@ -122,8 +122,8 @@ export default function MarketPage() {
 
       if (!refresh && !preview) setLoading(true);
       setLoadError(false);
-      const headOnly = Boolean(cacheOwner && typeFilter === "all" && categoryFilter === "all");
-      const fetchRows = () => fetchMarketFeed({typeFilter, categoryFilter, ...(headOnly ? {limit:8,offset:0}: {})});
+      const headOnly = typeFilter === "all" && categoryFilter === "all";
+      const fetchRows = () => fetchMarketFeed({sessionManagedByPage:true, typeFilter, categoryFilter, ...(headOnly ? {limit:8,offset:0}: {})});
       let result;
       try {
         result = headOnly && cacheOwner ? await marketHead(cacheOwner, language) : await fetchRows();
@@ -131,7 +131,7 @@ export default function MarketPage() {
         if (!cancelled) { setLoadError(true); setLoading(false); }
         return;
       }
-      if (!result) return;
+      if (!result) { if (!cancelled) setLoading(false); return; }
 
       if (cancelled) return;
 
@@ -144,18 +144,20 @@ export default function MarketPage() {
       let mergedItems = result.items;
       let mergedProfiles = new Map(result.profiles);
       if (headOnly && result.items.length === 8) {
-        const tail = await fetchMarketFeed({typeFilter, categoryFilter, limit: 72, offset: 8}).catch(() => null);
+        setItems(result.items);
+        setProfiles(new Map(result.profiles));
+        setLoading(false);
+        const tail = await fetchMarketFeed({sessionManagedByPage:true, typeFilter, categoryFilter, limit: 72, offset: 8}).catch(() => null);
         if (!cancelled && tail && !tail.error) {
           mergedProfiles = new Map([...result.profiles, ...tail.profiles]);
           mergedItems = [...result.items, ...tail.items.filter(item => !result.items.some(row => row.id === item.id))];
         }
       }
       if (cancelled) return;
-      setCurrentUserId(result.currentUserId);
       setItems(mergedItems);
       setProfiles(mergedProfiles);
       setLoading(false);
-      if (headOnly) {
+      if (headOnly && cacheOwner) {
         cache.save({
           items: mergedItems.slice(0, 24),
           profiles: [...mergedProfiles].filter(([id]) => mergedItems.some(item => item.user_id === id)),
@@ -348,7 +350,7 @@ export default function MarketPage() {
           </button>
         </section> : null}
         {(favoritesOnly ? online && rows !== null && !activeSaved : loading) ? (
-          <section style={emptyStyle}>{t.market.loading}</section>
+          shellNavigate ? <section className="app-list-frame" aria-busy="true" /> : <section style={emptyStyle}>{t.market.loading}</section>
         ) : !online ? (
           <MobileNetworkUnavailableState onReconnect={onReconnect} />
         ) : (favoritesOnly ? rows === null || activeSaved?.failed : loadError && visibleItems.length === 0) ? null : visibleItems.length === 0 && !invalid.length ? (
@@ -357,8 +359,8 @@ export default function MarketPage() {
           </section>
         ) : (
           <section style={listStyle}>
-            {visibleItems.map(item => (
-              <MobileMarketFeedCard key={item.id} item={item} profile={displayProfiles?.get(item.user_id)}
+            {visibleItems.map((item, index) => (
+              <MobileMarketFeedCard eager={index < 3} key={item.id} item={item} profile={displayProfiles?.get(item.user_id)}
                 favorites={favorites} favoritesOnly={favoritesOnly} showStatus={favoritesOnly && item.status === "ended"}
                 compact={isMobileViewport} currentUserId={currentUserId} online={online}
                 onChanged={() => setRetryKey(key => key + 1)} />
@@ -617,7 +619,8 @@ function filterButtonStyle(active: boolean): CSSProperties {
     borderRadius: 999,
     padding: "6px 10px",
     cursor: "pointer",
-    fontSize: 13,
+    fontSize: "var(--app-tertiary-font-size, 13px)",
+    fontWeight: "var(--app-tertiary-font-weight, inherit)",
   };
 }
 

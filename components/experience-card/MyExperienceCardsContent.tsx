@@ -39,12 +39,12 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
   const [loading, setLoading] = useState(!preview);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CardListItem | null>(null);
-  const [freeMember, setFreeMember] = useState(false);
+  const [freeMember, setFreeMember] = useState<boolean | null>(null);
   const [canManageExistingCard, setCanManageExistingCard] = useState(false);
 
   async function load() {
     setLoading(!preview && !items.length);
-    setFreeMember(false);
+    setFreeMember(null);
     setCanManageExistingCard(false);
     const {
       data: { user },
@@ -59,7 +59,7 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
     async function checkPlan(ownerId: string) {
       const result = await supabase.rpc("get_my_membership");
       const plan = result.error ? null : normalizeMembershipRpcResult(result.data);
-      setFreeMember(plan?.user_id === ownerId && !hasActivePlus(plan));
+      setFreeMember(plan?.user_id === ownerId ? !hasActivePlus(plan) : null);
     }
     if (cacheOwner && mineOnly) {
       try {
@@ -148,6 +148,7 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
     try {
       await deleteExperienceCard(deleteTarget.id);
       cache.clear();
+      setItems(current => current.filter(card => card.id !== deleteTarget.id));
       showToast(t.experience.deleted_toast);
       setDeleteTarget(null);
       await load();
@@ -230,18 +231,14 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
       </div>
       {freeMember && activeTab === "mine" && <ResourceAccessNotice />}
       {loading ? (
-        <section style={emptyStyle}>{t.experience.reading}</section>
+        androidPortraitCards ? <section aria-busy="true" className="app-list-frame" /> : <section style={emptyStyle}>{t.experience.reading}</section>
       ) : visibleItems.length === 0 ? (
         <ResourceEmptyState>
           <div>
             {query ? (language === "zh" ? "没有匹配的经验卡" : "No matching Experience Cards") : activeTab === "mine" ? t.experience.no_cards : t.experience.no_saved_cards}
           </div>
-          {!query && !(freeMember && activeTab === "mine") && <p style={mutedStyle}>
-            {activeTab === "mine"
-              ? t.experience.no_cards_hint
-              : t.experience.no_saved_cards_hint}
-          </p>}
-          {!query && !freeMember && activeTab === "mine" ? (
+          {!query && activeTab === "saved" && <p style={mutedStyle}>{t.experience.no_saved_cards_hint}</p>}
+          {!query && freeMember === false && activeTab === "mine" ? (
             <InternalLink href="/archive" style={primaryLinkStyle}>{t.experience.choose_project}</InternalLink>
           ) : null}
         </ResourceEmptyState>

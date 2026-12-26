@@ -14,6 +14,23 @@
   --app-safe-area-top: 0px;
   --page-pad-x: 16px;
   --radius-lg: 14px;
+  --mobile-section-tab-size: 14px;
+  --mobile-section-tab-weight: 680;
+  --mobile-section-tab-active-weight: 850;
+  --space-tab-size: var(--mobile-section-tab-size);
+  --app-category-font-size: 13px;
+  --app-category-font-weight: 600;
+  --app-tertiary-font-size: 12.5px;
+  --app-tertiary-font-weight: 500;
+  --app-card-title: 600 14px/1.35 system-ui, sans-serif;
+  --app-card-copy: 400 13px/1.2 system-ui, sans-serif;
+  --app-card-meta: 400 12px/1.2 system-ui, sans-serif;
+  --app-dialog-title-weight: 600;
+  --app-dialog-title-size: var(--mobile-section-tab-size);
+  --app-dialog-body-size: 14px;
+  --app-dialog-button-size: 14px;
+  --app-dialog-button-weight: 600;
+  --app-dialog-input-size: 16px;
 }
 
 * { box-sizing: border-box; }
@@ -467,3 +484,76 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
   touch-action: pan-y pinch-zoom;
 }
 [data-app-review] img { pointer-events:none; -webkit-user-drag:none; }
+
+[data-app-tertiary-row="true"] :is([data-taxonomy-chip], [data-web-taxonomy-reset]) { font-size: var(--app-tertiary-font-size) !important; font-weight: var(--app-tertiary-font-weight) !important; line-height: 1.4 !important; }
+
+/* The bundled runtime owns these rules. Browser pages keep their own styles. */
+[data-app-owner] [data-project-owner-compact-header] > strong,
+[data-android-portrait-cards] [data-experience-title],
+[data-experience-summary] > a,
+[data-experience-summary] > span:first-child > a:first-child,
+[data-app-market-copy] > h2,
+[data-web-media-card="owner"] > h2 {
+  font: var(--app-card-title) !important;
+  font-family: inherit !important;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[data-app-market-copy] > p, [data-web-media-card="owner"] > p:first-of-type {
+  font: var(--app-card-copy) !important;
+  font-family: inherit !important;
+}
+[data-app-market-copy] > div:last-child, [data-app-market-copy] > div:first-child > span:last-child,
+[data-experience-summary] > span:not(:first-child) {
+  font: var(--app-card-meta) !important;
+  font-family: inherit !important;
+}
+[role="dialog"]:not([aria-hidden="true"]) :is(h1,h2,h3,[data-app-dialog-title]) {
+  font-size: var(--app-dialog-title-size) !important;
+  font-weight: var(--app-dialog-title-weight) !important;
+  line-height: 1.35;
+}
+[role="dialog"] :is(p, label, [role="option"], li) {
+  font-size: var(--app-dialog-body-size);
+  line-height: 1.45;
+}
+[role="dialog"] :is(input, textarea, select) { font-size: var(--app-dialog-input-size) !important; }
+[role="dialog"] :is(input, textarea)::placeholder { font: inherit; }
+[role="dialog"] button:not([aria-label]) {
+  font-size: var(--app-dialog-button-size);
+  font-weight: var(--app-dialog-button-weight);
+}
+.app-detail-frame { padding: 12px; display: grid; gap: 12px; }
+.app-detail-frame > img, .app-detail-frame > div:first-child, .app-list-frame {
+  display: block;
+  width: 100%;
+  height: min(42vw, 200px);
+  object-fit: cover;
+  background: var(--card);
+  border-radius: var(--radius-lg);
+}
+.app-detail-frame > div:not(:first-child) { border-radius: 12px; height: 64px; background: var(--card); }
+[data-web-primary-rail="personal"] {
+  grid-template-columns: minmax(0,1.16fr) repeat(2,minmax(0,1fr)) 36px !important;
+}
+[data-web-primary-rail="personal"] > :is(a,button) {
+  padding-inline: 0 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-app-category-row] button,
+[data-web-secondary-rail="personal-experience"] button,
+[data-web-secondary-rail="follow-resources"] button,
+[data-web-taxonomy-reset], [data-taxonomy-chip] {
+  font-size: var(--app-category-font-size) !important;
+  font-weight: var(--app-category-font-weight) !important;
+  line-height: 1.25 !important;
+}
+[data-android-shell-page="market"] header button[aria-expanded],
+[data-android-shell-page="guides"] button[aria-expanded] {
+  font-size: var(--app-tertiary-font-size) !important;
+  font-weight: var(--app-tertiary-font-weight) !important;
+  line-height: 1.4 !important;
+}

@@ -143,8 +143,11 @@ function itemStyle(active: boolean): CSSProperties {
     color: active ? "#315b34" : "#728071",
     textAlign: "center",
     textDecoration: "none",
-    fontSize: 14,
-    fontWeight: active ? 850 : 680,
+    fontSize: "var(--mobile-section-tab-size, 14px)",
+    fontWeight: (active
+      ? "var(--mobile-section-tab-active-weight, 700)"
+      : "var(--mobile-section-tab-weight, 600)") as CSSProperties["fontWeight"],
+    lineHeight: 1.2,
     whiteSpace: "nowrap",
     cursor: "pointer",
     boxSizing: "border-box",

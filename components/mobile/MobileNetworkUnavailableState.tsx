@@ -13,6 +13,7 @@ export default function MobileNetworkUnavailableState({
   const { t, language } = useLanguage();
   const shell = useInternalNavigate();
   const { status, transportStatus } = useAndroidConnectivityStatus();
+  if (status === "checking" && shell) return <section className="app-list-frame" aria-busy="true" />;
   if (status === "checking") return <p role="status" className={styles.stateText}>{t.market.loading}</p>;
   const serviceUnavailable = transportStatus === "connected" && status === "offline";
 

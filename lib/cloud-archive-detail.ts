@@ -16,16 +16,16 @@ export async function loadCloudArchiveTimeline(
   isOwner: boolean,
   client: typeof supabase = supabase,
 ) {
-  const cycleResult = await client.from("archive_cycles")
+  const cycleQuery = client.from("archive_cycles")
     .select("id, archive_id, cycle_no, display_name, status, started_at, ended_at, created_at, updated_at")
     .eq("archive_id", archiveId).order("cycle_no", { ascending: false });
-  if (cycleResult.error) throw cycleResult.error;
 
   let query = client.from("records")
     .select("*, record_tags (tag, tag_type, source, is_active)")
     .eq("archive_id", archiveId).order("record_time", { ascending: false });
   if (!isOwner) query = query.eq("visibility", "public");
-  const recordResult = await query;
+  const [recordResult, cycleResult] = await Promise.all([query, cycleQuery]);
+  if (cycleResult.error) throw cycleResult.error;
   if (recordResult.error) throw recordResult.error;
   const rows = (recordResult.data || []) as RecordQueryRow[];
   const mediaMap = new Map<string, MediaItem[]>();

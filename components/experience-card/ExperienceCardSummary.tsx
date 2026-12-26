@@ -30,7 +30,7 @@ export default function ExperienceCardSummary({
     ? `/plant?section=${encodeURIComponent(guideCategory)}&q=${encodeURIComponent(item.systemName)}`
     : null;
   return (
-    <span className={gallery ? `${styles.summary} ${styles.gallerySummary}` : styles.summary}>
+    <span data-experience-summary className={gallery ? `${styles.summary} ${styles.gallerySummary}` : styles.summary}>
       {titleAction ? (
         <span className={styles.galleryTitleRow}>
           <Link href={`/experience-cards/${item.id}`} className={[styles.title, styles.galleryTitle].join(" ")}>

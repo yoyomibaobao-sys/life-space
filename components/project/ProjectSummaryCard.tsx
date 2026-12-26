@@ -88,7 +88,8 @@ type Props = {
 export default function ProjectSummaryCard(props: Props) {
   const { t, language } = useLanguage();
   const web = useWeb();
-  const webHelp = props.webHelp ?? (props.helpLabel === t.archive_workspace.help_resolved ? "resolved" : props.helpLabel ? "open" : null);
+  const helpLabel = props.helpLabel === t.archive_workspace.help_resolved ? null : props.helpLabel;
+  const webHelp = props.webHelp === "resolved" ? null : props.webHelp ?? (helpLabel ? "open" : null);
   const owner = props.androidOwner;
   const help = owner?.help;
   const visibility = owner ? owner.privateLabel : props.visibilityLabel;
@@ -203,7 +204,7 @@ export default function ProjectSummaryCard(props: Props) {
               {storageNode}
             </span>
             <span className={styles.compactHelpRow}>
-              {web && props.helpLabel ? <span className={styles.help}>{props.helpLabel}</span> : null}
+              {web && helpLabel ? <span className={styles.help}>{helpLabel}</span> : null}
               {props.unread ? <span className={styles.unread} aria-hidden="true" /> : null}
             </span>
           </span>
@@ -253,17 +254,15 @@ export default function ProjectSummaryCard(props: Props) {
 
         <span className={styles.footer}>
           {owner || hasClassification ? stats : <span className={styles.owner}>{props.ownerLine}</span>}
-          {help === "open" || help === "resolved" ? (
+          {help === "open" ? (
             <span role="img" className={styles.ownerHelp}
-              aria-label={props.helpLabel || (help === "open"
-                ? (language === "zh" ? "求助中" : "Help requested")
-                : (language === "zh" ? "已解决" : "Resolved"))}
-              style={{color: help === "open" ? "#A56A37" : "#52794C"}}>
-              <UiIcon name={help === "open" ? "help-circle" : "check-circle"} size={16} />
+              aria-label={language === "zh" ? "求助中" : "Help requested"}
+              style={{color: "#A56A37"}}>
+              <UiIcon name="help-circle" size={16} />
             </span>
           ) : null}
           {!web && props.ended && props.endedLabel ? (
-            <span style={{display: "inline-flex", flexShrink: 0, marginInlineStart: help === "open" || help === "resolved" ? 4 : "auto"}}>
+            <span style={{display: "inline-flex", flexShrink: 0, marginInlineStart: help === "open" ? 4 : "auto"}}>
               <EndedMark />
             </span>
           ) : null}
@@ -312,11 +311,26 @@ export default function ProjectSummaryCard(props: Props) {
 }
 
 function StableProjectCover({ cover, alt, fallbackIcon }: { cover: ProjectCover; alt: string; fallbackIcon: UiIconName }) {
+  const slot = useRef<HTMLSpanElement>(null);
+  const [nearby, setNearby] = useState(false);
+  useEffect(() => {
+    if (nearby || !slot.current) return;
+    if (typeof IntersectionObserver === "undefined") { setNearby(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setNearby(true);
+        observer.disconnect();
+      }
+    }, {rootMargin:"300px 0px"});
+    observer.observe(slot.current);
+    return () => observer.disconnect();
+  }, [nearby]);
   const [display, setDisplay] = useState<string | null>(null);
   const current = useRef<{ url: string; owned: boolean } | null>(null);
   const remote = cover?.kind === "url" ? cover.url : null;
   const blob = cover?.kind === "blob" ? cover.blob : null;
   useEffect(() => {
+    if (!nearby) return;
     let cancelled = false;
     let owned = false;
     let next: string | null = remote;
@@ -345,12 +359,13 @@ function StableProjectCover({ cover, alt, fallbackIcon }: { cover: ProjectCover;
       image.onload = null;
       if (owned && current.current?.url !== candidate) URL.revokeObjectURL(candidate);
     };
-  }, [remote, blob]);
+  }, [remote, blob, nearby]);
   useEffect(() => () => {
     if (current.current?.owned) URL.revokeObjectURL(current.current.url);
     current.current = null;
   }, []);
-  return display ? <img src={display} alt={alt} className={styles.image} />
+  if (!nearby) return <span ref={slot} style={{display:"block",width:"100%",height:"100%"}} />;
+  return display ? <img src={display} decoding="async" alt={alt} className={styles.image} />
     : <UiIcon name={fallbackIcon} size={29} strokeWidth={1.6} />;
 }
 

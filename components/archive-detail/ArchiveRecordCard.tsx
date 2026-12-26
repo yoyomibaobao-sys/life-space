@@ -1135,6 +1135,7 @@ function MobileRecordMediaGrid({
         const target = mediaItems.find((item) => item.id === media.id);
         const image = (
           <GuardedRecordImage
+            loading="lazy" decoding="async"
             src={target?.display_thumb_url || media.url}
             fallbackSrc={media.url}
             alt={media.alt}

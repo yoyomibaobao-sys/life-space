@@ -331,9 +331,9 @@ test("public discovery filters match My Projects category typography", async () 
   assert.ok(experiencePage.includes("filterStyles.experience"));
   assert.ok(filterCss.includes(".row.experience .button {"));
   assert.ok(filterCss.includes('.row.experience .button[aria-pressed="true"] {'));
-  assert.ok(filterCss.includes("font-size: 15px;"));
-  assert.ok(filterCss.includes("font-weight: 550;"));
-  assert.ok(filterCss.includes("font-weight: 650;"));
+  assert.ok(filterCss.includes("font-size: var(--app-category-font-size, 15px);"));
+  assert.ok(filterCss.includes("font-weight: var(--app-category-font-weight, 550);"));
+  assert.ok(filterCss.includes("font-weight: var(--app-category-font-weight, 650);"));
   const followPage = await source("app/follow/page.tsx");
   assert.ok(followPage.includes("function primaryTabButtonStyle(active: boolean)"));
   assert.match(followPage, /fontSize: 16,\s+fontWeight: active \? 700 : 600,/);
@@ -349,9 +349,9 @@ test("public discovery filters match My Projects category typography", async () 
   assert.ok(followedCategoryControls.includes("webTypography={web}"));
   assert.ok(flatCategoryRail.includes("webTypography={webTypography}"));
   assert.ok(taxonomyPanel.includes("webTypography={webTypography}"));
-  assert.match(taxonomyPanel, /fontWeight: active \? 650 : webTypography && !compact \? 550 : 500/);
+  assert.match(taxonomyPanel, /--app-category-font-weight, \$\{active \? 650 : webTypography && !compact \? 550 : 500\}/);
   const guideTabsCss = await source("components/plant/GuideCategoryTabs.module.css");
   assert.match(guideTabsCss, /\.tabs button\s*\{[\s\S]*font-size: 15px;[\s\S]*font-weight: 550;/);
   assert.match(guideTabsCss, /\.tabs button\[aria-current="page"\]\s*\{[\s\S]*font-weight: 650;/);
-  assert.ok(filterCss.includes("font-size: 13px;"));
+  assert.ok(filterCss.includes("font-size: var(--app-category-font-size, 13px);"));
 });

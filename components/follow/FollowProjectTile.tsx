@@ -91,9 +91,9 @@ export default function FollowProjectTile({
           <div className={feed.imageMeta}>
             <span className={feed.categoryChip}>{app || web ? compactCategory(item.categoryLabel) : item.categoryLabel}</span>
             {app && (
-              <span className={tile.imageHelp}><HelpMark state={item.statusKind} /></span>
+              <span className={tile.imageHelp}><HelpMark state={item.statusKind === "help" ? "help" : null} /></span>
             )}
-            {!web && !app && item.statusKind !== "normal" && (
+            {!web && !app && item.statusKind !== "normal" && item.statusKind !== "resolved" && (
               <span
                 className={
                   item.statusKind === "help" ? feed.helpChip : app && item.statusKind === "ended" ? feed.endedChip : feed.categoryChip
@@ -128,7 +128,7 @@ export default function FollowProjectTile({
             style={{ flexWrap: "nowrap", gap: 8 }}
             className={feed.projectMeta}
           />
-          {web && <HelpMark state={item.statusKind} />}
+          {web && <HelpMark state={item.statusKind === "help" ? "help" : null} />}
           {app && (item.ended || item.statusKind === "ended") && <EndedMark />}
         </div>
           <div className={feed.ownerRow} style={{ paddingRight: app || web ? 0 : 40, gap: app ? 2 : undefined }}>

@@ -83,7 +83,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
     right={item && <MarketShareButton item={item} disabled={!online} />} /> : null;
 
   if (loading) {
-    return <main data-market-detail-view="true" style={pageStyle}>{header}{t.market.loading}</main>;
+    return <main data-market-detail-view="true" style={pageStyle}>{header}{android ? <section aria-busy="true" className="app-detail-frame"><div /><div /><div /></section> : t.market.loading}</main>;
   }
 
   if (!item) {

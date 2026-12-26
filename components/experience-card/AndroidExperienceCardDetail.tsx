@@ -1,4 +1,5 @@
 "use client";
+import { getExperienceCardPreview } from "@/lib/experience-card-preview";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { getSystemNameHref, OverviewItem } from "./ExperienceOverview";
@@ -60,7 +61,8 @@ export default function AndroidExperienceCardDetail({
     return () => { active = false; };
   }, [cardId]);
 
-  const title = detail?.card.title || (language === "zh" ? "经验卡详情" : "Experience details");
+  const preview = loading ? getExperienceCardPreview(cardId) : null;
+  const title = detail?.card.title || preview?.title || (language === "zh" ? "经验卡详情" : "Experience details");
   const scenes = useMemo(() => detail ? buildExperienceCardVideoScenes(detail, getPublicPlaybackSelection(detail), undefined, "life-space.uk", language) : [], [detail, language]);
   const days = detail?.records.map(r => Date.parse(r.record_time)).filter(Number.isFinite) ?? [];
   const span = days.length ? 1 + Math.floor((Math.max(...days)-Math.min(...days))/86400000) : 0;
@@ -76,7 +78,10 @@ export default function AndroidExperienceCardDetail({
         onBack={onBack}
       />
       {loading ? (
-        <section style={stateStyle}>{language === "zh" ? "正在加载…" : "Loading…"}</section>
+        <section aria-busy="true" className="app-detail-frame">
+          {preview?.coverUrl ? <img src={preview.coverUrl} alt="" fetchPriority="high" /> : <div />}
+          <div /><div />
+        </section>
       ) : failed || !detail ? (
         <section style={stateStyle}>{language === "zh" ? "这张经验卡暂时无法加载。" : "This experience card is unavailable."}</section>
       ) : (

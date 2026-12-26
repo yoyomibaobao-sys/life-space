@@ -15,12 +15,17 @@ test("followed records three-dot menu only assigns categories on web and app", (
   assert.match(menu, /categories=\{followedCategories\.filter/);
 });
 
-test("all three followed-content lists use New category label on web only", () => {
+test("followed categories and media use native add labels while web keeps its own copy", () => {
   const controls = read("components/follow/FollowedCategoryControls.tsx");
   const rail = read("components/archive-ui/FlatCategoryRail.tsx");
   const taxonomy = read("components/archive-ui/ArchiveTaxonomyPanel.tsx");
   assert.match(controls, /newCategory: english \? "New category" : "新建分类"/);
-  assert.match(controls, /createLabel=\{web \? copy\.newCategory : undefined\}/);
+  assert.match(controls, /createLabel=\{nativeApp \? \(english \? copy\.newCategory : "新增分类"\) : web \? copy\.newCategory : undefined\}/);
+  const media = read("components/video-card/MyVideoCardsContent.tsx");
+  for (const source of [controls, media]) {
+    assert.match(source, /createSubmitLabel=\{nativeApp && !english \? "新增分类" : undefined\}/);
+  }
+  assert.match(media, /createLabel=\{nativeApp && !english \? "新增分类" : undefined\}/);
   assert.match(rail, /createFlatCategoryLabel=\{createLabel\}/);
   assert.match(taxonomy, /createFlatCategoryLabel \|\| t\.archive_workspace\.add_subcategory/);
 });

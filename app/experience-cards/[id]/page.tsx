@@ -44,6 +44,7 @@ import { formatStorageBytes, hasActivePlus, normalizeMembershipRpcResult, type M
 import { supabase } from "@/lib/supabase";
 import { publicExperienceCardUrl, sharePublicCard } from "@/lib/android-native-share";
 import { useLanguage } from "@/lib/i18n/useLanguage";
+import DetailFrame from "@/components/mobile/DetailFrame";
 
 type PendingAction = "publish" | "unpublish" | "delete" | null;
 
@@ -415,6 +416,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
   }
 
   if (loading) {
+    if (routerless && onBack) return <DetailFrame title={language === "zh" ? "经验卡详情" : "Experience details"} onBack={onBack} />;
     return <main style={pageStyle}>{t.experience.reading_card}</main>;
   }
 

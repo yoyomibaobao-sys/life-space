@@ -1,7 +1,9 @@
 "use client";
 
+import { Capacitor } from "@capacitor/core";
 import Link from "@/components/navigation/InternalLink";
 import FlatCategoryRail from "@/components/archive-ui/FlatCategoryRail";
+import cardActions from "@/components/experience-card/CardActions.module.css";
 import PersonalSpaceSectionNav from "@/components/archive-ui/PersonalSpaceSectionNav";
 import { personalVideoHead } from "@/lib/android-personal-previews";
 import { firstScreen } from "@/lib/android-first-screen";
@@ -32,6 +34,8 @@ type ConfirmTarget =
   | null;
 
 export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigation = false, embeddedSpace = false, mobileMode = false, spaceControls, searchQuery = "", cacheOwner, visible = true }: { onRequireLogin: () => void; showSpaceNavigation?: boolean; embeddedSpace?: boolean; mobileMode?: boolean; spaceControls?: ReactNode; visible?: boolean; cacheOwner?: string | null; searchQuery?: string }) {
+  const [nativeApp, setNativeApp] = useState(false);
+  useEffect(() => { setNativeApp(Capacitor.isNativePlatform()); }, []);
   const { language } = useLanguage();
   const english = language === "en";
   const cache = firstScreen(cacheOwner, language, "my-videos");
@@ -67,6 +71,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
     let active = true;
     async function load() {
       if (!visible) return;
+      setMembershipReady(false);
       setLoading(!preview && !cache.read());
       setErrorText("");
       const { data: authData, error: authError } = await supabase.auth.getUser();
@@ -84,7 +89,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
           if (!active || !head) return;
           const value = normalizeMembershipRpcResult(membership.data);
           setIsPlus(!membership.error && value?.user_id === ownerId && hasActivePlus(value));
-          setMembershipReady(!membership.error && Boolean(value));
+          setMembershipReady(!membership.error && value?.user_id === ownerId);
           setCards(head.cards); setCategories(head.categories); setLoading(false);
           if (head.cards.length === 8) {
             const tail = await loadMyVideoCards(ownerId,8);
@@ -108,7 +113,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
       if (!cacheOwner || !nextCategoriesResult.error) setCategories(nextCategoriesResult.data);
       const membership = normalizeMembershipRpcResult(membershipResult.data);
       setIsPlus(!membershipResult.error && membership?.user_id === ownerId && hasActivePlus(membership));
-      setMembershipReady(!membershipResult.error && Boolean(membership));
+      setMembershipReady(!membershipResult.error && membership?.user_id === ownerId);
       setLoading(false);
     }
     void load();
@@ -275,7 +280,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
       <div className={embeddedSpace ? "ls-sticky-workspace-controls" : undefined} data-ls-sticky-workspace-controls={embeddedSpace || undefined} data-includes-header={embeddedSpace}>
         {spaceControls}
         {showSpaceNavigation && <PersonalSpaceSectionNav active="videos" language={language} videoCount={cards.length} />}
-      <FlatCategoryRail categories={categories} selected={categoryFilter} language={language}
+      <FlatCategoryRail createSubmitLabel={nativeApp && !english ? "新增分类" : undefined} createLabel={nativeApp && !english ? "新增分类" : undefined} categories={categories} selected={categoryFilter} language={language}
         onSelect={setCategoryFilter} onCreate={userId ? addCategory : undefined}
         onRename={userId ? saveCategoryName : undefined}
         onDelete={userId ? id => {
@@ -298,7 +303,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
 
       {errorText ? <p role="alert" style={errorStyle}>{errorText}</p> : null}
 
-      {loading ? <p role="status">{english ? "Loading…" : "加载中…"}</p> : (
+      {loading ? (mobileMode ? <section aria-busy="true" className="app-list-frame" /> : <p role="status">{english ? "Loading…" : "加载中…"}</p>) : (
         <>
         {filteredCards.length === 0 ? <ResourceEmptyState>{query ? (english ? "No matching media items." : "没有匹配的媒体条目。") : cards.length === 0 ? copy.empty : copy.emptyFilter}</ResourceEmptyState> : null}
         {(filteredCards.length > 0 || (!mobileMode && membershipReady && isPlus)) ? (
@@ -330,7 +335,7 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
                 <span style={mutedStyle}>{card.source_type === "quoted" ? copy.quoted : copy.original}</span>
                 {card.category?.name ? <span style={categoryBadgeStyle}>{card.category.name}</span> : null}
               </div>
-              <h2 title={card.title} style={{...cardTitleStyle, fontSize:16, lineHeight:1.25,
+              <h2 title={card.title} style={{...cardTitleStyle,
                 WebkitLineClamp:card.description || card.source_credit ? 1 : 2}}>{card.title}</h2>
               {card.description ? <p title={card.description} style={{...cardDescriptionStyle,WebkitLineClamp:1,lineHeight:1.25}}>{card.description}</p> : null}
               {card.source_type === "quoted" && card.source_credit ? (
@@ -341,10 +346,13 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
                   {copy.open} <UiIcon name="arrow-right" size={14} />
                 </a>
                 <div style={{ position: "relative", zIndex: openMenuId === card.id ? 20 : 1 }}>
-                  <button type="button" style={{ minWidth: 44, minHeight: mobileMode ? 44 : 34, borderRadius: 12, border: "1px solid #b9c9b6", background: "#f4f8f1", color: "#253e24", position:"relative", zIndex:1, display:"grid", placeItems:"center" }} aria-label={english ? "More actions" : "更多操作"}
+                  <button type="button" className={cardActions.trigger} data-app-more={mobileMode || undefined}
+                    aria-label={english ? "More actions" : "更多操作"}
                     aria-haspopup="menu" aria-expanded={openMenuId === card.id}
                     disabled={busyCardId === card.id}
-                    onClick={() => setOpenMenuId((current) => current === card.id ? null : card.id)}><UiIcon name="more" size={21} strokeWidth={2.4} /></button>
+                    onClick={() => setOpenMenuId((current) => current === card.id ? null : card.id)}>
+                    <UiIcon name="more" size={16} />
+                  </button>
                   {mobileMode && openMenuId === card.id ? (
                     <div data-ls-dropdown="media" role="menu" style={mobileMenuStyle}>{menuItems}</div>
                   ) : null}
@@ -403,7 +411,7 @@ const cardMetaStyle = { display: "flex", alignItems: "center", whiteSpace:"nowra
 const platformStyle = { padding: "4px 8px", borderRadius: 999, background: "var(--surface-muted)", color: "var(--accent-strong)", fontSize: 11, fontWeight: 750 } as const;
 const categoryBadgeStyle = { overflow:"hidden", textOverflow:"ellipsis", padding: "4px 8px", borderRadius: 999, background: "var(--surface-muted)", color: "#485546", fontSize: 11 } as const;
 const clamp = { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflow: "hidden", overflowWrap: "anywhere" } as const;
-const cardTitleStyle = { ...clamp, margin: 0, fontSize: 17, lineHeight: 1.45, color: "var(--foreground)" } as const;
+const cardTitleStyle = { ...clamp, margin: 0, fontSize: 14, fontWeight: 600, lineHeight: "19px", color: "var(--foreground)" } as const;
 const cardDescriptionStyle = { ...clamp, margin: 0, color: "#485546", fontSize: 13, lineHeight: 1.65, whiteSpace: "pre-wrap" as const } as const;
 const creditStyle = { margin: 0, color: "#485546", fontSize: 12 } as const;
 const cardFooterStyle = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 } as const;

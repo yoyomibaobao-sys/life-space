@@ -15,6 +15,7 @@ type Props = {
   item: MarketPostDisplayRow;
   profile?: MarketProfileBrief | null;
   compact?: boolean;
+  eager?: boolean;
   currentUserId?: string | null;
   online?: boolean;
   onChanged?: () => void | Promise<void>;
@@ -23,7 +24,7 @@ type Props = {
   favoritesOnly?: boolean;
 };
 
-export default function MobileMarketFeedCard({ item, profile, compact, currentUserId, online, onChanged, showStatus, favorites, favoritesOnly }: Props) {
+export default function MobileMarketFeedCard({ item, profile, eager, compact, currentUserId, online, onChanged, showStatus, favorites, favoritesOnly }: Props) {
   const { language, t } = useLanguage();
   const app = useContext(AppCardContext);
   const web = useWeb();
@@ -38,9 +39,9 @@ export default function MobileMarketFeedCard({ item, profile, compact, currentUs
     <article style={favoritesOnly && item.status === "ended" ? {...mobileMarketCardStyle,opacity:0.7,filter:"grayscale(1)"} : mobileMarketCardStyle}>
       <InternalLink href={`/market/${item.id}`} aria-label={`${t.market.view}：${item.title}`}
         style={{ position: "absolute", inset: 0, zIndex: 1, borderRadius: 14 }} />
-      {cover ? <img src={cover} alt="" style={imageStyle} loading="lazy" /> :
+      {cover ? <img src={cover} alt="" style={imageStyle} loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : "auto"} /> :
         <div style={fallbackStyle}>{t.market.name}</div>}
-      <div style={app ? { ...contentStyle, justifyContent: "space-between", gap: 0 } : contentStyle}>
+      <div data-app-market-copy={app || undefined} style={app ? { ...contentStyle, justifyContent: "space-between", gap: 0 } : contentStyle}>
         <div style={headerStyle}>
           <span style={typeStyle}>{getMarketPostTypeLabel(item.post_type, language)}</span>
           <span style={categoryStyle}>{getMarketItemCategoryLabel(item.item_category, language)}</span>

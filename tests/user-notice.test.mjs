@@ -51,7 +51,11 @@ for (const shell of [true, false]) for (const language of ["zh","en"]) {
       }).default;
       const html = renderToStaticMarkup(createElement(view));
       if (status === "checking") {
-        assert.ok(html.includes(t.market.loading));
+        if (shell) {
+          assert.match(html, /aria-busy="true"/);
+          assert.ok(!html.includes(t.market.loading));
+          assert.doesNotMatch(html, /<progress/);
+        } else assert.ok(html.includes(t.market.loading));
         assert.doesNotMatch(html, /未联网|Offline|button/);
       } else {
         assert.ok(html.includes(t.discover.reload));

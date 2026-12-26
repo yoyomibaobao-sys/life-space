@@ -571,9 +571,7 @@ function MobileArchiveCard({
     followerCount: href ? undefined : item.follower_count,
     helpLabel: item.help_status === "open"
       ? t.archive_workspace.help_open
-      : item.help_status === "resolved"
-        ? t.archive_workspace.help_resolved
-        : null,
+      : null,
     visibilityLabel: visibilityText,
     visibilityTone: href ? "neutral" : item.is_public ? "public" : "private",
     storageLabel: storageLabel || null,

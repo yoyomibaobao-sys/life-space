@@ -326,8 +326,8 @@ export const primaryButtonStyle: React.CSSProperties = {
   color: "#fff",
   borderRadius: 999,
   padding: "6px 11px",
-  fontSize: 12,
-  fontWeight: 650,
+  fontSize: "var(--app-category-font-size, 12px)",
+  fontWeight: "var(--app-category-font-weight, 650)",
   cursor: "pointer",
 };
 
@@ -337,8 +337,8 @@ export const ghostButtonStyle: React.CSSProperties = {
   color: "#455244",
   borderRadius: 999,
   padding: "6px 11px",
-  fontSize: 12,
-  fontWeight: 650,
+  fontSize: "var(--app-category-font-size, 12px)",
+  fontWeight: "var(--app-category-font-weight, 650)",
   cursor: "pointer",
 };
 

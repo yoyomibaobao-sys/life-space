@@ -91,15 +91,15 @@ const dialogStyle: CSSProperties = {
 const titleStyle: CSSProperties = {
   margin: 0,
   color: "#283a27",
-  fontSize: 18,
+  fontSize: "var(--app-dialog-title-size, 16px)",
   lineHeight: 1.4,
-  fontWeight: 700,
+  fontWeight: "var(--app-dialog-title-weight, 700)",
 };
 
 const messageStyle: CSSProperties = {
   margin: "9px 0 0",
   color: "#667163",
-  fontSize: 14,
+  fontSize: "var(--app-dialog-body-size, 14px)",
   lineHeight: 1.6,
   whiteSpace: "pre-line",
 };
@@ -114,8 +114,8 @@ const actionsStyle: CSSProperties = {
 const baseButtonStyle: CSSProperties = {
   minHeight: 42,
   borderRadius: 12,
-  fontSize: 14,
-  fontWeight: 600,
+  fontSize: "var(--app-dialog-button-size, 14px)",
+  fontWeight: "var(--app-dialog-button-weight, 600)",
   cursor: "pointer",
 };
 

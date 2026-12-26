@@ -190,8 +190,13 @@ export default function MobileProfileView({
               </div>
             </div>
             <div style={profileIdentityBottomStyle}>
-                  <InternalLink href="/profile/helpful" style={profileIdentityHelpfulStyle}>
-                    <span style={profileIdentityStatLabelStyle}>{language === "en" ? "Adopted" : "被采纳"}<span style={{display:"inline-flex",alignItems:"center",verticalAlign:"middle",whiteSpace:"nowrap"}}>（<span style={{display:"inline-flex",color:"#39753a"}}><UiIcon name="helpful-filled" size={12} /></span>）</span></span>
+                  <InternalLink href="/profile/helpful" style={{ ...profileIdentityHelpfulStyle, paddingInline: 2 }}>
+                    <span style={{ ...profileIdentityStatLabelStyle, display: "inline-flex", alignItems: "center", whiteSpace: "nowrap" }}>
+                      {language === "en" ? "Adopted" : "被采纳"}
+                      <span aria-hidden="true" style={{ display: "inline-flex", alignItems: "center" }}>
+                        (<span style={{ display: "inline-flex", color: "#39753a" }}><UiIcon name="helpful-filled" size={12} /></span>)
+                      </span>
+                    </span>
                     <strong style={profileIdentityStatValueStyle}>{helpfulCount}</strong>
                   </InternalLink>
                   <div style={profileIdentityStatCellStyle}>
