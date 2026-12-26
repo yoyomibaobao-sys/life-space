@@ -109,6 +109,7 @@ export function createAndroidConnectivityController({
   let inFlightGeneration: number | null = null;
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   let probeAfterFlight = false;
+  let failures = 0;
   const subscribers = new Set<Listener>();
 
   function publish(
@@ -129,6 +130,7 @@ export function createAndroidConnectivityController({
   function setTransport(transportStatus: AndroidTransportStatus) {
     if (snapshot.transportStatus === transportStatus) return;
     generation += 1;
+    failures = 0;
     if (debounceTimer) {
       clearTimeout(debounceTimer);
       debounceTimer = null;
@@ -147,11 +149,12 @@ export function createAndroidConnectivityController({
       return inFlight;
     }
 
+    if (debounceTimer) { clearTimeout(debounceTimer); debounceTimer = null; }
     const probeGeneration = generation;
     inFlightGeneration = probeGeneration;
     // A background/resume probe is not a transport change. Keep the last
     // confirmed reachable state until a current-generation probe actually fails.
-    if (snapshot.serviceStatus !== "reachable") publish("connected", "checking");
+    // A retry retains the last verdict until the probe actually succeeds.
     inFlight = Promise.resolve()
       .then(probe)
       .catch(() => false)
@@ -160,6 +163,7 @@ export function createAndroidConnectivityController({
           probeGeneration === generation &&
           snapshot.transportStatus === "connected"
         ) {
+          failures = reachable ? 0 : failures + 1;
           publish("connected", reachable ? "reachable" : "unreachable");
         }
         return reachable;
@@ -177,7 +181,7 @@ export function createAndroidConnectivityController({
         ) {
           // Health can time out on a working mobile network. Retry quietly
           // without marking the Session verified or preparing upload queues.
-          scheduleProbe(retryUnreachableMs);
+          scheduleProbe(failures === 1 ? Math.min(2000, retryUnreachableMs) : retryUnreachableMs);
         }
       });
     return inFlight;

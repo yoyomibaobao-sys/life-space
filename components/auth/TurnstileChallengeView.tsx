@@ -40,6 +40,20 @@ type Props = {
 const SCRIPT_ID = "cloudflare-turnstile";
 const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
+// Share only the provider script. Each form still renders its own challenge.
+export function prepareVerificationScript() {
+  if (typeof window === "undefined" || window.turnstile) return;
+  const existing = document.getElementById(SCRIPT_ID) as HTMLScriptElement | null;
+  if (existing) return existing;
+  const script = document.createElement("script");
+  script.id = SCRIPT_ID;
+  script.src = SCRIPT_SRC;
+  script.async = true;
+  script.addEventListener("error", () => script.remove(), { once: true });
+  document.head.appendChild(script);
+  return script;
+}
+
 export default function TurnstileChallengeView({
   siteKey,
   action,
@@ -71,32 +85,34 @@ export default function TurnstileChallengeView({
       return;
     }
 
-    let script = document.getElementById(SCRIPT_ID) as HTMLScriptElement | null;
+    let script = prepareVerificationScript();
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const handleLoad = () => {
       setScriptFailed(false);
       setScriptReady(true);
     };
     const handleError = () => {
+      if (retry === undefined) {
+        retry = setTimeout(() => {
+          if (window.turnstile) { handleLoad(); return; }
+          script = prepareVerificationScript();
+          script?.addEventListener("load", handleLoad);
+          script?.addEventListener("error", handleError);
+        }, 750);
+        return;
+      }
       setScriptFailed(true);
       setScriptReady(false);
       onTokenChangeRef.current(null);
     };
 
-    if (!script) {
-      script = document.createElement("script");
-      script.id = SCRIPT_ID;
-      script.src = SCRIPT_SRC;
-      script.async = true;
-      script.defer = true;
-      document.head.appendChild(script);
-    }
-
-    script.addEventListener("load", handleLoad);
-    script.addEventListener("error", handleError);
+    script?.addEventListener("load", handleLoad);
+    script?.addEventListener("error", handleError);
 
     if (window.turnstile) handleLoad();
 
     return () => {
+      clearTimeout(retry);
       script?.removeEventListener("load", handleLoad);
       script?.removeEventListener("error", handleError);
     };

@@ -9,7 +9,8 @@ import { requestMarketPostDeletion } from "@/lib/market-media-storage";
 import { supabase } from "@/lib/supabase";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
-export default function MarketDetailController({ id, online, onBack, onDeleted, onExternalLink, onTitleChange, android = false }: {
+export default function MarketDetailController({ id, online, onBack, onDeleted, onExternalLink, onTitleChange, onReady, android = false }: {
+  onReady?: () => void;
   id: string;
   online: boolean;
   onBack: () => void;
@@ -26,6 +27,9 @@ export default function MarketDetailController({ id, online, onBack, onDeleted, 
   const canConfirmDelete = Boolean(online && !loading && !working && deleteTarget &&
     deleteTarget.id === id && payload?.item?.id === id &&
     payload.item.user_id === deleteTarget.ownerId && payload.currentUserId === deleteTarget.ownerId);
+  useEffect(() => {
+    if (!loading) onReady?.();
+  }, [loading, onReady]);
   useEffect(() => { setDeleteTarget(null); }, [id, online, payload?.currentUserId]);
 
   useEffect(() => {

@@ -37,7 +37,8 @@ test("offline basic plant catalog never demands a verified membership to list it
 test("offline badge replaces duplicate cloud notice and reconnect keeps pending data", () => {
   const shell = readFileSync("mobile-offline-src/main.tsx", "utf8");
   assert.doesNotMatch(shell, /data-w5-connected-cloud-check-failed|重新检查云端/);
-  assert.match(shell, /!online \|\| offlineOwnerRead\) \? \(language === "zh" \? "离线"/);
+  assert.match(shell, /readOwnerContext && serviceConnectivity.status === "offline" \? \(language === "zh" \? "离线"/);
+  assert.doesNotMatch(shell, /!online \|\| offlineOwnerRead\) \? \(language === "zh" \? "离线"/);
   assert.match(shell, /const nextOnline = await recheckAndroidConnectivity\(\)/);
   assert.match(shell, /if \(nextOnline\) \{[\s\S]*await revalidateAndroidAuthSession\(\)/);
   const reconnectBlock = shell.slice(shell.indexOf("async function reconnect()"), shell.indexOf("function openDetail(", shell.indexOf("async function reconnect()")));

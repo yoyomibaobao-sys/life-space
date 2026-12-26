@@ -123,13 +123,13 @@ export default function MarketDetailView({ payload, loading, working, online, on
   return (
     <>
       {header}
-      <main data-market-detail-view="true" style={pageStyle}>
+      <main data-market-detail-view="true" style={android ? { ...pageStyle, paddingTop: 6 } : pageStyle}>
         <div style={shellStyle} className={!android ? styles.webShell : undefined}>
           <button type="button" onClick={onBack} className="mobile-app-desktop-only" style={backLinkStyle}>
             <UiIcon name="arrow-left" size={15} /> {t.market.back_to_market}
           </button>
 
-          <section style={panelStyle} className={!android && (coverImageUrl || additionalMarketMedia.length) ? `market-listing-wide ${styles.webWidePanel}` : undefined}>
+          <section style={android ? { ...panelStyle, paddingTop: 8 } : panelStyle} className={!android && (coverImageUrl || additionalMarketMedia.length) ? `market-listing-wide ${styles.webWidePanel}` : undefined}>
             <div className="listing-heading" style={{display:"contents"}}>
             {android ? <>
               <div style={{display:"flex",alignItems:"center",gap:"4px 8px",flexWrap:"wrap",fontSize:12,color:"#758070"}}>

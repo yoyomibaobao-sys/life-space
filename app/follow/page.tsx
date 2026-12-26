@@ -229,7 +229,7 @@ export default function FollowPage() {
   const [userConfirmId, setUserConfirmId] = useState<string | null>(null);
   const [projectSubmitting, setProjectSubmitting] = useState(false);
   const [userSubmitting, setUserSubmitting] = useState(false);
-  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(() => Boolean(shellNavigate && typeof window !== "undefined" && window.innerWidth < 760));
   const online = useAndroidConnectivity();
   const activeTab = tab;
   const searchScope: FollowSearchScope = activeTab === "projects"

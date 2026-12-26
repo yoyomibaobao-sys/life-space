@@ -48,7 +48,11 @@ test("Android project details share one presentation across cloud, local, and of
   assert.match(deviceDetail, /mode=\{editable && !pending \? "owner" : "viewer"\}/);
   assert.doesNotMatch(deviceDetail, /archiveCopy\.cloud_read_only_notice/);
   assert.doesNotMatch(read("components/archive-ui/CloudArchiveDetailController.tsx"), /copy\.cloud_read_only_notice/);
-  assert.match(read("components/archive-ui/CloudArchiveDetailController.tsx"), /statusNotice=\{peekCloudPickerResume/);
+  const controller = read("components/archive-ui/CloudArchiveDetailController.tsx");
+  assert.match(controller, /publication = peekCloudPickerResume\(userId, archiveId\)/);
+  assert.match(controller, /reviewId = publication\?\.phase === "reconcile-only" \? publication\.requestId : null/);
+  assert.match(controller, /statusNotice=\{reviewId && dismissed !== reviewId && !addOpen/);
+  assert.doesNotMatch(controller, /上传结果待确认|待联网核对上传结果/);
   assert.doesNotMatch(cloudDetail, /archiveCopy\.cloud_(?:trial_|paid_)?read_only_notice|statusNotice=\{/);
   assert.doesNotMatch(read("app/archive/page.tsx"), /t\.archive\.cloud_(?:trial_|paid_)?read_only_notice|pending_sync_workspace_notice/);
   assert.doesNotMatch(offline, /此项目有内容等待上传/);
