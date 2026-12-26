@@ -48,9 +48,10 @@ type Detail = NonNullable<Awaited<ReturnType<typeof loadCloudArchiveDetail>>>;
 
 // Android's live owner controller shares the website timeline loader and the
 // single detail presentation. Offline cache is rendered by DeviceOwnedProjectDetail.
-export default function CloudArchiveDetailController({ archiveId, userId, onBack, onCacheChanged, onStatusChanged, initialFiles, initialCapturedAt, initialNote, initialTimeMode, initialRecordTime, initialCustomTime, initialVisibility, initialSplitByDate, initialQualities, autoSubmit = false, hideCycleSelection = false, forceUnassignedCycle = false, onRecordCreated, onRecordCancelled, addRecordRequest = 0, showFloatingAdd = true, suspended = false, androidCompactChrome = false, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, onCancelPendingRecord }: {
+export default function CloudArchiveDetailController({ archiveId, userId, onReady, onBack, onCacheChanged, onStatusChanged, initialFiles, initialCapturedAt, initialNote, initialTimeMode, initialRecordTime, initialCustomTime, initialVisibility, initialSplitByDate, initialQualities, autoSubmit = false, hideCycleSelection = false, forceUnassignedCycle = false, onRecordCreated, onRecordCancelled, addRecordRequest = 0, showFloatingAdd = true, suspended = false, androidCompactChrome = false, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, onCancelPendingRecord }: {
   archiveId: string;
   userId: string;
+  onReady?: () => void;
   onBack: () => void;
   onCacheChanged: () => Promise<void>;
   onStatusChanged: (help: string, isPublic: boolean) => void;
@@ -100,8 +101,20 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     { archiveId: string; userId: string; epoch: number; authority: ReturnType<typeof getAndroidAuthSnapshot>; readRevision: number }
     | null>(null);
   const lastAddRecordRequest = useRef(addRecordRequest);
-  const reconciliationRequestRef = useRef<string | null>(null);
-  const [publicationReconciliationState, setPublicationReconciliationState] = useState<"idle" | "checking" | "unconfirmed">("idle");
+  const notifyCache = useRef(onCacheChanged);
+  useLayoutEffect(() => { notifyCache.current = onCacheChanged; }, [onCacheChanged]);
+  const [reviewAttempt, setReviewAttempt] = useState(0);
+  const [publicationReconciliationState, setPublicationReconciliationState] =
+    useState<"idle" | "checking" | "unconfirmed" | "no-receipt">("idle");
+  const [dismissed, setDismissed] = useState(() => {
+    try { return sessionStorage.getItem("ls:review-hidden:" + archiveId) || ""; }
+    catch { return ""; }
+  });
+  function collapseReview(requestId: string) {
+    setDismissed(requestId);
+    try { sessionStorage.setItem("ls:review-hidden:" + archiveId, requestId); }
+    catch { /* Session storage is optional. */ }
+  }
   const [membershipState, setMembershipState] = useState<"checking" | "allowed" | "unknown" | "denied">("checking");
   const editorAuthorized = useRef(false);
   const recordEditProof = useRef<{ authority: ReturnType<typeof getAndroidAuthSnapshot> | null; epoch: number; allowed: boolean }>({ authority: null, epoch: -1, allowed: false });
@@ -308,39 +321,45 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
   // uncertain composer, reconcile only a record backed by the original create
   // receipt. This can finish missing media for that record, but never creates
   // or reposts a record. Missing proof leaves the guard in place.
+  const publication = peekCloudPickerResume(userId, archiveId);
+  const reviewId = publication?.phase === "reconcile-only" ? publication.requestId : null;
   useEffect(() => {
-    if (suspended || status !== "ready" || !isAndroidRecordGallery() || !hasLiveAccess()) return;
-    const marker = peekCloudPickerResume(userId, archiveId);
-    if (!marker || marker.phase !== "reconcile-only") {
+    if (!reviewId || suspended || addOpen || status !== "ready" || !hasLiveAccess()) {
       setPublicationReconciliationState("idle");
       return;
     }
-    if (reconciliationRequestRef.current === marker.requestId) return;
-    reconciliationRequestRef.current = marker.requestId;
     let active = true;
+    const current = () => {
+      if (!active || !hasLiveAccess() || auth !== getAndroidAuthSnapshot()) return false;
+      const marker = peekCloudPickerResume(userId, archiveId);
+      return marker?.requestId === reviewId && marker.phase === "reconcile-only";
+    };
     setPublicationReconciliationState("checking");
     void (async () => {
       try {
-        const recovery = await readRecovery(userId, archiveId, marker.requestId);
+        const recovery = await readRecovery(userId, archiveId, reviewId);
+        if (!current()) return;
         if (!recovery?.recordId || recovery.recordProof !== "create-receipt") {
-          if (active) setPublicationReconciliationState("unconfirmed");
+          setPublicationReconciliationState("no-receipt");
           return;
         }
         const verified = await completeRecovery(recovery);
-        if (!active || !hasLiveAccess() || verified.phase !== "media-confirmed") return;
-        await eraseRecovery(userId, archiveId, marker.requestId);
-        clearCloudPickerResume(userId, archiveId, marker.requestId);
+        if (!current()) return;
+        if (verified.phase !== "media-confirmed") {
+          setPublicationReconciliationState("unconfirmed");
+          return;
+        }
+        // Retain the receipt if clearing the request marker fails.
+        clearCloudPickerResume(userId, archiveId, reviewId);
         setPublicationReconciliationState("idle");
-        await reload();
-        if (hasLiveAccess()) await onCacheChanged();
+        await eraseRecovery(userId, archiveId, reviewId).catch(() => undefined);
+        if (active && hasLiveAccess()) await Promise.allSettled([reload(), notifyCache.current()]);
       } catch {
-        // Keep both the request marker and recovery journal for a later manual
-        // review/reopen. Never infer failure and never submit a second record.
-        if (active) setPublicationReconciliationState("unconfirmed");
+        if (current()) setPublicationReconciliationState("unconfirmed");
       }
     })();
     return () => { active = false; };
-  }, [archiveId, userId, status, suspended, auth, hasLiveAccess, reload, onCacheChanged]);
+  }, [archiveId, userId, status, suspended, auth, hasLiveAccess, reload, reviewId, reviewAttempt, addOpen]);
 
   useEffect(() => {
     if (!hasLiveAccess() || !addRecordRequest || addRecordRequest === lastAddRecordRequest.current) return;
@@ -397,6 +416,9 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
   const quarantined = suspended || authPaused || !hasLiveAccess() ||
     readableEpoch.current !== access.current.epoch ||
     (editorAuthorized.current && !hasPublicationAccess());
+  useLayoutEffect(() => {
+    if (status !== "loading" || identityRevoked || authDenied) onReady?.();
+  }, [status, identityRevoked, authDenied, onReady]);
   const refreshing = !quarantined && membershipState === "checking";
   const sameTagLinksFor = useAndroidSameTagLinks(detail?.archive as ArchiveDetailArchive | undefined, detail?.records || [], !suspended && !identityRevoked && !authDenied);
   const [showVerificationAction, setShowVerificationAction] = useState(false);
@@ -577,15 +599,20 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     onSubmitCapture={(event) => { if (!hasVerifiedOwner()) { event.preventDefault(); event.stopPropagation(); } }}>
     {error ? <p role="alert" style={{ color: "#a33622", padding: "8px 16px" }}>{error}</p> : null}
     <ArchiveProjectDetailView
-      statusNotice={peekCloudPickerResume(userId, archiveId)?.phase === "reconcile-only" ? (
-        <p role="status" style={{ margin: "4px 8px", fontSize: 13, lineHeight: 1.4, color: "#805d26" }}>
-          {publicationReconciliationState === "checking"
-            ? (language === "zh" ? "正在核对上传结果" : "Checking upload status")
-            : publicationReconciliationState === "unconfirmed"
-              ? (language === "zh" ? "上传结果待确认" : "Upload confirmation pending")
-              : (language === "zh" ? "待联网核对上传结果" : "Upload status pending online verification")}
-        </p>
-      ) : null}
+      statusNotice={reviewId && dismissed !== reviewId && !addOpen &&
+        (publicationReconciliationState === "unconfirmed" || publicationReconciliationState === "no-receipt") ? (
+          <div role="status" style={{ margin: "4px 8px", fontSize: 13, lineHeight: 1.4, color: "#805d26" }}>
+            {publicationReconciliationState === "no-receipt"
+              ? (language === "zh" ? "上次上传缺少回执，请查看记录和照片，勿重复发布。" : "No upload receipt. Check your records and photos before posting again.")
+              : (language === "zh" ? "上次图片上传未核实。" : "Photo upload not verified.")}
+            {publicationReconciliationState === "unconfirmed" ? (
+              <button type="button" onClick={() => setReviewAttempt(value => value + 1)}>
+                {language === "zh" ? "核对并补图" : "Check and recover photo"}
+              </button>
+            ) : null}
+            <button type="button" onClick={() => collapseReview(reviewId)}>{language === "zh" ? "收起" : "Hide"}</button>
+          </div>
+        ) : null}
       archive={archive} records={timeline.records} cycles={cycles} cycleEnabled={Boolean(archive.cycle_enabled)}
       mode="owner" capabilities={{ canWriteArchive: canWrite, canAddRecord: canWrite, retainRecordComposer: addOpen && editorAuthorized.current && membershipState !== "denied", canManageCycle: canWrite && Boolean(archive.cycle_enabled), canDeleteArchive: true, canToggleVisibility: true }}
       isMobileViewport stickyMobileChrome={androidCompactChrome} language={language} copy={copy} username={detail.username || ""}

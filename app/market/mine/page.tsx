@@ -24,6 +24,7 @@ import MobileMarketFeedCard from "@/components/market/MobileMarketFeedCard";
 import type { MarketProfileBrief } from "@/lib/market-feed";
 import { useAndroidConnectivity } from "@/lib/android-connectivity";
 import { useLanguage } from "@/lib/i18n/useLanguage";
+import { firstScreen } from "@/lib/android-first-screen";
 import { buildLoginHref } from "@/lib/auth-return";
 
 type StatusFilter = "all" | MarketPostStatus;
@@ -56,14 +57,17 @@ export default function MyMarketPostsPage() {
   return <MyMarketPostsContent onRequireLogin={() => router.push(buildLoginHref("/market/mine"))} />;
 }
 
-export function MyMarketPostsContent({ onRequireLogin, onBack }: { onRequireLogin?: () => void; onBack?: () => void }) {
+export function MyMarketPostsContent({ onRequireLogin, onBack, ownerId }: { ownerId?: string | null; onRequireLogin?: () => void; onBack?: () => void }) {
   const { language, t } = useLanguage();
   const onRequireLoginRef = useRef(onRequireLogin);
   useEffect(() => { onRequireLoginRef.current = onRequireLogin; }, [onRequireLogin]);
 
+  const [preview] = useState(() => firstScreen(ownerId, language, "market-mine").read<{
+    items: MarketPostDisplayRow[]; profile: MarketProfileBrief | null;
+  }>());
   const [user, setUser] = useState<SupabaseUser | null>(null);
-  const [profile, setProfile] = useState<MarketProfileBrief | null>(null);
-  const [compact, setCompact] = useState(false);
+  const [profile, setProfile] = useState<MarketProfileBrief | null>(preview?.profile ?? null);
+  const [compact, setCompact] = useState(() => Boolean(onBack && typeof window !== "undefined" && window.innerWidth < 760));
   const [revision, setRevision] = useState(0);
   const online = useAndroidConnectivity();
   useEffect(() => {
@@ -71,70 +75,70 @@ export function MyMarketPostsContent({ onRequireLogin, onBack }: { onRequireLogi
     resize(); window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
   }, []);
-  const [items, setItems] = useState<MarketPostDisplayRow[]>([]);
+  const [items, setItems] = useState<MarketPostDisplayRow[]>(preview?.items ?? []);
   const [loading, setLoading] = useState(true);
   const [membership, setMembership] = useState<MyMembership | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
+  const account = useRef<{ profile: MarketProfileBrief | null; user: SupabaseUser; revision: number; ownerId?: string | null } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [loadedFilter, setLoadedFilter] = useState<StatusFilter | null>(null);
+
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setFailed(false);
     async function init() {
-      setLoading(true);
-
-      const {
-        data: { user },
-        error,
-      } = await supabase.auth.getUser();
-
-      if (error || !user) {
-        onRequireLoginRef.current?.();
+      const previous = account.current;
+      const reuse = !!ownerId && previous?.ownerId === ownerId && previous.revision === revision;
+      const { data: { user }, error } = reuse
+        ? { data: { user: previous.user }, error: null }
+        : await supabase.auth.getUser();
+      if (!active) return;
+      if (error || !user || (ownerId && ownerId !== user.id)) {
+        setUser(null);
+        setMembership(null);
+        setItems([]);
+        setFailed(true);
+        if (!user) onRequireLoginRef.current?.();
         return;
       }
-
       setUser(user);
-      const { data: publicProfile } = await supabase.from("public_profiles").select("id,username,avatar_url,country_name,region_name,city_name").eq("id", user.id).maybeSingle();
-      setProfile(publicProfile as MarketProfileBrief | null);
-
-      const { data: membershipData, error: membershipError } = await supabase.rpc("get_my_membership");
-
-      if (membershipError) {
-        console.error("load membership error:", membershipError);
-        setMembership(null);
-      } else {
-        setMembership(normalizeMembershipRpcResult(membershipData));
+      let query = supabase.from("market_posts").select("*").eq("user_id", user.id)
+        .order("created_at", { ascending: false });
+      if (statusFilter !== "all") query = query.eq("status", statusFilter);
+      const [profileResult, quota, posts] = await Promise.all([
+        reuse ? null : supabase.from("public_profiles").select("id,username,avatar_url,country_name,region_name,city_name").eq("id", user.id).maybeSingle(),
+        reuse ? null : supabase.rpc("get_my_membership"),
+        query,
+      ]);
+      if (!active) return;
+      if (profileResult && quota) {
+        setProfile(profileResult.data as MarketProfileBrief | null);
+        setMembership(quota.error ? null : normalizeMembershipRpcResult(quota.data));
+        if (!quota.error && !profileResult.error) account.current = { ownerId, user, revision, profile: profileResult.data as MarketProfileBrief | null };
       }
-
-      await loadItems(user.id);
-      setLoading(false);
+      if (posts.error) throw posts.error;
+      const rows = await attachMarketPostDisplayUrls((posts.data || []) as MarketPostRow[]);
+      if (!active) return;
+      if (ownerId === user.id && statusFilter === "all") {
+        firstScreen(ownerId, language, "market-mine").save({
+          profile: profileResult?.data ?? account.current?.profile ?? null,
+          items: rows.slice(0, 8).map(row => ({ ...row, cover_image_url: null, display_cover_image_url: null,
+            display_cover_thumb_url: row.display_cover_thumb_url === row.display_cover_image_url ? null : row.display_cover_thumb_url })),
+        });
+      }
+      setItems(rows);
+      setLoadedFilter(statusFilter);
     }
+    void init().catch(() => { if (active) setFailed(true); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [statusFilter, revision, ownerId, language]);
 
-    void init();
-    // Login routing is kept in a ref so the embedded Android callback cannot restart loading every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, revision]);
-
-  async function loadItems(userId: string) {
-    let query = supabase
-      .from("market_posts")
-      .select("*")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false });
-
-    if (statusFilter !== "all") {
-      query = query.eq("status", statusFilter);
-    }
-
-    const { data, error } = await query;
-
-    if (error) {
-      console.error("load my market posts error:", error);
-      setItems([]);
-      return;
-    }
-
-    setItems(await attachMarketPostDisplayUrls((data || []) as MarketPostRow[]));
-  }
-
-  const marketBlocked = Boolean(user && !canCreateMembershipMarketPost(membership));
+  const marketBlocked = Boolean(user && membership && !canCreateMembershipMarketPost(membership));
+  const displayedItems = loadedFilter === statusFilter ? items :
+    items.filter(item => statusFilter === "all" || item.status === statusFilter);
 
   return (
     <>
@@ -145,7 +149,7 @@ export function MyMarketPostsContent({ onRequireLogin, onBack }: { onRequireLogi
         showBack
         onBack={onBack}
         ariaLabel={t.nav.back}
-        right={
+        right={!membership ? <button disabled style={{ ...publishButtonStyle, padding: "8px", fontSize: 13 }}>{t.market.post_information}</button> :
           <Link
             href={marketBlocked ? "/membership" : "/market/new"}
             style={{ ...(marketBlocked ? disabledPublishButtonStyle : publishButtonStyle), padding: "8px", fontSize: 13 }}
@@ -199,10 +203,14 @@ export function MyMarketPostsContent({ onRequireLogin, onBack }: { onRequireLogi
         <section style={quotaPanelStyle(marketBlocked)}>
           <div>
             <div style={quotaTitleStyle}>{t.market.quota_title}</div>
-            <div style={quotaTextStyle}>{getMarketPostQuotaLabel(membership, language)}</div>
+            <div style={quotaTextStyle}>{!membership && loading ? "—" : getMarketPostQuotaLabel(membership, language)}</div>
           </div>
 
-          {marketBlocked ? (
+          {!membership && !loading ? (
+            <button type="button" style={quotaLinkStyle} onClick={() => setRevision(value => value + 1)}>
+              {language === "zh" ? "重试" : "Retry"}
+            </button>
+          ) : marketBlocked ? (
             <Link href="/membership" style={quotaLinkStyle}>
               {t.market.learn_membership}
             </Link>
@@ -233,15 +241,17 @@ export function MyMarketPostsContent({ onRequireLogin, onBack }: { onRequireLogi
           </button>
         </section>
 
-        {loading ? (
-          <section style={emptyStyle}>{t.market.loading}</section>
-        ) : items.length === 0 ? (
+        {failed && !displayedItems.length ? (
+          <button type="button" onClick={() => setRevision(value => value + 1)}>{language === "zh" ? "读取失败，点此重试" : "Could not load. Retry"}</button>
+        ) : loading && !displayedItems.length ? (
+          <section aria-busy="true" />
+        ) : displayedItems.length === 0 ? (
           <section style={emptyStyle}>
             {statusFilter === "all" ? t.market.empty_mine : t.market.empty_mine_filtered}
           </section>
         ) : (
           <section data-market-posts style={listStyle}>
-            {items.map(item => (
+            {displayedItems.map(item => (
               <MobileMarketFeedCard key={item.id} item={item} profile={profile} compact={compact}
                 currentUserId={user?.id} online={online} showStatus
                 onChanged={() => setRevision(value => value + 1)} />

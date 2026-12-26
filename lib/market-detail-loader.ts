@@ -57,15 +57,10 @@ export async function loadMarketPostDetail(
   client: SupabaseClient,
   id: string,
 ): Promise<MarketDetailPayload> {
-  const {
-    data: { user },
-  } = await client.auth.getUser();
-
-  const { data, error } = await client
-    .from("market_posts")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle();
+  const [{ data: { user } }, { data, error }] = await Promise.all([
+    client.auth.getUser(),
+    client.from("market_posts").select("*").eq("id", id).maybeSingle(),
+  ]);
 
   if (error) {
     console.error("load market detail error:", error);
@@ -127,7 +122,7 @@ export async function loadMarketPostDetail(
     console.error("load market media error:", mediaResult.error);
   }
 
-  const displayPairs = await resolveMediaDisplayPairs(client, [
+  const mediaReady = resolveMediaDisplayPairs(client, [
     {
       url: row.cover_image_url,
       path: row.cover_image_path,
@@ -137,16 +132,16 @@ export async function loadMarketPostDetail(
     ...rawMarketMedia,
   ]);
 
+  const [displayPairs, view] = await Promise.all([
+    mediaReady,
+    row.status === "active"
+      ? client.rpc("increment_market_post_view_count", { p_market_post_id: row.id })
+      : null,
+  ]);
   let viewCount = Number(row.view_count || 0);
-  if (row.status === "active") {
-    const { data: nextViewCount, error: viewError } = await client.rpc(
-      "increment_market_post_view_count",
-      { p_market_post_id: row.id },
-    );
-    if (!viewError && nextViewCount !== null) {
-      const count = Number(Array.isArray(nextViewCount) ? nextViewCount[0] : nextViewCount);
-      if (Number.isFinite(count)) viewCount = count;
-    }
+  if (view && !view.error && view.data != null) {
+    const count = Number(Array.isArray(view.data) ? view.data[0] : view.data);
+    if (Number.isFinite(count)) viewCount = count;
   }
 
   return {

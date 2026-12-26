@@ -35,6 +35,7 @@ export default function MarketPage() {
   const { language, t } = useLanguage();
   const cache = firstScreen(cacheOwner, language, "market");
   const [preview] = useState(() => cache.read<{items: MarketPostDisplayRow[]; profiles: [string,ProfileBrief][]}>());
+  const [showingPreview, setShowingPreview] = useState(Boolean(preview));
   const [items, setItems] = useState<MarketPostDisplayRow[]>(preview?.items ?? []);
   const [profiles, setProfiles] = useState<Map<string, ProfileBrief>>(new Map(preview?.profiles));
   const [loading, setLoading] = useState(!preview);
@@ -47,7 +48,7 @@ export default function MarketPage() {
     useState<"all" | MarketItemCategory>("all");
   const [locationFilter, setLocationFilter] = useState("");
   const [contentFilter, setContentFilter] = useState("");
-  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(() => Boolean(shellNavigate && typeof window !== "undefined" && window.innerWidth < 760));
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const online = useAndroidConnectivity();
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -124,6 +125,8 @@ export default function MarketPage() {
       if (!refresh && !preview) setLoading(true);
       setLoadError(false);
       const headOnly = typeFilter === "all" && categoryFilter === "all";
+      if (!headOnly) setShowingPreview(false);
+      const preserveRows = shellNavigate && (showingPreview || refresh) && items.length > 8;
       const fetchRows = () => fetchMarketFeed({sessionManagedByPage:true, typeFilter, categoryFilter, ...(headOnly ? {limit:8,offset:0}: {})});
       let result;
       try {
@@ -145,16 +148,24 @@ export default function MarketPage() {
       let mergedItems = result.items;
       let mergedProfiles = new Map(result.profiles);
       if (headOnly && result.items.length === 8) {
-        setItems(result.items);
-        setProfiles(new Map(result.profiles));
+        // Do not briefly collapse a restored long list to eight rows.
+        if (!preserveRows) {
+          setItems(result.items);
+          setProfiles(new Map(result.profiles));
+        }
         setLoading(false);
         const tail = await fetchMarketFeed({sessionManagedByPage:true, typeFilter, categoryFilter, limit: 72, offset: 8}).catch(() => null);
+        if (preserveRows && (!tail || tail.error)) {
+          if (!cancelled) setLoadError(true);
+          return;
+        }
         if (!cancelled && tail && !tail.error) {
           mergedProfiles = new Map([...result.profiles, ...tail.profiles]);
           mergedItems = [...result.items, ...tail.items.filter(item => !result.items.some(row => row.id === item.id))];
         }
       }
       if (cancelled) return;
+      setShowingPreview(false);
       setItems(mergedItems);
       setProfiles(mergedProfiles);
       setLoading(false);
