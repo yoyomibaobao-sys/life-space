@@ -162,7 +162,7 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, on
   if (onReady) return null;
   if (loading) return <main aria-busy="true" className="app-detail-frame">
     <h1 style={{ fontSize: 16, margin: 0 }}>{item.archive_title}</h1>
-    <div /><div />
+    {item.display_image_url ? <img src={item.display_image_url} alt="" fetchPriority="high" /> : null}
   </main>;
   if (error || !archive) return <ArchiveProjectDetailStatus status="error"
     title={language === "zh" ? "无法读取公开项目" : "Could not load project"}

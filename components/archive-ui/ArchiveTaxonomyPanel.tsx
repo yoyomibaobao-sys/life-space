@@ -489,7 +489,7 @@ function TaxonomyChipButton({
           onRename();
         }}
         title={!compact && onRename ? t.archive_workspace.double_click_edit : undefined}
-        data-taxonomy-chip style={chipButtonStyle(active, compact, webTypography)}
+        data-taxonomy-chip aria-pressed={active} style={chipButtonStyle(active, compact, webTypography)}
       >
         {chip.label}
       </button>

@@ -6,6 +6,8 @@ type Options = {
   guestActions?: ReactNode;
   prepare?: boolean;
   visible?: boolean;
+  verifiedUserId?: string | null;
+  detailPreview?: { title: string; cover?: string | null };
   cacheOwner?: string | null;
   onReconnect?: () => void;
 };

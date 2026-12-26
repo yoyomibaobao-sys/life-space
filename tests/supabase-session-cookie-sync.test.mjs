@@ -34,6 +34,19 @@ test("desktop session is mirrored by a same-origin no-store POST", async () => {
   assert.deepEqual(JSON.parse(calls[0].init.body), session);
 });
 
+test("concurrent login callbacks share one write, then a retry can start again", async () => {
+  const methods = [];
+  const sync = createSupabaseSessionCookieSync(async (_, init) => {
+    methods.push(init.method);
+    return { ok: true };
+  });
+  const login = sync.sync(session);
+  assert.equal(sync.sync({ ...session }), login);
+  assert.equal(await login, true);
+  assert.equal(await sync.sync(session), true);
+  assert.deepEqual(methods, ["POST", "POST"]);
+});
+
 test("logout clears the server cookie copy with DELETE", async () => {
   const calls = [];
   const sync = createSupabaseSessionCookieSync(async (url, init) => {

@@ -19,6 +19,7 @@ type CookieSyncFetch = (
 export function createSupabaseSessionCookieSync(fetcher: CookieSyncFetch) {
   let queue: Promise<boolean> = Promise.resolve(true);
   let revision = 0;
+  let pending: { access: string; refresh: string; result: Promise<boolean> } | undefined;
 
   function enqueue(method: "POST" | "DELETE", session?: SupabaseCookieSession) {
     const currentRevision = ++revision;
@@ -57,9 +58,17 @@ export function createSupabaseSessionCookieSync(fetcher: CookieSyncFetch) {
       if (!session?.access_token || !session.refresh_token) {
         return Promise.resolve(false);
       }
-      return enqueue("POST", session);
+      const access = session.access_token;
+      const refresh = session.refresh_token;
+      if (pending?.access === access && pending.refresh === refresh) return pending.result;
+      const result = enqueue("POST", session);
+      pending = { access, refresh, result };
+      const release = () => { if (pending?.result === result) pending = undefined; };
+      void result.then(release, release);
+      return result;
     },
     clear() {
+      pending = undefined;
       return enqueue("DELETE");
     },
   };

@@ -1328,7 +1328,7 @@ function PlantDirectoryPage({ initialGuideSearch, offline = false, offlineDirect
       <>
       <WebCollectionControls name="guide">
       {desktopWeb && categoryTabs}
-      <section
+      <section data-guide-controls
         style={{
           padding: isMobileViewport ? "6px 10px 8px" : 14,
           border: "1px solid #eee",
@@ -1418,7 +1418,7 @@ function PlantDirectoryPage({ initialGuideSearch, offline = false, offlineDirect
           ) : null}
         </div> : null}
 
-        <div
+        <div data-guide-mobile-controls
           hidden={!isMobileViewport}
           style={{
             marginTop: isMobileViewport ? 2 : 8,
@@ -1430,7 +1430,7 @@ function PlantDirectoryPage({ initialGuideSearch, offline = false, offlineDirect
         >
           {isMobileViewport ? (
             <>
-              <div
+              <div data-guide-toolbar
                 style={{
                   display: "grid",
                   gridTemplateColumns: hasCloudAccess || pendingPlantSnapshot
@@ -1494,6 +1494,7 @@ function PlantDirectoryPage({ initialGuideSearch, offline = false, offlineDirect
       </WebCollectionControls>
 
       {globalResults || <section
+        data-guide-list
         ref={resultsSectionRef}
         style={{ marginTop: desktopWeb ? 0 : isMobileViewport ? 10 : 8, scrollMarginTop: 12 }}
       >
@@ -1526,7 +1527,7 @@ function PlantDirectoryPage({ initialGuideSearch, offline = false, offlineDirect
             {plantCatalogError ? t.plant.search_retry : t.plant.no_results}
           </div>
         ) : (
-          <div style={publicGuideGridStyle(isMobileViewport)}>
+          <div data-guide-grid style={publicGuideGridStyle(isMobileViewport)}>
             {visiblePlants.map((plant) => {
               const plantAliases = uniqueTextList(aliasMap[plant.id] || []);
               const summary = (language === "en" ? guideMapEn : guideMap)[plant.id]?.summary;
@@ -1577,7 +1578,7 @@ function PlantDirectoryPage({ initialGuideSearch, offline = false, offlineDirect
 
                   {isMobileViewport ? (
                     plant.scientific_name || plantAliases.length > 0 ? (
-                      <div style={mobilePlantSecondaryNameStyle}>
+                      <div data-guide-secondary style={mobilePlantSecondaryNameStyle}>
                         {uniqueTextList([plant.scientific_name, ...plantAliases]).join(" · ")}
                       </div>
                     ) : null
@@ -1859,7 +1860,7 @@ function PublicGuideLibrary({
           ) : null}
         </span>
         {entry.name_en && entry.name_en !== name ? (
-          <span style={publicGuideSecondaryNameStyle}>{entry.name_en}</span>
+          <span data-guide-secondary style={publicGuideSecondaryNameStyle}>{entry.name_en}</span>
         ) : null}
         {hasCloudAccess && traitLabels.length > 0 ? (
           <span style={publicGuideTraitRowStyle}>
@@ -1928,7 +1929,7 @@ function PublicGuideLibrary({
     <section>
       <WebCollectionControls name="guide">
       {categoryTabs}
-      <div style={publicGuidePanelStyle(isMobile)}>
+      <div data-guide-controls data-guide-directory style={publicGuidePanelStyle(isMobile)}>
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? showWaterFilters ? "minmax(0, 1fr) 100px auto" : "minmax(0, 1fr) 100px" : showWaterFilters && !globalSearchActive ? `minmax(100px, 1.5fr) repeat(${waterAnimals ? 3 : 6}, minmax(0, 1fr))${activeWaterFilterCount ? " auto" : ""}` : "minmax(0, 1fr) minmax(90px, .8fr)", alignItems: "center", gap: 6 }}>
         <MobileSearchField
           value={searchInput}
@@ -2002,7 +2003,7 @@ function PublicGuideLibrary({
           {activeSectionId !== "all" || activeWaterFilterCount > 0 ? copy.noMatch : copy.empty}
         </div>
       ) : (
-        <div key={category} style={publicGuideGridStyle(isMobile)}>
+        <div key={category} data-guide-grid style={publicGuideGridStyle(isMobile)}>
           {visibleEntries.map(renderGuideCard)}
         </div>
       )}

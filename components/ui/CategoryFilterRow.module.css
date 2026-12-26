@@ -64,6 +64,10 @@
   font-weight: var(--app-category-font-weight, 700);
 }
 
+:global(.offline-shell) .button[aria-pressed="true"] {
+  --app-category-font-weight: var(--app-category-active-weight);
+}
+
 /* Public experience category tabs match the desktop and mobile project filters. */
 .row.experience .button {
   font-size: var(--app-category-font-size, 15px);

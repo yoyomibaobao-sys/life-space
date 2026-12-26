@@ -52,8 +52,9 @@ test("local-cache and membership lookups cannot indefinitely block legitimate ow
 
 test("stale async results and record timeline are guarded", () => {
   assert.ok(/let cancelled = false;/.test(source), "Missing contract: /let cancelled = false;/");
-  assert.ok(/return \(\) => \{ cancelled = true; \}/.test(source), "Missing contract: /return \\(\\) => \\{ cancelled = true; \\}/");
-  assert.ok(/readArchiveWithDeadline\(loadCloudArchiveTimeline\(archiveData\.id, isOwnerView\)\)/.test(source), "Missing contract: /readArchiveWithDeadline\\(loadCloudArchiveTimeline\\(archiveData\\.id, isOwnerView");
+  assert.match(source, /return \(\) => \{ cancelled = true; deletionRevision\.current\+\+; \}/);
+  assert.match(source, /readArchiveWithDeadline\(Promise\.all\(\[\s*loadCloudArchiveTimeline\(archiveData\.id, isOwnerView\),/);
+  assert.match(source, /if \(!archiveData\.is_public && !isOwnerView\)[\s\S]*?return;[\s\S]*?loadCloudArchiveTimeline\(archiveData\.id, isOwnerView\)[\s\S]*?if \(cancelled\) return;[\s\S]*?setRecords\(timeline.records\)/);
   assert.ok(/if \(!archiveData\.is_public && !isOwnerView\)/.test(source), "Missing contract: /if \\(!archiveData\\.is_public && !isOwnerView\\)/");
   assert.ok(/if \(!isOwner && !activeArchive\.is_public\)/.test(source), "Missing contract: /if \\(!isOwner && !activeArchive\\.is_public\\)/");
 });

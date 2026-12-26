@@ -203,8 +203,8 @@ test("a saved cloud record refreshes the project list without letting an older s
   assert.match(list, /if \(requestId !== cloudListRequestRef\.current\) return/);
   assert.match(list, /if \(requestId === cloudListRequestRef\.current\) setCloudLoading\(false\)/);
   const detail = shell.slice(shell.indexOf("onCacheChanged={async () => {"), shell.indexOf("onAddRecord={(id) =>"));
-  assert.match(detail, /if \(!readOwnerContext\) return;[\s\S]*await loadList\(readOwnerContext\)/);
-  assert.match(detail, /if \(online && authenticatedOwnerContext\) await loadCloudList\(authenticatedOwnerContext\.userId\)/);
+  assert.match(detail, /if \(!readOwnerContext\) return;[\s\S]*await Promise\.all\(\[\s*loadList\(readOwnerContext\)/);
+  assert.match(detail, /online && authenticatedOwnerContext \? loadCloudList\(authenticatedOwnerContext\.userId\) : undefined/);
   const controller = readFileSync(new URL("../components/archive-ui/CloudArchiveDetailController.tsx", import.meta.url), "utf8");
   assert.match(controller, /onRecordCreated=\{async \(\) => \{ if \(!hasLiveAccess\(\)\) return; setAddOpen\(false\); onRecordCreated\?\.\(\); await Promise\.allSettled\(\[reload\(\), onCacheChanged\(\)\]\); \}\}/);
 });

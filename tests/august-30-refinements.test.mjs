@@ -508,7 +508,12 @@ test("mobile filters use compact independent help and one-line experience catego
   assert.match(nativeCss, /\.project-list, \.ls-owner-grid \{ display: grid; gap: 6px; \}/);
   assert.match(nativeCss, /--mobile-section-tab-size: 15px;/);
   assert.match(nativeCss, /--app-category-font-size: 14px;/);
-  assert.match(nativeCss, /--app-tertiary-font-size: 13.5px;/);
+  assert.match(nativeCss, /--app-tertiary-font-size: 14px;/);
+  assert.match(nativeCss, /--app-toolbar-font-size: 13px;/);
+  assert.match(nativeCss, /--app-category-font-weight: 400;/);
+  assert.match(nativeCss, /--app-category-active-weight: 500;/);
+  assert.match(nativeCss, /--mobile-section-tab-weight: 500;/);
+  assert.match(nativeCss, /--mobile-section-tab-active-weight: 600;/);
   assert.match(nativeCss, /\[data-web-primary-rail="personal"\] > :is\(a,button\) \{[^}]*font-weight: 500 !important/);
   assert.match(css, /white-space: nowrap/);
   assert.doesNotMatch(css, /overflow-x:\s*(auto|scroll)/);

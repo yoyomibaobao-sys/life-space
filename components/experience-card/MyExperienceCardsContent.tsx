@@ -28,7 +28,7 @@ type CardListItem = ExperienceCardListItem & {
   isPubliclyAvailable: boolean;
 };
 
-export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, showSpaceNavigation = false, embeddedSpace = false, spaceControls, searchQuery = "", androidPortraitCards = false, cacheOwner, visible = true }: { onRequireLogin: () => void; mineOnly?: boolean; showSpaceNavigation?: boolean; embeddedSpace?: boolean; spaceControls?: ReactNode; searchQuery?: string; visible?: boolean; cacheOwner?: string | null; androidPortraitCards?: boolean }) {
+export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, showSpaceNavigation = false, embeddedSpace = false, spaceControls, searchQuery = "", androidPortraitCards = false, cacheOwner, freeNotice = false, visible = true }: { onRequireLogin: () => void; mineOnly?: boolean; showSpaceNavigation?: boolean; embeddedSpace?: boolean; spaceControls?: ReactNode; searchQuery?: string; visible?: boolean; freeNotice?: boolean; cacheOwner?: string | null; androidPortraitCards?: boolean }) {
   const { language, t } = useLanguage();
   const cache = firstScreen(cacheOwner, language, "my-experience");
   const [preview] = useState(() => cache.read<CardListItem[]>());
@@ -44,7 +44,7 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
 
   async function load() {
     setLoading(!preview && !items.length);
-    setFreeMember(null);
+    if (!cacheOwner) setFreeMember(null);
     setCanManageExistingCard(false);
     const {
       data: { user },
@@ -229,7 +229,7 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
       </nav>}
 
       </div>
-      {freeMember && activeTab === "mine" && <ResourceAccessNotice />}
+      {(freeMember ?? freeNotice) && activeTab === "mine" && <ResourceAccessNotice />}
       {loading ? (
         androidPortraitCards ? <section aria-busy="true" className="app-list-frame" /> : <section style={emptyStyle}>{t.experience.reading}</section>
       ) : visibleItems.length === 0 ? (

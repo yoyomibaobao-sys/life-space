@@ -176,7 +176,7 @@ export default function ProjectSummaryCard(props: Props) {
         ) : null}
         {web && !owner && props.ended && props.endedLabel && <span className="web-ended">{props.endedLabel}</span>}
         {props.showCategoryBadge !== false ? (
-          <span className={styles.category}>{web ? compactCategory(props.categoryLabel) : props.categoryLabel}</span>
+          <span data-summary-category className={styles.category}>{web ? compactCategory(props.categoryLabel) : props.categoryLabel}</span>
         ) : null}
       </span>
 
@@ -211,7 +211,7 @@ export default function ProjectSummaryCard(props: Props) {
         ) : (
           <span className={styles.titleRow}>
             <span className={styles.identity}>
-              <strong className={styles.title} title={props.title}>{props.title}</strong>
+              <strong data-summary-title className={styles.title} title={props.title}>{props.title}</strong>
               {visibilityNode}
               {storageNode}
             </span>
