@@ -221,7 +221,7 @@ export default function MarketPage() {
       <main data-desktop-collection="" style={isMobileViewport ? mobilePageStyle : pageStyle}>
       <div className="desktop-market-shell" style={shellStyle}>
         <WebCollectionControls name="market">
-        <header style={isMobileViewport ? mobileHeaderStyle : stableDesktopHeader ? { ...headerStyle, minHeight: 44 } : headerStyle}>
+        <header data-app-filter-header style={isMobileViewport ? mobileHeaderStyle : stableDesktopHeader ? { ...headerStyle, minHeight: 44 } : headerStyle}>
           {isMobileViewport ? (
             <button
               type="button"

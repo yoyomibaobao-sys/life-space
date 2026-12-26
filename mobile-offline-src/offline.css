@@ -14,19 +14,21 @@
   --app-safe-area-top: 0px;
   --page-pad-x: 16px;
   --radius-lg: 14px;
-  --mobile-section-tab-size: 14px;
+  --mobile-section-tab-size: 15px;
   --mobile-section-tab-weight: 680;
   --mobile-section-tab-active-weight: 850;
   --space-tab-size: var(--mobile-section-tab-size);
-  --app-category-font-size: 13px;
+  --app-category-font-size: 14px;
   --app-category-font-weight: 600;
-  --app-tertiary-font-size: 12.5px;
+  --app-tertiary-font-size: 13.5px;
+  --app-rail-top: 36px;
+  --app-rail-control: 32px;
   --app-tertiary-font-weight: 500;
   --app-card-title: 600 14px/1.35 system-ui, sans-serif;
   --app-card-copy: 400 13px/1.2 system-ui, sans-serif;
   --app-card-meta: 400 12px/1.2 system-ui, sans-serif;
   --app-dialog-title-weight: 600;
-  --app-dialog-title-size: var(--mobile-section-tab-size);
+  --app-dialog-title-size: 14px;
   --app-dialog-body-size: 14px;
   --app-dialog-button-size: 14px;
   --app-dialog-button-weight: 600;
@@ -536,9 +538,15 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
 }
 .app-detail-frame > div:not(:first-child) { border-radius: 12px; height: 64px; background: var(--card); }
 [data-web-primary-rail="personal"] {
-  grid-template-columns: minmax(0,1.16fr) repeat(2,minmax(0,1fr)) 36px !important;
+  grid-template-columns: minmax(0,1.24fr) minmax(0,1.05fr) minmax(0,0.95fr) 36px !important;
+  gap: 1px !important;
+  padding-block: 0 !important;
 }
 [data-web-primary-rail="personal"] > :is(a,button) {
+  font-family: "Noto Sans CJK SC", "Microsoft YaHei", "Heiti SC", system-ui, sans-serif !important;
+  font-weight: 500 !important;
+  padding-block: 3px !important;
+  height: var(--app-rail-control) !important;
   padding-inline: 0 !important;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -556,4 +564,35 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
   font-size: var(--app-tertiary-font-size) !important;
   font-weight: var(--app-tertiary-font-weight) !important;
   line-height: 1.4 !important;
+}
+[data-app-primary-tabs] {
+  min-height: calc(var(--app-rail-top) + var(--app-safe-area-top)) !important;
+  padding-block: calc(1px + var(--app-safe-area-top)) 0 !important;
+  align-items: center !important;
+}
+[data-app-taxonomy], [data-web-secondary-rail="personal-experience"],
+[data-web-secondary-rail="follow-resources"] {
+  padding-block: 0 !important;
+  margin-block: 0 2px !important;
+}
+[data-app-taxonomy] button:not([aria-label]), [data-app-taxonomy] [data-web-taxonomy-add],
+[data-web-secondary-rail="personal-experience"] button, [data-web-secondary-rail="follow-resources"] button {
+  min-height: var(--app-rail-control) !important;
+  padding-block: 2px !important;
+}
+[data-app-taxonomy] [data-web-taxonomy-add] { height: var(--app-rail-control) !important; }
+[data-app-taxonomy] [data-app-row-divider] { margin-block: 1px !important; }
+[data-app-taxonomy] [data-app-tertiary-row] { padding-block: 0 !important; }
+[data-android-shell-page="market"] [data-app-filter-header] { margin-bottom: 4px !important; }
+[data-ls-sticky-workspace-controls] [data-web-primary-rail="personal"] {
+  margin-bottom: 3px !important;
+}
+[data-ls-sticky-workspace-controls] [data-app-taxonomy] [data-app-row-divider] {
+  margin-block: 0 !important;
+}
+[data-ls-sticky-workspace-controls] [data-app-tertiary-row="true"] {
+  --app-rail-control: 28px;
+}
+[data-ls-sticky-workspace-controls] [data-app-tertiary-row="true"] button {
+  padding-block: 1px !important;
 }

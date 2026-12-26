@@ -188,7 +188,7 @@ export default function ArchiveTaxonomyPanel({
 
   return (
     <>
-      <section data-web-taxonomy={!compact || undefined} style={panelStyle(compact)}>
+      <section data-app-taxonomy data-web-taxonomy={!compact || undefined} style={panelStyle(compact)}>
         {showCategoryRow ? (
           <div className={compact ? filterStyles.categoryRail : undefined} style={compact ? undefined : categoryRowStyle(compact, compactEnglish)}>
             <div className={compact ? `${filterStyles.row} ${filterStyles.standard} ${filterStyles.categoryScroll}` : undefined}
@@ -213,7 +213,7 @@ export default function ArchiveTaxonomyPanel({
         ) : null}
 
         {showCategoryRow && activeCategory && showSubcategoryRow ? (
-          <div style={separatorStyle(compact)} />
+          <div data-app-row-divider style={separatorStyle(compact)} />
         ) : null}
 
         {showSubcategoryRow && (activeCategory || flatCategoryLabel || hideFlatCategoryLabel || subcategories.length > 0 || onCreateFlatCategory || trailingSlot) ? (
@@ -270,7 +270,7 @@ export default function ArchiveTaxonomyPanel({
 
         {activeCategory && activeSubcategoryId && showGroupRow ? (
           <>
-            <div style={separatorStyle(compact)} />
+            <div data-app-row-divider style={separatorStyle(compact)} />
             <div data-app-tertiary-row="true" style={rowStyle(compact)}>
               <button
                 type="button"

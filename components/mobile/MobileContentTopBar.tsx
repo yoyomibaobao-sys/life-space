@@ -32,7 +32,7 @@ export default function MobileContentTopBar({
   showGuestLanguageSwitcher?: boolean;
 }) {
   return (
-    <nav className="mobile-app-flex-only" aria-label={ariaLabel} style={barStyle}>
+    <nav data-app-primary-tabs className="mobile-app-flex-only" aria-label={ariaLabel} style={barStyle}>
       <div style={itemsStyle}>
         {items.map((item) => {
           const style = itemStyle(item.active);

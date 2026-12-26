@@ -1048,7 +1048,7 @@ export default function FollowPage() {
       ) : null}
       <main data-desktop-collection="" style={isMobileViewport ? mobilePageStyle : pageStyle}>
       <section style={isMobileViewport ? mobilePanelStyle : panelStyle}>
-        <div style={isMobileViewport && !web ? {position:"sticky",top:"calc(50px + var(--app-safe-area-top, 0px))",zIndex:90,background:"#f8faf5"} : {display:"contents"}}>
+        <div style={isMobileViewport && !web ? {position:"sticky",top:"calc(var(--app-rail-top, 50px) + var(--app-safe-area-top, 0px))",zIndex:90,background:"#f8faf5"} : {display:"contents"}}>
         <WebCollectionControls name="follow">
         {!isMobileViewport ? <div data-web-primary-rail="follow" style={tabRowStyle}>
           <button
@@ -1159,7 +1159,7 @@ export default function FollowPage() {
 
         {!isMobileViewport && !guestActions && !loading && online && activeTab === "users" && filteredUserCards.length > 0 ? (
           <>
-            <div data-web-follow-users-rail={web || undefined} style={followedUserRailStyle} {...railEvents}>
+            <div data-app-category-row data-web-follow-users-rail={web || undefined} style={followedUserRailStyle} {...railEvents}>
               <button
                 type="button"
                 onClick={() => setSelectedUserId("all")}
@@ -1280,7 +1280,7 @@ export default function FollowPage() {
             )
           ) : filteredUserCards.length ? (
             <div>
-              <div style={followedUserRailStyle} {...railEvents}>
+              <div data-app-category-row style={followedUserRailStyle} {...railEvents}>
                 <button
                   type="button"
                   onClick={() => setSelectedUserId("all")}
