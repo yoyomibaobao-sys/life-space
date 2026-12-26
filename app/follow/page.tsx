@@ -25,7 +25,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import PublicExperienceGallery from "@/components/experience-card/PublicExperienceGallery";
 import { AppCardContext, compactCategory } from "@/components/ui/AppCardContext";
 import { endedProjectDays } from "@/lib/archive-detail-utils";
-import { HelpButton, HelpMark, useResolvedProjects, useWeb, WebCollectionControls } from "@/components/ui/WebCards";
+import { HelpButton, HelpMark, useWeb, WebCollectionControls } from "@/components/ui/WebCards";
 import FollowProjectTile from "@/components/follow/FollowProjectTile";
 import feed from "@/components/discover/DiscoverProjectFeed.module.css";
 import CompactActivityTime from "@/components/ui/CompactActivityTime";
@@ -782,10 +782,6 @@ export default function FollowPage() {
     return users.flatMap((item) => item.publicArchives).sort(byRecentProject);
   }, [filteredUserCards, selectedUserId]);
 
-  const resolvedUserProjects = useResolvedProjects(activeTab === "users" ? selectedUserProjects.map(item => ({
-    archive_id:item.id, has_public_help:item.statusKind === "help",
-  })) : []);
-
   function hasUnread(key: string, updatedAt: string | null, followedAt: string | null) {
     if (!updatedAt) return false;
     const baseline = readUpdates[key] || followedAt;
@@ -988,7 +984,7 @@ export default function FollowPage() {
 
   if (prepare && !visible) return null;
   const projectTiles = activeTab === "projects" && (
-    <div className={feed.grid}>
+    <div className={feed.grid} data-follow-cards>
       {filteredProjectCards.map(item => (
         <FollowProjectTile key={item.id} item={item}
           unread={hasUnread(`project:${item.id}`,item.latestRecordTime,item.followedAt)}
@@ -1052,7 +1048,7 @@ export default function FollowPage() {
       ) : null}
       <main data-desktop-collection="" style={isMobileViewport ? mobilePageStyle : pageStyle}>
       <section style={isMobileViewport ? mobilePanelStyle : panelStyle}>
-        <div style={isMobileViewport && !web ? {position:"sticky",top:"calc(50px + var(--app-safe-area-top, 0px))",zIndex:90,background:"#f8faf5"} : {display:"contents"}}>
+        <div style={isMobileViewport && !web ? {position:"sticky",top:"calc(var(--app-rail-top, 50px) + var(--app-safe-area-top, 0px))",zIndex:90,background:"#f8faf5"} : {display:"contents"}}>
         <WebCollectionControls name="follow">
         {!isMobileViewport ? <div data-web-primary-rail="follow" style={tabRowStyle}>
           <button
@@ -1163,7 +1159,7 @@ export default function FollowPage() {
 
         {!isMobileViewport && !guestActions && !loading && online && activeTab === "users" && filteredUserCards.length > 0 ? (
           <>
-            <div data-web-follow-users-rail={web || undefined} style={followedUserRailStyle} {...railEvents}>
+            <div data-app-category-row data-web-follow-users-rail={web || undefined} style={followedUserRailStyle} {...railEvents}>
               <button
                 type="button"
                 onClick={() => setSelectedUserId("all")}
@@ -1284,7 +1280,7 @@ export default function FollowPage() {
             )
           ) : filteredUserCards.length ? (
             <div>
-              <div style={followedUserRailStyle} {...railEvents}>
+              <div data-app-category-row style={followedUserRailStyle} {...railEvents}>
                 <button
                   type="button"
                   onClick={() => setSelectedUserId("all")}
@@ -1358,9 +1354,9 @@ export default function FollowPage() {
                   </button>
                 </div>
               ) : selectedUserProjects.length ? (
-                <div style={mobileProjectListStyle}>
+                <div data-follow-cards style={mobileProjectListStyle}>
                   {selectedUserProjects.map((item) => (
-                    <MobileFollowProjectCard resolved={resolvedUserProjects?.has(item.id)}
+                    <MobileFollowProjectCard
                       key={`${item.ownerId}-${item.id}`}
                       item={item}
                       unread={hasUnread(
@@ -1461,7 +1457,7 @@ export default function FollowPage() {
                       </div>
                       <div style={metaLineStyle}>{item.displaySystemName} · {item.ownerName}</div>
                       <div className="web-feed-stats"><ProjectMetaLine recordCount={item.recordCount} durationDays={item.durationDays} updatedAt={item.latestRecordTime} />
-                        {web && <HelpMark state={item.statusKind === "help" ? "open" : resolvedUserProjects?.has(item.id) ? "resolved" : null}/>}
+                        {web && <HelpMark state={item.statusKind === "help" ? "open" : null}/>}
                       </div>
                     </div>
                   </article>
@@ -1597,45 +1593,14 @@ function EmptyState({
   );
 }
 
-function StatusBadge({
-  children,
-  kind,
-}: {
-  children: React.ReactNode;
-  kind: "help" | "resolved" | "ended" | "normal";
-}) {
-  const palette = {
-    help: { color: "#a65f45", background: "#fff5ee", border: "1px solid #efd8cc" },
-    resolved: { color: "#4d7c5b", background: "#f1faf3", border: "1px solid #cfe4d4" },
-    ended: { color: "#7f7668", background: "#f6f2ec", border: "1px solid #e4d8ca" },
-    normal: { color: "#667066", background: "#f6f7f4", border: "1px solid #e6e8e1" },
-  } as const;
-
-  return (
-    <span
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        padding: "2px 7px",
-        borderRadius: 999,
-        fontSize: 11,
-        whiteSpace: "nowrap",
-        ...palette[kind],
-      }}
-    >
-      {children}
-    </span>
-  );
-}
 
 function MobileFollowProjectCard({
-  item, resolved,
+  item,
   unread,
   categoryAction,
   onOpen,
 }: {
   item: FollowProjectCard;
-  resolved?: boolean;
   unread: boolean;
   categoryAction?: ReactNode;
   onOpen: () => void;
@@ -1654,7 +1619,7 @@ function MobileFollowProjectCard({
       title={item.title}
       systemName={item.displaySystemName}
       helpLabel={item.statusKind === "help" ? item.statusLabel : null}
-      webHelp={item.statusKind === "help" ? "open" : resolved ? "resolved" : null}
+      webHelp={item.statusKind === "help" ? "open" : null}
       ended={item.statusKind === "ended" || item.ended}
       endedLabel={item.ended ? t.archive_workspace.ended : item.statusKind === "ended" ? item.statusLabel : null}
       unread={unread}
@@ -2013,7 +1978,7 @@ const unreadDotStyle: React.CSSProperties = {
 const userActionButton: React.CSSProperties = {
   border: 0, background: "transparent", color: "#3d6538",
   display: "inline-flex", alignItems: "center", justifyContent: "center",
-  minHeight: 28, padding: "2px 16px", lineHeight: "20px", fontSize: 14, fontWeight: 600,
+  minHeight: 28, padding: "2px 16px", lineHeight: "20px", fontSize: "var(--app-category-font-size, 14px)", fontWeight: "var(--app-category-font-weight, 600)",
   textDecoration: "none", boxSizing: "border-box",
 };
 

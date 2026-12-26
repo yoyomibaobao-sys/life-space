@@ -14,6 +14,25 @@
   --app-safe-area-top: 0px;
   --page-pad-x: 16px;
   --radius-lg: 14px;
+  --mobile-section-tab-size: 15px;
+  --mobile-section-tab-weight: 680;
+  --mobile-section-tab-active-weight: 850;
+  --space-tab-size: var(--mobile-section-tab-size);
+  --app-category-font-size: 14px;
+  --app-category-font-weight: 600;
+  --app-tertiary-font-size: 13.5px;
+  --app-rail-top: 36px;
+  --app-rail-control: 32px;
+  --app-tertiary-font-weight: 500;
+  --app-card-title: 600 14px/1.35 system-ui, sans-serif;
+  --app-card-copy: 400 13px/1.2 system-ui, sans-serif;
+  --app-card-meta: 400 12px/1.2 system-ui, sans-serif;
+  --app-dialog-title-weight: 600;
+  --app-dialog-title-size: 14px;
+  --app-dialog-body-size: 14px;
+  --app-dialog-button-size: 14px;
+  --app-dialog-button-weight: 600;
+  --app-dialog-input-size: 16px;
 }
 
 * { box-sizing: border-box; }
@@ -92,7 +111,8 @@ button:disabled { opacity: 0.55; }
 .section-title h1, .section-title h2 { margin: 0; font-size: 22px; }
 .count { color: var(--muted); font-size: 14px; }
 
-.project-list { display: grid; gap: 6px; }
+.project-list, .ls-owner-grid { display: grid; gap: 6px; }
+.ls-owner-grid { grid-template-columns: minmax(0, 1fr); }
 .android-discover-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
 .record-list { display: grid; }
 .panel {
@@ -467,3 +487,199 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
   touch-action: pan-y pinch-zoom;
 }
 [data-app-review] img { pointer-events:none; -webkit-user-drag:none; }
+
+[data-app-tertiary-row="true"] :is([data-taxonomy-chip], [data-web-taxonomy-reset]) { font-size: var(--app-tertiary-font-size) !important; font-weight: var(--app-tertiary-font-weight) !important; line-height: 1.4 !important; }
+
+/* The bundled runtime owns these rules. Browser pages keep their own styles. */
+[data-app-owner] [data-project-owner-compact-header] > strong,
+[data-android-portrait-cards] [data-experience-title],
+[data-experience-summary] > a,
+[data-experience-summary] > span:first-child > a:first-child,
+[data-app-market-copy] > h2,
+[data-web-media-card="owner"] > h2 {
+  font: var(--app-card-title) !important;
+  font-family: inherit !important;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[data-app-market-copy] > p, [data-web-media-card="owner"] > p:first-of-type {
+  font: var(--app-card-copy) !important;
+  font-family: inherit !important;
+}
+[data-app-market-copy] > div:last-child, [data-app-market-copy] > div:first-child > span:last-child,
+[data-experience-summary] > span:not(:first-child) {
+  font: var(--app-card-meta) !important;
+  font-family: inherit !important;
+}
+[role="dialog"]:not([aria-hidden="true"]) :is(h1,h2,h3,[data-app-dialog-title]) {
+  font-size: var(--app-dialog-title-size) !important;
+  font-weight: var(--app-dialog-title-weight) !important;
+  line-height: 1.35;
+}
+[role="dialog"] :is(p, label, [role="option"], li) {
+  font-size: var(--app-dialog-body-size);
+  line-height: 1.45;
+}
+[role="dialog"] :is(input, textarea, select) { font-size: var(--app-dialog-input-size) !important; }
+[role="dialog"] :is(input, textarea)::placeholder { font: inherit; }
+[role="dialog"] button:not([aria-label]) {
+  font-size: var(--app-dialog-button-size);
+  font-weight: var(--app-dialog-button-weight);
+}
+.app-detail-frame { padding: 12px; display: grid; gap: 12px; }
+.app-detail-frame > img, .app-detail-frame > div:first-child, .app-list-frame {
+  display: block;
+  width: 100%;
+  height: min(42vw, 200px);
+  object-fit: cover;
+  background: var(--card);
+  border-radius: var(--radius-lg);
+}
+.app-detail-frame > div:not(:first-child) { border-radius: 12px; height: 64px; background: var(--card); }
+[data-android-shell-page="following"] [data-app-feed] h2,
+[data-android-shell-page="market-mine"] [data-app-market-copy] h2 {
+  margin-block: 0 !important;
+  font-size: 14px !important;
+  line-height: 1.25 !important;
+}
+[data-mobile-profile-view] main > section > section:first-of-type { margin-top: 0 !important; padding: 9px !important; }
+[data-mobile-profile-view] [data-profile-name] { font-size: 16px !important; font-weight: 600 !important; max-width: 100% !important; }
+/* Compact account groups without shrinking touch targets. */
+[data-mobile-profile-view] main > section, [data-account-groups] { gap: 6px !important; }
+[data-account-groups] > section, [data-account-settings] { padding-block: 4px !important; }
+[data-account-groups] h2 { margin: 4px 12px 0 !important; }
+[data-account-groups] nav { gap: 0 !important; margin: 0 !important; padding: 0 !important; }
+[data-account-groups] nav > a,
+[data-account-groups] nav > div > button[aria-expanded],
+[data-account-settings] > * {
+  min-height: 44px !important;
+  padding: 3px 10px !important;
+  box-sizing: border-box;
+}
+[data-account-groups] nav > a > span,
+[data-account-groups] nav button[aria-expanded] > span,
+[data-account-settings] :is(#language-settings > span, [data-profile-preference-title], strong) {
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.3 !important;
+}
+[data-account-settings] button span, [data-account-settings] select { font-size: 13px !important; }
+[data-account-settings] select { padding-inline: 4px !important; }
+[data-android-profile-inline-location] {
+  display: grid !important;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);
+  margin-top: 6px !important;
+  padding-top: 4px !important;
+}
+[data-android-profile-inline-location] > span { min-width: 0; justify-content: center; }
+[data-android-profile-inline-location] :is(select,input,button) {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  padding-inline: 2px !important;
+  font-size: 13px !important;
+  overflow-wrap: anywhere;
+}
+[data-android-profile-inline-location] :is(input,select) { flex: 1 1 100% !important; }
+[data-android-profile-inline-location] > span:nth-child(6) { grid-column: 1 / -1; }
+[data-android-profile-inline-location] ~ div {
+  grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+  padding-top: 0 !important;
+  margin-top: 6px !important;
+  border-top: 0 !important;
+}
+[data-android-profile-inline-location] ~ div > * > span { font-size: 12px !important; }
+[data-android-profile-inline-location] ~ div strong { font-size: 13px !important; font-weight: 600 !important; }
+[data-android-shell-page="following"] :is([data-follow-cards],[data-experience-cards],.ls-resource-grid),
+[data-market-posts] { row-gap: 6px !important; }
+[data-android-shell-page="market"] main { padding-top: 3px !important; }
+[data-android-shell-page="market"] [data-app-filter-header] :is(a,button) {
+  min-height: 32px !important;
+  padding-block: 2px !important;
+}
+[data-android-shell-page="market-mine"] [data-mobile-page-header] {
+  min-height: calc(40px + var(--app-safe-area-top)) !important;
+  padding-block: var(--app-safe-area-top) 0 !important;
+}
+[data-android-shell-page="market-mine"] [data-mobile-page-header] h1 {
+  margin: 0 !important;
+  line-height: 1.25 !important;
+}
+[data-android-shell-page="following"] main,
+[data-android-shell-page="market-mine"] main { padding-top: 6px !important; }
+[data-android-shell-page="market-mine"] main > div > section:not([data-market-posts]) {
+  margin-bottom: 6px !important;
+  gap: 6px !important;
+}
+[data-android-shell-page="market-mine"] main header + section { padding-block: 6px !important; }
+[data-market-posts] [data-app-market-copy] {
+  justify-content: flex-start !important;
+  gap: 3px !important;
+}
+[data-android-shell-page="following"] [data-app-category-row] { margin-block: 2px !important; }
+[data-android-shell-page="following"] [data-app-category-row] button { padding-block: 2px !important; }
+[data-web-primary-rail="personal"] [data-space-count] {
+  font-size: .82em !important;
+  font-weight: 400 !important;
+  font-variant-numeric: tabular-nums;
+}
+[data-web-primary-rail="personal"] {
+  grid-template-columns: minmax(0,1.24fr) minmax(0,1.05fr) minmax(0,0.95fr) 36px !important;
+  gap: 3px !important;
+  padding-block: 2px !important;
+}
+[data-web-primary-rail="personal"] > :is(a,button) {
+  font-family: "Noto Sans CJK SC", "Microsoft YaHei", "Heiti SC", system-ui, sans-serif !important;
+  font-weight: 500 !important;
+  padding-block: 3px !important;
+  height: var(--app-rail-control) !important;
+  padding-inline: 0 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-app-category-row] button,
+[data-web-secondary-rail="personal-experience"] button,
+[data-web-secondary-rail="follow-resources"] button,
+[data-web-taxonomy-reset], [data-taxonomy-chip] {
+  font-size: var(--app-category-font-size) !important;
+  font-weight: var(--app-category-font-weight) !important;
+  line-height: 1.25 !important;
+}
+[data-android-shell-page="market"] header button[aria-expanded],
+[data-android-shell-page="guides"] button[aria-expanded] {
+  font-size: var(--app-tertiary-font-size) !important;
+  font-weight: var(--app-tertiary-font-weight) !important;
+  line-height: 1.4 !important;
+}
+[data-app-primary-tabs] {
+  min-height: calc(var(--app-rail-top) + var(--app-safe-area-top)) !important;
+  padding-block: calc(1px + var(--app-safe-area-top)) 0 !important;
+  align-items: center !important;
+}
+[data-app-taxonomy], [data-web-secondary-rail="personal-experience"],
+[data-web-secondary-rail="follow-resources"] {
+  padding-block: 0 !important;
+  margin-block: 0 2px !important;
+}
+[data-app-taxonomy] button:not([aria-label]), [data-app-taxonomy] [data-web-taxonomy-add],
+[data-web-secondary-rail="personal-experience"] button, [data-web-secondary-rail="follow-resources"] button {
+  min-height: var(--app-rail-control) !important;
+  padding-block: 2px !important;
+}
+[data-app-taxonomy] [data-web-taxonomy-add] { height: var(--app-rail-control) !important; }
+[data-app-taxonomy] [data-app-row-divider] { margin-block: 1px !important; }
+[data-app-taxonomy] [data-app-tertiary-row] { padding-block: 0 !important; }
+[data-android-shell-page="market"] [data-app-filter-header] { margin-bottom: 4px !important; }
+[data-ls-sticky-workspace-controls] [data-web-primary-rail="personal"] {
+  margin-bottom: 3px !important;
+}
+[data-ls-sticky-workspace-controls] [data-app-taxonomy] [data-app-row-divider] {
+  margin-block: 0 !important;
+}
+[data-ls-sticky-workspace-controls] [data-app-tertiary-row="true"] {
+  --app-rail-control: 28px;
+}
+[data-ls-sticky-workspace-controls] [data-app-tertiary-row="true"] button {
+  padding-block: 1px !important;
+}

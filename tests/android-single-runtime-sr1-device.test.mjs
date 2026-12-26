@@ -85,7 +85,8 @@ test("online cloud workspace never falls back to cache cards when live loading f
   assert.match(shell, /cloudError && cloudUserId[\s\S]*notice warning/);
   assert.match(shell, /readOwnerContext && cloudReadable && sourceFilter !== "local"/);
   assert.match(shell, /liveCloudWorkspace \? !filteredCloudArchives\.length : !filteredCloudCaches\.length/);
-  assert.match(shell, /cloudLoading \? <section className="panel empty">\{copy\.cloudLoading\}/);
+  assert.match(shell, /cloudLoading \? <section className="app-list-frame" aria-busy="true"/);
+  assert.doesNotMatch(shell, /<section className="panel empty">\{copy\.cloudLoading\}/);
   assert.match(shell, /!cloudError \? <section className="panel empty">/);
   assert.doesNotMatch(shell, /\(!online \|\| Boolean\(cloudError\)\)[\s\S]*filteredCloudCaches\.length/);
 });

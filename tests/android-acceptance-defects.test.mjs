@@ -158,8 +158,8 @@ test("a long Android profile username wraps instead of covering the email", () =
   assert.match(email, /overflowWrap: "anywhere"/);
   assert.match(email, /fontSize: 13/);
   const controller = readFileSync(new URL("../components/profile/AndroidProfileController.tsx", import.meta.url), "utf8");
-  const identity = controller.slice(controller.indexOf("identityTop={<>"), controller.indexOf("identityAfterStats"));
-  assert.match(identity, /androidProfileIdentityUsernameStyle[\s\S]*androidProfileIdentityEmailStyle[\s\S]*profileIdentityMembershipStyle/);
+  const identity = controller.slice(controller.indexOf("identityTop={<>"), controller.indexOf("data-android-profile-inline-location"));
+  assert.match(identity, /androidProfileIdentityUsernameStyle[\s\S]*profileIdentityMembershipStyle[\s\S]*identityAfterStats[\s\S]*androidProfileIdentityEmailStyle/);
 });
 
 test("completed login and new-project flows remove the screens that led into them", () => {

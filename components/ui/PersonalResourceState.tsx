@@ -9,12 +9,12 @@ export function ResourceAccessNotice({ media = false }: { media?: boolean }) {
   const zh = language === "zh";
   const message = media
     ? zh ? "Free 会员可以浏览媒体库。新建媒体条目需要 Plus 会员。" : "Free members can browse media. Creating media items requires Plus."
-    : zh ? "Free 会员可以浏览经验卡。新建和编辑经验卡需要 Plus 会员。" : "Free members can view experience cards. Creating or editing cards requires Plus.";
+    : zh ? "Free 会员可在「发现」页浏览公开经验卡。新建和编辑经验卡需要 Plus 会员。" : "Free members can browse public experience cards in Discover. Creating or editing cards requires Plus.";
   return (
     <section style={{ margin: "10px 0", padding: "12px 14px", borderRadius: 12, background: "#edf4e9", color: "#405c3f", fontSize: 14, lineHeight: 1.55 }}>
       <p style={{ margin: "0 0 6px" }}>{message}</p>
-      <InternalLink href="/membership" style={{ color: "#35693d", fontWeight: 650, textDecoration: "underline", textUnderlineOffset: 3 }}>
-        {zh ? "查看 Plus 会员" : "View Plus"}
+      <InternalLink href="/membership/payment" style={{ color: "#35693d", fontWeight: 650, textDecoration: "underline", textUnderlineOffset: 3 }}>
+        {zh ? "升级 Plus 会员" : "Upgrade to Plus"}
       </InternalLink>
     </section>
   );

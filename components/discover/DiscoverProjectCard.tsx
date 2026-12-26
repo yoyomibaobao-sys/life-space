@@ -24,14 +24,13 @@ import { useLanguage } from "@/lib/i18n/useLanguage";
 export function DiscoverProjectCard({
   item,
   review,
-  resolved = false,
   eager = false,
   showCategoryBadge = true,
   onOpen,
 }: {
   item: DiscoveryProjectFeedItem;
   review?: Review;
-  resolved?: boolean;
+
   eager?: boolean;
   showCategoryBadge?: boolean;
   onOpen?: () => void;
@@ -39,7 +38,7 @@ export function DiscoverProjectCard({
   const { language, t } = useLanguage();
   const web = useWeb();
   const app = useContext(AppCardContext);
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [failedUrls, setFailedUrls] = useState<string[]>([]);
   const title = item.archive_title?.trim() || t.discover.unnamed_project;
   const categoryLabel = getArchiveCategoryLabel(item.category, language);
   const categoryIcon = getArchiveCategoryIcon(item.category);
@@ -62,7 +61,8 @@ export function DiscoverProjectCard({
     fallback: item.profile_region,
   });
   const region = projectRegion || profileRegion;
-  const showImage = Boolean(item.display_image_url) && item.display_image_url !== failedUrl;
+  const cover = item.thumbnail_url && !failedUrls.includes(item.thumbnail_url) ? item.thumbnail_url : item.display_image_url;
+  const showImage = cover && !failedUrls.includes(cover);
 
   const [pending, setPending] = useState<Review | null>(null);
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -88,14 +88,14 @@ export function DiscoverProjectCard({
       <div className={`${styles.imageRegion} ${verticalCard.media}`}>
         {showImage ? (
           <Image
-            src={item.display_image_url as string}
+            src={cover as string}
             alt={title}
             fill
             unoptimized
             loading={eager ? "eager" : "lazy"}
             sizes="(max-width: 1023px) 50vw, 25vw"
             className={styles.image}
-            onError={() => setFailedUrl(item.display_image_url ?? null)}
+            onError={() => cover && setFailedUrls(previous => [...previous.slice(-1), cover])}
           />
         ) : (
           <div className={styles.imagePlaceholder} aria-hidden="true">
@@ -141,7 +141,7 @@ export function DiscoverProjectCard({
           style={{ flexWrap: "nowrap", gap: app ? 4 : 8 }}
           className={styles.projectMeta}
         />
-          {(web || app) && <HelpMark state={item.has_public_help ? "help" : resolved ? "resolved" : null} />}
+          {(web || app) && <HelpMark state={item.has_public_help ? "help" : null} />}
         </div>
 
         <div className={styles.ownerRow}>

@@ -2,7 +2,7 @@
 @media (max-width: 759px) {
   .sticky {
     position: sticky;
-    top: calc(50px + var(--app-safe-area-top, 0px));
+    top: calc(var(--app-rail-top, 50px) + var(--app-safe-area-top, 0px));
     z-index: 85;
     padding: 2px 0;
     background: #f7faf5;
@@ -49,8 +49,8 @@
   border-radius: 8px;
   background: transparent;
   color: #314131;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--app-category-font-size, 14px);
+  font-weight: var(--app-category-font-weight, 600);
   line-height: 1.25;
   text-align: center;
   white-space: nowrap;
@@ -61,20 +61,20 @@
   border-color: transparent;
   background: #e8f3e5;
   color: #2f673a;
-  font-weight: 700;
+  font-weight: var(--app-category-font-weight, 700);
 }
 
 /* Public experience category tabs match the desktop and mobile project filters. */
 .row.experience .button {
-  font-size: 15px;
-  font-weight: 550;
+  font-size: var(--app-category-font-size, 15px);
+  font-weight: var(--app-category-font-weight, 550);
 }
 .row.experience .button[aria-pressed="true"] {
-  font-weight: 650;
+  font-weight: var(--app-category-font-weight, 650);
 }
 @media (max-width: 759px) {
   .row.experience .button {
-    font-size: 13px;
+    font-size: var(--app-category-font-size, 13px);
   }
 }
 
@@ -113,6 +113,9 @@
     scrollbar-width: none;
   }
   :global(.offline-shell) .row.sticky .button { flex: 1 1 auto; min-width: 0; padding-inline: 5px; }
+  :global(.offline-shell) .row { margin-bottom: 0; }
+  :global(.offline-shell) .row.sticky { padding-block: 1px; }
+  :global(.offline-shell) .row .button { min-height: var(--app-rail-control, 44px); padding-block: 2px; }
   :global(.offline-shell) .row:lang(zh).standard, :global(.offline-shell) .row:lang(zh).experience { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   :global(.offline-shell) .row:lang(zh).sticky.standard .button, :global(.offline-shell) .row:lang(zh).sticky.experience .button { flex: 1 1 0; }
 

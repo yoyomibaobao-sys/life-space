@@ -12,6 +12,7 @@ type DiscoverSearchResultCardProps = {
   recordResult?: boolean;
   androidRecord?: "search" | "similar";
   href: string;
+  onOpen?: () => void;
   ariaLabel: string;
   title: string;
   secondaryTitle?: string | null;
@@ -31,6 +32,7 @@ export default function DiscoverSearchResultCard({
   recordResult,
   androidRecord,
   href,
+  onOpen,
   ariaLabel,
   title,
   secondaryTitle,
@@ -49,7 +51,7 @@ export default function DiscoverSearchResultCard({
   const showImage = Boolean(imageUrl) && !imageFailed;
 
   return (
-    <Link data-app-result={androidRecord} href={href} aria-label={ariaLabel} className={styles.card}>
+    <Link onClick={onOpen} data-app-result={androidRecord} href={href} aria-label={ariaLabel} className={styles.card}>
       <div className={styles.media}>
         {showImage ? (
           <Image

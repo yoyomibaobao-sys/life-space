@@ -109,8 +109,8 @@ test("help state stays visible on project cards and editable in record propertie
   const cloudDetail = read("components/archive-ui/CloudArchiveDetailController.tsx");
 
   assert.match(shell, /help_status\?: string \| null/);
-  assert.match(shell, /helpLabel: archive\.help_status === "open"[\s\S]*"resolved"/);
-  assert.match(archiveCard, /item\.help_status === "resolved"[\s\S]*help_resolved/);
+  assert.match(shell, /helpLabel: archive\.help_status === "open"\s*\? language === "zh" \? "求助中" : "Help requested"\s*: null/);
+  assert.match(archiveCard, /helpLabel: item\.help_status === "open"\s*\? t\.archive_workspace\.help_open\s*: null/);
   assert.match(recordCard, /aria-label=\{copy\.help_status\}[\s\S]*value=\{item\.status_tag \|\| ""\}/);
   const mobileMoreMenu = recordCard.slice(recordCard.indexOf("function MobileRecordMoreMenu("), recordCard.indexOf("function MobileRecordWebMenu("));
   assert.match(mobileMoreMenu, /const nextHelpStatus = item\.status_tag === "help" \? "resolved" : "help"/);

@@ -90,7 +90,7 @@ test("mobile My Space is single-line and taxonomy actions move to long press", a
   assert.match(taxonomy, /setTimeout\(\(\) => \{[\s\S]*?onLongPress\(\)[\s\S]*?\}, 520\)/);
   assert.match(taxonomy, /onContextMenu=/);
   assert.match(taxonomy, /role="dialog"/);
-  assert.match(taxonomy, /fontSize: 16/);
+  assert.match(taxonomy, /fontSize: "var\(--app-dialog-input-size, 16px\)"/);
   assert.match(taxonomy, /overflowX: compact \? "auto"/);
   assert.match(taxonomy, /compact[\s\S]*?t\.archive_workspace\.subcategory[\s\S]*?t\.archive_workspace\.subcategory_prefix/);
   assert.match(taxonomy, /onDoubleClick=/);

@@ -13,8 +13,8 @@ export function mainFilterStyle(active: boolean): CSSProperties {
     minHeight: 42,
     padding: "5px 5px",
     cursor: "pointer",
-    fontSize: 13,
-    fontWeight: active ? 700 : 550,
+    fontSize: "var(--app-tertiary-font-size, 13px)",
+    fontWeight: `var(--app-tertiary-font-weight, ${active ? 700 : 550})`,
     whiteSpace: "normal",
   };
 }
@@ -27,8 +27,8 @@ export function subFilterStyle(active: boolean): CSSProperties {
     borderRadius: 999,
     padding: "5px 10px",
     cursor: "pointer",
-    fontSize: 14,
-    fontWeight: active ? 650 : 450,
+    fontSize: "var(--app-tertiary-font-size, 14px)",
+    fontWeight: `var(--app-tertiary-font-weight, ${active ? 650 : 450})`,
   };
 }
 
@@ -40,8 +40,8 @@ export function groupFilterStyle(active: boolean): CSSProperties {
     borderRadius: 999,
     padding: "4px 10px",
     cursor: "pointer",
-    fontSize: 14,
-    fontWeight: active ? 650 : 450,
+    fontSize: "var(--app-tertiary-font-size, 14px)",
+    fontWeight: `var(--app-tertiary-font-weight, ${active ? 650 : 450})`,
   };
 }
 

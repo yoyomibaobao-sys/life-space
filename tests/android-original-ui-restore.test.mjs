@@ -27,7 +27,12 @@ test("user information edits country, province and city independently in the sam
 test("home category rows stay directly beneath existing sticky top header on scroll", () => {
   const css = read("components/ui/CategoryFilterRow.module.css");
   assert.match(css, /\.sticky\s*\{[\s\S]*position:\s*sticky;/);
-  assert.match(css, /top:\s*calc\(50px \+ var\(--app-safe-area-top/);
+  const native = read("mobile-offline-src/offline.css");
+  assert.match(native, /--app-rail-top: 36px;/);
+  assert.match(native, /\[data-app-primary-tabs\]\s*\{[^}]*min-height: calc\(var\(--app-rail-top\) \+ var\(--app-safe-area-top\)/);
+  for (const sheet of [css, read("components/plant/GuideCategoryTabs.module.css")]) {
+    assert.match(sheet, /top:\s*calc\(var\(--app-rail-top, 50px\) \+ var\(--app-safe-area-top/);
+  }
   assert.match(read("components/discover/DiscoverFilterBar.tsx"), /filterStyles\.sticky/);
   assert.match(read("app/experience/page.tsx"), /filterStyles\.sticky/);
   assert.match(read("mobile-offline-src/main.tsx"), /filterStyles\.sticky/);

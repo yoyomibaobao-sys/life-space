@@ -101,7 +101,6 @@ import CloudArchiveDetailController from "@/components/archive-ui/CloudArchiveDe
 import PublicCloudArchiveRouteController from "@/components/archive-ui/PublicCloudArchiveRouteController";
 import ArchiveProjectDetailView from "@/components/archive-ui/ArchiveProjectDetailView";
 import ArchiveProjectDetailStatus, {
-  ArchiveProjectDetailLoading,
 } from "@/components/archive-ui/ArchiveProjectDetailStatus";
 import MobileShellErrorBoundary from "@/components/mobile/MobileShellErrorBoundary";
 import KeyboardLayoutGuard from "@/components/KeyboardLayoutGuard";
@@ -122,6 +121,8 @@ import AppConfirmDialog from "@/components/mobile/AppConfirmDialog";
 import Toast, { showToast } from "@/components/Toast";
 import { getMobilePrimaryNavigationDescriptors } from "@/components/mobile/mobilePrimaryNavigation";
 import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
+import DetailFrame from "@/components/mobile/DetailFrame";
+import { rememberExperienceCardPreview } from "@/lib/experience-card-preview";
 import HomeSectionTabs, { type HomeSection } from "@/components/home/HomeSectionTabs";
 import SimilarRecords from "./SimilarRecords";
 import DiscoverSearchRoute from "@/app/discover/search/page";
@@ -506,7 +507,7 @@ const text = {
     save: "保存",
     cancel: "取消",
     saving: "保存中…",
-    loading: "正在读取本地资料…",
+    loading: "加载中…",
     requiredProject: "请填写项目名称和对象名称。",
     requiredRecord: "请填写记录内容或添加照片。",
     createSuccess: "项目已创建",
@@ -583,7 +584,7 @@ const text = {
     save: "Save",
     cancel: "Cancel",
     saving: "Saving…",
-    loading: "Reading local data…",
+    loading: "Loading…",
     requiredProject: "Enter a project name and subject name.",
     requiredRecord: "Enter notes or add photos.",
     createSuccess: "Project created",
@@ -820,7 +821,25 @@ function App() {
     return previewOwner && ["list", "activity", "experience", "guides", "my-experience", "video-cards", "following"].includes(kind)
       ? JSON.stringify([previewOwner, language, kind]) : null;
   }
+  const profileExitSave = useRef<(() => Promise<boolean>) | null>(null);
+  const profileLeaving = useRef(false);
+  function deferProfileExit(leave: () => void) {
+    const save = profileExitSave.current;
+    if (screenRef.current.kind !== "profile" || !save) return false;
+    if (!profileLeaving.current) {
+      profileLeaving.current = true;
+      void save().then(ok => {
+        profileLeaving.current = false;
+        if (ok && screenRef.current.kind === "profile") {
+          profileExitSave.current = null;
+          leave();
+        }
+      });
+    }
+    return true;
+  }
   function setScreen(next: Screen, replace = false) {
+    if (deferProfileExit(() => setScreen(next, replace))) return;
     const leaving = screenRef.current;
     const previousKey = listScrollKey(leaving.kind);
     if (previousKey) recentScroll.current.set(previousKey, window.scrollY);
@@ -927,6 +946,10 @@ function App() {
   useEffect(() => {
     window.history.replaceState({ offlineScreen: { kind: "list" }, scrollY: 0 }, "", "#list");
     const back = (event: PopStateEvent) => {
+      if (deferProfileExit(() => window.history.back())) {
+        window.history.pushState({ offlineScreen: screenRef.current, scrollY: window.scrollY }, "", "#profile");
+        return;
+      }
       if (pendingFlowRef.current) {
         const job = pendingFlowRef.current;
         pendingFlowRef.current = null;
@@ -1032,6 +1055,8 @@ function App() {
     lifecycle: string;
   } | null>(null);
   const [loadedCloudOwner, setLoadedCloudOwner] = useState<string | null>(null);
+  const loadedOwnerRef = useRef(loadedCloudOwner);
+  loadedOwnerRef.current = loadedCloudOwner;
   const [cloudArchives, setCloudArchives] = useState<CloudArchiveSummary[]>([]);
   const [cloudTaxonomy, setCloudTaxonomy] = useState<ProjectTaxonomyEntry[]>([]);
   const [localTaxonomy, setLocalTaxonomy] = useState<ProjectTaxonomyEntry[]>([]);
@@ -1046,6 +1071,11 @@ function App() {
   const [transferError, setTransferError] = useState("");
   const [activityItems, setActivityItems] = useState<DiscoveryProjectFeedItem[]>([]);
   const [publicDetailItem, setPublicDetailItem] = useState<DiscoveryProjectFeedItem | null>(null);
+  const [pendingPublicSource, setPendingPublicSource] = useState<Screen | null>(null);
+  const openingPublic = pendingPublicSource === screen && online && !!publicDetailItem;
+  useEffect(() => {
+    if (pendingPublicSource && !openingPublic) setPendingPublicSource(null);
+  }, [pendingPublicSource, openingPublic]);
   const [publicDetailBack, setPublicDetailBack] = useState<"activity" | "discover-search">("activity");
   const [activityLoading, setActivityLoading] = useState(false);
   const [activityError, setActivityError] = useState(false);
@@ -1332,6 +1362,12 @@ function App() {
           cover_image_url: photo?.url ?? latest?.primary_image_url ?? null,
           cover_image_path: photo?.storage_path ?? null, cover_thumb_path: photo?.thumb_path ?? null};
       });
+      // Show the first verified catalog without waiting for image signing.
+      if (loadedOwnerRef.current !== resolvedUserId && cloudRows.length) {
+        setCloudArchives(cloudRows.map(row => ({...row, cover_image_url: null})));
+        setLoadedCloudOwner(resolvedUserId);
+        setCloudError("");
+      }
       let displayRows = cloudRows;
       try {
         const covers = await resolveMediaDisplayPairs(supabase, cloudRows.map((archive) => ({
@@ -1501,6 +1537,12 @@ function App() {
   }, [online]);
 
   useEffect(() => {
+    if (online && auth.status === "signed-in" && auth.sessionUserId && !auth.explicitSignedOut) {
+      void loadShellIdentity(auth.sessionUserId);
+    }
+  }, [online, auth.status, auth.sessionUserId, auth.explicitSignedOut, loadShellIdentity]);
+
+  useEffect(() => {
     const retainedOfflineOwner = !auth.explicitSignedOut ? resolveAndroidReadOwner(auth) : null;
     if (auth.status === "checking" && !retainedOfflineOwner) {
       listRequestRef.current += 1;
@@ -1538,7 +1580,7 @@ function App() {
       };
       setOwner(nextOwner);
       refreshListSafely(nextOwner);
-      if (online) void loadShellIdentity(auth.sessionUserId);
+      // Profile refresh is keyed to the session below, independent of local owner hydration.
       return;
     }
 
@@ -1582,7 +1624,7 @@ function App() {
     // attempt counters and original blobs remain completely unchanged.
     void loadCloudList(cloudUserId, { readOnly: true });
     refreshListSafely(authenticatedOwnerContext);
-  }, [online, cloudUserId, authenticatedOwnerContext, loadCloudList, refreshListSafely, loadShellIdentity]);
+  }, [online, cloudUserId, authenticatedOwnerContext, loadCloudList, refreshListSafely]);
 
   useEffect(() => {
     if (!online || auth.status !== "signed-in" || auth.verification !== "verified" || auth.explicitSignedOut || !auth.sessionUserId) return;
@@ -1613,7 +1655,7 @@ function App() {
       void loadExperience(true);
       void loadActivity(true);
       void marketHead(previewOwner, language, true).catch(() => {});
-    }, 0);
+    }, 1200);
     return () => window.clearTimeout(timer);
   }, [previewOwner, experienceScope, loadExperience, loadActivity]);
   useAndroidListRefresh("activity", online, loadActivity);
@@ -1800,9 +1842,10 @@ function App() {
       openDetail(target.archiveId);
       return;
     }
-    setPublicDetailItem(item);
+    setPublicDetailItem(item.thumbnail_url ? { ...item, display_image_url: item.thumbnail_url } : item);
     setPublicDetailBack(back);
-    setScreen({ kind: "public-detail" });
+    if (screen.kind === back && online) setPendingPublicSource(screen);
+    else setScreen({ kind: "public-detail" });
   }
 
   function openOnlineWeb(pathname: string, search = "") {
@@ -2665,9 +2708,7 @@ function App() {
       visibilityTone: archive.is_public ? "public" as const : "private" as const,
       helpLabel: archive.help_status === "open"
         ? language === "zh" ? "求助中" : "Help requested"
-        : archive.help_status === "resolved"
-          ? language === "zh" ? "已解决" : "Resolved"
-          : null,
+        : null,
       statusLabel: ended ? copy.ended : null,
       ended,
       showClassificationRow: cloudDepths[category] >= 2,
@@ -2851,6 +2892,9 @@ function App() {
           showToast(language === "zh" ? "移入云回收站失败，请检查账号权限或网络。" : "Could not move cloud project to trash; check account permissions or connection.");
           return;
         }
+        if (getAndroidAuthSnapshot().sessionUserId !== cloudUserId) return;
+        setCloudArchives(rows => rows.filter(row => row.id !== archive.id));
+        showToast(language === "zh" ? "已移入回收站" : "Moved to trash");
         await refresh();
       } catch (error) {
         showToast((language === "zh" ? "移入云回收站失败，请稍后重试。" : "Cloud trash operation failed; try again later."));
@@ -3003,7 +3047,7 @@ function App() {
     </main>;
   }
   if (loading || !firstUseChecked) {
-    return <main className="offline-shell loading">{copy.loading}</main>;
+    return <main className="offline-shell loading" aria-busy="true"><img src="/brand/youshi-space-icon-192.png" alt="" width={54} height={54} /></main>;
   }
 
   const spaceIdentity = (<PersonalSpaceMobileIdentity
@@ -3078,9 +3122,9 @@ function App() {
           onLogin={() => openCloudLogin("list-cloud")}
           onMembership={() => setScreen({ kind: "membership-benefits" })} />
       ) : screen.kind === "list" && auth.status === "checking" && !hasAuthenticatedIdentity ? (
-        <section aria-busy="true" aria-label={copy.loading} style={{textAlign:"center",padding:"48px 0"}}>
-          <img src="/brand/youshi-space-icon-192.png" alt="" width={54} height={54} />
-        </section>
+        auth.verification === "service-unavailable" ? (
+          <MobileNetworkUnavailableState onReconnect={() => void reconnect().then(() => revalidateAndroidAuthSession())} />
+        ) : <section className="app-list-frame" aria-busy="true" />
       ) : screen.kind === "list" ? (
         <div data-android-shell-page="personal-space">
         <ArchiveWorkspaceTemplate<ShellSourceFilter>
@@ -3194,7 +3238,7 @@ function App() {
                   : (sourceFilter === "all" ? activeFilteredCloudCaches.map(renderCloudCacheCard) : cloudListWithDrafts(filteredCloudCaches, renderCloudCacheCard))}
               </div>
               {sourceFilter === "cloud" && !filteredPending.length && (liveCloudWorkspace ? !filteredCloudArchives.length : !filteredCloudCaches.length)
-                ? cloudLoading ? <section className="panel empty">{copy.cloudLoading}</section>
+                ? cloudLoading ? <section className="app-list-frame" aria-busy="true" />
                   : !cloudError ? <section className="panel empty">{liveCloudWorkspace ? (language === "zh" ? "还没有云端项目" : "No cloud projects yet") : !online ? copy.cloudUnavailable : copy.noCachedProjects}</section> : null
                 : null}
             </>
@@ -3358,7 +3402,7 @@ function App() {
           }}
         >
           {detailStatus === "loading" || detailStatus === "idle" ? (
-            <ArchiveProjectDetailLoading>{copy.loading}</ArchiveProjectDetailLoading>
+            <DetailFrame onBack={() => goBackInShell({ kind: "list" })} />
           ) : detailStatus === "ready" && detail &&
             readOwnerContext?.userId === detail.archive.local_owner_user_id ? (
             <>
@@ -3573,11 +3617,17 @@ function App() {
         </div>
       </> : null}
 
-      {screen.kind === "public-detail" ? (
+      {screen.kind === "public-detail" || openingPublic ? (
         !online ? (
           <MobileNetworkUnavailableState onReconnect={reconnect} />
         ) : publicDetailItem ? (
-          <ReadonlyPublicProjectDetail item={publicDetailItem} language={language} currentUserId={cloudUserId} onBack={() => goBackInShell({ kind: publicDetailBack })} />
+          <ReadonlyPublicProjectDetail key={publicDetailItem.archive_id} item={publicDetailItem} language={language} currentUserId={cloudUserId}
+            onReady={openingPublic ? () => {
+              if (screenRef.current !== pendingPublicSource) return;
+              setPendingPublicSource(null);
+              setScreen({ kind: "public-detail" });
+            } : undefined}
+            onBack={() => goBackInShell({ kind: publicDetailBack })} />
         ) : null
       ) : null}
 
@@ -3642,9 +3692,7 @@ function App() {
         {!online ? (
           <MobileNetworkUnavailableState onReconnect={reconnect} />
         ) : experienceLoading && !displayedExperience ? (
-          <section className="panel empty">
-            {language === "zh" ? "正在读取经验…" : "Loading experience…"}
-          </section>
+          <section className="app-list-frame" aria-busy="true" />
         ) : experienceError && !displayedExperience ? (
           <section className="notice warning">
             <p>{language === "zh" ? "经验读取失败，请稍后重试。" : "Could not load experience."}</p>
@@ -3658,7 +3706,10 @@ function App() {
           <PublicExperienceGallery
             items={visibleExperienceItems}
             showCategoryBadge={experienceCategoryFilter === "all"}
-            onOpenDetail={(item) => setScreen({ kind: "experience-detail", id: item.id })}
+            onOpenDetail={(item) => {
+              rememberExperienceCardPreview(item.id, item.title, item.coverUrl);
+              setScreen({ kind: "experience-detail", id: item.id });
+            }}
           />
         ) : (
           <section className="panel empty">
@@ -3670,7 +3721,7 @@ function App() {
       {screen.kind === "following" || keepFollowing || (previewOwner && warmFollowOwner === previewOwner) ? (
         <div key={JSON.stringify(["following",previewOwner,language])} hidden={screen.kind !== "following"} data-android-shell-page="following">
           {!online ? <MobileNetworkUnavailableState onReconnect={reconnect} /> : auth.status === "checking" ? (
-            <section className="panel empty">{copy.cloudLoading}</section>
+            <section className="app-list-frame" aria-busy="true" />
           ) : (
             <FollowPage cacheOwner={previewOwner} onReconnect={reconnect} guestActions={auth.status === "signed-out" ? <div style={{ display: "grid", gap: 10 }}><p style={{ margin: "8px 0 0", textAlign: "center", color: "#50694b", fontSize: 14, fontWeight: 650 }}>{language === "zh" ? "欢迎加入 LifeSpace" : "Welcome to LifeSpace"}</p><div className="submit-row"><button className="secondary-button" onClick={() => setScreen({kind:"register"})}>{language === "zh" ? "注册" : "Register"}</button><button className="primary-button" onClick={() => openCloudLogin("following")}>{copy.login}</button></div></div> : undefined} prepare={Boolean(previewOwner && warmFollowOwner === previewOwner)} visible={screen.kind === "following"} key={JSON.stringify([previewOwner,language])} />
           )}
@@ -3773,6 +3824,8 @@ function App() {
           >
             <AndroidProfileController
               initialModule={screen.module}
+              key={readOwnerContext?.userId}
+              exitSave={profileExitSave}
               snapshot={buildOfflineProfileSnapshot({
                 owner: readOwnerContext as StoredLocalOwnerContext | null,
                 profile: readOwnerContext?.userId === owner?.userId ? spaceProfile : null,
@@ -3792,7 +3845,7 @@ function App() {
       ) : null}
 
       {screen.kind === "adoption-sources" && <section data-android-shell-page="adoption-sources">
-        <button type="button" onClick={returnToProfile} aria-label={copy.back}><UiIcon name="arrow-left" size={20} /></button>
+        <MobilePageHeaderView title={language === "zh" ? "采纳记录" : "Adoption history"} showBack ariaLabel={copy.back} onBack={returnToProfile} />
         {online && cloudUserId ? <ProfileFlowersContent key={cloudUserId} defaultTab={screen.sent ? "sent" : "received"} onSignedOut={returnToProfile} /> : <p>{language === "zh" ? "请联网并登录后查看采纳来源。" : "Connect and sign in to view adoptions."}</p>}
       </section>}
       {screen.kind === "project-categories" ? (
@@ -3816,13 +3869,13 @@ function App() {
       {screen.kind === "notifications" ? <section data-android-shell-page="notifications">
         {online ? <NotificationsContent /> : <MobileNetworkUnavailableState onReconnect={() => void reconnect()} />}
       </section> : null}
-      {screen.kind === "profile-activity" ? <section data-android-shell-page="profile-activity"><MobilePageHeaderView title={language === "zh" ? "评论和留言" : "Comments & messages"} showBack ariaLabel={copy.back} onBack={returnToProfile} /><div style={{padding:"10px 12px"}}>{online && cloudUserId ? <MyActivityPanel key={cloudUserId} ownerId={cloudUserId} /> : <p>{language === "zh" ? "请联网并登录后查看评论和留言。" : "Connect and sign in to view comments and messages."}</p>}</div></section> : null}
+      {screen.kind === "profile-activity" ? <section data-android-shell-page="profile-activity"><MobilePageHeaderView title={language === "zh" ? "评论和留言" : "Comments & messages"} showBack ariaLabel={copy.back} onBack={returnToProfile} /><div style={{padding:"10px 12px"}}>{online && cloudUserId ? <MyActivityPanel key={cloudUserId} ownerId={cloudUserId} embedded /> : <p>{language === "zh" ? "请联网并登录后查看评论和留言。" : "Connect and sign in to view comments and messages."}</p>}</div></section> : null}
       {screen.kind === "recent" ? <AndroidRecentBrowse
         online={online}
         onBack={returnToProfile}
         onOpen={(id) => { applyShellPath(`${[...archives, ...(readOwnerContext ? cloudCaches : [])].some((row) => row.id === id) ? "/local" : ""}/archive/${encodeURIComponent(id)}`); }}
       /> : null}
-      {screen.kind === "trash" ? <AndroidLocalTrash ownerContext={ownerContext}
+      {screen.kind === "trash" ? <AndroidLocalTrash ownerContext={ownerContext} key={cloudUserId || "guest"}
         online={online} onBack={returnToProfile} onRequireLogin={() => openCloudLogin("trash")}
         onLocalChanged={() => loadList()}
         onCloudRestored={async () => { await loadCloudList(cloudUserId); }} /> : null}
@@ -3893,7 +3946,7 @@ function App() {
       {screen.kind === "cloud-login" ? <CloudLogin copy={copy} online={online} onBack={() => goBackInShell({ kind: "list" })}
         onRegister={() => setScreen({ kind: "register" })}         onSuccess={(userId) => {
         const destination = screen;
-        void loadShellIdentity(userId);
+        // The signed-in effect already loads the profile and membership.
         const destinationKind = destination.returnPath
           ? (parseAndroidShellPath(new URL(destination.returnPath, "https://life-space.uk").pathname, new URL(destination.returnPath, "https://life-space.uk").search)?.kind || "profile")
           : destination.returnTo === "list-cloud" ? "list"
@@ -4179,6 +4232,13 @@ function AndroidLocalTrash({ ownerContext, online, onBack, onRequireLogin, onLoc
   const [error, setError] = useState("");
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [working, setWorking] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const clearLock = useRef(false);
+  const activeTrash = useRef(true);
+  useEffect(() => {
+    activeTrash.current = true;
+    return () => { activeTrash.current = false; };
+  }, []);
 
   async function refreshTrash() {
     // Online W5 trash manages cloud content only. Historical local trash is
@@ -4189,8 +4249,12 @@ function AndroidLocalTrash({ ownerContext, online, onBack, onRequireLogin, onLoc
     setProjects(archives);
     if (online) {
       const cloudResult = await fetchCloudTrash();
-      if (cloudResult.ok) setCloudItems(cloudResult.items);
-      else if (!ownerContext?.userId) onRequireLogin();
+      if (!cloudResult.ok) {
+        if (!ownerContext?.userId) onRequireLogin();
+        throw new Error("trash_refresh_failed");
+      }
+      setCloudItems(cloudResult.items);
+      return cloudResult.items;
     } else {
       setCloudItems([]);
     }
@@ -4207,6 +4271,7 @@ function AndroidLocalTrash({ ownerContext, online, onBack, onRequireLogin, onLoc
       setItems(cycles);
       setProjects(archives);
       if (cloud.ok) setCloudItems(cloud.items);
+      else setError(language === "zh" ? "回收站读取失败，请重新打开。" : "Could not load trash. Reopen it to retry.");
     }).catch((cause) => { if (active) setError(language === "zh" ? "回收站读取失败，请重新打开。" : "Could not load trash. Reopen it to retry."); });
     return () => { active = false; };
   }, [online, ownerContext]);
@@ -4251,21 +4316,46 @@ function AndroidLocalTrash({ ownerContext, online, onBack, onRequireLogin, onLoc
 
   async function clearAllTrash() {
     setClearConfirmOpen(false);
+    if (working || clearLock.current) return;
     if (!online) {
-      setError(language === "zh" ? "联网后才能同时清空云端内容。" : "Connect to clear local and cloud trash together.");
+      setError(language === "zh" ? "请联网后清空回收站。" : "Connect to clear cloud trash.");
       return;
     }
+    const owner = getAndroidAuthSnapshot().sessionUserId;
+    if (!owner || owner !== ownerContext?.userId) { onRequireLogin(); return; }
+    const current = () => activeTrash.current && getAndroidAuthSnapshot().sessionUserId === owner;
+    clearLock.current = true;
+    setClearing(true);
     setWorking(true);
     setError("");
     try {
+      // A 202 acknowledges the job. Poll only reads, never repeat the destructive request.
       const cloudResult = await emptyCloudTrash();
-      if (!cloudResult.ok) throw new Error(language === "zh" ? "云端回收站清空失败。" : "Could not clear cloud trash.");
-      // This action must never purge historical independent local projects
-      // or SAF cycles as a side effect of emptying the online cloud trash.
-      await refreshTrash();
-    } catch (cause) {
-      setError(language === "zh" ? "操作未确认，请刷新查看后再试。" : "Operation unconfirmed. Refresh before trying again.");
+      if (!current()) return;
+      if (!cloudResult.ok) throw new Error("trash_clear_unconfirmed");
+      let remaining = await refreshTrash();
+      for (const delay of [800, 1500, 3000, 5000, 8000]) {
+        if (!current() || !remaining?.some(item => item.status === "purging")) break;
+        await new Promise(resolve => window.setTimeout(resolve, delay));
+        if (!current()) return;
+        remaining = await refreshTrash();
+      }
+      if (!current()) return;
+      if (!remaining) throw new Error("trash_unavailable");
+      if (cloudResult.failed || remaining.some(item => item.status === "failed")) {
+        setError(language === "zh" ? "部分内容清理失败，请稍后重试。" : "Some items could not be cleared. Try again later.");
+      } else if (remaining.some(item => item.status === "purging")) {
+        setError(language === "zh" ? "仍在后台清理，请稍后重新打开回收站查看。" : "Still clearing. Reopen trash later to check.");
+      } else if (remaining.length || cloudResult.morePending) {
+        setError(language === "zh" ? "还有内容未清理，请查看剩余条目。" : "Some items remain. Review the list.");
+      } else {
+        showToast(language === "zh" ? "清理结束" : "Trash cleared");
+      }
+    } catch {
+      if (current()) setError(language === "zh" ? "未能确认清理结果，请重新打开回收站查看。" : "Reopen trash to check the result.");
     } finally {
+      clearLock.current = false;
+      setClearing(false);
       setWorking(false);
     }
   }
@@ -4277,16 +4367,21 @@ function AndroidLocalTrash({ ownerContext, online, onBack, onRequireLogin, onLoc
       {unified.length ? <button type="button" className="danger-button" disabled={working}
         onClick={() => {
           if (!online) {
-            setError(language === "zh" ? "联网后才能同时清空云端内容。" : "Connect to clear local and cloud trash together.");
+            setError(language === "zh" ? "请联网后清空回收站。" : "Connect to clear cloud trash.");
             return;
           }
           setClearConfirmOpen(true);
         }}>{language === "zh" ? "清空回收站" : "Empty trash"}</button> : null}
     </div>
-    <div className="trash-list">
+    {clearing && <div role="status" style={{padding:"8px 16px"}}>
+      {language === "zh" ? "正在清理…" : "Clearing trash…"}
+      <progress aria-label={language === "zh" ? "清理进度" : "Clearing trash"} style={{display:"block",width:"100%",accentColor:"#52794c"}} />
+    </div>}
+    {error && !error.startsWith("restore_") && <p className="notice warning" role="alert">{error}</p>}
+    <div className="trash-list" aria-busy={working}>
       {unified.map((item) => <article className="panel trash-item" key={item.key}>
         {item.previewImage ? <BlobImage image={item.previewImage} className="trash-item-image" alt="" />
-          : item.previewUrl ? <img src={item.previewUrl} className="trash-item-image" alt="" /> : null}
+          : item.previewUrl ? <img loading="lazy" decoding="async" src={item.previewUrl} className="trash-item-image" alt="" /> : null}
         <div className="trash-item-main">
           <span className="trash-source-tag">{item.source === "local" ? (language === "zh" ? "本地" : "Local") : (language === "zh" ? "云端" : "Cloud")}</span>
           <strong>{item.title}</strong>
@@ -4316,8 +4411,8 @@ function AndroidLocalTrash({ ownerContext, online, onBack, onRequireLogin, onLoc
           }}>{language === "zh" ? "恢复" : "Restore"}</button> : null}
       </article>)}
     </div>
-    {!unified.length ? <p className="panel empty">{language === "zh" ? "回收站为空" : "Trash is empty"}</p> : null}
-    {error ? <p className="notice warning" role="alert">{error === "restore_denied"
+    {!clearing && !error && !unified.length ? <p className="panel empty">{language === "zh" ? "回收站为空" : "Trash is empty"}</p> : null}
+    {error.startsWith("restore_") ? <p className="notice warning" role="alert">{error === "restore_denied"
           ? (language === "zh" ? "无法恢复，请检查当前账号是否有权限。" : "Restore denied. Check your account permissions.")
           : error === "restore_unconfirmed"
             ? (language === "zh" ? "恢复结果未确认，请先查看项目列表。" : "Restore unconfirmed. Check your projects first.")
@@ -4464,7 +4559,7 @@ function CloudProjectRuntime({ archiveId, online, readOwnerContext, authenticate
     backLabel={language === "zh" ? "返回我的空间" : "Back to My Space"}
     onBack={onBack} />;
 
-  if (status === "loading") return <ArchiveProjectDetailLoading>正在读取本机缓存…</ArchiveProjectDetailLoading>;
+  if (status === "loading") return <DetailFrame onBack={onBack} />;
   if (status === "ready" && cached &&
       cached.archive.local_owner_user_id === readOwnerContext.userId) return <DeviceOwnedProjectDetail
     detail={cached} ownerContext={readOwnerContext} onBack={onBack} showFloatingAdd={false} androidCompactChrome

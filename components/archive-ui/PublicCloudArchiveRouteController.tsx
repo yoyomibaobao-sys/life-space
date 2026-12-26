@@ -1,4 +1,5 @@
 "use client";
+import DetailFrame from "@/components/mobile/DetailFrame";
 
 import { useEffect, useState } from "react";
 import ArchiveProjectDetailStatus, { ArchiveProjectDetailLoading } from "@/components/archive-ui/ArchiveProjectDetailStatus";
@@ -44,6 +45,7 @@ export default function PublicCloudArchiveRouteController({
     message={language === "zh" ? "公开项目详情需要联网。" : "Public project details require a connection."}
     backLabel={language === "zh" ? "返回" : "Back"} onBack={onBack} />;
   if (status === "loading" || (status === "ready" && route?.ownerId === userId)) {
+    if (androidCompactChrome) return <DetailFrame onBack={onBack} />;
     return <ArchiveProjectDetailLoading>{language === "zh" ? "正在读取项目…" : "Loading project…"}</ArchiveProjectDetailLoading>;
   }
   if (status !== "ready" || !route?.publicSummary) return <ArchiveProjectDetailStatus

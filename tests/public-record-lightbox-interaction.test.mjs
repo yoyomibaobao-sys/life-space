@@ -112,7 +112,9 @@ test("a visitor clicks a public record image, navigates two images, and closes t
   const Lightbox = load("components/archive-detail/ArchiveLightbox.tsx").default;
   const item = { archive_id: archive.id, archive_title: archive.title, system_name: archive.system_name };
   const initial = render(PublicDetail, { item, language: "zh", onBack() {} }, "public");
-  assert.ok(initial);
+  assert.equal(initial.props["aria-busy"], "true");
+  const pending = render(PublicDetail, { item, language: "zh", onBack() {}, onReady() {} }, "pending");
+  assert.equal(pending, null, "Discovery stays visible without a temporary back button");
   for (const effect of effects.splice(0)) effect();
   await new Promise((resolve) => setImmediate(resolve));
   const detail = render(PublicDetail, { item, language: "zh", onBack() {} }, "public");

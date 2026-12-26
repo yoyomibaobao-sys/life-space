@@ -8,6 +8,10 @@
 .filters button { border: 1px solid transparent; background: transparent; color: #596b56; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 550; padding: 6px 10px; }
 .filters button[aria-pressed="true"] { background: #e9f3e6; color: #35663b; font-weight: 700; }
 .filters button:hover { background: #f0f5ee; }
+.embedded { min-width: 0; }
+.embedded .filters { flex-wrap: nowrap; overflow-x: auto; gap: 2px; scrollbar-width: none; }
+.embedded .filters button { flex: 1 0 auto; white-space: nowrap; padding: 8px 4px; }
+.embedded .item { background: #fff; border: 0; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
 .list { list-style: none; margin: 0; padding: 0; }
 .item { padding: 10px 0; border-top: 1px solid #edf0eb; min-width: 0; }
 .meta { display: flex; gap: 8px; align-items: baseline; min-width: 0; flex-wrap: wrap; }

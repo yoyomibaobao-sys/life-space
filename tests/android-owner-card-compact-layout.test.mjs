@@ -11,7 +11,8 @@ test("Android owner cards separate visibility, ended and record help from the we
   assert.match(shell, /androidOwner=\{\{ privateLabel: archive.is_public \? null : copy.private, help: archive.help_status/);
   assert.match(card, /owner && props.ended && props.endedLabel[\s\S]*?styles.ownerEnded/);
   assert.match(card, /styles.ownerActions[\s\S]*?visibilityNode[\s\S]*?actionNode/);
-  assert.match(card, /styles.footer[\s\S]*?help === "open" \|\| help === "resolved"[\s\S]*?"help-circle" : "check-circle"/);
+  assert.match(card, /styles.footer[\s\S]*?help === "open" \? \([\s\S]*?name="help-circle"/);
+  assert.doesNotMatch(card, /help === "resolved"|name="check-circle"/);
   assert.match(css, /\.ownerEnded \{[^}]*top: 4px;[^}]*right: 4px;[^}]*font-size: 12px;/);
   assert.match(css, /data-app-owner[^}]*block-size: 2.5em;/);
 });

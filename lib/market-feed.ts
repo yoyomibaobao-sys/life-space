@@ -35,6 +35,7 @@ export type MarketFeedParams = {
   limit?: number;
   offset?: number;
   favoriteIds?: string[];
+  sessionManagedByPage?: boolean;
 };
 
 export type MarketFeedResult = {
@@ -75,10 +76,11 @@ export async function fetchMarketFeed({
   limit = 80,
   offset,
   favoriteIds,
+  sessionManagedByPage = false,
 }: MarketFeedParams = {}): Promise<MarketFeedResult> {
   try {
     // Public browsing must not wait for the optional account lookup.
-    const userLookup = supabase.auth.getUser().then(({ data }) => data.user).catch(() => null);
+    const userLookup = sessionManagedByPage ? Promise.resolve(null) : supabase.auth.getUser().then(({ data }) => data.user).catch(() => null);
 
     let query = supabase
       .from("market_posts")
@@ -108,16 +110,17 @@ export async function fetchMarketFeed({
     }
 
     const source = (data || []) as MarketPostRow[];
-    const rows = await attachMarketPostDisplayUrls(source).catch(error => {
+    const displayRows = attachMarketPostDisplayUrls(source).catch(error => {
       if (!favoriteIds) throw error;
       return source;
     });
-    const userIds = Array.from(new Set(rows.map((item) => item.user_id)));
+    const userIds = Array.from(new Set(source.map((item) => item.user_id)));
     const archiveIds = Array.from(
-      new Set(rows.map((item) => item.archive_id).filter(Boolean)),
+      new Set(source.map((item) => item.archive_id).filter(Boolean)),
     ) as string[];
 
-    const [profilesResult, archivesResult] = await Promise.all([
+    const [rows, profilesResult, archivesResult] = await Promise.all([
+      displayRows,
       userIds.length
         ? supabase
             .from("public_profiles")

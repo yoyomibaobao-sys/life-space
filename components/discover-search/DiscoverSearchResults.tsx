@@ -1,8 +1,8 @@
+import { rememberExperienceCardPreview } from "@/lib/experience-card-preview";
 import {
   getArchiveCategoryIcon,
   getArchiveCategoryLabel,
 } from "@/lib/archive-categories";
-import { useResolvedProjects } from "@/components/ui/WebCards";
 import DiscoverSearchResultCard from "@/components/discover-search/DiscoverSearchResultCard";
 import searchCardStyles from "@/components/discover-search/DiscoverSearchResultCard.module.css";
 import type { ExperienceCardListItem } from "@/lib/experience-card-types";
@@ -79,7 +79,6 @@ export default function DiscoverSearchResults({
   onOpenProject,
 }: Props) {
   const { language, t } = useLanguage();
-  const resolved = useResolvedProjects(projectItems);
   const kindLabels: Record<DiscoverSearchKind, { title: string; unit: string }> = {
     projects: {
       title: t.discover.search_ui.projects,
@@ -164,7 +163,7 @@ export default function DiscoverSearchResults({
                 imageAlt={title}
                 fallbackIcon={getArchiveCategoryIcon(item.category)}
                 categoryLabel={getArchiveCategoryLabel(item.category, language)}
-                webHelp={item.has_public_help ? "open" : resolved?.has(item.archive_id) ? "resolved" : null}
+                webHelp={item.has_public_help ? "open" : null}
                 helpLabel={item.has_public_help ? t.discover.help_badge : null}
                 ended={Boolean(item.archive_ended_at)}
                 endedLabel={item.archive_ended_at ? t.discover.ended_badge : null}
@@ -184,6 +183,7 @@ export default function DiscoverSearchResults({
           {experienceItems.map((item) => (
             <DiscoverSearchResultCard
               key={item.id}
+              onOpen={() => rememberExperienceCardPreview(item.id, item.title, item.coverUrl)}
               href={`/experience-cards/${item.id}`}
               ariaLabel={`${t.discover.search_ui.view_experience_prefix}${item.title}`}
               title={item.title}

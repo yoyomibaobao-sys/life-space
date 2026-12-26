@@ -319,8 +319,8 @@ const selectLabelStyle: CSSProperties = {
 const sectionHeadingStyle: CSSProperties = {
   padding: "6px 9px 3px",
   color: "#71806d",
-  fontSize: 12,
-  fontWeight: 650,
+  fontSize: "var(--app-tertiary-font-size, 12px)",
+  fontWeight: "var(--app-tertiary-font-weight, 650)",
 };
 
 const popoverBackdropStyle: CSSProperties = {
@@ -359,8 +359,8 @@ function popoverOptionStyle(selected: boolean, compact: boolean): CSSProperties 
     background: selected ? "#f1f8ee" : "transparent",
     color: selected ? "#315f34" : "#344534",
     textAlign: "left",
-    fontSize: 13.5,
-    fontWeight: selected ? 750 : 600,
+    fontSize: "var(--app-tertiary-font-size, 13.5px)",
+    fontWeight: selected ? "var(--app-tertiary-font-weight, 750)" : "var(--app-tertiary-font-weight, 600)",
     cursor: "pointer",
   };
 };

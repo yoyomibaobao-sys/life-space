@@ -13,6 +13,7 @@ export default function FlatCategoryRail({
   onRename,
   onDelete,
   createLabel,
+  createSubmitLabel,
   hideAllLabel = false,
   trailingSlot,
   webTypography = false,
@@ -25,6 +26,7 @@ export default function FlatCategoryRail({
   onRename?: (id: string, name: string) => Promise<boolean>;
   onDelete?: (id: string) => void;
   createLabel?: string;
+  createSubmitLabel?: string;
   hideAllLabel?: boolean;
   trailingSlot?: ReactNode;
   webTypography?: boolean;
@@ -42,6 +44,7 @@ export default function FlatCategoryRail({
     mobileMode={mobile} webTypography={webTypography} showCategoryRow={false} showGroupRow={false}
     flatCategoryLabel={language === "zh" ? "全部" : "All"} hideFlatCategoryLabel={hideAllLabel}
     trailingSlot={trailingSlot} createFlatCategoryLabel={createLabel}
+    createFlatCategorySubmitLabel={createSubmitLabel}
     onReset={() => onSelect("all")} onSelectCategory={() => {}}
     onResetSubcategory={() => onSelect("all")} onSelectSubcategory={c => onSelect(hideAllLabel && selected === c.id ? "all" : c.id)}
     onCreateFlatCategory={onCreate}

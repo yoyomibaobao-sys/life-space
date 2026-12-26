@@ -1,7 +1,6 @@
 import { useReview } from "@/components/ui/Moderation";
 import type { RefObject } from "react";
 import type { DiscoveryProjectFeedItem } from "@/lib/discover-project-types";
-import { useResolvedProjects } from "@/components/ui/WebCards";
 import { DiscoverProjectCard } from "@/components/discover/DiscoverProjectCard";
 import styles from "@/components/discover/DiscoverProjectFeed.module.css";
 import { useLanguage } from "@/lib/i18n/useLanguage";
@@ -69,7 +68,6 @@ export function DiscoverProjectGrid({
     && (!helpOnly || x.has_public_help));
   const items = hidden.length ? [...original,...hidden].sort((a,b) =>
     Date.parse(b.public_activity_at || "") - Date.parse(a.public_activity_at || "")) : original;
-  const resolved = useResolvedProjects(items);
 
   if (initialLoading && items.length === 0) {
     return (
@@ -110,7 +108,6 @@ export function DiscoverProjectGrid({
             key={item.latest_public_record_id}
             review={review(item.latest_public_record_id)}
             item={item}
-            resolved={resolved?.has(item.archive_id)}
             eager={index < 4}
             showCategoryBadge={showCategoryBadge}
             onOpen={onOpenProject ? () => onOpenProject(item) : undefined}

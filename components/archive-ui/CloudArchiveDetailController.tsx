@@ -1,4 +1,5 @@
 "use client";
+import DetailFrame from "@/components/mobile/DetailFrame";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import ArchiveProjectDetailView from "@/components/archive-ui/ArchiveProjectDetailView";
@@ -121,6 +122,8 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     access.current = { archiveId, userId, suspended, authority: auth, epoch: access.current.epoch + 1 };
   }
   const latestRead = useRef(0);
+  // A verified read survives a same-session refresh, never a change of scope.
+  const readableEpoch = useRef(-1);
   useEffect(() => { setPendingDecision(null); }, [archiveId, userId, suspended, auth]);
   const rejectedOwner = useRef(false);
   const [identityRevoked, setIdentityRevoked] = useState(false);
@@ -218,6 +221,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
         setStatus("not-found");
         return;
       }
+      readableEpoch.current = epoch;
       setDetail(next);
       const entitlement = membership.error ? null : normalizeMembershipRpcResult(membership.data);
       const known = typeof entitlement?.can_create_content === "boolean";
@@ -249,13 +253,12 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
         }
       }
       if (!accept()) return;
-      const list = await getSystemNameCandidates({
+      void getSystemNameCandidates({
         category: next.archive.category || "plant",
         currentValue: next.archive.system_name || next.archive.species_name_snapshot || "",
         mode: "cloud", supabase, userId,
         includeUserArchives: true, includeOtherCategories: true, limit: null,
-      }).catch(() => []);
-      if (accept()) setCandidates(list);
+      }).then(list => { if (accept()) setCandidates(list); }).catch(() => undefined);
     } catch (cause) {
       if (!accept()) return;
       const failure = cause as { status?: unknown; code?: unknown } | null;
@@ -266,9 +269,16 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
         setAddOpen(false);
         setIdentityRevoked(true);
       }
+      setMembershipState("unknown");
       throw cause;
     }
   }, [archiveId, userId, hasLiveAccess]);
+
+  const refreshRecords = () => {
+    void reload().catch(() => {
+      if (hasLiveAccess()) setError(language === "zh" ? "刷新失败，请稍后重试。" : "Could not refresh. Try again later.");
+    });
+  };
 
   const revalidateRecordPublication = useCallback(async () => {
     await reload();
@@ -381,8 +391,9 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
   }
 
   const quarantined = suspended || authPaused || !hasLiveAccess() ||
-    writeProof.current.authority !== auth || writeProof.current.epoch !== access.current.epoch ||
+    readableEpoch.current !== access.current.epoch ||
     (editorAuthorized.current && !hasPublicationAccess());
+  const refreshing = !quarantined && membershipState === "checking";
   const sameTagLinksFor = useAndroidSameTagLinks(detail?.archive as ArchiveDetailArchive | undefined, detail?.records || [], !suspended && !identityRevoked && !authDenied);
   const [showVerificationAction, setShowVerificationAction] = useState(false);
   useEffect(() => {
@@ -398,6 +409,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
   }
 
 
+  if (status === "loading" && androidCompactChrome) return <DetailFrame onBack={onBack} />;
   if (status === "loading") return <ArchiveProjectDetailLoading>{copy.loading}</ArchiveProjectDetailLoading>;
   if (status !== "ready" || !detail) return <ArchiveProjectDetailStatus
     status={status === "not-found" ? "not-found" : "error"}
@@ -551,7 +563,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
     }
   }
 
-  return <><fieldset disabled={quarantined} hidden={quarantined}
+  return <><fieldset disabled={quarantined || refreshing} aria-busy={refreshing} hidden={quarantined}
     aria-hidden={quarantined || undefined}
     data-cloud-owner-quarantined={quarantined ? "true" : "false"}
     style={{ margin: 0, padding: 0, border: 0, minWidth: 0, display: quarantined ? "none" : undefined }}
@@ -705,8 +717,13 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
             showToast(getBehaviorRestrictionErrorText(cause, language) || recordCopy.add_tag_failed);
           }
         }}
-        onRecordUpdated={() => void reload()} onNoteSaved={() => void reload()}
-        onRecordDeleted={() => void reload()} cycleOptions={!archive.cycle_enabled ? [] : cycles.map((c) => ({ id: c.id, label: c.display_name || term.cycleLabel(c.cycle_no) }))}
+        onRecordUpdated={refreshRecords} onNoteSaved={refreshRecords}
+        onRecordDeleted={recordId => {
+          if (!hasLiveAccess()) return;
+          setDetail(current => current && current.archive.id === archiveId && current.archive.user_id === userId
+            ? { ...current, records: current.records.filter(record => record.id !== recordId) } : current);
+          refreshRecords();
+        }} cycleOptions={!archive.cycle_enabled ? [] : cycles.map((c) => ({ id: c.id, label: c.display_name || term.cycleLabel(c.cycle_no) }))}
         onCycleChange={(recordId, cycleId) => change(async () => {
           const result = await supabase.from("records").update({ cycle_id: cycleId }).eq("id", recordId).eq("archive_id", archiveId);
           if (result.error) throw result.error;
@@ -761,7 +778,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onBack
       }}
     />
   </fieldset>{quarantined && !suspended && showVerificationAction ? <p role="status" style={{ margin: 16, padding: 14, background: "#fff", borderRadius: 12, color: "#435841" }}>
-    {language === "zh" ? "正在确认项目访问权限…" : "Checking project access…"}
+    {language === "zh" ? "正在重新连接…" : "Reconnecting…"}
     <button type="button" onClick={() => { void revalidateAndroidAuthSession().then(() => revalidateRecordPublication()).catch(() => undefined); }}>
       {language === "zh" ? "重试" : "Retry"}
     </button>

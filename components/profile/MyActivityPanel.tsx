@@ -13,8 +13,8 @@ type Comment = { id: string; content: string; created_at: string; record_id?: st
 type Activity = { id: string; kind: Kind; title: string; content: string; createdAt: string; href?: string; status?: string; supplement?: string | null };
 const filters: Filter[] = ["all", "discover", "market", "feedback"];
 const labels: Record<Filter, [string, string]> = {
-  all: ["全部", "All"], discover: ["发现区评论", "Discover comments"],
-  market: ["集市留言", "Market messages"], feedback: ["网页反馈留言", "Website feedback"],
+  all: ["全部", "All"], discover: ["发现评论", "Discover comments"],
+  market: ["集市留言", "Market messages"], feedback: ["网页反馈", "Website feedback"],
 };
 const PAGE_SIZE = 25;
 function dateLabel(value: string, language: "zh" | "en") {
@@ -57,7 +57,7 @@ async function fetchMyActivity(ownerId: string, count: number, signal: AbortSign
   return { items, failed, more: { discover: records.length >= count || cards.length >= count, market: market.length >= count, feedback: count < 100 && feedback.length >= count }, feedbackCapped: feedback.length >= 100 };
 }
 
-export default function MyActivityPanel({ ownerId, preview = false }: { ownerId: string; preview?: boolean }) {
+export default function MyActivityPanel({ ownerId, preview = false, embedded = false }: { ownerId: string; embedded?: boolean; preview?: boolean }) {
   const { language } = useLanguage();
   const en = language === "en";
   const [filter, setFilter] = useState<Filter>("all");
@@ -91,11 +91,11 @@ export default function MyActivityPanel({ ownerId, preview = false }: { ownerId:
   const failed = error || Boolean(data?.failed.some(kind => filter === "all" || kind === filter));
   const hasMore = !preview && (filtered.length > limit || (data && (filter === "all" ? Object.values(data.more).some(Boolean) : data.more[filter])));
   return (
-    <section className={styles.panel} aria-label={title}>
-      <div className={styles.heading}>
+    <section className={embedded ? styles.embedded : styles.panel} aria-label={title}>
+      {!embedded && <div className={styles.heading}>
         <h2>{title}</h2>
         {preview && <Link href="/profile/activity" className={styles.viewAll}>{en ? "View all" : "查看全部"} <UiIcon name="arrow-right" size={13} /></Link>}
-      </div>
+      </div>}
       <div className={styles.filters} aria-label={en ? "Filter activity" : "筛选评论和留言"}>
         {filters.map(key => <button type="button" key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{labels[key][en ? 1 : 0]}</button>)}
       </div>

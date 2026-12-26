@@ -240,7 +240,7 @@ export function MyMarketPostsContent({ onRequireLogin, onBack }: { onRequireLogi
             {statusFilter === "all" ? t.market.empty_mine : t.market.empty_mine_filtered}
           </section>
         ) : (
-          <section style={listStyle}>
+          <section data-market-posts style={listStyle}>
             {items.map(item => (
               <MobileMarketFeedCard key={item.id} item={item} profile={profile} compact={compact}
                 currentUserId={user?.id} online={online} showStatus

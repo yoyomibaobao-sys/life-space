@@ -9,7 +9,7 @@ import ArchiveProjectDetailView from "@/components/archive-ui/ArchiveProjectDeta
 import ArchiveExperienceCards from "@/components/archive-detail/ArchiveExperienceCards";
 import ArchiveRecordCard from "@/components/archive-detail/ArchiveRecordCard";
 import ProjectRecordReportPicker from "@/components/support/ProjectRecordReportPicker";
-import ArchiveProjectDetailStatus, { ArchiveProjectDetailLoading } from "@/components/archive-ui/ArchiveProjectDetailStatus";
+import ArchiveProjectDetailStatus from "@/components/archive-ui/ArchiveProjectDetailStatus";
 import type { ArchiveProjectDetailTabId } from "@/components/archive-ui/archiveProjectDetailLayout";
 import type { ArchiveDetailArchive, LightboxImage, RecordItem } from "@/lib/archive-detail-types";
 import type { ArchiveCategory } from "@/lib/archive-categories";
@@ -31,10 +31,11 @@ function getReturnPosition(scope: string): ReturnPosition | undefined {
 }
 
 // Public, local, cached and live owner details share the same presentation tree.
-export default function ReadonlyPublicProjectDetail({ item, language, onBack, currentUserId, androidCompactChrome = false }: {
+export default function ReadonlyPublicProjectDetail({ item, language, onBack, onReady, currentUserId, androidCompactChrome = false }: {
   item: ReadonlyPublicProjectSummary;
   language: "zh" | "en";
   onBack: () => void;
+  onReady?: () => void;
   currentUserId?: string | null;
   androidCompactChrome?: boolean;
 }) {
@@ -107,13 +108,15 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, cu
         if (archiveResult.error || recordResult.error || !archiveResult.data) throw archiveResult.error || recordResult.error || Error("public_archive_missing");
         const rows = recordResult.data || [];
         const ids = rows.map((record) => record.id);
-        const mediaResult = ids.length
-          ? await supabase.from("media").select("id, record_id, url, thumb_url, storage_path, thumb_path").in("record_id", ids)
-          : { data: [], error: null };
-        if (mediaResult.error) throw mediaResult.error;
-        const media = await attachMediaDisplayUrls(supabase, (mediaResult.data || []) as MediaItem[]);
+        const readMedia = async () => {
+          if (!ids.length) return [];
+          const result = await supabase.from("media").select("id, record_id, url, thumb_url, storage_path, thumb_path").in("record_id", ids);
+          if (result.error) throw result.error;
+          return attachMediaDisplayUrls(supabase, (result.data || []) as MediaItem[]);
+        };
         const publicArchive = archiveResult.data as ArchiveDetailArchive;
-        const [sub, group, cycles] = await Promise.all([
+        const [media, sub, group, cycles] = await Promise.all([
+          readMedia(),
           publicArchive.sub_tag_id ? supabase.from("sub_tags").select("name").eq("id", String(publicArchive.sub_tag_id)).maybeSingle() : null,
           publicArchive.group_tag_id ? supabase.from("group_tags").select("name").eq("id", String(publicArchive.group_tag_id)).maybeSingle() : null,
           publicArchive.cycle_enabled ? supabase.from("archive_cycles").select("id,cycle_no,display_name").eq("archive_id",item.archive_id) : null,
@@ -123,10 +126,17 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, cu
         setArchive(publicArchive);
         setSubcategoryLabel(sub?.data?.name || null);
         setGroupLabel(group?.data?.name || null);
+        const byRecord = new Map<string, MediaItem[]>();
+        for (const image of media) {
+          if (!image.record_id) continue;
+          const entries = byRecord.get(image.record_id) ?? [];
+          entries.push(image);
+          byRecord.set(image.record_id, entries);
+        }
         setRecords(rows.map((record) => ({ ...record,
           display_tags: [...new Set((record.record_tags || []).filter(tag => tag.tag_type === "behavior" && tag.is_active !== false && typeof tag.tag === "string").map(tag => tag.tag))],
           status_tag: record.status_tag === "help" || record.status_tag === "resolved" ? record.status_tag : null,
-          media: media.filter((entry) => entry.record_id === record.id),
+          media: byRecord.get(record.id) ?? [],
         })));
       } catch {
         if (!cancelled) setError(true);
@@ -145,7 +155,15 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, cu
     const frame = requestAnimationFrame(() => window.scrollTo(0, position.y));
     return () => cancelAnimationFrame(frame);
   }, [loading, archive, followScope]);
-  if (loading) return <ArchiveProjectDetailLoading>{language === "zh" ? "正在读取…" : "Loading…"}</ArchiveProjectDetailLoading>;
+  useEffect(() => {
+    if (!loading) onReady?.();
+  }, [loading, onReady]);
+  // Discovery keeps its list mounted until the actual detail is ready.
+  if (onReady) return null;
+  if (loading) return <main aria-busy="true" className="app-detail-frame">
+    <h1 style={{ fontSize: 16, margin: 0 }}>{item.archive_title}</h1>
+    <div /><div />
+  </main>;
   if (error || !archive) return <ArchiveProjectDetailStatus status="error"
     title={language === "zh" ? "无法读取公开项目" : "Could not load project"}
     message={language === "zh" ? "请联网后重试。" : "Reconnect and retry."}

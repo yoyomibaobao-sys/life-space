@@ -4,10 +4,8 @@ import Link from "@/components/navigation/InternalLink";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { supabase } from "@/lib/supabase";
-import ConfirmDialog from "@/components/ConfirmDialog";
-import { showToast } from "@/components/Toast";
 import { PUBLIC_PROFILE_SELECT } from "@/lib/domain-types";
-import { formatProfileDateTime } from "@/lib/user-profile-shared";
+import { formatProfileDate } from "@/lib/user-profile-shared";
 import UiIcon from "@/components/ui/UiIcon";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
@@ -25,7 +23,7 @@ type FlowerSourceItem = {
   sender_name: string;
   receiver_name: string;
   comment_content: string;
-  record_note: string;
+  project_title: string;
   archive_id: string | null;
 };
 
@@ -40,8 +38,6 @@ export default function ProfileFlowersContent({ defaultTab = "received", onSigne
   const [items, setItems] = useState<FlowerSourceItem[]>([]);
   const [tab, setTab] = useState<TabKey>(defaultTab);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [revokeTarget, setRevokeTarget] = useState<FlowerSourceItem | null>(null);
-
   useEffect(() => {
     setTab(defaultTab);
   }, [defaultTab]);
@@ -78,7 +74,7 @@ export default function ProfileFlowersContent({ defaultTab = "received", onSigne
           ? supabase.from("comments").select("id, content").in("id", commentIds)
           : Promise.resolve({ data: [] as Array<{ id: string; content?: string | null }> }),
         recordIds.length
-          ? supabase.from("records").select("id, note, archive_id").in("id", recordIds)
+          ? supabase.from("records").select("id, archive_id, archive:archives!records_archive_id_fkey(title)").in("id", recordIds)
           : Promise.resolve({ data: [] as Array<{ id: string; note?: string | null; archive_id?: string | null }> }),
       ]);
 
@@ -92,9 +88,10 @@ export default function ProfileFlowersContent({ defaultTab = "received", onSigne
         commentMap.set(item.id, item.content || "");
       }
 
-      const recordMap = new Map<string, { note: string; archive_id: string | null }>();
-      for (const item of (recordsResult.data || []) as Array<{ id: string; note?: string | null; archive_id?: string | null }>) {
-        recordMap.set(item.id, { note: item.note || "", archive_id: item.archive_id || null });
+      const recordMap = new Map<string, { title: string; archive_id: string | null }>();
+      for (const row of recordsResult.data || []) {
+        const record = row as { id: string; archive_id?: string | null; archive?: { title?: string } | null };
+        recordMap.set(record.id, { title: record.archive?.title || "", archive_id: record.archive_id || null });
       }
 
       setItems(
@@ -103,7 +100,7 @@ export default function ProfileFlowersContent({ defaultTab = "received", onSigne
           sender_name: profileMap.get(item.sender_user_id) || "",
           receiver_name: profileMap.get(item.receiver_user_id) || "",
           comment_content: commentMap.get(item.comment_id) || "",
-          record_note: recordMap.get(item.record_id)?.note || "",
+          project_title: recordMap.get(item.record_id)?.title || "",
           archive_id: recordMap.get(item.record_id)?.archive_id || null,
         }))
       );
@@ -115,29 +112,9 @@ export default function ProfileFlowersContent({ defaultTab = "received", onSigne
 
   const receivedItems = useMemo(() => items.filter((item) => item.receiver_user_id === currentUserId), [items, currentUserId]);
   const sentItems = useMemo(() => items.filter((item) => item.sender_user_id === currentUserId), [items, currentUserId]);
+  const receivedCount = receivedItems.filter(item => !item.revoked_at).length;
+  const sentCount = sentItems.filter(item => !item.revoked_at).length;
   const visibleItems = tab === "received" ? receivedItems : sentItems;
-
-  async function handleConfirmRevoke() {
-    const target = revokeTarget;
-    if (!target || !currentUserId || target.sender_user_id !== currentUserId) {
-      setRevokeTarget(null);
-      return;
-    }
-
-    const { error } = await supabase.rpc("set_comment_adoption", {
-      p_comment_id: target.comment_id,
-      p_active: false,
-    });
-
-    if (error) {
-      showToast(helpfulT.revoke_failed);
-      return;
-    }
-
-    setItems((prev) => prev.map((item) => (item.id === target.id ? { ...item, revoked_at: new Date().toISOString() } : item)));
-    setRevokeTarget(null);
-    showToast(helpfulT.revoked);
-  }
 
   return (
     <main style={{ maxWidth: 760, margin: "0 auto", padding: "14px 12px 48px" }}>
@@ -145,12 +122,12 @@ export default function ProfileFlowersContent({ defaultTab = "received", onSigne
         <UiIcon name="arrow-left" size={15} />
         {helpfulT.back}
       </Link>
-      <section style={{ background: "#fff", border: "1px solid #e7efe3", borderRadius: 18, padding: 16, boxShadow: "0 8px 22px rgba(32,56,24,0.05)" }}>
+      <section>
         <h1 className="mobile-app-desktop-only" style={{ margin: 0, fontSize: 24, color: "#1f2a1f" }}>{helpfulT.title}</h1>
 
-        <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
-          <TabButton active={tab === "received"} onClick={() => setTab("received")}>{helpfulT.received_tab} ({receivedItems.length})</TabButton>
-          <TabButton active={tab === "sent"} onClick={() => setTab("sent")}>{helpfulT.sent_tab} ({sentItems.length})</TabButton>
+        <div style={{ marginTop: 4, display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+          <TabButton active={tab === "received"} onClick={() => setTab("received")}>{language === "zh" ? "被采纳" : "Received"} ({loading ? "–" : receivedCount})</TabButton>
+          <TabButton active={tab === "sent"} onClick={() => setTab("sent")}>{language === "zh" ? "我采纳的" : "Given"} ({loading ? "–" : sentCount})</TabButton>
         </div>
 
         <div style={{ marginTop: 14, display: "grid", gap: 10 }}>
@@ -164,47 +141,28 @@ export default function ProfileFlowersContent({ defaultTab = "received", onSigne
             </div>
           ) : (
             visibleItems.map((item) => {
-              const canRevoke = tab === "sent" && !item.revoked_at && item.sender_user_id === currentUserId;
-              const statusText = item.revoked_at
-                ? language === "en"
-                  ? `${helpfulT.revoked_prefix} ${formatProfileDateTime(item.revoked_at, language)}`
-                  : `${helpfulT.revoked_prefix} ${formatProfileDateTime(item.revoked_at, language)} ${helpfulT.revoked_suffix}`
-                : "";
-              const senderName = item.sender_name || helpfulT.default_user;
-              const receiverName = item.receiver_name || helpfulT.default_user;
-              const activityText = tab === "received"
-                ? `${senderName} ${helpfulT.adopted_your_suggestion}`
-                : language === "en"
-                  ? `${helpfulT.you_adopted_prefix} ${receiverName}'s ${helpfulT.you_adopted_suffix}`
-                  : `${helpfulT.you_adopted_prefix}${receiverName}${helpfulT.you_adopted_suffix}`;
+              const name = (tab === "received" ? item.sender_name : item.receiver_name) || helpfulT.default_user;
+              const zh = language === "zh";
               return (
-                <article key={item.id} style={{ border: "1px solid #e6ece2", borderRadius: 15, padding: 13, background: item.revoked_at ? "#fcfcfb" : "#fbfdf9" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                    <div>
-                      <div style={{ fontSize: 15, fontWeight: 700, color: "#233022" }}>
-                        {activityText}
-                      </div>
-                      <div style={{ marginTop: 4, fontSize: 12, color: "#768271" }}>
-                        {formatProfileDateTime(item.created_at, language)}
-                        {statusText ? ` · ${statusText}` : ""}
-                      </div>
-                    </div>
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                      {item.archive_id ? <Link href={`/archive/${item.archive_id}?record=${item.record_id}`} style={linkStyle}>{helpfulT.view_record}</Link> : null}
-                      {canRevoke ? <button type="button" onClick={() => setRevokeTarget(item)} style={dangerButtonStyle}>{helpfulT.cancel_adoption}</button> : null}
-                    </div>
-                  </div>
-
-                  <div style={{ marginTop: 12, display: "grid", gap: 10 }}>
-                    <div>
-                      <div style={labelStyle}>{helpfulT.suggestion}</div>
-                      <div style={contentStyle}>{item.comment_content || helpfulT.comment_unavailable}</div>
-                    </div>
-                    <div>
-                      <div style={labelStyle}>{helpfulT.original_record}</div>
-                      <div style={contentStyle}>{item.record_note || helpfulT.record_empty}</div>
-                    </div>
-                  </div>
+                <article key={item.id} style={{ minWidth: 0, padding: "10px 12px", borderRadius: 12, background: "#fff" }}>
+                  <header style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <strong style={{ ...ellipsis, color: "#29422b", fontSize: 14 }}>{name}</strong>
+                    {item.revoked_at && <span style={{ fontSize: 12, color: "#747c71", flexShrink: 0 }}>{zh ? "已撤回" : "Revoked"}</span>}
+                    <time dateTime={item.revoked_at || item.created_at} style={{ marginInlineStart: "auto", color: "#717b6d", fontSize: 12, whiteSpace: "nowrap" }}>
+                      {formatProfileDate(item.revoked_at || item.created_at, language)}
+                    </time>
+                  </header>
+                  <footer style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4, fontSize: 12 }}>
+                    <p style={{ ...ellipsis, flex: "1 1 0", margin: 0, fontSize: 14, lineHeight: 1.45, color: "#243123" }}>
+                      {item.comment_content || helpfulT.comment_unavailable}
+                    </p>
+                    {item.archive_id ? <Link href={`/archive/${item.archive_id}?record=${item.record_id}`}
+                      aria-label={[helpfulT.view_record, item.project_title].filter(Boolean).join(" ")}
+                      style={{ display: "flex", alignItems: "center", gap: 3, maxWidth: "42%", minWidth: 0, color: "#416b42", fontWeight: 600, paddingBlock: 5, textDecoration: "none" }}>
+                      <span style={ellipsis}>{item.project_title || helpfulT.view_record}</span>
+                      <UiIcon name="chevron-right" size={14} />
+                    </Link> : <span style={{ ...ellipsis, maxWidth: "48%" }}>{zh ? "原记录不可用" : "Record unavailable"}</span>}
+                  </footer>
                 </article>
               );
             })
@@ -212,15 +170,6 @@ export default function ProfileFlowersContent({ defaultTab = "received", onSigne
         </div>
       </section>
 
-      <ConfirmDialog
-        open={Boolean(revokeTarget)}
-        title={helpfulT.revoke_title}
-        message={helpfulT.revoke_message}
-        confirmText={helpfulT.cancel_adoption}
-        danger
-        onClose={() => setRevokeTarget(null)}
-        onConfirm={handleConfirmRevoke}
-      />
     </main>
   );
 }
@@ -230,13 +179,15 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       style={{
         border: active ? "1px solid #cadbbe" : "1px solid #dde7d8",
         background: active ? "#f4fbef" : "#fff",
         color: active ? "#31562d" : "#5d6e58",
         borderRadius: 999,
-        padding: "9px 14px",
+        padding: "8px 4px",
+        whiteSpace: "nowrap",
         fontSize: 13,
         fontWeight: 700,
         cursor: "pointer",
@@ -247,15 +198,8 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
   );
 }
 
-const linkStyle: React.CSSProperties = {
-  textDecoration: "none",
-  border: "1px solid #d7e2d2",
-  background: "#fff",
-  color: "#40583a",
-  borderRadius: 12,
-  padding: "11px 16px",
-  fontSize: 14,
-  fontWeight: 600,
+const ellipsis: React.CSSProperties = {
+  minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
 };
 
 const backLinkStyle: React.CSSProperties = {
@@ -267,28 +211,4 @@ const backLinkStyle: React.CSSProperties = {
   fontSize: 14,
   fontWeight: 800,
   textDecoration: "none",
-};
-
-const dangerButtonStyle: React.CSSProperties = {
-  border: "1px solid #e6c7c7",
-  background: "#fff7f7",
-  color: "#a44a4a",
-  borderRadius: 12,
-  padding: "8px 11px",
-  fontSize: 12,
-  fontWeight: 600,
-  cursor: "pointer",
-};
-
-const labelStyle: React.CSSProperties = {
-  fontSize: 12,
-  color: "#7b8676",
-  marginBottom: 4,
-};
-
-const contentStyle: React.CSSProperties = {
-  fontSize: 14,
-  color: "#243123",
-  lineHeight: 1.8,
-  whiteSpace: "pre-wrap",
 };

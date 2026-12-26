@@ -61,7 +61,7 @@ export default function ExperienceCardListCard({
         </div>
       ) : <div className={styles.content}>
         <div className={styles.headerRow}>
-          <InternalLink href={`/experience-cards/${item.id}`} className={styles.title}>
+          <InternalLink href={`/experience-cards/${item.id}`} data-experience-title="true" className={styles.title}>
             {item.title}
           </InternalLink>
           {status || dateValue || dateText ? (

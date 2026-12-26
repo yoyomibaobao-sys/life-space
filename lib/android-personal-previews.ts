@@ -10,7 +10,7 @@ const size = 8;
 
 export function marketHead(owner: string, language: string, background = false) {
   return requestList(JSON.stringify([owner, language, "market"]), async () => {
-    const result = await fetchMarketFeed({ limit: size, offset: 0 });
+    const result = await fetchMarketFeed({ limit: size, offset: 0, sessionManagedByPage: true });
     if (result.error) throw result.error;
     const items = result.items.map(item => ({
       ...item, cover_image_url: null, display_cover_image_url: null,

@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import filterStyles from "@/components/ui/CategoryFilterRow.module.css";
 import CategoryLabel from "@/components/ui/CategoryLabel";
 
@@ -42,6 +43,7 @@ type Props = {
   hideFlatCategoryLabel?: boolean;
   trailingSlot?: ReactNode;
   createFlatCategoryLabel?: string;
+  createFlatCategorySubmitLabel?: string;
   onCreateFlatCategory?: (name: string) => void | boolean | Promise<void | boolean>;
   onReset: () => void;
   onSelectCategory: (category: ArchiveCategory) => void;
@@ -86,6 +88,7 @@ export default function ArchiveTaxonomyPanel({
   hideFlatCategoryLabel = false,
   trailingSlot,
   createFlatCategoryLabel,
+  createFlatCategorySubmitLabel,
   onCreateFlatCategory,
   onReset,
   onSelectCategory,
@@ -185,7 +188,7 @@ export default function ArchiveTaxonomyPanel({
 
   return (
     <>
-      <section data-web-taxonomy={!compact || undefined} style={panelStyle(compact)}>
+      <section data-app-taxonomy data-web-taxonomy={!compact || undefined} style={panelStyle(compact)}>
         {showCategoryRow ? (
           <div className={compact ? filterStyles.categoryRail : undefined} style={compact ? undefined : categoryRowStyle(compact, compactEnglish)}>
             <div className={compact ? `${filterStyles.row} ${filterStyles.standard} ${filterStyles.categoryScroll}` : undefined}
@@ -210,11 +213,11 @@ export default function ArchiveTaxonomyPanel({
         ) : null}
 
         {showCategoryRow && activeCategory && showSubcategoryRow ? (
-          <div style={separatorStyle(compact)} />
+          <div data-app-row-divider style={separatorStyle(compact)} />
         ) : null}
 
         {showSubcategoryRow && (activeCategory || flatCategoryLabel || hideFlatCategoryLabel || subcategories.length > 0 || onCreateFlatCategory || trailingSlot) ? (
-          <div style={rowStyle(compact)}>
+          <div data-app-tertiary-row={activeCategory ? "true" : undefined} style={rowStyle(compact)}>
             {!hideFlatCategoryLabel ? (
               <button
                 type="button"
@@ -267,8 +270,8 @@ export default function ArchiveTaxonomyPanel({
 
         {activeCategory && activeSubcategoryId && showGroupRow ? (
           <>
-            <div style={separatorStyle(compact)} />
-            <div style={rowStyle(compact)}>
+            <div data-app-row-divider style={separatorStyle(compact)} />
+            <div data-app-tertiary-row="true" style={rowStyle(compact)}>
               <button
                 type="button"
                 onClick={onResetGroup}
@@ -313,7 +316,7 @@ export default function ArchiveTaxonomyPanel({
         ) : null}
       </section>
 
-      {actionTarget ? (
+      {actionTarget && typeof document !== "undefined" ? createPortal(
         <div
           role="presentation"
           style={dialogBackdropStyle}
@@ -334,7 +337,7 @@ export default function ArchiveTaxonomyPanel({
             style={dialogPanelStyle}
             onClick={(event) => event.stopPropagation()}
           >
-            <div style={dialogTitleStyle}>
+            <div data-app-dialog-title style={dialogTitleStyle}>
               {actionTarget.mode === "edit"
                 ? actionTarget.chip.label
                 : actionTarget.kind === "subcategory"
@@ -402,12 +405,12 @@ export default function ArchiveTaxonomyPanel({
                   disabled={actionBusy || !renameDraft.trim()}
                   style={dialogPrimaryButtonStyle}
                 >
-                  {t.archive_workspace.done}
+                  {actionTarget.mode === "create" && actionTarget.kind === "subcategory" && onCreateFlatCategory && createFlatCategorySubmitLabel ? createFlatCategorySubmitLabel : t.archive_workspace.done}
                 </button>
               ) : null}
             </div>
           </section>
-        </div>
+        </div>, document.body
       ) : null}
     </>
   );
@@ -592,8 +595,8 @@ function chipButtonStyle(active: boolean, compact: boolean, webTypography = fals
     color: active ? "#2f673a" : "#435341",
     borderRadius: 8, minHeight: 44,
     padding: compact ? "5px 10px" : "7px 13px",
-    fontSize: compact ? 13 : 15,
-    fontWeight: active ? 650 : webTypography && !compact ? 550 : 500,
+    fontSize: `var(--app-category-font-size, ${compact ? 13 : 15}px)`,
+    fontWeight: `var(--app-category-font-weight, ${active ? 650 : webTypography && !compact ? 550 : 500})`,
     cursor: "pointer",
     lineHeight: compact ? 1.15 : 1.3,
     whiteSpace: "nowrap",
@@ -634,15 +637,19 @@ function addButtonStyle(compact: boolean): CSSProperties {
 const dialogBackdropStyle: CSSProperties = {
   position: "fixed",
   inset: 0,
-  zIndex: 2200,
+  zIndex: 10000,
   display: "flex",
-  alignItems: "flex-end",
+  alignItems: "center",
   justifyContent: "center",
-  padding: "16px 12px calc(16px + var(--app-safe-area-bottom))",
+  boxSizing: "border-box",
+  padding: "16px 12px calc(16px + var(--app-safe-area-bottom, 0px))",
   background: "rgba(28, 38, 27, 0.32)",
 };
 
 const dialogPanelStyle: CSSProperties = {
+  maxHeight: "100%",
+  boxSizing: "border-box",
+  overflowY: "auto",
   width: "min(100%, 420px)",
   borderRadius: 20,
   border: "1px solid #dfe8da",
@@ -653,8 +660,8 @@ const dialogPanelStyle: CSSProperties = {
 
 const dialogTitleStyle: CSSProperties = {
   color: "#243524",
-  fontSize: 17,
-  fontWeight: 650,
+  fontSize: "var(--app-dialog-title-size, 17px)",
+  fontWeight: "var(--app-dialog-title-weight, 650)",
   lineHeight: 1.35,
   overflowWrap: "anywhere",
 };
@@ -665,8 +672,8 @@ const dialogDangerButtonStyle: CSSProperties = {
   borderRadius: 13,
   background: "#fff8f7",
   color: "#ad5049",
-  fontSize: 14,
-  fontWeight: 600,
+  fontSize: "var(--app-dialog-button-size, 14px)",
+  fontWeight: "var(--app-dialog-button-weight, 600)",
   padding: "0 13px",
 };
 
@@ -676,8 +683,8 @@ const dialogSecondaryButtonStyle: CSSProperties = {
   borderRadius: 13,
   background: "#fff",
   color: "#657264",
-  fontSize: 14,
-  fontWeight: 600,
+  fontSize: "var(--app-dialog-button-size, 14px)",
+  fontWeight: "var(--app-dialog-button-weight, 600)",
   padding: "0 13px",
 };
 
@@ -687,8 +694,8 @@ const dialogPrimaryButtonStyle: CSSProperties = {
   borderRadius: 13,
   background: "#3f7d3d",
   color: "#fff",
-  fontSize: 14,
-  fontWeight: 600,
+  fontSize: "var(--app-dialog-button-size, 14px)",
+  fontWeight: "var(--app-dialog-button-weight, 600)",
   padding: "0 13px",
 };
 
@@ -697,7 +704,7 @@ const dialogFieldStyle: CSSProperties = {
   gap: 8,
   marginTop: 14,
   color: "#657264",
-  fontSize: 14,
+  fontSize: "var(--app-dialog-body-size, 14px)",
 };
 
 const dialogInputStyle: CSSProperties = {
@@ -709,7 +716,7 @@ const dialogInputStyle: CSSProperties = {
   padding: "0 13px",
   color: "#263526",
   background: "#fff",
-  fontSize: 16,
+  fontSize: "var(--app-dialog-input-size, 16px)",
   outline: "none",
 };
 

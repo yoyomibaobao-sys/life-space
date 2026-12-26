@@ -503,7 +503,13 @@ test("mobile filters use compact independent help and one-line experience catego
   const css = source("components/ui/CategoryFilterRow.module.css");
   assert.match(css, /\.withHelp \{[^}]*repeat\(5, minmax\(0, 1fr\)\) max-content/);
   assert.match(css, /\.experience \{[^}]*1fr 1fr 1\.65fr 1\.65fr 1fr/);
-  assert.match(css, /font-size: 14px/);
+  assert.match(css, /font-size: var\(--app-category-font-size, 14px\)/);
+  const nativeCss = source("mobile-offline-src/offline.css");
+  assert.match(nativeCss, /\.project-list, \.ls-owner-grid \{ display: grid; gap: 6px; \}/);
+  assert.match(nativeCss, /--mobile-section-tab-size: 15px;/);
+  assert.match(nativeCss, /--app-category-font-size: 14px;/);
+  assert.match(nativeCss, /--app-tertiary-font-size: 13.5px;/);
+  assert.match(nativeCss, /\[data-web-primary-rail="personal"\] > :is\(a,button\) \{[^}]*font-weight: 500 !important/);
   assert.match(css, /white-space: nowrap/);
   assert.doesNotMatch(css, /overflow-x:\s*(auto|scroll)/);
   assert.match(discover, /aria-pressed=\{helpOnly\}/);

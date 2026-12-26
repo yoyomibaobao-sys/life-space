@@ -80,7 +80,8 @@ test("offline detail never renders a blank ready-null screen", () => {
   const shell = read("mobile-offline-src/main.tsx");
   assert.match(shell, /detailStatus/);
   assert.match(shell, /ArchiveProjectDetailStatus/);
-  assert.match(shell, /ArchiveProjectDetailLoading/);
+  assert.match(shell, /<DetailFrame onBack=/);
+  assert.doesNotMatch(shell, /<ArchiveProjectDetailLoading>\{copy\.loading\}/);
   assert.match(shell, /MobileShellErrorBoundary/);
   assert.match(shell, /InternalNavigationProvider/);
   assert.doesNotMatch(shell, /screen\.kind === "detail" && detail \?/);
