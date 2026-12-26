@@ -158,7 +158,12 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, on
   useEffect(() => {
     if (!loading) onReady?.();
   }, [loading, onReady]);
-  if (loading || onReady) return null;
+  // Discovery keeps its list mounted until the actual detail is ready.
+  if (onReady) return null;
+  if (loading) return <main aria-busy="true" className="app-detail-frame">
+    <h1 style={{ fontSize: 16, margin: 0 }}>{item.archive_title}</h1>
+    <div /><div />
+  </main>;
   if (error || !archive) return <ArchiveProjectDetailStatus status="error"
     title={language === "zh" ? "无法读取公开项目" : "Could not load project"}
     message={language === "zh" ? "请联网后重试。" : "Reconnect and retry."}

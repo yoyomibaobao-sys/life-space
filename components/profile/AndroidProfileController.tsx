@@ -340,7 +340,7 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
             disabled={!online || !live}
             data-profile-name
             onClick={() => startEditing("username")}
-            style={{ ...androidProfileIdentityUsernameStyle, minWidth:0, overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",border: 0, padding: 0, background: "transparent", textAlign: "left", cursor: online && live ? "text" : "default" }}
+            style={{ ...androidProfileIdentityUsernameStyle, minWidth:0, border: 0, padding: 0, background: "transparent", textAlign: "left", cursor: online && live ? "text" : "default" }}
           >
             {profile?.username || snapshot.username || t.profile.unset_username}
           </button>
