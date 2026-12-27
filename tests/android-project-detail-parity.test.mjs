@@ -51,7 +51,7 @@ test("Android project details share one presentation across cloud, local, and of
   const controller = read("components/archive-ui/CloudArchiveDetailController.tsx");
   assert.match(controller, /publication = peekCloudPickerResume\(userId, archiveId\)/);
   assert.match(controller, /reviewId = publication\?\.phase === "reconcile-only" \? publication\.requestId : null/);
-  assert.match(controller, /statusNotice=\{reviewId && dismissed !== reviewId && !addOpen/);
+  assert.doesNotMatch(controller, /statusNotice=|核对并补图|缺少回执|close-editor/);
   assert.doesNotMatch(controller, /上传结果待确认|待联网核对上传结果/);
   assert.doesNotMatch(cloudDetail, /archiveCopy\.cloud_(?:trial_|paid_)?read_only_notice|statusNotice=\{/);
   assert.doesNotMatch(read("app/archive/page.tsx"), /t\.archive\.cloud_(?:trial_|paid_)?read_only_notice|pending_sync_workspace_notice/);

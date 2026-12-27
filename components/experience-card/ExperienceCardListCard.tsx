@@ -18,6 +18,7 @@ export default function ExperienceCardListCard({
   status,
   actions,
   categoryAction,
+  priority = false,
   personal = false,
   showAuthor = false,
   summaryLayout = false,
@@ -28,6 +29,7 @@ export default function ExperienceCardListCard({
   status?: ReactNode;
   actions?: ReactNode;
   categoryAction?: ReactNode;
+  priority?: boolean;
   personal?: boolean;
   showAuthor?: boolean;
   summaryLayout?: boolean;
@@ -42,7 +44,8 @@ export default function ExperienceCardListCard({
             src={item.coverUrl}
             alt={`${item.title}${t.experience.card_cover_suffix}`}
             className={styles.cover}
-            loading="lazy"
+            loading={priority ? "eager" : "lazy"}
+            fetchPriority={priority ? "high" : "auto"}
           />
         ) : (
           <div className={styles.placeholder}>{t.experience.no_image}</div>

@@ -809,7 +809,8 @@ test("CloudLogin eligibility and screen stability follow auth and connectivity s
   assert.match(shell, /Free 云空间（30 MB）/);
   assert.match(shell, /routed\.kind === "membership-payment"[\s\S]{0,250}openCloudLogin\(routed\.kind\)/);
   assert.match(shell, /setScreen\(\{ kind: "membership-benefits" \}\)\}>\{language === "zh" \? "会员类别说明"/);
-  assert.match(shell, /auth\.status === "checking"[\s\S]*copy\.cloudLoading/);
+  assert.match(shell, /routed\.kind === "my-experience"[\s\S]{0,360}if \(auth\.status !== "signed-in"\) return true;/);
+  assert.doesNotMatch(shell, /showToast\(copy\.cloudLoading\)|正在核验云空间访问权限|云端连接已恢复/);
   assert.doesNotMatch(shell, /online && !cloudUserId[\s\S]{0,120}<CloudLogin/);
   assert.match(shell, /const online = serviceConnectivity\.status === "online"/);
   const networkEffect = shell.match(

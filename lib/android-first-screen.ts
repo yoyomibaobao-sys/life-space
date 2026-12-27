@@ -7,6 +7,8 @@ export function previewExperienceCards<T extends {coverUrl: string | null; thumb
 const prefix = "ls:first-screen:v1:";
 const lifetime = 5 * 60_000;
 
+// Keep fallback cover URLs in memory only, scoped to the verified account.
+let experienceHead: {key: string; time: number; data: unknown} | undefined;
 const prepared = new Map<string, {request: Promise<unknown>; completedAt: number | null}>();
 const entered = new Set<string>();
 
@@ -60,14 +62,16 @@ export function firstScreen(owner: string | null | undefined, language: string, 
   return {
     read<T>(): T | undefined {
       if (!canRead()) return;
+      if (experienceHead?.key === key && Date.now() - experienceHead.time < lifetime) return experienceHead.data as T;
       try {
         const value = JSON.parse(localStorage.getItem(key) || "null");
         if (value && Date.now() - value.time < lifetime) return value.data as T;
         if (value) localStorage.removeItem(key);
       } catch { /* Cache is optional. */ }
     },
-    save<T>(data: T) {
+    save<T>(data: T, sessionPreview?: T) {
       if (!canWrite()) return;
+      if (page === "my-experience") experienceHead = sessionPreview ? { key, time: Date.now(), data: sessionPreview } : undefined;
       try {
         const value = JSON.stringify({ time: Date.now(), data });
         if (value.length <= 140_000) localStorage.setItem(key, value);
@@ -76,6 +80,7 @@ export function firstScreen(owner: string | null | undefined, language: string, 
     },
     clear() {
       if (!owner) return;
+      if (experienceHead?.key === key) experienceHead = undefined;
       try { localStorage.removeItem(key); } catch { /* Storage may be unavailable. */ }
     },
   };
@@ -91,6 +96,7 @@ export function removeRedundantPreviews() {
   } catch { /* Offline catalogs and pending records use separate storage. */ }
 }
 export function clearFirstScreens() {
+  experienceHead = undefined;
   prepared.clear(); entered.clear();
   try {
     for (const key of Object.keys(localStorage)) {

@@ -234,7 +234,8 @@ for (const [title, journalType] of [
     };
     const run = new Function(...Object.keys(deps), recoverCode + "\nreturn recoverConfirmedRecordPhoto();");
     await run(...Object.values(deps));
-    assert.match(error, /无法确认补图目标/);
+    assert.equal(error, "");
+    assert.doesNotMatch(composer, /核对后只补传图片|核对原记录并恢复缺失图片/);
     assert.equal(touchedRecordLookup, false);
     assert.deepEqual(state.writes, writes);
     const after = await recovery.readRecovery(OWNER, ARCHIVE, requestId);

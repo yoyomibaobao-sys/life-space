@@ -42,7 +42,7 @@ test("local transfer and cloud pending use different explicit engines and preser
   const engine = read("lib/local-to-cloud-sync.ts");
   assert.match(transfer, /syncLocalArchiveToCloud\(\{[\s\S]*localArchiveId: archiveId[\s\S]*visibility: transferVisibility/);
   assert.doesNotMatch(transfer, /syncPendingCloudArchive|syncAllPendingCloudArchives/);
-  assert.match(transfer, /if \(!result\.success\) \{ setTransferError\(result\.error\)/);
+  assert.match(transfer, /if \(!result\.success\) \{ setTransferError\(result\.error\.startsWith\("原云端项目仍然保留"\) \? result\.error : copy\.uploadFailed\)/);
   assert.match(transfer, /loadList\(authenticatedOwnerContext\)[\s\S]*loadCloudList\(cloudUserId\)[\s\S]*kind: "cloud-detail", archiveId: result\.cloudArchiveId/);
   assert.match(pending, /syncAndroidPendingCloudArchive\(\{[\s\S]*ownerContext: authenticatedOwnerContext/);
   assert.match(pending, /syncAndroidAllPendingCloudArchives\(\{ ownerContext: authenticatedOwnerContext, onProgress:/);

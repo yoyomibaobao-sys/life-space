@@ -344,8 +344,8 @@ function NewArchiveContent() {
     if (readError || !savedArchive || savedArchive.user_id !== user.id || savedArchive.is_public !== archiveIsPublic || savedArchive.default_record_visibility !== recordVisibility) {
       setLoading(false);
       showToast(language === "en"
-        ? "Project created, but its visibility could not be confirmed. Check My Space before retrying."
-        : "项目已创建，但无法确认公开状态，请先在我的空间核对后再重试。");
+        ? "Project created. Its visibility is unknown."
+        : "项目已创建，暂时无法确认公开状态。");
       return;
     }
 

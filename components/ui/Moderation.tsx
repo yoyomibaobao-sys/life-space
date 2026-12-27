@@ -105,7 +105,7 @@ export function useReview(ids: string[], archive: string | null = null, enabled 
           ? { ...old, project: next } : { ...old, records: { ...old.records, [id]: next } });
       } catch {
         refresh(x => x + 1);
-        window.alert("未能确认操作结果，请核对当前状态后重试。");
+        window.alert("暂时无法更新，请稍后再试。");
       } finally { busy.current = false; }
     }};
   }

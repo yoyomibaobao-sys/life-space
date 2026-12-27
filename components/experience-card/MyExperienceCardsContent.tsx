@@ -46,6 +46,7 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
     setLoading(!preview && !items.length);
     if (!cacheOwner) setFreeMember(null);
     setCanManageExistingCard(false);
+    const headRequest = cacheOwner && mineOnly ? personalExperienceHead(cacheOwner,language).catch(() => undefined) : null;
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -64,10 +65,12 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
     if (cacheOwner && mineOnly) {
       try {
         if (user.id !== cacheOwner) return;
-        const [head, permission] = await Promise.all([personalExperienceHead(user.id,language),supabase.rpc("can_manage_existing_experience_card"),checkPlan(user.id)]);
+        const access = Promise.all([supabase.rpc("can_manage_existing_experience_card"),checkPlan(user.id)]).catch(() => null);
+        const head = await headRequest;
         if (!head) return;
-        setCanManageExistingCard(!permission.error && (Array.isArray(permission.data) ? permission.data[0] : permission.data) === true);
         setItems(head); setLoading(false);
+        const permission = (await access)?.[0];
+        setCanManageExistingCard(!!permission && !permission.error && (Array.isArray(permission.data) ? permission.data[0] : permission.data) === true);
         if (head.length === 8) {
           const tail = await readPersonalExperience(user.id,language,8);
           setItems([...head,...tail.filter(card => !head.some(row=>row.id===card.id))]);
@@ -244,10 +247,11 @@ export function MyExperienceCardsContent({ onRequireLogin, mineOnly = false, sho
         </ResourceEmptyState>
       ) : (
         <section className={mineOnly ? "ls-owner-grid" : "ls-resource-grid"} style={mineOnly ? undefined : listStyle}>
-          {visibleItems.map((item) => (
+          {visibleItems.map((item, index) => (
             <ExperienceCardListCard
               key={item.id}
               item={item}
+              priority={!!cacheOwner && visible && index < 3}
               dateValue={activeTab === "mine" ? item.updated_at : item.published_at}
               personal={mineOnly}
               showAuthor={!mineOnly}

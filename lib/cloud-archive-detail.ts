@@ -21,18 +21,22 @@ export async function loadCloudArchiveTimeline(
     .eq("archive_id", archiveId).order("cycle_no", { ascending: false });
 
   let query = client.from("records")
-    .select("*, record_tags (tag, tag_type, source, is_active)")
+    .select("*, record_tags (tag, tag_type, source, is_active), media!media_record_id_fkey(*)")
     .eq("archive_id", archiveId).order("record_time", { ascending: false });
   if (!isOwner) query = query.eq("visibility", "public");
   const [recordResult, cycleResult] = await Promise.all([query, cycleQuery]);
   if (cycleResult.error) throw cycleResult.error;
   if (recordResult.error) throw recordResult.error;
-  const rows = (recordResult.data || []) as RecordQueryRow[];
+  const rows = (recordResult.data || []) as (RecordQueryRow & { media?: MediaItem[] })[];
   const mediaMap = new Map<string, MediaItem[]>();
   if (rows.length) {
-    const mediaResult = await client.from("media").select("*").in("record_id", rows.map((row) => row.id));
-    if (mediaResult.error) throw mediaResult.error;
-    const media = await attachMediaDisplayUrls(client, (mediaResult.data || []) as MediaItem[]);
+    let sources = rows.flatMap(row => row.media ?? []);
+    if (rows.some(row => !Array.isArray(row.media))) {
+      const fallback = await client.from("media").select("*").in("record_id", rows.map(row => row.id));
+      if (fallback.error) throw fallback.error;
+      sources = (fallback.data || []) as MediaItem[];
+    }
+    const media = await attachMediaDisplayUrls(client, sources);
     for (const item of media) {
       if (!item.record_id) continue;
       mediaMap.set(item.record_id, [...(mediaMap.get(item.record_id) || []), item]);

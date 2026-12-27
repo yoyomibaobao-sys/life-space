@@ -540,6 +540,14 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
   font-size: var(--app-dialog-button-size);
   font-weight: var(--app-dialog-button-weight);
 }
+.project-opening {
+  position: fixed; z-index: 100; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom));
+  width: 18px; height: 18px; margin-left: -9px; border: 3px solid #d8e7d6;
+  border-top-color: #426942; border-radius: 50%; pointer-events: none;
+  background: white; box-shadow: 0 0 0 5px white; animation: project-open-spin .8s linear infinite;
+}
+@keyframes project-open-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .project-opening { animation: none; } }
 .app-detail-frame { padding: 12px; display: grid; gap: 12px; }
 .app-detail-frame > img {
   display: block;

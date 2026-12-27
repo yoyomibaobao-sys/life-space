@@ -97,7 +97,7 @@ export default function AndroidProfileInfoPage({
       {
         title: "本地文件位置",
         paragraphs: [
-          localDirectory === null ? "正在核对本地资料目录…" : localDirectory.available && localDirectory.uri
+          localDirectory === null ? "" : localDirectory.available && localDirectory.uri
             ? `已连接：${formatVerifiedLocalDirectory(localDirectory.uri, language)}`
             : "尚未授权或无法访问本地资料目录。默认目标为手机内部存储/Documents/LifeSpace。",
           "本地项目、记录和照片跟随当前连接的本地目录，与云账号无关；断网、登录或退出不会自动上传或改变本地资料。",
@@ -140,7 +140,7 @@ export default function AndroidProfileInfoPage({
       {
         title: "Local file location",
         paragraphs: [
-          localDirectory === null ? "Checking the local data folder…" : localDirectory.available && localDirectory.uri
+          localDirectory === null ? "" : localDirectory.available && localDirectory.uri
             ? `Connected: ${formatVerifiedLocalDirectory(localDirectory.uri, language)}`
             : "No accessible local data folder is authorized. The default target is Internal storage/Documents/LifeSpace.",
           "Local projects, records and photos belong to the connected folder, independently of your cloud account. Going offline or changing your login does not upload or change them.",

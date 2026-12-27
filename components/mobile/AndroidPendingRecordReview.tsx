@@ -109,7 +109,7 @@ export default function AndroidPendingRecordReview({
       setDetail(next?.archive.local_owner_user_id === owner.userId ? next : null);
       await onChanged?.();
     } catch (reason) {
-      setError(language === "zh" ? "无法核实上传结果，本机记录已保留。" : "Upload unconfirmed. Local record retained.");
+      setError(language === "zh" ? "暂时无法更新，本机记录已保留。" : "Could not refresh. Your local record is still saved.");
     } finally { setBusyId(null); }
   }
 
@@ -145,7 +145,6 @@ export default function AndroidPendingRecordReview({
     </button> : null}
     {expanded ? (
       <div style={{ padding: "8px 0" }}>
-        {loading ? <p role="status">{language === "zh" ? "正在核对待上传记录…" : "Checking pending records..."}</p> : null}
         {!loading && !error && pending.length === 0 ? (
           <p role="status">{language === "zh" ? "暂无待上传记录。" : "No pending records; project changes may still be pending."}</p>
         ) : null}

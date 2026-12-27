@@ -97,24 +97,12 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
   const [experienceCardCount, setExperienceCardCount] = useState(0);
   const [trashConfirmOpen, setTrashConfirmOpen] = useState(false);
   const [pendingDecision, setPendingDecision] = useState<
-    ({ kind: "end" } | { kind: "close-editor" } | { kind: "help"; recordId: string }) &
+    ({ kind: "end" } | { kind: "help"; recordId: string }) &
     { archiveId: string; userId: string; epoch: number; authority: ReturnType<typeof getAndroidAuthSnapshot>; readRevision: number }
     | null>(null);
   const lastAddRecordRequest = useRef(addRecordRequest);
   const notifyCache = useRef(onCacheChanged);
   useLayoutEffect(() => { notifyCache.current = onCacheChanged; }, [onCacheChanged]);
-  const [reviewAttempt, setReviewAttempt] = useState(0);
-  const [publicationReconciliationState, setPublicationReconciliationState] =
-    useState<"idle" | "checking" | "unconfirmed" | "no-receipt">("idle");
-  const [dismissed, setDismissed] = useState(() => {
-    try { return sessionStorage.getItem("ls:review-hidden:" + archiveId) || ""; }
-    catch { return ""; }
-  });
-  function collapseReview(requestId: string) {
-    setDismissed(requestId);
-    try { sessionStorage.setItem("ls:review-hidden:" + archiveId, requestId); }
-    catch { /* Session storage is optional. */ }
-  }
   const [membershipState, setMembershipState] = useState<"checking" | "allowed" | "unknown" | "denied">("checking");
   const editorAuthorized = useRef(false);
   const recordEditProof = useRef<{ authority: ReturnType<typeof getAndroidAuthSnapshot> | null; epoch: number; allowed: boolean }>({ authority: null, epoch: -1, allowed: false });
@@ -219,11 +207,11 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
     const accept = () => hasLiveAccess() && authority === getAndroidAuthSnapshot() &&
       access.current.epoch === epoch && latestRead.current === request;
     try {
-      const [next, membership, recordEditResult] = await Promise.all([
-        loadCloudArchiveDetail(archiveId, userId),
+      const permissions = Promise.all([
         Promise.resolve(supabase.rpc("get_my_membership")).catch(() => ({ data: null, error: true })),
         Promise.resolve(supabase.rpc("can_edit_own_cloud_record")).catch(() => ({ data: null, error: true })),
       ]);
+      const next = await loadCloudArchiveDetail(archiveId, userId);
       if (!accept()) return;
       if (!next || next.archive.id !== archiveId ||
           next.archive.user_id !== userId || next.archive.trashed_at) {
@@ -236,6 +224,10 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
       }
       readableEpoch.current = epoch;
       setDetail(next);
+      // A verified owner can read while editing stays disabled until both checks finish.
+      setStatus("ready");
+      const [membership, recordEditResult] = await permissions;
+      if (!accept()) return;
       const entitlement = membership.error ? null : normalizeMembershipRpcResult(membership.data);
       const known = typeof entitlement?.can_create_content === "boolean";
       const allowed = known && canCreateMembershipContent(entitlement);
@@ -254,7 +246,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
         editorAuthorized.current = false;
         setAddOpen(false);
       }
-      setStatus("ready");
       // Preserve the existing one-use restoration contract, after fresh Owner
       // and project authorization. A suspended or superseded read cannot reopen.
       if (isAndroidRecordGallery() && peekCloudPickerResume(userId, archiveId)?.phase !== "reconcile-only" && peekCloudPickerResume(userId, archiveId)) {
@@ -325,7 +316,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
   const reviewId = publication?.phase === "reconcile-only" ? publication.requestId : null;
   useEffect(() => {
     if (!reviewId || suspended || addOpen || status !== "ready" || !hasLiveAccess()) {
-      setPublicationReconciliationState("idle");
       return;
     }
     let active = true;
@@ -334,32 +324,28 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
       const marker = peekCloudPickerResume(userId, archiveId);
       return marker?.requestId === reviewId && marker.phase === "reconcile-only";
     };
-    setPublicationReconciliationState("checking");
     void (async () => {
       try {
         const recovery = await readRecovery(userId, archiveId, reviewId);
         if (!current()) return;
         if (!recovery?.recordId || recovery.recordProof !== "create-receipt") {
-          setPublicationReconciliationState("no-receipt");
           return;
         }
         const verified = await completeRecovery(recovery);
         if (!current()) return;
         if (verified.phase !== "media-confirmed") {
-          setPublicationReconciliationState("unconfirmed");
           return;
         }
         // Retain the receipt if clearing the request marker fails.
         clearCloudPickerResume(userId, archiveId, reviewId);
-        setPublicationReconciliationState("idle");
         await eraseRecovery(userId, archiveId, reviewId).catch(() => undefined);
         if (active && hasLiveAccess()) await Promise.allSettled([reload(), notifyCache.current()]);
       } catch {
-        if (current()) setPublicationReconciliationState("unconfirmed");
+        // Retain the marker for the next verified visit.
       }
     })();
     return () => { active = false; };
-  }, [archiveId, userId, status, suspended, auth, hasLiveAccess, reload, reviewId, reviewAttempt, addOpen]);
+  }, [archiveId, userId, status, suspended, auth, hasLiveAccess, reload, reviewId, addOpen]);
 
   useEffect(() => {
     if (!hasLiveAccess() || !addRecordRequest || addRecordRequest === lastAddRecordRequest.current) return;
@@ -421,16 +407,25 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
   }, [status, identityRevoked, authDenied, onReady]);
   const refreshing = !quarantined && membershipState === "checking";
   const sameTagLinksFor = useAndroidSameTagLinks(detail?.archive as ArchiveDetailArchive | undefined, detail?.records || [], !suspended && !identityRevoked && !authDenied);
-  const [showVerificationAction, setShowVerificationAction] = useState(false);
+  const retriedAccess = useRef(false);
+  const [verificationFailed, setVerificationFailed] = useState(false);
   useEffect(() => {
-    if (!quarantined || suspended) { setShowVerificationAction(false); return; }
-    const timer = window.setTimeout(() => setShowVerificationAction(true), 1800);
-    return () => window.clearTimeout(timer);
-  }, [quarantined, suspended, archiveId, userId]);
+    setVerificationFailed(false);
+    if (!quarantined) retriedAccess.current = false;
+    if (!quarantined || suspended || status !== "ready" || identityRevoked || authDenied) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      if (retriedAccess.current) return;
+      retriedAccess.current = true;
+      void revalidateAndroidAuthSession().then(() => active && hasLiveAccess() ? revalidateRecordPublication() : false).catch(() => undefined);
+    }, 1800);
+    const timeout = window.setTimeout(() => setVerificationFailed(true), 10000);
+    return () => { active = false; window.clearTimeout(timer); window.clearTimeout(timeout); };
+  }, [quarantined, suspended, archiveId, userId, status, identityRevoked, authDenied, hasLiveAccess, revalidateRecordPublication]);
   if (identityRevoked || authDenied || rejectedOwner.current) {
     return <ArchiveProjectDetailStatus status="forbidden"
-      title={language === "zh" ? "身份尚未核验" : "Identity not verified"}
-      message={language === "zh" ? "请重新验证当前账号后再查看项目。" : "Verify the current account before viewing the project."}
+      title={language === "zh" ? "无法查看项目" : "Cannot view project"}
+      message={language === "zh" ? "请登录项目所属账号。" : "Sign in with the project owner account."}
       backLabel={t.nav.back} onBack={onBack} />;
   }
 
@@ -468,9 +463,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
     pendingDecision.authority === getAndroidAuthSnapshot() &&
     pendingDecision.readRevision === latestRead.current &&
     hasVerifiedOwner() &&
-    (pendingDecision.kind === "close-editor"
-      ? addOpen && peekCloudPickerResume(userId, archiveId)?.phase === "submitting-unknown"
-      : hasPublicationAccess() && (pendingDecision.kind === "end"
+    (hasPublicationAccess() && (pendingDecision.kind === "end"
         ? archive.status !== "ended"
         : records.some((record) => record.id === pendingDecision.recordId))));
   function requestArchiveStatusChange() {
@@ -484,23 +477,14 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
       if (result.error) throw result.error;
     });
   }
-  function finishEditorClose(approved = false) {
+  function requestEditorClose() {
     if (!hasVerifiedOwner() || !addOpen) return;
     const phase = peekCloudPickerResume(userId, archiveId)?.phase;
     if (phase === "submitting-unknown") {
-      if (!approved) return;
       retainCloudPublicationReconciliation(userId, archiveId);
     } else if (phase !== "reconcile-only") clearCloudPickerResume(userId, archiveId);
     setAddOpen(false);
     onRecordCancelled?.();
-  }
-  function requestEditorClose() {
-    if (!hasVerifiedOwner()) return;
-    if (peekCloudPickerResume(userId, archiveId)?.phase === "submitting-unknown") {
-      setPendingDecision({ kind: "close-editor", ...decisionScope() });
-      return;
-    }
-    finishEditorClose();
   }
   async function updateStatus({ recordId, patch, publish = false }: RecordStatusChange) {
     const failure = language === "zh" ? "记录状态更新失败，请重试。" : "Could not update record. Please retry.";
@@ -576,9 +560,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
     const decision = pendingDecision;
     setPendingDecision(null);
     if (!decision || !decisionCurrent || !hasVerifiedOwner()) return;
-    if (decision.kind === "close-editor") {
-      if (peekCloudPickerResume(userId, archiveId)?.phase === "submitting-unknown") finishEditorClose(true);
-    } else if (decision.kind === "end") {
+    if (decision.kind === "end") {
       if (archive.status === "ended") return;
       void change(async () => {
         const result = await supabase.rpc("mark_archive_ended", { p_archive_id: archiveId });
@@ -599,20 +581,6 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
     onSubmitCapture={(event) => { if (!hasVerifiedOwner()) { event.preventDefault(); event.stopPropagation(); } }}>
     {error ? <p role="alert" style={{ color: "#a33622", padding: "8px 16px" }}>{error}</p> : null}
     <ArchiveProjectDetailView
-      statusNotice={reviewId && dismissed !== reviewId && !addOpen &&
-        (publicationReconciliationState === "unconfirmed" || publicationReconciliationState === "no-receipt") ? (
-          <div role="status" style={{ margin: "4px 8px", fontSize: 13, lineHeight: 1.4, color: "#805d26" }}>
-            {publicationReconciliationState === "no-receipt"
-              ? (language === "zh" ? "上次上传缺少回执，请查看记录和照片，勿重复发布。" : "No upload receipt. Check your records and photos before posting again.")
-              : (language === "zh" ? "上次图片上传未核实。" : "Photo upload not verified.")}
-            {publicationReconciliationState === "unconfirmed" ? (
-              <button type="button" onClick={() => setReviewAttempt(value => value + 1)}>
-                {language === "zh" ? "核对并补图" : "Check and recover photo"}
-              </button>
-            ) : null}
-            <button type="button" onClick={() => collapseReview(reviewId)}>{language === "zh" ? "收起" : "Hide"}</button>
-          </div>
-        ) : null}
       archive={archive} records={timeline.records} cycles={cycles} cycleEnabled={Boolean(archive.cycle_enabled)}
       mode="owner" capabilities={{ canWriteArchive: canWrite, canAddRecord: canWrite, retainRecordComposer: addOpen && editorAuthorized.current && membershipState !== "denied", canManageCycle: canWrite && Boolean(archive.cycle_enabled), canDeleteArchive: true, canToggleVisibility: true }}
       isMobileViewport stickyMobileChrome={androidCompactChrome} language={language} copy={copy} username={detail.username || ""}
@@ -780,13 +748,8 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
     <AppConfirmDialog
       open={decisionCurrent}
       title={pendingDecision?.kind === "end" ? (language === "zh" ? "结束项目" : "End project")
-        : pendingDecision?.kind === "help" ? (language === "zh" ? "公开求助" : "Publish help request")
-          : (language === "zh" ? "关闭编辑" : "Close editor")}
-      message={pendingDecision?.kind === "end" ? copy.end_project_message
-        : pendingDecision?.kind === "help" ? recordCopy.help_public_confirm
-          : (language === "zh"
-            ? "发布结果尚未确认。仅放弃编辑显示，仍会保留防重复提交的核账标记。确定关闭？"
-            : "Publication is unconfirmed. The reconciliation guard will remain after closing. Close editor?")}
+        : (language === "zh" ? "公开求助" : "Publish help request")}
+      message={pendingDecision?.kind === "end" ? copy.end_project_message : recordCopy.help_public_confirm}
       cancelLabel={t.cancel}
       confirmLabel={t.confirm}
       onCancel={() => setPendingDecision(null)}
@@ -808,10 +771,8 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
         }, false);
       }}
     />
-  </fieldset>{quarantined && !suspended && showVerificationAction ? <p role="status" style={{ margin: 16, padding: 14, background: "#fff", borderRadius: 12, color: "#435841" }}>
-    {language === "zh" ? "正在重新连接…" : "Reconnecting…"}
-    <button type="button" onClick={() => { void revalidateAndroidAuthSession().then(() => revalidateRecordPublication()).catch(() => undefined); }}>
-      {language === "zh" ? "重试" : "Retry"}
-    </button>
-  </p> : null}</>;
+  </fieldset>{quarantined && !suspended && verificationFailed ? <ArchiveProjectDetailStatus status="error"
+    title={language === "zh" ? "暂时无法打开项目" : "Cannot open project"}
+    message={language === "zh" ? "请稍后再试。" : "Try again later."}
+    backLabel={t.nav.back} onBack={onBack} /> : null}</>;
 }

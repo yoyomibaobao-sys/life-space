@@ -75,6 +75,11 @@ test("website and Android controllers share a live timeline loader with media an
   assert.equal(live.username, "Garden");
   assert.equal(await module.loadCloudArchiveDetail("cloud-1", "other", db), null);
   assert.ok(calls.includes("records") && calls.includes("media"));
+  calls.length = 0;
+  rows.records[0].media = rows.media;
+  const joined = await module.loadCloudArchiveDetail("cloud-1", "owner-1", db);
+  assert.equal(joined.records[0].media[0].id, "photo-1");
+  assert.ok(!calls.includes("media"), "embedded photos need no second request");
 });
 
 test("followed public project resolves by archive ID without treating another owner's project as mine", async () => {
