@@ -1,3 +1,4 @@
+import { getDurationDays } from "@/lib/project-duration";
 import { getArchiveCategoryLabel, getArchiveNamePlaceholder } from "@/lib/archive-categories";
 import type { FeedItem, UserSection } from "@/lib/discover-types";
 import { formatCardDate } from "@/lib/date-time";
@@ -53,22 +54,8 @@ export function getArchiveFollowerCount(record: FeedItem) {
   return 0;
 }
 
-function toLocalDateStart(value: Date) {
-  return new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
-}
-
 export function getArchiveDurationDays(record: FeedItem) {
-  const startValue = record.archive_created_at || record.record_time;
-  if (!startValue) return null;
-
-  const start = new Date(startValue);
-  if (Number.isNaN(start.getTime())) return null;
-
-  const end = record.archive_ended_at ? new Date(record.archive_ended_at) : new Date();
-  const safeEnd = Number.isNaN(end.getTime()) ? new Date() : end;
-  const diff = toLocalDateStart(safeEnd) - toLocalDateStart(start);
-
-  return Math.max(1, Math.floor(diff / 86400000) + 1);
+  return getDurationDays(record.archive_created_at, record.archive_ended_at, record.archive_status);
 }
 
 export function getArchiveLifecycleStatus(record: FeedItem) {

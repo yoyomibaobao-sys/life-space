@@ -181,7 +181,6 @@ export async function loadFollowPageData(
       const latestRecord = latestRecordMap.get(archive.id);
       const profile = profileMap.get(archive.user_id);
       const systemName = archive.system_name || archive.species_name_snapshot || "未填写";
-      const endBase = archive.ended_at || archive.last_record_time || new Date().toISOString();
 
       return {
         id: archive.id,
@@ -197,7 +196,7 @@ export async function loadFollowPageData(
         latestNote: latestRecord?.note?.trim() || "新增了一条记录",
         latestRecordTime: latestRecord?.record_time || archive.last_record_time || null,
         recordCount: Number(archive.record_count || 0),
-        durationDays: getDurationDays(archive.created_at, endBase),
+        durationDays: getDurationDays(archive.created_at, archive.ended_at, archive.status),
         viewCount: Number(archive.view_count || 0),
         statusLabel: getProjectStatusLabel(archive.help_status, archive.status),
         statusKind: getProjectStatusKind(archive.help_status, archive.status),

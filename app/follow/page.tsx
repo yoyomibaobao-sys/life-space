@@ -9,6 +9,7 @@ import { loadFollowedVideoCards, type VideoCardListItem } from "@/lib/video-card
 import {
   useContext,
   useEffect,
+  useSyncExternalStore,
   useMemo,
   useRef,
   useState,
@@ -24,7 +25,8 @@ import { showToast } from "@/components/Toast";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import PublicExperienceGallery from "@/components/experience-card/PublicExperienceGallery";
 import { AppCardContext, compactCategory } from "@/components/ui/AppCardContext";
-import { endedProjectDays } from "@/lib/archive-detail-utils";
+import { projectReads, projectUnread, subscribeProjectReads } from "@/lib/android-follow-records";
+import { getDurationDays } from "@/lib/project-duration";
 import { HelpButton, HelpMark, useWeb, WebCollectionControls } from "@/components/ui/WebCards";
 import FollowProjectTile from "@/components/follow/FollowProjectTile";
 import feed from "@/components/discover/DiscoverProjectFeed.module.css";
@@ -217,6 +219,8 @@ export default function FollowPage() {
   const [experienceLoadError, setExperienceLoadError] = useState(false);
   const [loadVersion, setLoadVersion] = useState(0);
   const [selectedUserId, setSelectedUserId] = useState<string>("all");
+  const appReads = useSyncExternalStore(subscribeProjectReads,
+    () => projectReads(app ? currentUserId : null), () => projectReads(null));
   const [readUpdates, setReadUpdates] = useState<Record<string, string>>(() => {
     if (typeof window === "undefined") return {};
     try {
@@ -563,7 +567,6 @@ export default function FollowPage() {
           const profile = profileMap.get(archive.user_id);
           const systemName =
             archive.system_name || archive.species_name_snapshot || followT.not_provided;
-          const endBase = archive.ended_at || archive.last_record_time || new Date().toISOString();
 
           return {
             id: archive.id,
@@ -582,9 +585,7 @@ export default function FollowPage() {
             latestNote: latestRecord?.note?.trim() || "",
             latestRecordTime: latestRecord?.record_time || archive.last_record_time || null,
             recordCount: Number(archive.record_count || 0),
-            durationDays: app && archive.status === "ended"
-              ? endedProjectDays(archive.created_at, latestRecord?.record_time ? [{ record_time: latestRecord.record_time }] : [])
-              : getDurationDays(archive.created_at, endBase),
+            durationDays: getDurationDays(archive.created_at, archive.ended_at, archive.status),
             followerCount: followerCountMap.get(archive.id) || 0,
             statusLabel: getProjectStatusLabel(archive.help_status, archive.status, followT),
             ended: archive.status === "ended",
@@ -632,7 +633,7 @@ export default function FollowPage() {
           recordCount: Number(project.public_record_count || 0),
           durationDays: getDurationDays(
             project.archive_created_at,
-            project.archive_ended_at || project.public_activity_at
+            project.archive_ended_at
           ),
           followerCount: Number(project.follower_count || 0),
           ended: Boolean(project.archive_ended_at),
@@ -987,8 +988,8 @@ export default function FollowPage() {
     <div className={feed.grid} data-follow-cards>
       {filteredProjectCards.map(item => (
         <FollowProjectTile key={item.id} item={item}
-          unread={hasUnread(`project:${item.id}`,item.latestRecordTime,item.followedAt)}
-          onOpen={() => markRead(`project:${item.id}`, item.latestRecordTime)}
+          unread={app ? projectUnread(appReads, item.id, item.latestRecordTime, item.followedAt) : hasUnread(`project:${item.id}`,item.latestRecordTime,item.followedAt)}
+          onOpen={() => { if (!app) markRead(`project:${item.id}`, item.latestRecordTime); }}
           actions={<FollowedCategoryAssignmentMenu web={web}
             categories={followedCategories.filter(category => category.scope === "records")}
             selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("records", item.id)] || null}
@@ -1672,14 +1673,6 @@ function getTimeValue(value?: string | null) {
   if (!value) return 0;
   const time = new Date(value).getTime();
   return Number.isNaN(time) ? 0 : time;
-}
-
-function getDurationDays(start?: string | null, end?: string | null) {
-  const startTime = getTimeValue(start);
-  const endTime = getTimeValue(end);
-  if (!startTime) return 0;
-  const safeEnd = endTime || Date.now();
-  return Math.max(1, Math.floor((safeEnd - startTime) / (1000 * 60 * 60 * 24)) + 1);
 }
 
 function getProjectStatusLabel(

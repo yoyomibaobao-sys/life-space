@@ -1,4 +1,5 @@
 "use client";
+import { getDurationDays } from "@/lib/project-duration";
 
 import { createPortal } from "react-dom";
 import { HelpMark } from "@/components/ui/WebCards";
@@ -107,20 +108,6 @@ function getLatestRecordPreview(item: ArchiveItem, language: Language) {
   return "";
 }
 
-function getOngoingDays(createdAt?: string | null) {
-  if (!createdAt) return null;
-
-  const startedAt = new Date(createdAt);
-  if (Number.isNaN(startedAt.getTime())) return null;
-
-  const startDate = new Date(startedAt.getFullYear(), startedAt.getMonth(), startedAt.getDate()).getTime();
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const dayMs = 24 * 60 * 60 * 1000;
-
-  return Math.max(1, Math.floor((today - startDate) / dayMs) + 1);
-}
-
 export default function ArchiveCard({
   item,
   ended = false,
@@ -190,7 +177,7 @@ export default function ArchiveCard({
   const mobileSystemName = getMobileArchiveSystemName(item, language);
   const latestRecordPreview = getLatestRecordPreview(item, language);
   const latestRecordTime = item.latest_record_time || item.last_record_time || item.created_at;
-  const ongoingDays = getOngoingDays(item.created_at);
+  const ongoingDays = getDurationDays(item.created_at, item.ended_at, ended ? "ended" : item.status);
   const statusPills = extraStatusPills;
   const availableGroupTags = item.sub_tag_id
     ? groupTags.filter((tag) => String(tag.sub_tag_id) === String(item.sub_tag_id))
@@ -468,6 +455,7 @@ export default function ArchiveCard({
           durationDays={ongoingDays}
           ended={ended}
           viewCount={item.view_count || 0}
+          cardFollowerCount
           followerCount={href ? undefined : item.follower_count}
           style={{ flexWrap:"wrap" }}
         />
@@ -537,7 +525,7 @@ function MobileArchiveCard({
   }>;
 }) {
   const { language, t } = useLanguage();
-  const ongoingDays = getOngoingDays(item.created_at);
+  const ongoingDays = getDurationDays(item.created_at, item.ended_at, ended ? "ended" : item.status);
   const latestRecordTime = item.latest_record_time || item.last_record_time || item.created_at;
   const visibilityText = visibilityLabel || (item.is_public ? undefined : t.experience.private);
   const mobileEndedText = ended ? t.archive_workspace.ended : "";

@@ -1,3 +1,4 @@
+import { getDurationDays } from "@/lib/project-duration";
 import { authNotice, connectionNotice } from "@/lib/user-notice";
 import { AppCardContext } from "@/components/ui/AppCardContext";
 import { installAppDropdowns } from "./app-dropdowns";
@@ -366,6 +367,7 @@ function readLocalSpaceVisibilityPreference(): boolean | null {
 }
 
 type CloudArchiveSummary = {
+  ended_at?: string | null;
   id: string;
   title?: string | null;
   category?: string | null;
@@ -634,24 +636,6 @@ function formatDate(value: string | null | undefined, language: Language) {
 
 function toDateTimeLocal(value?: string | null) {
   return toLocalDateTimeInputValue(value || new Date());
-}
-
-function getOngoingDays(createdAt?: string | null, endedAt?: string | null) {
-  if (!createdAt) return null;
-  const startedAt = new Date(createdAt);
-  if (Number.isNaN(startedAt.getTime())) return null;
-  const startDate = new Date(
-    startedAt.getFullYear(),
-    startedAt.getMonth(),
-    startedAt.getDate(),
-  ).getTime();
-  const ended = endedAt ? new Date(endedAt) : new Date();
-  const endDate = new Date(
-    ended.getFullYear(),
-    ended.getMonth(),
-    ended.getDate(),
-  ).getTime();
-  return Math.max(1, Math.floor((endDate - startDate) / 86_400_000) + 1);
 }
 
 function BlobImage({ image, className, alt }: {
@@ -2790,7 +2774,7 @@ function App() {
       latestText: archive.latest_record_note?.trim() || "",
       latestTime: archive.last_record_time || archive.created_at || null,
       recordCount: Number(archive.record_count || 0),
-      durationDays: getOngoingDays(archive.created_at),
+      durationDays: getDurationDays(archive.created_at, archive.ended_at, archive.status),
       viewCount: Number(archive.view_count || 0),
       visibilityLabel: archive.is_public
         ? language === "zh" ? "公开" : "Public"
@@ -3979,7 +3963,7 @@ function App() {
       {screen.kind === "notifications" ? <section data-android-shell-page="notifications">
         {online ? <NotificationsContent /> : <MobileNetworkUnavailableState onReconnect={() => void reconnect()} />}
       </section> : null}
-      {screen.kind === "profile-activity" ? <section data-android-shell-page="profile-activity"><MobilePageHeaderView title={language === "zh" ? "评论和留言" : "Comments & messages"} showBack ariaLabel={copy.back} onBack={returnToProfile} /><div style={{padding:"10px 12px"}}>{online && cloudUserId ? <MyActivityPanel key={cloudUserId} ownerId={cloudUserId} embedded /> : <p>{language === "zh" ? "请联网并登录后查看评论和留言。" : "Connect and sign in to view comments and messages."}</p>}</div></section> : null}
+      {screen.kind === "profile-activity" ? <section data-android-shell-page="profile-activity"><MobilePageHeaderView title={language === "zh" ? "评论和留言" : "Comments & messages"} showBack ariaLabel={copy.back} onBack={returnToProfile} /><div style={{paddingBlock:10}}>{online && cloudUserId ? <MyActivityPanel key={cloudUserId} ownerId={cloudUserId} embedded /> : <p>{language === "zh" ? "请联网并登录后查看评论和留言。" : "Connect and sign in to view comments and messages."}</p>}</div></section> : null}
       {screen.kind === "recent" ? <AndroidRecentBrowse
         online={online}
         onBack={returnToProfile}
@@ -4961,13 +4945,21 @@ function ProjectForm({
   const [selectedGuide, setSelectedGuide] = useState<SystemNameCandidate | undefined>(guide);
   const [guideEdited, setGuideEdited] = useState(Boolean(archive || guide));
   const [guideInputActive, setGuideInputActive] = useState(false);
-  useEffect(() => {
-    if (guideEdited || archive) return;
-    const inferred = inferProjectGuide(directory, title, category);
-    setSelectedGuide(inferred || undefined);
-    setSystemName(inferred?.label || "");
-  }, [title, category, directory, guideEdited, archive]);
   const guideKeyword = (guideEdited ? systemName : title).trim().toLowerCase();
+  const [customConfirmed, setCustomConfirmed] = useState(false);
+  const best = archive ? null : guideEdited
+    ? inferProjectGuide(directory, systemName, category)
+    : inferProjectGuide(directory, title, category);
+  const customName = (guideEdited ? systemName : title).trim();
+  const matches = guideKeyword
+    ? directory.filter((candidate) => candidate.category === category && candidate.label.toLowerCase().includes(guideKeyword))
+    : [];
+  const aliasMatches = !archive && guideKeyword
+    ? directory.filter((item) => item.category === category && !item.label.toLowerCase().includes(guideKeyword)
+        && item.aliases?.some((alias) => alias.toLowerCase().includes(guideKeyword)))
+    : [];
+  const options = [...matches, ...aliasMatches];
+  const guideOptions = best ? [best, ...options.filter((item) => item !== best)] : options;
   const [source, setSource] = useState(archive?.source || "");
   const [plantingRegion, setPlantingRegion] = useState<PlantingRegion | null>(archive ? archive.planting_region || null : loadDefaultPlantingRegion(owner?.userId));
   const [note, setNote] = useState(archive?.note || "");
@@ -4993,6 +4985,11 @@ function ProjectForm({
     event.preventDefault();
     if (!title.trim()) {
       setError(language === "zh" ? "请填写项目名称。" : "Project name is required.");
+      return;
+    }
+    if (!archive && !selectedGuide && !customConfirmed) {
+      setGuideInputActive(true);
+      setError(language === "zh" ? "请选择关联指引或备选名。" : "Select a guide or a custom name.");
       return;
     }
     if (!systemName.trim()) {
@@ -5107,6 +5104,7 @@ function ProjectForm({
             <select value={category} onChange={(event) => {
               setCategory(event.target.value as ArchiveCategory);
               setGuideEdited(false);
+              if (!archive) { setSystemName(""); setCustomConfirmed(false); }
               setSelectedGuide(undefined);
               setGuideInputActive(false);
               if (!pendingCloudCreate) {
@@ -5119,15 +5117,49 @@ function ProjectForm({
               <option value="other">{copy.other}</option>
             </select>
           </div>
-          <div className="field"><label>{copy.title} *</label><input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder={language === "zh" ? "输入项目名称" : "Enter project name"} /></div>
+          <div className="field"><label>{copy.title} *</label><input value={title} onChange={(event) => {
+            setTitle(event.target.value);
+            if (!archive && !event.target.value.trim()) {
+              setGuideEdited(false);
+              setCustomConfirmed(false);
+              setSelectedGuide(undefined);
+              setSystemName("");
+              setGuideInputActive(false);
+            }
+          }} maxLength={120} placeholder={language === "zh" ? "输入项目名称" : "Enter project name"} /></div>
           <div className="field"><label>{copy.systemName} *</label><input value={systemName} onFocus={() => setGuideInputActive(true)} onBlur={() => setGuideInputActive(false)} onChange={(event) => {
             const value = event.target.value;
-            setGuideEdited(true);
+            setCustomConfirmed(false);
+            setGuideEdited(Boolean(archive || value.trim()));
             setGuideInputActive(true);
             setSystemName(value);
-            setSelectedGuide(resolveExactSystemNameCandidate(directory.filter((candidate) => candidate.category === category), value) || undefined);
+            setSelectedGuide(archive ? resolveExactSystemNameCandidate(directory.filter((candidate) => candidate.category === category), value) || undefined : undefined);
           }} maxLength={160} placeholder={copy.guideHint} />
-            {((guideInputActive && systemName.trim() && !selectedGuide) || (!guideEdited && guideKeyword && !selectedGuide)) ? <div className="guide-suggestions">{directory.filter((candidate) => candidate.category === category && candidate.label.toLowerCase().includes(guideKeyword)).map((candidate) => <button type="button" key={`${candidate.category}:${candidate.label}`} onPointerDown={(event) => event.preventDefault()} onClick={() => { setGuideEdited(true); setSystemName(candidate.label); setSelectedGuide(candidate); setGuideInputActive(false); }}>{candidate.label}</button>)}</div> : null}
+            {!customConfirmed && ((guideInputActive && systemName.trim() && !selectedGuide) || ((!guideEdited || !archive) && guideKeyword && !selectedGuide)) ? (
+              <div className="guide-suggestions">
+                {guideOptions.map((candidate) => (
+                  <button type="button" key={candidate.category + ":" + candidate.label}
+                    onPointerDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      setGuideEdited(true);
+                      setSystemName(candidate.label);
+                      setSelectedGuide(candidate);
+                      setGuideInputActive(false);
+                    }}>{candidate.label}</button>
+                ))}
+                {!archive && !guideOptions.length && <span>{language === "zh" ? "未找到匹配指引" : "No matching guide"}</span>}
+                {!archive && (!guideOptions.length || (guideEdited && !resolveExactSystemNameCandidate(guideOptions, customName))) && (
+                  <button type="button" onPointerDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      setGuideEdited(true);
+                      setSystemName(customName);
+                      setSelectedGuide(undefined);
+                      setCustomConfirmed(true);
+                      setGuideInputActive(false);
+                    }}>{language === "zh" ? "使用「" + customName + "」作为备选名" : "Use “" + customName + "” as a custom name"}</button>
+                )}
+              </div>
+            ) : null}
           </div>
           {pendingCloudCreate ? <div className="field" aria-readonly="true">
             <label>{language === "zh" ? "项目分组（只读）" : "Project groups (read-only)"}</label>

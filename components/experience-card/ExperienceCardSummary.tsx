@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import Link from "@/components/navigation/InternalLink";
+import CardFollowerCount from "@/components/ui/CardFollowerCount";
 import CompactActivityTime from "@/components/ui/CompactActivityTime";
 import type { ExperienceCardListItem } from "@/lib/experience-card-types";
 import { formatCompactPlaybackDuration } from "@/lib/experience-card-playback";
@@ -65,7 +66,7 @@ export default function ExperienceCardSummary({
       </span>
       <span className={gallery ? `${styles.footer} ${styles.galleryFooter}` : styles.footer}>
         <span className={gallery ? `${styles.metrics} ${styles.galleryMetrics}` : styles.metrics}>
-          {t.experience.follow_count} {item.bookmarkCount}
+          <CardFollowerCount value={item.bookmarkCount} label={`${t.experience.follow_count} ${item.bookmarkCount}`} />
           {(!gallery || web) && <><span aria-hidden="true"> · </span>{t.experience.adoption_count} {item.helpfulCount}</>}
         </span>
         <Link href={`/experience-cards/${item.id}`} className={gallery ? `${styles.details} ${styles.galleryDetails}` : styles.details}>

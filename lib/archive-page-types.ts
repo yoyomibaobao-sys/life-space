@@ -17,6 +17,7 @@ export type ArchiveItem = {
   cover_thumb_path?: string | null;
   display_cover_image_url?: string | null;
   created_at?: string | null;
+  ended_at?: string | null;
   last_record_time?: string | null;
   note?: string | null;
   is_public?: boolean | null;

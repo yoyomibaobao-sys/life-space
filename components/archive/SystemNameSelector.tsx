@@ -35,6 +35,8 @@ type Props = {
   resolutionCandidates?: SystemNameSelectorCandidate[];
   placeholder?: string;
   selectedValue?: string;
+  inlineSuggestions?: boolean;
+  fallbackName?: string;
   suggestionsOpen?: boolean;
   onSuggestionsOpenChange?: (open: boolean) => void;
   onSelect?: (candidate: SystemNameSelectorCandidate) => void;
@@ -143,6 +145,8 @@ export default function SystemNameSelector({
   resolutionCandidates = candidates,
   placeholder,
   selectedValue = "",
+  inlineSuggestions = false,
+  fallbackName = "",
   suggestionsOpen = false,
   onSuggestionsOpenChange,
   onSelect,
@@ -180,7 +184,7 @@ export default function SystemNameSelector({
   const resolvedCustomActionLabel =
     customActionLabel ||
     ((inputValue: string) => `${t.archive.use_as_system_name}: ${inputValue}`);
-  const trimmedValue = normalize(value);
+  const trimmedValue = normalize(value) || normalize(fallbackName);
   useEffect(() => {
     if (!onResolveCandidate || loading || isComposing) return;
     const resolved = resolveExactSystemNameCandidate(resolutionCandidates, value);
@@ -247,7 +251,7 @@ export default function SystemNameSelector({
       {suggestionsOpen ? (
         <div
           id={listId}
-          data-ls-dropdown="suggestions" role="listbox"
+          data-ls-dropdown={inlineSuggestions ? undefined : "suggestions"} role="listbox"
           onMouseDown={(event) => event.preventDefault()}
           style={{ ...defaultPanelStyle, ...panelStyle }}
         >

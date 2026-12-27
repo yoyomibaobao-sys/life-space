@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
+import CardFollowerCount from "@/components/ui/CardFollowerCount";
 import CompactActivityTime from "@/components/ui/CompactActivityTime";
 import UiIcon, { type UiIconName } from "@/components/ui/UiIcon";
 import { formatCompactActivityTime } from "@/lib/activity-time";
@@ -29,6 +30,7 @@ export default function ProjectMetaLine({
   bookmarkCount,
   helpfulCount,
   updatedAt,
+  cardFollowerCount = false,
   compactProjectStats = false,
   textViewCount = false,
   order,
@@ -46,6 +48,7 @@ export default function ProjectMetaLine({
   bookmarkCount?: number | null;
   helpfulCount?: number | null;
   updatedAt?: string | null;
+  cardFollowerCount?: boolean;
   compactProjectStats?: boolean;
   textViewCount?: boolean;
   order?: ProjectMetaKey[];
@@ -143,7 +146,9 @@ export default function ProjectMetaLine({
         ...style,
       }}
     >
-      {orderedItems.map((item) => (
+      {orderedItems.map((item) => cardFollowerCount && item.key === "follow" ? (
+        <CardFollowerCount key={item.key} value={item.value} label={item.accessibleLabel} />
+      ) : (
         <span
           key={item.key}
           className={item.key === "view" && !textViewCount ? "mobile-app-desktop-only" : undefined}

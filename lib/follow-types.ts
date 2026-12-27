@@ -72,7 +72,7 @@ export type FollowProjectCard = {
   latestNote: string;
   latestRecordTime: string | null;
   recordCount: number;
-  durationDays: number;
+  durationDays: number | null;
   viewCount: number;
   statusLabel: string;
   statusKind: "help" | "resolved" | "ended" | "normal";
@@ -89,7 +89,7 @@ export type FollowUserPublicArchiveCard = {
   categoryIcon: UiIconName;
   latestRecordTime: string | null;
   recordCount: number;
-  durationDays: number;
+  durationDays: number | null;
   viewCount: number;
   statusLabel: string;
   statusKind: "help" | "resolved" | "ended" | "normal";

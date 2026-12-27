@@ -8,11 +8,12 @@ import { build } from "esbuild";
 import { pathToFileURL } from "node:url";
 
 const out = await mkdtemp(path.join(tmpdir(), "lifespace-timezone-"));
-await build({entryPoints:["lib/date-time.ts", "lib/photo-metadata.ts", "lib/archive-detail-utils.ts"], bundle:true, platform:"node", format:"esm", outdir:out, outExtension:{".js":".mjs"}});
+await build({entryPoints:["lib/date-time.ts", "lib/photo-metadata.ts", "lib/archive-detail-utils.ts", "lib/project-duration.ts"], bundle:true, platform:"node", format:"esm", outdir:out, outExtension:{".js":".mjs"}});
 after(() => rm(out, {recursive:true, force:true}));
 function runInZone(zone, expression) {
   const code = `import * as time from ${JSON.stringify(pathToFileURL(path.join(out,"date-time.mjs")).href)};
 import * as photo from ${JSON.stringify(pathToFileURL(path.join(out,"photo-metadata.mjs")).href)};
+import * as duration from ${JSON.stringify(pathToFileURL(path.join(out,"project-duration.mjs")).href)};
 import * as detail from ${JSON.stringify(pathToFileURL(path.join(out,"archive-detail-utils.mjs")).href)};
 process.stdout.write(JSON.stringify(${expression}));`;
   return JSON.parse(execFileSync(process.execPath, ["--input-type=module","-e",code], {env:{...process.env,TZ:zone}, encoding:"utf8"}));
@@ -51,16 +52,17 @@ test("photo offsets take precedence over the viewing device; missing offsets use
   assert.equal(runInZone("UTC", `photo.capturedAtFromMetadata({DateTimeOriginal:"2026:02:30 13:30:00",OffsetTimeOriginal:"+08:00"})`), null);
 });
 
-test("Ended projects count through the newest visible record in local calendar days", () => {
+test("project duration follows local calendar days, end and reopen, independent of records", () => {
   assert.deepEqual(runInZone("Asia/Shanghai", `[
-    detail.endedProjectDays("2026-11-30T15:59:00Z", [
-      {record_time:"2026-11-30T15:59:00Z"},
-      {record_time:"2026-12-01T16:01:00Z"},
-      {record_time:"invalid"},
-      {record_time:"2026-12-01T11:00:00Z"}
-    ]),
-    detail.endedProjectDays("2026-11-30T00:00:00Z", [{record_time:"2026-11-30T02:00:00Z"}]),
-    detail.endedProjectDays("2026-11-30", []),
-    detail.endedProjectDays(null, [{record_time:"2026-12-01"}])
-  ]`), [3, 1, null, null]);
+    duration.getDurationDays("2026-11-30T15:59:00Z", null, "active", new Date("2026-11-30T15:59:59Z")),
+    duration.getDurationDays("2026-11-30T15:59:00Z", null, "active", new Date("2026-11-30T16:00:00Z")),
+    duration.getDurationDays("2026-11-30T15:59:00Z", "2026-12-01T16:01:00Z", "ended", new Date("2026-12-10")),
+    duration.getDurationDays("2026-11-30T15:59:00Z", "2026-12-01T16:01:00Z"),
+    duration.getDurationDays("2026-11-30T15:59:00Z", "2026-12-01T16:01:00Z", "active", new Date("2026-12-04T01:00:00Z")),
+    duration.getDurationDays("2026-11-30", null, "ended"),
+    duration.getDurationDays(null, "2026-12-01"),
+    duration.getDurationDays("2026-11-30", "invalid", "ended"),
+    detail.getDayNumber("2026-09-30T16:09:00+08:00","2026-12-07T15:50:00+08:00")
+  ]`), [1, 2, 3, 3, 5, null, null, null, 69]);
+  assert.equal(runInZone("America/New_York", `duration.getDurationDays("2026-03-08T00:00:00-05:00","2026-03-09T00:00:00-04:00")`), 2);
 });

@@ -128,7 +128,7 @@ test("website desktop record cards keep the action menu beside note text and vis
   assert.match(card, /const webRecordLayout = web && !androidAppMode && !isLocalMode/);
   assert.match(card, /className="web-record-media-add-button"/);
   assert.match(card, /addPhotosAction=\{addPhotosGridAction\}/);
-  assert.match(card, /objectFit: "contain"/);
+  assert.match(card.slice(card.indexOf("function DesktopRecordMediaGrid(")), /objectFit: "cover"/);
   const positions = [
     webBranch.indexOf("<DesktopRecordMediaGrid"),
     webBranch.indexOf('className="web-record-note-row"'),
@@ -188,7 +188,7 @@ test("narrow website record cards use the photo grid and keep app layout unchang
   assert.match(mobileBranch, /trailingAction=\{androidAppMode \?[\s\S]*?webRecordLayout \? webStatus/);
   const mobileGrid = card.slice(card.indexOf("function MobileRecordMediaGrid("), card.indexOf("function DesktopRecordMediaGrid("));
   assert.match(mobileGrid, /webLayout = false/);
-  assert.match(mobileGrid, /objectFit: "contain"/);
+  assert.match(mobileGrid, /style=\{webLayout \? \{[\s\S]*?objectFit: "cover"[\s\S]*?: mobileRecordMediaImageStyle/);
   assert.match(mobileGrid, /addPhotosAction/);
 });
 

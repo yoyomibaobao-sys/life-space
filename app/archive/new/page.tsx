@@ -97,7 +97,7 @@ function NewArchiveContent() {
 
   const [systemCandidates, setSystemCandidates] = useState<SystemNameCandidate[]>([]);
   const [candidatesLoading, setCandidatesLoading] = useState(true);
-  const guideEditedRef = useRef(Boolean(preselectedSystemName));
+  const preselectionHandled = useRef(Boolean(preselectedSystemName));
   const [guideEdited, setGuideEdited] = useState(Boolean(preselectedSystemName));
   const [speciesId, setSpeciesId] = useState<string | null>(null);
   const [pendingSpeciesName, setPendingSpeciesName] = useState<string | null>(
@@ -110,7 +110,7 @@ function NewArchiveContent() {
       ? preselectedSystemName
       : "";
   const [systemSearch, setSystemSearch] = useState(initialSystemName);
-  const [systemName, setSystemName] = useState(initialSystemName);
+  const [systemName, setSystemName] = useState(preselectedSystemName);
   const [plantSuggestionsOpen, setPlantSuggestionsOpen] = useState(false);
   const [systemSuggestionsOpen, setSystemSuggestionsOpen] = useState(false);
 
@@ -139,10 +139,12 @@ function NewArchiveContent() {
       setSystemCandidates(candidates);
       setCandidatesLoading(false);
 
-      if (preselectedSpeciesId && !guideEditedRef.current) {
+      if (preselectedSpeciesId && !preselectionHandled.current) {
         const selected = candidates.find((item) => item.plantId === preselectedSpeciesId);
 
         if (selected) {
+          preselectionHandled.current = true;
+          setGuideEdited(true);
           setCategory("plant");
           setSpeciesId(selected.plantId || null);
           setPendingSpeciesName(null);
@@ -194,38 +196,26 @@ function NewArchiveContent() {
   const categoryCandidates = systemCandidates.filter((candidate) => candidate.category === category);
   const suggestionQuery = guideEdited ? guideSearch : title.trim();
   const normalizedSuggestionQuery = suggestionQuery.trim().toLowerCase();
-  const systemOptions = normalizedSuggestionQuery
-    ? categoryCandidates.filter((candidate) => candidate.label.toLowerCase().includes(normalizedSuggestionQuery))
+  const matches = normalizedSuggestionQuery
+    ? categoryCandidates.filter((candidate) => candidate.label.toLowerCase().includes(normalizedSuggestionQuery) ||
+        candidate.aliases?.some((alias) => alias.toLowerCase().includes(normalizedSuggestionQuery)))
     : [];
+  const best = guideEdited
+    ? inferProjectGuide(systemCandidates, guideSearch, category)
+    : inferProjectGuide(systemCandidates, title, category);
+  const systemOptions = best ? [best, ...matches.filter((item) => item !== best)] : matches;
   const suggestionsOpen = !guideEdited
-    ? Boolean(title.trim()) && !systemName && (systemOptions.length > 0 || candidatesLoading)
+    ? Boolean(title.trim()) && !systemName
     : Boolean(guideSearch.trim()) && (plantSuggestionsOpen || systemSuggestionsOpen);
-  // Keep the web form’s title-to-guide association in sync with the APP flow.
-  /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => {
-    if (guideEditedRef.current || !category || (preselectedSpeciesId && candidatesLoading)) return;
-    const inferred = inferProjectGuide(systemCandidates, title, category);
-    const name = inferred?.label || "";
-    setSpeciesSearch(name);
-    setSystemSearch(name);
-    setSystemName(name);
-    setSpeciesId(category === "plant" ? inferred?.plantId || null : null);
-    setPendingSpeciesName(category === "plant" && !inferred?.plantId ? name || null : null);
-  }, [title, category, systemCandidates, preselectedSpeciesId, candidatesLoading]);
-  /* eslint-enable react-hooks/set-state-in-effect */
-
-  function switchCategory(nextCategory: ArchiveCategory) {
-    guideEditedRef.current = false;
+  function resetGuide() {
+    // Ignore any late response for a guide from the original navigation.
+    preselectionHandled.current = true;
     setGuideEdited(false);
-    setCategory(nextCategory);
-    const inferred = inferProjectGuide(systemCandidates, title, nextCategory);
-    const name = inferred?.label || "";
-    setSpeciesSearch(name);
-    setSystemSearch(name);
-    setSystemName(name);
-    const nextPlantId = nextCategory === "plant" ? inferred?.plantId || null : null;
-    setSpeciesId(nextPlantId);
-    setPendingSpeciesName(nextCategory === "plant" && !nextPlantId ? name || null : null);
+    setSpeciesSearch("");
+    setSystemSearch("");
+    setSystemName("");
+    setSpeciesId(null);
+    setPendingSpeciesName(null);
     setPlantSuggestionsOpen(false);
     setSystemSuggestionsOpen(false);
   }
@@ -266,11 +256,12 @@ function NewArchiveContent() {
       return;
     }
 
-    const cleanSystemName =
-      category === "plant" ? speciesSearch.trim() : systemName.trim() || systemSearch.trim();
+    const cleanSystemName = systemName.trim();
 
     if (!cleanSystemName) {
-      showToast(copy.system_name_required_error);
+      setPlantSuggestionsOpen(true);
+      setSystemSuggestionsOpen(true);
+      showToast(language === "zh" ? "请选择关联指引或备选名。" : "Select a guide or a custom name.");
       return;
     }
 
@@ -413,17 +404,24 @@ function NewArchiveContent() {
       storageMode="cloud"
       category={category}
       onCategoryChange={(nextCategory) => {
-        switchCategory(nextCategory);
+        if (nextCategory === category) return;
+        setCategory(nextCategory);
+        resetGuide();
       }}
       projectTitle={title}
-      onProjectTitleChange={setTitle}
+      onProjectTitleChange={(value) => {
+        setTitle(value);
+        if (!value.trim()) resetGuide();
+      }}
       systemControl={
         <>
           <SystemNameSelector
+            inlineSuggestions
+            fallbackName={!guideEdited && !systemOptions.length ? title.trim() : ""}
             value={guideSearch}
             onChange={(value) => {
-              guideEditedRef.current = true;
-              setGuideEdited(true);
+              preselectionHandled.current = true;
+              setGuideEdited(Boolean(value.trim()));
               setSpeciesSearch(value);
               setSystemSearch(value);
               setSystemName("");
@@ -441,9 +439,8 @@ function NewArchiveContent() {
               setSystemSuggestionsOpen(open);
             }}
             hasExactMatch={hasExactSystemNameCandidate(categoryCandidates, guideSearch)}
-            onResolveCandidate={(candidate) => { if (candidate.category === category) associateGuide(candidate); }}
             onSelect={(candidate) => {
-              guideEditedRef.current = true;
+              preselectionHandled.current = true;
               setGuideEdited(true);
               associateGuide(candidate);
               setSpeciesSearch(candidate.label);
@@ -453,7 +450,7 @@ function NewArchiveContent() {
               setSystemSuggestionsOpen(false);
             }}
             onUseCustom={(name) => {
-              guideEditedRef.current = true;
+              preselectionHandled.current = true;
               setGuideEdited(true);
               setSpeciesSearch(name);
               setSystemSearch(name);
@@ -478,8 +475,8 @@ function NewArchiveContent() {
               color: "#4CAF50",
             }}
             emptyStyle={{ color: "#999", fontSize: 13, padding: 8 }}
-            emptyText={copy.no_matching_name}
-            customActionLabel={(inputValue) => `${copy.add_system_name}${inputValue}`}
+            emptyText={language === "zh" ? "未找到匹配指引" : "No matching guide"}
+            customActionLabel={(value) => language === "zh" ? `使用「${value}」作为备选名` : `Use “${value}” as a custom name`}
           />
         </>
       }

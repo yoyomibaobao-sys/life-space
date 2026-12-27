@@ -1141,8 +1141,8 @@ function MobileRecordMediaGrid({
             alt={media.alt}
             style={webLayout ? {
               width: "100%",
-              aspectRatio: "4 / 3",
-              objectFit: "contain",
+              aspectRatio: "1 / 1",
+              objectFit: "cover",
               borderRadius: 14,
               display: "block",
               background: "#f3f6f1",

@@ -781,9 +781,6 @@ svg[data-back-icon] {display:none !important;}
 .web-record-note-row { display:flex; align-items:flex-start; gap:10px; margin-bottom:8px; }
 .web-record-note { min-width:0; flex:1; }
 .web-record-note-row .record-actions { flex-shrink:0; margin:0; }
-@media (max-width: 759px) {
-  .web-record-media-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)) !important; }
-}
 .web-record-tools,.web-record-state,.web-edit-record div,.web-edit-record footer {display:flex;align-items:center;gap:8px}
 .web-record-state {white-space:nowrap;color:#586956;font-size:13px}
 .web-record-tools {justify-content:flex-end}

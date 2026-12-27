@@ -135,6 +135,7 @@ export function DiscoverProjectCard({
           recordCount={item.public_record_count}
           durationDays={durationDays}
           ended={Boolean(item.archive_ended_at)}
+          cardFollowerCount
           followerCount={item.follower_count}
           order={["follow", "record", "duration"]}
           compactProjectStats

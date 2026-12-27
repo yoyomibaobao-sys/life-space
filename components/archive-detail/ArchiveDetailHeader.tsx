@@ -1,4 +1,5 @@
 "use client";
+import { getDurationDays } from "@/lib/project-duration";
 
 import type { ReactNode } from "react";
 import ArchiveDetailHeaderView, {
@@ -91,7 +92,7 @@ export default function ArchiveDetailHeader({
   const archiveCategory = normalizeArchiveCategory(archive.category);
   const createdAtText = formatDate(archive.created_at) || copy.none;
   const latestUpdateDisplay = formatDate(latestUpdate) || copy.none;
-  const ongoingDays = endedDays === undefined ? getOngoingDays(archive.created_at) : endedDays;
+  const ongoingDays = endedDays === undefined ? getDurationDays(archive.created_at, archive.ended_at, archive.status) : endedDays;
   let durationText = ongoingDays
     ? `${copy.ongoing_days_prefix} ${ongoingDays} ${copy.days_suffix}`
     : copy.none;
@@ -306,24 +307,6 @@ function normalizeArchiveCategory(value?: string | null): ArchiveCategory {
   }
 
   return "other";
-}
-
-function getOngoingDays(createdAt?: string | null) {
-  if (!createdAt) return null;
-
-  const startedAt = new Date(createdAt);
-  if (Number.isNaN(startedAt.getTime())) return null;
-
-  const startDate = new Date(
-    startedAt.getFullYear(),
-    startedAt.getMonth(),
-    startedAt.getDate()
-  ).getTime();
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const dayMs = 24 * 60 * 60 * 1000;
-
-  return Math.max(1, Math.floor((today - startDate) / dayMs) + 1);
 }
 
 const profileActionButtonStyle = {

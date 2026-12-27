@@ -591,7 +591,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
       archiveGroupLabel={depths[category] >= 3 ? groupTag?.name : null}
       encyclopediaHref={encyclopediaHref}
       systemNameCandidates={candidates} systemNameMode="candidate" latestUpdate={archive.last_record_time || records[0]?.record_time || null}
-      recordCount={timeline.records.length} durationDays={getDurationDays(archive.created_at || null, archive.status === "ended" ? archive.ended_at || null : null)}
+      recordCount={timeline.records.length} durationDays={getDurationDays(archive.created_at || null, archive.ended_at, archive.status)}
       viewCount={Number(archive.view_count || 0)}
       activeTab={tab} onTabChange={setTab} experienceTabLabel={
         language === "en"

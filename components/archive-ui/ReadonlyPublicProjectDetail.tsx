@@ -1,5 +1,6 @@
 "use client";
 
+import { markProjectRead } from "@/lib/android-follow-records";
 import { useEffect, useRef, useState } from "react";
 import InternalLink from "@/components/navigation/InternalLink";
 import { useAndroidSameTagLinks } from "@/lib/use-android-same-tag-links";
@@ -146,6 +147,15 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, on
     void load();
     return () => { cancelled = true; };
   }, [item.archive_id, language]);
+
+  const latestVisibleTime = records[0]?.record_time;
+  useEffect(() => {
+    // Discovery mounts the detail invisibly while loading. Only count the visible records tab.
+    if (onReady || loading || error || tab !== "records" || !currentUserId || !currentFollow?.followed) return;
+    if (archive?.id === item.archive_id && latestVisibleTime) {
+      markProjectRead(currentUserId, item.archive_id, latestVisibleTime);
+    }
+  }, [onReady, loading, error, tab, currentUserId, currentFollow?.followed, archive?.id, item.archive_id, latestVisibleTime]);
 
   const sameTagLinksFor = useAndroidSameTagLinks(archive, records, !loading && !error);
   useEffect(() => {

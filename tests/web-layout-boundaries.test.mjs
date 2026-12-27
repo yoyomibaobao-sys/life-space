@@ -16,14 +16,22 @@ test("desktop project covers stay square and editable names remain inline", () =
   assert.match(card, /onRenameTitle\(item\)[\s\S]*onBeginEditPlant\(item\) : onBeginEditSystem\(item\)/);
 });
 
-test("desktop project records and add-photo tiles match without changing narrow layouts", () => {
+test("desktop project records and add-photo tiles match", () => {
   const card = source("components/archive-detail/ArchiveRecordCard.tsx");
   const desktop = card.split("function DesktopRecordMediaGrid(")[1].split("function ")[0];
   assert.match(desktop, /web-record-media-image[\s\S]*?aspectRatio: "1 \/ 1",\s*objectFit: "cover"/);
   assert.doesNotMatch(desktop, /objectFit: "contain"/);
   assert.doesNotMatch(css, /\.web-record-media-image\s*\{[^}]*max-height/);
   assert.match(css, /@media \(min-width: 760px\) \{\s*\.web-record-media-grid \.web-record-media-add-button \{ aspect-ratio: 1 \/ 1;/);
-  assert.match(card.split("function MobileRecordMediaGrid(")[1].split("function DesktopRecordMediaGrid(")[0], /objectFit: "contain"/);
+});
+
+test("mobile browser record thumbnails stay square and two fit even below 330px", () => {
+  const card = source("components/archive-detail/ArchiveRecordCard.tsx");
+  const mobile = card.split("function MobileRecordMediaGrid(")[1].split("function DesktopRecordMediaGrid(")[0];
+  assert.match(mobile, /Math\.min\(2, itemCount\).*minmax\(0, 1fr\)/);
+  assert.doesNotMatch(css, /\.web-record-media-grid\s*\{[^}]*grid-template-columns/);
+  assert.match(mobile, /aspectRatio: "1 \/ 1",\s*objectFit: "cover"/);
+  assert.match(mobile, /onClick=\{\(\) => onOpen\(mediaIndex\)\}/);
 });
 
 test("web section links and taxonomy dialogs retain their pre-mobile styles", () => {
