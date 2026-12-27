@@ -15,8 +15,8 @@ export type ArchiveFeatureFlags = {
 export type ArchiveCategoryFilterValue = ArchiveCategory | null;
 
 export type ArchiveProjectCoverView =
-  | { kind: "url"; url: string; alt?: string }
-  | { kind: "blob"; blob: Blob; alt?: string }
+  | { kind: "url"; mediaId?: string | null; url: string; alt?: string }
+  | { kind: "blob"; mediaId?: string | null; blob: Blob; alt?: string }
   | null;
 
 export type ArchiveProjectView = {
