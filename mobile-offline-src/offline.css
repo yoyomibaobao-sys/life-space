@@ -768,3 +768,19 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
 [data-ls-sticky-workspace-controls] [data-app-tertiary-row="true"] button {
   padding-block: 1px !important;
 }
+
+[data-market-more] {
+  position: relative;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  justify-content: center;
+  border: 1px solid #e3e9df;
+  border-radius: 50%;
+  background: #fff;
+  color: #667066 !important;
+  touch-action: manipulation;
+}
+[data-market-more]::-webkit-details-marker { display: none; }
+[data-market-more]::before { content: ""; position: absolute; inset: -4px -4px -3px -2px; }

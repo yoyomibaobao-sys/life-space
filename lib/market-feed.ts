@@ -24,6 +24,7 @@ export type MarketArchiveBrief = {
 };
 
 export type MarketPostDisplayRow = MarketPostRow & {
+  coverPending?: boolean;
   display_cover_image_url?: string | null;
   display_cover_thumb_url?: string | null;
 };

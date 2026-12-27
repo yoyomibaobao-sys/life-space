@@ -90,13 +90,20 @@ test("fallback covers are scoped to one session and never written to disk", () =
   const cache = api.firstScreen("one","zh","my-experience");
   const cards = [{id:"id",coverUrl:"private-cover",thumbnailUrl:null}];
   cache.save(api.previewExperienceCards(cards), cards);
+  const market = api.firstScreen("one","zh","market");
+  market.save({items:[]}, {items:["private-cover"]});
+  assert.equal(market.read().items[0], "private-cover");
   assert.equal(cache.read()[0].coverUrl,"private-cover");
   assert.doesNotMatch([...store.values()].join(""),/private-cover/);
   auth.sessionUserId="two";
+  assert.equal(market.read(),undefined);
   assert.equal(cache.read(),undefined);
   auth.sessionUserId="one";
   cache.clear();
   assert.equal(cache.read(),undefined);
+  assert.equal(market.read().items[0], "private-cover");
+  api.clearFirstScreens();
+  assert.notEqual(market.read()?.items[0], "private-cover");
 });
 
 test("discovery and personal projects share staged navigation without a horizontal cover", () => {
