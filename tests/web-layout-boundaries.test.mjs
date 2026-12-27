@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const source = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const css = source("app/globals.css");
+
+test("desktop project covers stay square and editable names remain inline", () => {
+  const cover = css.split(".ls-owner-grid > [data-owner-project] > div:first-child {")[1].split("}")[0];
+  assert.match(cover, /aspect-ratio: 1 \/ 1/);
+  assert.match(cover, /align-self: center/);
+  assert.doesNotMatch(cover, /stretch|28cqi/);
+  assert.match(css, /\.ls-owner-grid \.owner-project-names \{[^}]*display: flex/);
+  assert.match(css, /\.ls-owner-grid \.owner-project-names > button \+ button \{[^}]*background: transparent/);
+  const card = source("components/archive/ArchiveCard.tsx");
+  assert.match(card, /onRenameTitle\(item\)[\s\S]*onBeginEditPlant\(item\) : onBeginEditSystem\(item\)/);
+});
+
+test("desktop project records and add-photo tiles match without changing narrow layouts", () => {
+  const card = source("components/archive-detail/ArchiveRecordCard.tsx");
+  const desktop = card.split("function DesktopRecordMediaGrid(")[1].split("function ")[0];
+  assert.match(desktop, /web-record-media-image[\s\S]*?aspectRatio: "1 \/ 1",\s*objectFit: "cover"/);
+  assert.doesNotMatch(desktop, /objectFit: "contain"/);
+  assert.doesNotMatch(css, /\.web-record-media-image\s*\{[^}]*max-height/);
+  assert.match(css, /@media \(min-width: 760px\) \{\s*\.web-record-media-grid \.web-record-media-add-button \{ aspect-ratio: 1 \/ 1;/);
+  assert.match(card.split("function MobileRecordMediaGrid(")[1].split("function DesktopRecordMediaGrid(")[0], /objectFit: "contain"/);
+});
+
+test("web section links and taxonomy dialogs retain their pre-mobile styles", () => {
+  const nav = source("components/archive-ui/PersonalSpaceSectionNav.tsx");
+  assert.ok(nav.includes(': (selected ? 700 : 400), lineHeight: action ? 1.2 : undefined'));
+  const panel = source("components/archive-ui/ArchiveTaxonomyPanel.tsx");
+  assert.ok(panel.includes('Capacitor.isNativePlatform() ? dialogBackdropStyle : { ...dialogBackdropStyle, alignItems: "flex-end" }'));
+});

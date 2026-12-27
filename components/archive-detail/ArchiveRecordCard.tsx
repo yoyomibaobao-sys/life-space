@@ -1248,14 +1248,7 @@ function DesktopRecordMediaGrid({
               loading="lazy"
               decoding="async"
               className={webLayout ? "web-record-media-image" : undefined}
-              style={webLayout ? {
-                width: "100%",
-                aspectRatio: "4 / 3",
-                objectFit: "contain",
-                borderRadius: 14,
-                display: "block",
-                background: "#f3f6f1",
-              } : {
+              style={{
                 width: "100%",
                 aspectRatio: "1 / 1",
                 objectFit: "cover",
