@@ -101,22 +101,21 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, on
       try {
         const [archiveResult, recordResult] = await Promise.all([
           supabase.from("archives").select("*").eq("id", item.archive_id).eq("is_public", true).maybeSingle(),
-          supabase.from("records").select("id, note, record_time, cycle_id, status_tag, visibility, record_tags(tag,tag_type,source,is_active)")
+          supabase.from("records").select("id, note, record_time, cycle_id, status_tag, visibility, record_tags(tag,tag_type,source,is_active), media!media_record_id_fkey(id, record_id, url, thumb_url, storage_path, thumb_path)")
             .eq("archive_id", item.archive_id).eq("visibility", "public")
             .order("record_time", { ascending: false }),
         ]);
         if (archiveResult.error || recordResult.error || !archiveResult.data) throw archiveResult.error || recordResult.error || Error("public_archive_missing");
         const rows = recordResult.data || [];
-        const ids = rows.map((record) => record.id);
-        const readMedia = async () => {
-          if (!ids.length) return [];
-          const result = await supabase.from("media").select("id, record_id, url, thumb_url, storage_path, thumb_path").in("record_id", ids);
-          if (result.error) throw result.error;
-          return attachMediaDisplayUrls(supabase, (result.data || []) as MediaItem[]);
-        };
+        let images = rows.flatMap(row => row.media ?? []) as MediaItem[];
+        if (rows.some(row => !Array.isArray(row.media))) {
+          const fallback = await supabase.from("media").select("id, record_id, url, thumb_url, storage_path, thumb_path").in("record_id", rows.map(row => row.id));
+          if (fallback.error) throw fallback.error;
+          images = (fallback.data || []) as MediaItem[];
+        }
         const publicArchive = archiveResult.data as ArchiveDetailArchive;
         const [media, sub, group, cycles] = await Promise.all([
-          readMedia(),
+          images.length ? attachMediaDisplayUrls(supabase, images) : [],
           publicArchive.sub_tag_id ? supabase.from("sub_tags").select("name").eq("id", String(publicArchive.sub_tag_id)).maybeSingle() : null,
           publicArchive.group_tag_id ? supabase.from("group_tags").select("name").eq("id", String(publicArchive.group_tag_id)).maybeSingle() : null,
           publicArchive.cycle_enabled ? supabase.from("archive_cycles").select("id,cycle_no,display_name").eq("archive_id",item.archive_id) : null,
@@ -162,7 +161,6 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, on
   if (onReady) return null;
   if (loading) return <main aria-busy="true" className="app-detail-frame">
     <h1 style={{ fontSize: 16, margin: 0 }}>{item.archive_title}</h1>
-    {item.display_image_url ? <img src={item.display_image_url} alt="" fetchPriority="high" /> : null}
   </main>;
   if (error || !archive) return <ArchiveProjectDetailStatus status="error"
     title={language === "zh" ? "无法读取公开项目" : "Could not load project"}

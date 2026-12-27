@@ -457,7 +457,7 @@ const text = {
     cloudUnavailable: "当前未联网，云端内容暂不可用", needNetwork: "需要联网", webOnly: "此功能暂需在网页中使用", cloudProjects: "云端项目", cloudLoading: "正在读取云端项目…",
     cloudLoadFailed: "云端项目读取失败，请稍后重试。", cloudSignIn: "登录后可查看云端项目",
     localSpaceOff: "本地空间已关闭，请在用户信息中启用本地空间。",
-    offlineCopies: "云端缓存副本",     cacheNotReady: "这个项目尚未缓存，请联网登录后等待后台准备。", cloudCacheReadOnly: "云端已有记录离线只读；新增记录先保存本机，联网后手动上传。", noCachedProjects: "还没有云项目缓存。请先联网登录，后台会准备轻量副本。",
+    offlineCopies: "云端缓存副本",     cacheNotReady: "请联网查看此项目。", cloudCacheReadOnly: "云端已有记录离线只读；新增记录先保存本机，联网后手动上传。", noCachedProjects: "请联网查看项目。",
     pendingUpload: "本机有修改等待上传到原云端项目", uploadNow: "现在上传", later: "稍后",
     uploading: "正在上传…", uploadSuccess: "本机修改已上传", uploadFailed: "还有内容未上传，请稍后重试",
     login: "登录", logout: "退出登录", email: "邮箱", password: "密码", loginFailed: "登录失败", captchaRequired: "请先完成人机验证",
@@ -534,7 +534,7 @@ const text = {
     cloudUnavailable: "Cloud content is unavailable while offline", needNetwork: "A network connection is required", webOnly: "This feature is currently available on the website", cloudProjects: "Cloud projects", cloudLoading: "Loading cloud projects…",
     cloudLoadFailed: "Could not load cloud projects. Try again later.", cloudSignIn: "Sign in to view cloud projects",
     localSpaceOff: "Local space is off. Enable local space in your profile.",
-    offlineCopies: "Cached cloud copy", cacheNotReady: "This project has not been cached yet. Sign in online and let it prepare in the background.", cloudCacheReadOnly: "Existing cloud records are read-only offline. New records stay on this device and you can upload them after reconnecting.", noCachedProjects: "No cached cloud projects yet. Sign in online to prepare lightweight copies.",
+    offlineCopies: "Cached cloud copy", cacheNotReady: "Connect to view this project.", cloudCacheReadOnly: "Existing cloud records are read-only offline. New records stay on this device and you can upload them after reconnecting.", noCachedProjects: "Connect to view projects.",
     pendingUpload: "This device has changes waiting to upload to the original cloud project", uploadNow: "Upload now", later: "Later",
     uploading: "Uploading…", uploadSuccess: "Device changes uploaded", uploadFailed: "Some changes are still pending",
     login: "Sign in", logout: "Sign out", email: "Email", password: "Password", loginFailed: "Sign-in failed", captchaRequired: "Complete the verification first",
@@ -769,7 +769,6 @@ function App() {
   const [chooseProjectExpanded, setChooseProjectExpanded] = useState<{ cloud: boolean; local: boolean }>({ cloud: false, local: false });
   const [trashMoveConfirm, setTrashMoveConfirm] = useState<null | { message: string; action: () => void }>(null);
   const [pendingCancelTarget, setPendingCancelTarget] = useState<null | { key: string; archiveId: string; ownerId: string; creating: boolean; screen: Screen }>(null);
-  const [taxonomySyncWarning, setTaxonomySyncWarning] = useState<string | null>(null);
   const quickGallery = useRef<HTMLInputElement>(null);
   async function acceptQuickAddImageFiles(images: File[], source: QuickAddSource) {
     const validImages = images.filter((file) => file.type.startsWith("image/"));
@@ -809,13 +808,17 @@ function App() {
     window.addEventListener("lifespace-guide-directory-updated", update);
     return () => window.removeEventListener("lifespace-guide-directory-updated", update);
   }, []);
+  const pendingScroll = useRef<number | null>(null);
   function restoreShellScroll(value: unknown) {
     const parsed = Number(value);
-    const top = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => window.scrollTo({ top, behavior: "auto" }));
-    });
+    pendingScroll.current = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
   }
+  useLayoutEffect(() => {
+    const top = pendingScroll.current;
+    if (top === null) return;
+    pendingScroll.current = null;
+    window.scrollTo({ top, behavior: "instant" });
+  }, [screen]);
 
   const recentScroll = useRef(new Map<string, number>());
   function listScrollKey(kind: Screen["kind"]) {
@@ -843,8 +846,9 @@ function App() {
   const [staged, setStaged] = useState<{ source: Screen; next: DetailTarget; owner: string | null } | null>(null);
   function setScreen(next: Screen, replace = false, prepared = false) {
     if (!prepared && online && !replace && !replaceCompletedFlowRef.current &&
-        ((screenRef.current.kind === "list" && next.kind === "cloud-detail" && verifiedUserId) ||
+        ((["list", "activity", "discover-search"].includes(screenRef.current.kind) && next.kind === "cloud-detail" && verifiedUserId) ||
          (["market", "market-mine"].includes(screenRef.current.kind) && next.kind === "market-detail"))) {
+      if (staged?.source === screenRef.current && staged.next.kind === "cloud-detail" && next.kind === "cloud-detail" && staged.next.archiveId === next.archiveId) return;
       setStaged({ source: screenRef.current, next, owner: verifiedUserId });
       return;
     }
@@ -877,8 +881,7 @@ function App() {
     screenRef.current = next;
     setScreenState(next);
     const savedTop = recentScroll.current.get(listScrollKey(next.kind) ?? "");
-    if (savedTop) restoreShellScroll(savedTop);
-    else window.scrollTo({ top: 0, behavior: "auto" });
+    restoreShellScroll(savedTop);
   }
 
   function backFromMarketDetail() {
@@ -954,6 +957,8 @@ function App() {
     window.history.go(plan.go);
   }
   useEffect(() => {
+    const previousRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
     window.history.replaceState({ offlineScreen: { kind: "list" }, scrollY: 0 }, "", "#list");
     const back = (event: PopStateEvent) => {
       if (deferProfileExit(() => window.history.back())) {
@@ -1014,6 +1019,7 @@ function App() {
     }
     return () => {
       disposed = true;
+      window.history.scrollRestoration = previousRestoration;
       window.removeEventListener("popstate", back);
       if (nativeBack) void nativeBack.remove();
       if (nativeRestored) void nativeRestored.remove();
@@ -1089,8 +1095,14 @@ function App() {
   const [pendingPublicSource, setPendingPublicSource] = useState<Screen | null>(null);
   const openingPublic = pendingPublicSource === screen && online && !!publicDetailItem;
   useEffect(() => {
-    if (pendingPublicSource && !openingPublic) setPendingPublicSource(null);
-  }, [pendingPublicSource, openingPublic]);
+    if (!pendingPublicSource) return;
+    if (!openingPublic) { setPendingPublicSource(null); return; }
+    const timeout = window.setTimeout(() => {
+      setPendingPublicSource(null);
+      showToast(language === "zh" ? "暂时无法打开，请重试" : "Could not open. Try again.");
+    }, 15000);
+    return () => window.clearTimeout(timeout);
+  }, [pendingPublicSource, openingPublic, publicDetailItem?.archive_id, language]);
   const [publicDetailBack, setPublicDetailBack] = useState<"activity" | "discover-search">("activity");
   const [activityLoading, setActivityLoading] = useState(false);
   const [activityError, setActivityError] = useState(false);
@@ -1294,9 +1306,8 @@ function App() {
       if (listReadWarningRef.current) return;
       listReadWarningRef.current = true;
       console.warn("W5 protected local list read unavailable", error);
-      showToast(copy.readFailed);
     });
-  }, [loadList, showToast, copy.readFailed]);
+  }, [loadList]);
 
   const connectSaf = useCallback(async () => {
     if (safConnectRunning.current) return;
@@ -1495,11 +1506,11 @@ function App() {
   useEffect(() => {
     const returning = previousListScreen.current !== "list" && screen.kind === "list";
     previousListScreen.current = screen.kind;
-    if (!returning || !previewOwner) return;
+    if (!returning || !previewOwner || cloudLoading) return;
     const recent = catalogTime.current;
     if (recent.owner === previewOwner && loadedOwnerRef.current === previewOwner && Date.now() - recent.time < 15000) return;
     void loadCloudList(previewOwner, {readOnly: true});
-  }, [screen.kind, previewOwner, loadCloudList]);
+  }, [screen.kind, previewOwner, loadCloudList, cloudLoading]);
 
   const activityRequest = useRef(0);
   const lastActivity = useRef({ scope: "", time: 0 });
@@ -1702,6 +1713,12 @@ function App() {
     return () => { stopped = true; window.clearTimeout(timer); };
   }, [online, auth.status, auth.verification, auth.explicitSignedOut, auth.sessionUserId, language]);
 
+  useEffect(() => {
+    if (!cloudUserId || !online || membership || screen.kind !== "list") return;
+    const timer = window.setTimeout(() => { void loadShellIdentity(cloudUserId); }, 6000);
+    return () => window.clearTimeout(timer);
+  }, [cloudUserId, online, membership, screen.kind, loadShellIdentity]);
+
   const [warmFollowOwner,setWarmFollowOwner] = useState<string | null>(null);
   const warmFeeds = useRef(new Set<string>());
   useEffect(() => {
@@ -1847,12 +1864,11 @@ function App() {
       // Healthy service is not an Owner grant. Revalidate through Supabase
       // before enabling private cache access or cloud mutation.
       await revalidateAndroidAuthSession();
-      showToast(language === "zh" ? "云端连接已恢复，请确认登录状态。" : "Cloud connection restored; check sign-in.");
     } else {
       showToast(
         getAndroidConnectivitySnapshot().transportStatus === "disconnected"
           ? copy.offlineTitle
-          : (language === "zh" ? "手机已联网，但云端检查失败；本机资料已保留。" : "Network connected but cloud check failed; local data retained."),
+          : (language === "zh" ? "暂时无法连接，请稍后再试。" : "Unable to connect. Try again later."),
       );
     }
   }
@@ -1887,6 +1903,7 @@ function App() {
   }
 
   function openDiscoveryProject(item: DiscoveryProjectFeedItem, back: "activity" | "discover-search") {
+    setPendingPublicSource(null);
     const target = resolveAndroidArchiveScreen({
       online,
       archiveId: item.archive_id,
@@ -1907,6 +1924,7 @@ function App() {
       openDetail(target.archiveId);
       return;
     }
+    setStaged(null);
     setPublicDetailItem(item.thumbnail_url ? { ...item, display_image_url: item.thumbnail_url } : item);
     setPublicDetailBack(back);
     if (screen.kind === back && online) setPendingPublicSource(screen);
@@ -2077,7 +2095,7 @@ function App() {
     if (routed.kind === "my-experience") {
       if (auth.status !== "signed-in" && !online) { setScreen({ kind: "my-experience" }); return true; }
       if (auth.status === "signed-out") { openCloudLogin("profile", undefined, "/experience-cards"); return true; }
-      if (auth.status !== "signed-in") { showToast(copy.cloudLoading); return true; }
+      if (auth.status !== "signed-in") return true;
       setScreen({ kind: "my-experience" });
       return true;
     }
@@ -2266,10 +2284,9 @@ function App() {
       if (result.success) { setUploadFeedback({ ...feedback, phase: "success" }); await new Promise(resolve => setTimeout(resolve, 700)); }
       await loadList(authenticatedOwnerContext);
       await loadCloudList(cloudUserId);
-      if (result.taxonomyWarning) setTaxonomySyncWarning(result.taxonomyWarning);
       window.dispatchEvent(new Event("lifespace-cloud-sync-complete"));
       showToast(
-        result.taxonomyWarning || (result.success ? copy.uploadSuccess : result.error || copy.uploadFailed),
+        result.success ? copy.uploadSuccess : copy.uploadFailed,
       );
     } catch (error) {
       showToast(copy.uploadFailed);
@@ -2297,7 +2314,7 @@ function App() {
       if (result.success) { setUploadFeedback({ ...feedback, phase: "success" }); await new Promise(resolve => setTimeout(resolve, 700)); }
       await loadList(authenticatedOwnerContext);
       await loadCloudList(cloudUserId);
-      if (!result.success) showToast(result.error || copy.uploadFailed);
+      if (!result.success) showToast(copy.uploadFailed);
       window.dispatchEvent(new Event("lifespace-cloud-sync-complete"));
     } catch (error) {
       showToast(copy.uploadFailed);
@@ -2317,9 +2334,7 @@ function App() {
       await loadList(authenticatedOwnerContext);
       await loadCloudList(cloudUserId);
       window.dispatchEvent(new Event("lifespace-cloud-sync-complete"));
-      const warning = results.find((result) => result.taxonomyWarning)?.taxonomyWarning;
-      if (warning) setTaxonomySyncWarning(warning);
-      showToast(warning || (results.every((result) => result.success) ? copy.uploadSuccess : copy.uploadFailed));
+      showToast(results.every(result => result.success) ? copy.uploadSuccess : copy.uploadFailed);
     } catch (error) {
       showToast(copy.uploadFailed);
     } finally {
@@ -2380,12 +2395,8 @@ function App() {
       await loadList(authenticatedOwnerContext);
       await loadCloudList(cloudUserId);
       window.dispatchEvent(new Event("lifespace-cloud-sync-complete"));
-      const warning = results.find(result => result.taxonomyWarning)?.taxonomyWarning;
-      if (warning) setTaxonomySyncWarning(warning);
       const failed = results.find(result => !result.success);
-      showToast(warning || (failed
-        ? failed.error || copy.uploadFailed
-        : (language === "zh" ? "项目已上传，待上传记录仍保留在本机。" : "Project uploaded; pending records remain on this device.")));
+      showToast(failed ? copy.uploadFailed : copy.uploadSuccess);
     } catch (error) {
       showToast(copy.uploadFailed);
     } finally {
@@ -2413,7 +2424,7 @@ function App() {
       const result = await syncLocalArchiveToCloud({
         localArchiveId: archiveId, ownerContext: authenticatedOwnerContext, visibility: transferVisibility,
       });
-      if (!result.success) { setTransferError(result.error); await loadList(authenticatedOwnerContext); return; }
+      if (!result.success) { setTransferError(result.error.startsWith("原云端项目仍然保留") ? result.error : copy.uploadFailed); await loadList(authenticatedOwnerContext); return; }
       await loadList(authenticatedOwnerContext);
       await loadCloudList(cloudUserId);
       showToast(language === "zh" ? "已上传到云端" : "Uploaded to cloud");
@@ -2563,8 +2574,8 @@ function App() {
   function openNewProjectEntry() {
     if (auth.status === "checking" && !offlineOwnerRead) {
       showToast(language === "zh"
-        ? "正在核验账号，请稍后再试。"
-        : "Cloud identity is being verified. Recheck connection; local records are preserved.");
+        ? "暂时无法新建项目，请稍后再试。"
+        : "Cannot create a project yet. Try again shortly.");
       return;
     }
     const signedIn = auth.status === "signed-in" || Boolean(readOwnerContext);
@@ -3106,7 +3117,7 @@ function App() {
           title={language === "zh" ? "无法打开云项目" : "Could not open cloud project"}
           message={language === "zh" ? "项目详情加载失败。" : "The project failed to render."}
           backLabel={copy.mySpace} onBack={() => goBackInShell({ kind: "list" })}>
-          <ShellPageOptions detailPreview={openingProject ? { title: openingProject.title || copy.project, cover: liveCloudCardImageUrl(openingProject) } : undefined}>
+          <ShellPageOptions detailPreview={openingProject ? { title: openingProject.title || copy.project } : undefined}>
           <CloudProjectRuntime onReady={reveal}
             key={screen.archiveId}
             archiveId={screen.archiveId}
@@ -3229,6 +3240,7 @@ function App() {
       <KeyboardLayoutGuard />
       <AndroidUpdateNotice pathname={screen.kind === "app-update" ? "/app-update" : "/archive"} />
     <main className="offline-shell">
+      {openingPublic || preparing?.next.kind === "cloud-detail" ? <span className="project-opening" role="status" aria-label={language === "zh" ? "正在打开项目" : "Opening project"} /> : null}
       <PullRefresh page={screen.kind} online={online} english={language === "en"} />
       {screen.kind === "welcome" || screen.kind === "about" ? <AndroidBrandIntroduction
         language={language} onLanguageChange={toggleLanguage}
@@ -3243,10 +3255,6 @@ function App() {
 
       {/* Online Android has no independent SAF folder connection action.
           Keep the native plugin and legacy recovery implementation for S6. */}
-      {migrationWarning ? (
-        <section className="notice warning"><p>{copy.migrationWarning}</p></section>
-      ) : null}
-      {taxonomySyncWarning ? <section className="notice warning" role="status"><p>{taxonomySyncWarning}</p><button type="button" onClick={() => setTaxonomySyncWarning(null)}>{language === "zh" ? "知道了" : "Dismiss"}</button></section> : null}
 
       {screen.kind === "list" && auth.status === "signed-out" && !hasAuthenticatedIdentity ? (
         <AndroidBrandIntroduction language={language} onLanguageChange={toggleLanguage}
@@ -3256,10 +3264,10 @@ function App() {
           onMembership={() => setScreen({ kind: "membership-benefits" })} />
       ) : screen.kind === "list" && auth.status === "checking" && !hasAuthenticatedIdentity ? (
         auth.verification === "service-unavailable" ? (
-          <MobileNetworkUnavailableState onReconnect={() => void reconnect().then(() => revalidateAndroidAuthSession())} />
+          <MobileNetworkUnavailableState onReconnect={reconnect} />
         ) : <section className="app-list-frame" aria-busy="true" />
       ) : screen.kind === "list" ? (
-        <div data-android-shell-page="personal-space">
+        <div data-android-shell-page="personal-space" aria-busy={sourceFilter === "cloud" && auth.status === "signed-in" && online && !cloudReadable && !membership}>
         <ArchiveWorkspaceTemplate<ShellSourceFilter>
           headerSlot={
             spaceIdentity
@@ -3326,17 +3334,7 @@ function App() {
             />
             </>
           )}
-          noticeSlot={auth.status === "checking" && !offlineOwnerRead && auth.verification === "service-unavailable" ? (
-            <section className="notice warning" data-w5-offline-owner-needs-verification="true">
-              <p>{language === "zh"
-                ? "请联网核验身份后读取本机缓存与待上传资料。原资料已保留。"
-                : "Connect and verify your identity to read private cache and pending data. Existing data is preserved."}</p>
-              <button type="button" className="secondary-button"
-                onClick={() => { void reconnect().then(() => revalidateAndroidAuthSession()); }}>
-                {language === "zh" ? "重新核验" : "Verify again"}
-              </button>
-            </section>
-          ) : ownerContext && unownedCount > 0 ? (
+          noticeSlot={ownerContext && unownedCount > 0 ? (
             <section className="notice warning">
               <strong>{copy.unownedTitle}</strong>
               <p>{copy.unownedBody}</p>
@@ -3352,17 +3350,9 @@ function App() {
             <span style={{ fontSize: 12, fontWeight: 400 }}>{language === "zh" ? `项目中的待上传记录 ${workspace.pendingCounts.record} · 待上传项目 ${workspace.pendingCounts.archive}` : `Pending records in projects ${workspace.pendingCounts.record} · Pending projects ${workspace.pendingCounts.archive}`}</span>
             {online && authenticatedOwnerContext && cloudUserId ? <PendingUploadRail language={language} label={language === "zh" ? "一键上传" : "Upload all"} pendingLabel="" busy={Boolean(syncingArchiveId)} onUpload={() => void uploadAllPending()} feedback={syncingArchiveId === "all" ? scopedUploadFeedback : undefined} /> : null}
           </div>}
-          {sourceFilter === "cloud" && auth.status === "signed-in" && online && !cloudReadable ? (
-            <section className="panel" role="status">
-              <span>{language === "zh" ? "正在核验云空间访问权限" : "Checking cloud access"}</span>
-              <button type="button" className="secondary-button" onClick={() => cloudUserId && void loadShellIdentity(cloudUserId)}>
-                {language === "zh" ? "重新读取" : "Retry"}
-              </button>
-            </section>
-          ) : null}
           {readOwnerContext && cloudReadable && sourceFilter !== "local" ? (
             <>
-              {cloudError && cloudUserId ? <section className="notice warning"><p>{cloudError}</p></section> : null}
+              {cloudError && cloudUserId && !liveCloudWorkspace && !cloudCaches.some(row => row.local_owner_user_id === cloudUserId) ? <section className="notice warning"><p>{cloudError}</p></section> : null}
               <div className="project-list" key={readOwnerContext.userId}
                 data-android-live-cloud-list={liveCloudWorkspace ? "true" : undefined}
                 data-android-cloud-cache-list={!liveCloudWorkspace ? "true" : undefined}>
@@ -4450,7 +4440,7 @@ function AndroidLocalTrash({ ownerContext, online, onBack, onRequireLogin, onLoc
       if (cloudResult.failed || remaining.some(item => item.status === "failed")) {
         setError(language === "zh" ? "部分内容清理失败，请稍后重试。" : "Some items could not be cleared. Try again later.");
       } else if (remaining.some(item => item.status === "purging")) {
-        setError(language === "zh" ? "仍在后台清理，请稍后重新打开回收站查看。" : "Still clearing. Reopen trash later to check.");
+        setError(language === "zh" ? "暂时无法清空回收站。" : "Could not clear trash yet.");
       } else if (remaining.length || cloudResult.morePending) {
         setError(language === "zh" ? "还有内容未清理，请查看剩余条目。" : "Some items remain. Review the list.");
       } else {
@@ -5008,7 +4998,7 @@ function ProjectForm({
         throw new Error(copy.cloudSignIn);
       }
       if (pendingCloudCreate && !pendingCloudCreateEditable) {
-        throw new Error(language === "zh" ? "项目已开始上传或上传状态待核实，暂不能修改属性。" : "Project upload has started or its status is uncertain; details are read-only.");
+        throw new Error(language === "zh" ? "暂时无法修改项目属性。" : "Project details are temporarily read-only.");
       }
       if (archive && currentAuth.status === "offline-owner-read" && !pendingCloudCreateEditable) throw new Error(copy.needNetwork);
       if (!archive && destination === "live-cloud") {

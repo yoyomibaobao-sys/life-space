@@ -1690,8 +1690,8 @@ function WebRecordAddPhotosPage({
       onClose();
     } catch {
       setError(zh
-        ? "上传未完成。请先返回记录确认已上传的图片，再决定是否重试。"
-        : "Upload did not finish. Return to the record and check uploaded photos before retrying.");
+        ? "部分图片可能未保存。"
+        : "Some photos may not have been saved.");
     } finally {
       uploadLock.current = false;
       setUploading(false);

@@ -39,7 +39,7 @@ function review(recovery) {
   const context = {
     reviewId: "one", userId: "owner", archiveId: "archive", suspended: false, addOpen: false,
     status: "ready", hasLiveAccess: () => true, auth, getAndroidAuthSnapshot: () => auth,
-    reviewAttempt: 0, useEffect(fn) { cleanup = fn(); },
+    useEffect(fn) { cleanup = fn(); },
     peekCloudPickerResume: () => ({requestId:"one", phase:"reconcile-only"}),
     readRecovery: async () => recovery, completeRecovery: async () => {
       events.push("verify");
@@ -47,7 +47,6 @@ function review(recovery) {
     },
     clearCloudPickerResume: (...args) => events.push(args.join("/")),
     eraseRecovery: async () => events.push("erase"),
-    setPublicationReconciliationState: next => events.push(next),
     reload: async () => events.push("reload"), notifyCache: {current: async () => events.push("refresh")},
   };
   const run = () => vm.runInNewContext(compile(body), context);
@@ -56,22 +55,54 @@ function review(recovery) {
 }
 const flush = () => new Promise(resolve => setImmediate(resolve));
 test("missing receipt never clears the upload guard or retries publication", async () => {
+  assert.doesNotMatch(controller, /缺少回执|No upload receipt/);
+  assert.doesNotMatch(controller, /核对并补图|statusNotice=|collapseReview/);
   const result = review({recordId:"uncertain"});
   await flush();
-  assert.deepEqual(result.events, ["checking","no-receipt"]);
+  assert.deepEqual(result.events, []);
 });
 test("restarted review verifies once, clears the matching marker before erasing proof and refreshes", async () => {
   const result = review({recordId:"original", recordProof:"create-receipt"});
   result.cancel();
   result.run();
   await flush();
-  assert.deepEqual(result.events, ["checking","checking","verify","owner/archive/one","idle","erase","reload","refresh"]);
+  assert.deepEqual(result.events, ["verify","owner/archive/one","erase","reload","refresh"]);
 });
 test("superseded uploads and session changes retain the original receipt", async () => {
   for (const key of ["peekCloudPickerResume","getAndroidAuthSnapshot"]) {
     const result = review({recordId:"original", recordProof:"create-receipt"});
     result.context[key] = () => ({requestId:"replacement", phase:"reconcile-only"});
     await flush();
-    assert.deepEqual(result.events, ["checking"]);
+    assert.deepEqual(result.events, []);
   }
+});
+
+test("fallback covers are scoped to one session and never written to disk", () => {
+  const store = new Map();
+  const auth = {status:"signed-in", verification:"verified", sessionUserId:"one"};
+  const api = {};
+  vm.runInNewContext(compile(read("lib/android-first-screen.ts")), {
+    exports: api,
+    require: () => ({ getAndroidAuthSnapshot: () => auth, resolveAndroidReadOwner: () => ({userId:auth.sessionUserId}) }),
+    window: {navigator: {onLine:true}},
+    localStorage: {getItem:key=>store.get(key),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}
+  });
+  const cache = api.firstScreen("one","zh","my-experience");
+  const cards = [{id:"id",coverUrl:"private-cover",thumbnailUrl:null}];
+  cache.save(api.previewExperienceCards(cards), cards);
+  assert.equal(cache.read()[0].coverUrl,"private-cover");
+  assert.doesNotMatch([...store.values()].join(""),/private-cover/);
+  auth.sessionUserId="two";
+  assert.equal(cache.read(),undefined);
+  auth.sessionUserId="one";
+  cache.clear();
+  assert.equal(cache.read(),undefined);
+});
+
+test("discovery and personal projects share staged navigation without a horizontal cover", () => {
+  const shell = read("mobile-offline-src/main.tsx");
+  assert.match(shell, /\["list", "activity", "discover-search"\]\.includes\(screenRef.current.kind\).*next.kind === "cloud-detail"/);
+  assert.doesNotMatch(shell, /cover: liveCloudCardImageUrl\(openingProject\)|重新核验|正在核验云空间|云端连接已恢复/);
+  assert.doesNotMatch(read("components/archive-ui/ReadonlyPublicProjectDetail.tsx"), /<img src=\{item.display_image_url\}/);
+  assert.match(shell, /useLayoutEffect\(\(\) => \{\s*const top = pendingScroll.current/);
 });

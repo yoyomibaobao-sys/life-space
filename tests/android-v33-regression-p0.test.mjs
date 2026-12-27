@@ -149,7 +149,8 @@ test("Cloud decisions retain verified owner, publication access and reconciliati
   assert.match(cloud, /onToggleArchiveStatus=\{requestArchiveStatusChange\}/);
   assert.match(cloud, /onToggleEnded=\{requestArchiveStatusChange\}/);
   assert.match(cloud, /if \(publish && !approved\)/);
-  assert.match(cloud, /if \(!approved\) return;\s*retainCloudPublicationReconciliation\(userId, archiveId\)/);
+  assert.match(cloud, /function requestEditorClose\(\)[\s\S]{0,220}if \(phase === "submitting-unknown"\) \{\s*retainCloudPublicationReconciliation\(userId, archiveId\)/);
+  assert.doesNotMatch(cloud, /close-editor|核账标记/);
   assert.match(cloud, /<AppConfirmDialog\s+open=\{decisionCurrent\}/);
 });
 

@@ -173,8 +173,7 @@ export default function AddRecord({
   const [membershipLoading, setMembershipLoading] = useState(true);
   const [restoreNotice, setRestoreNotice] = useState("");
   const [submissionNeedsReview, setSubmissionNeedsReview] = useState(false);
-  const [recoveringPhoto, setRecoveringPhoto] = useState(false);
-  const [recoveryError, setRecoveryError] = useState("");
+  const recoveryAttempt = useRef<string | null>(null);
 
   const chooseInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -218,9 +217,6 @@ export default function AddRecord({
       setEndSelectedCycleAfterSave(restored.endSelectedCycleAfterSave);
       if (interrupted.phase === "submitting-unknown" || interrupted.phase === "reconcile-only") {
         setSubmissionNeedsReview(true);
-        setRestoreNotice(language === "zh"
-          ? "上次发布结果尚未确认，请先核对云端记录；不会自动再次发布。"
-          : "The last publication is unconfirmed. Check cloud records before trying again.");
         return;
       }
       if (interrupted.phase === "selected" && interrupted.result?.requestId === interrupted.requestId) {
@@ -234,9 +230,7 @@ export default function AddRecord({
           pendingPicker.current = { requestId: interrupted.requestId, ownerId: user.id,
             files: recovered.files, truncated: recovered.truncated };
           await acceptPendingPicker();
-          setRestoreNotice(restored.previousPhotoCount > 0
-            ? (language === "zh" ? "编辑内容与本次选图已恢复；此前选过的照片需重新选择。" : "Editor and returned photos restored. Earlier photos need reselecting.")
-            : (language === "zh" ? "已恢复上次编辑内容和实际可读取的照片。" : "Editor and readable photos restored."));
+          if (restored.previousPhotoCount > 0) setRestoreNotice(language === "zh" ? "请重新选择之前的照片。" : "Select your earlier photos again.");
           if (recovered.truncated) showToast(copy.photo_batch_trimmed_prefix + " " + MAX_RECORD_PHOTOS_PER_ADD + " " + copy.photo_batch_trimmed_suffix);
           return;
         } catch {
@@ -244,9 +238,6 @@ export default function AddRecord({
         }
       }
       if (interrupted.phase === "canceled" && restored.previousPhotoCount === 0) {
-        setRestoreNotice(language === "zh"
-          ? "已恢复编辑内容；上次选图已取消，没有新增照片。"
-          : "Editor restored. The previous photo selection was canceled.");
         return;
       }
       setRestoreNotice(language === "zh"
@@ -355,7 +346,6 @@ export default function AddRecord({
   const editorPaused = authPaused || membershipScope.current.paused ||
     Boolean(publicationAccess && !publicationAccess.isCurrent());
 
-  const [membershipRetry, setMembershipRetry] = useState(0);
   const membershipUnknown = !membershipLoading && (!membership || typeof membership.can_create_content !== "boolean");
   function assertPublicationCurrent() {
     const scope = membershipScope.current, attempt = writeAttempt.current;
@@ -488,24 +478,13 @@ export default function AddRecord({
       attempts += 1;
       const next = await verifyMembership();
       if (!active || membershipScope.current.revoked || typeof next?.can_create_content === "boolean") return;
-      // At most three sequential checks per mount or explicit retry; no polling.
+      // At most three sequential checks per mount; no polling.
       if (attempts < 3) timer = window.setTimeout(() => { void run(); }, attempts * 500);
     };
     void run();
     return () => { active = false; window.clearTimeout(timer); };
-  }, [verifyMembership, membershipRetry, publicationAccess?.state, publicationAccess?.scope]);
+  }, [verifyMembership, publicationAccess?.state, publicationAccess?.scope]);
 
-  async function retryMembership() {
-    if (membershipLoading || membershipScope.current.revoked) return;
-    try {
-      const parent = publicationAccessRef.current;
-      if (parent && !(await parent.revalidate())) return;
-      if (!membershipScope.current.live || membershipScope.current.revoked) return;
-      setMembershipRetry((value) => value + 1);
-    } catch {
-      // Preserve the editor; a failed read grants no permission.
-    }
-  }
 
   useEffect(() => {
     if (!quickCaptureId || loadedQuickCaptureIdRef.current === quickCaptureId) {
@@ -663,9 +642,6 @@ export default function AddRecord({
       const pendingPublication = peekCloudPickerResume(user.id, archiveId);
       if (pendingPublication?.phase === "submitting-unknown" || pendingPublication?.phase === "reconcile-only") {
         setSubmissionNeedsReview(true);
-        setRestoreNotice(language === "zh"
-          ? "云端发布结果仍待核账，暂不能开始新的选择或发布。"
-          : "Cloud publication is unconfirmed. Reconcile before selecting or publishing again.");
         return;
       }
       ownerId = user.id;
@@ -972,12 +948,22 @@ export default function AddRecord({
     return actualBytes;
   }
 
+  useEffect(() => {
+    if (!submissionNeedsReview || loading || membershipLoading || contentBlocked || authPaused || identityBlocked || !mobileMode || !isAndroidRecordGallery()) return;
+    const owner = membershipScope.current.ownerId;
+    if (!owner) return;
+    const marker = peekCloudPickerResume(owner, archiveId);
+    if (!marker || marker.requestId === recoveryAttempt.current || photoRecoveryBusy.current) return;
+    recoveryAttempt.current = marker.requestId;
+    void recoverConfirmedRecordPhoto();
+    // One attempt per existing request. Never create a record on recovery.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [submissionNeedsReview, loading, membershipLoading, contentBlocked, authPaused, identityBlocked, mobileMode, archiveId]);
+
   async function recoverConfirmedRecordPhoto() {
     if (photoRecoveryBusy.current || !submissionNeedsReview ||
         !mobileMode || !isAndroidRecordGallery()) return;
     photoRecoveryBusy.current = true;
-    setRecoveringPhoto(true);
-    setRecoveryError("");
     let journal: RecoveryEntry | null = null;
     try {
       const parent = publicationAccessRef.current;
@@ -996,36 +982,27 @@ export default function AddRecord({
       const candidate = await readRecovery(user.id, archiveId, marker.requestId);
       // Only the original create RPC can populate this request-scoped proof.
       if (!candidate?.recordId || candidate.recordProof !== "create-receipt") {
-        setRecoveryError(language === "zh"
-          ? "当前无法确认补图目标。已保留附件及待核状态，请核对原发布结果。"
-          : "The original record cannot be confirmed. Attachments and the pending review are preserved.");
         return;
       }
+      const current = () => membershipScope.current.live && !membershipScope.current.revoked && !membershipScope.current.paused &&
+        membershipScope.current.ownerId === user.id && (!parent || parent.isCurrent()) &&
+        peekCloudPickerResume(user.id, archiveId)?.requestId === marker.requestId;
+      if (!current()) return;
       journal = candidate;
       const verified = await completeRecovery(journal);
+      if (!current()) return;
       if (verified.phase !== "media-confirmed") throw new Error("recovery_not_fully_confirmed");
       clearCloudPickerResume(user.id, archiveId, marker.requestId);
       await eraseRecovery(user.id, archiveId, marker.requestId);
       setSubmissionNeedsReview(false);
-      setRestoreNotice(language === "zh"
-        ? "已核对原云端记录并仅补传缺失图片，没有重复创建记录。"
-        : "Original cloud record verified; only the missing photo was uploaded.");
+      setRestoreNotice("");
       setText("");
       clearSelectedFiles();
       await Promise.resolve().then(() => onRecordCreated?.()).catch((error) => console.error("Record saved; refresh failed.", error));
     } catch (cause) {
       if (journal) await markRecoveryUnknown(journal, cause).catch(() => undefined);
-      const unconfirmed = !journal || (cause instanceof Error &&
-        ["recovery_record_owner_denied", "recovery_auth_owner_mismatch",
-          "recovery_record_id_not_confirmed"].includes(cause.message));
-      setRecoveryError(unconfirmed
-        ? (language === "zh" ? "当前无法确认补图目标。已保留附件及待核状态。"
-          : "The original record cannot be confirmed. Attachments and the pending review are preserved.")
-        : (language === "zh" ? "补图尚未确认，已保留附件，可重试核对。"
-          : "Photo recovery is unconfirmed. Attachments were preserved for retry."));
     } finally {
       photoRecoveryBusy.current = false;
-      setRecoveringPhoto(false);
     }
   }
 
@@ -1115,9 +1092,6 @@ export default function AddRecord({
       if (mobileMode && isAndroidRecordGallery() &&
           ["submitting-unknown", "reconcile-only"].includes(peekCloudPickerResume(user.id, archiveId)?.phase || "")) {
         setSubmissionNeedsReview(true);
-        setRestoreNotice(language === "zh"
-          ? "发布结果未确认，请先核对云端记录，不能重复发布。"
-          : "Publication is unconfirmed. Check cloud records before resubmitting.");
         setLoading(false);
         return;
       }
@@ -1351,9 +1325,6 @@ export default function AddRecord({
       if (submissionRequestId && (createdRecordCount !== (photoGroups.length || 1) ||
           uploadedPhotoCount !== files.length || cycleEndFailed)) {
         setSubmissionNeedsReview(true);
-        setRestoreNotice(language === "zh"
-          ? "部分发布结果尚未确认，请先查看云端记录，不要重复发布。"
-          : "Some publication results are unconfirmed. Check cloud records before retrying.");
         setLoading(false);
         return;
       }
@@ -1388,9 +1359,6 @@ export default function AddRecord({
       }
       if (submissionRequestId) {
         setSubmissionNeedsReview(true);
-        setRestoreNotice(language === "zh"
-          ? "发布结果未知，必须先核对云端记录，不能自动重试。"
-          : "Publication outcome unknown. Check cloud records before retrying.");
       }
       showToast(t.error);
     }
@@ -1516,7 +1484,7 @@ export default function AddRecord({
 {!hideCycleSelection && publicationAccess && cycleOptions}</>;
 
   if (identityBlocked || membershipScope.current.revoked || membershipScope.current.archiveId !== archiveId ||
-      (publicationAccess && membershipScope.current.ownerId && publicationAccess.ownerId !== membershipScope.current.ownerId)) return <p role="alert">{language === "zh" ? "请重新验证当前账号。" : "Verify the current account again."}</p>;
+      (publicationAccess && membershipScope.current.ownerId && publicationAccess.ownerId !== membershipScope.current.ownerId)) return <p role="alert">{language === "zh" ? "请登录项目所属账号。" : "Sign in with the project owner account."}</p>;
 
   return (
     <div hidden={editorPaused} aria-hidden={editorPaused || undefined}
@@ -1525,13 +1493,6 @@ export default function AddRecord({
       style={{ marginBottom: "20px", display: editorPaused ? "none" : undefined }}
       onClickCapture={(event) => { if (membershipScope.current.paused || membershipScope.current.revoked || (publicationAccessRef.current && !publicationAccessRef.current.isCurrent())) { event.preventDefault(); event.stopPropagation(); } }}
       onSubmitCapture={(event) => { if (membershipScope.current.paused || membershipScope.current.revoked || (publicationAccessRef.current && !publicationAccessRef.current.isCurrent())) { event.preventDefault(); event.stopPropagation(); } }}>
-      {membershipUnknown || (publicationAccess && publicationAccess.state !== "allowed" && publicationAccess.state !== "denied") ? (
-        <p role="status">
-          <button type="button" onClick={() => { void retryMembership(); }} disabled={membershipLoading}>
-            {language === "zh" ? "重新验证" : "Verify again"}
-          </button>
-        </p>
-      ) : null}
       {contentBlocked && !membershipLoading && !membershipUnknown &&
         (!publicationAccess || publicationAccess.state === "allowed" || publicationAccess.state === "denied") ? (
           <InternalLink href="/membership" className="secondary-button">{t.archive.learn_cloud_membership}</InternalLink>
@@ -1729,26 +1690,7 @@ export default function AddRecord({
         {restoreNotice}
       </p> : null}
 
-      {mobileMode && submissionNeedsReview && isAndroidRecordGallery() ? (
-        <section data-r21-photo-recovery="media-only" style={{ marginTop: 12, padding: 12, border: "1px solid #bdbb88", borderRadius: 10 }}>
-          <strong>{language === "zh" ? "核对原记录并恢复缺失图片" : "Reconcile the original record and missing photo"}</strong>
-          <p style={{ fontSize: 13, lineHeight: 1.6 }}>
-            {language === "zh"
-              ? "不会新建第二条记录。仅在原记录身份、归属和已有图片均可核实时，才补传缺失图片。"
-              : "No new record is created. The original record, its ownership and existing media must be verified before uploading a missing photo."}
-          </p>
-          <button type="button" onClick={() => { void recoverConfirmedRecordPhoto(); }}
-            disabled={recoveringPhoto || membershipLoading || contentBlocked}
-            style={{ display: "block", marginTop: 10, padding: "10px 14px" }}>
-            {recoveringPhoto
-              ? (language === "zh" ? "正在核对并补传..." : "Reconciling...")
-              : (language === "zh" ? "核对后只补传图片" : "Reconcile and upload photo only")}
-          </button>
-          {recoveryError ? <p role="alert" data-r21-recovery-error="true" style={{ color: "#a33622" }}>
-            {recoveryError}
-          </p> : null}
-        </section>
-      ) : null}
+      {submissionNeedsReview && !loading ? <p role="alert">{language === "zh" ? "这条记录暂时无法再次提交。" : "This record cannot be submitted again right now."}</p> : null}
 
       {onCancel && <button type="button" className="secondary-button" onClick={onCancel} disabled={loading}>{t.cancel}</button>}
       <button

@@ -41,8 +41,8 @@ export async function readPersonalExperience(owner: string, language: "zh" | "en
 export function personalExperienceHead(owner: string, language: "en"|"zh", background=false) {
   return requestList(JSON.stringify([owner,language,"personal-exp"]),async () => {
     const cards = await readPersonalExperience(owner,language);
-    firstScreen(owner,language,"my-experience").save(previewExperienceCards(cards));
-    warmThumbnails(cards.map(card=>card.thumbnailUrl));
+    firstScreen(owner,language,"my-experience").save<typeof cards>(previewExperienceCards(cards), cards);
+    if (getAndroidAuthSnapshot().sessionUserId === owner) warmThumbnails(cards.map(card=>card.thumbnailUrl));
     return cards;
   },background);
 }
