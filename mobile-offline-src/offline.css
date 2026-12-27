@@ -650,8 +650,8 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
   gap: 6px !important;
 }
 [data-android-shell-page="market-mine"] main header + section { padding-block: 6px !important; }
+/* Keep the card’s space-between layout. Dense listings still need a minimum gap. */
 [data-market-posts] [data-app-market-copy] {
-  justify-content: flex-start !important;
   gap: 3px !important;
 }
 [data-android-shell-page="following"] [data-app-category-row] { margin-block: 2px !important; }

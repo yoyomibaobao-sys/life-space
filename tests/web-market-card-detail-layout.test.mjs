@@ -24,3 +24,10 @@ test("website market detail keeps desktop split layout at 760px and expands firs
   assert.match(css, /:not\(:has\(> button\)\) > section > div:last-child > button:first-child \{\s*grid-column: 1 \/ -1;/);
   assert.match(css, /button:first-child > img \{[\s\S]*?object-fit: contain !important;/);
 });
+
+test("Android market copy distributes short rows down to the thumbnail baseline", () => {
+  const shell = read("../mobile-offline-src/offline.css");
+  assert.match(card, /contentStyle, justifyContent: "space-between"/);
+  assert.match(card, /const contentStyle: CSSProperties = \{[^}]*minHeight: side[^}]*flexDirection: "column"/);
+  assert.doesNotMatch(shell, /\[data-app-market-copy\]\s*\{[^}]*justify-content:\s*flex-start/);
+});
