@@ -36,6 +36,8 @@ test("web membership benefits page keeps its existing web-only sections", async 
   const page = await read("app/membership/benefits/page.tsx");
   assert.ok(page.includes("Capacitor.isNativePlatform()"));
   assert.ok(page.includes("useSyncExternalStore"));
+  assert.ok(page.includes("const getServerNativePlatformSnapshot = () => false;"));
+  assert.doesNotMatch(page, /reading_status|supabase\.auth/);
   assert.ok(page.includes("const isWeb = !isNativeApp;"));
   assert.ok(page.includes("{!isWeb ? ("));
   assert.ok(page.includes("t.membership_page.rules_title"));

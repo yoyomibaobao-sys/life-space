@@ -9,7 +9,8 @@ import { useLanguage } from "@/lib/i18n/useLanguage";
 
 const subscribeToNativePlatform = () => () => {};
 const getNativePlatformSnapshot = () => Capacitor.isNativePlatform();
-const getServerNativePlatformSnapshot = () => true;
+// Server HTML is for the web. The native shell uses the client snapshot.
+const getServerNativePlatformSnapshot = () => false;
 
 export default function MembershipBenefitsPage() {
   const { t } = useLanguage();

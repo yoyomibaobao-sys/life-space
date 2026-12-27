@@ -601,9 +601,10 @@ svg[data-back-icon] {display:none !important;}
     gap: clamp(5px, .65vw, 10px) !important;
   }
   .ls-owner-grid > [data-owner-project] > div:first-child {
-    width: clamp(60px, 28cqi, 112px) !important;
+    width: min(40cqi, 144px) !important;
     height: auto !important;
-    align-self: stretch !important;
+    aspect-ratio: 1 / 1;
+    align-self: center !important;
   }
   .ls-owner-grid .web-owner-copy > div:first-child {
     gap: 4px !important;
@@ -611,7 +612,20 @@ svg[data-back-icon] {display:none !important;}
   }
   .ls-owner-grid .owner-project-names {
     flex: 1 1 90px;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 42%);
+    display: flex;
+  }
+  .ls-owner-grid .owner-project-names > button + button {
+    flex: 0 0 auto;
+    min-width: 0;
+    max-width: 45%;
+    background: transparent;
+    padding-inline: 0;
+    text-align: left;
+  }
+  .ls-owner-grid .owner-project-names > button + button:not([title=""])::before {
+    content: "·";
+    margin-right: 4px;
+    color: #9a9a9a;
   }
   .ls-owner-grid .web-feed-stats { gap: 3px; min-height: 21px; }
   .ls-owner-grid .web-feed-stats > span:first-child { gap: 2px 5px !important; }
@@ -761,7 +775,9 @@ svg[data-back-icon] {display:none !important;}
 }
 .web-record-media-add-button:hover { background: #f1f7ed; border-color: #a9c39f; }
 .web-record-media-add-plus { font-size: 38px; line-height: 1; font-weight: 300; }
-.web-record-media-image { max-height: 380px; }
+@media (min-width: 760px) {
+  .web-record-media-grid .web-record-media-add-button { aspect-ratio: 1 / 1; }
+}
 .web-record-note-row { display:flex; align-items:flex-start; gap:10px; margin-bottom:8px; }
 .web-record-note { min-width:0; flex:1; }
 .web-record-note-row .record-actions { flex-shrink:0; margin:0; }

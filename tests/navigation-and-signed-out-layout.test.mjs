@@ -329,7 +329,7 @@ test("account navigation exposes the confirmed independent menu entries", async 
   assert.doesNotMatch(membership, /查看会员权益/);
   assert.doesNotMatch(login, /href="\/membership"/);
   assert.doesNotMatch(login, /登录后进入我的项目/);
-  assert.match(home, /href="\/membership"/);
+  assert.ok(home.includes('className="home-membership-link" href={isNativeApp ? "/membership" : "/membership/benefits"}'));
   assert.match(home, /t\.home\.membership_title/);
   assert.match(home, /t\.home\.membership_description/);
   assert.match(zhCopy, /membership_title: "会员类别与权限"/);

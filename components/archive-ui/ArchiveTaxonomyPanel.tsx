@@ -1,5 +1,6 @@
 "use client";
 
+import { Capacitor } from "@capacitor/core";
 import { createPortal } from "react-dom";
 import filterStyles from "@/components/ui/CategoryFilterRow.module.css";
 import CategoryLabel from "@/components/ui/CategoryLabel";
@@ -319,7 +320,7 @@ export default function ArchiveTaxonomyPanel({
       {actionTarget && typeof document !== "undefined" ? createPortal(
         <div
           role="presentation"
-          style={dialogBackdropStyle}
+          style={Capacitor.isNativePlatform() ? dialogBackdropStyle : { ...dialogBackdropStyle, alignItems: "flex-end" }}
           onClick={() => {
             if (!actionBusy) setActionTarget(null);
           }}
