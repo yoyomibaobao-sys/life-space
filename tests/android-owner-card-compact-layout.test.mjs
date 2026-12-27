@@ -10,8 +10,14 @@ test("Android owner cards separate visibility, ended and record help from the we
   const css = read("components/project/ProjectSummaryCard.module.css");
   assert.match(shell, /androidOwner=\{\{ privateLabel: archive.is_public \? null : copy.private, help: archive.help_status/);
   assert.match(card, /owner && props.ended && props.endedLabel[\s\S]*?styles.ownerEnded/);
-  assert.match(card, /styles.ownerActions[\s\S]*?visibilityNode[\s\S]*?actionNode/);
-  assert.match(card, /styles.footer[\s\S]*?help === "open" \? \([\s\S]*?name="help-circle"/);
+  const header = card.slice(card.indexOf("styles.ownerActions"), card.indexOf("web && Boolean(props.compactOwnerHeader)"));
+  const footer = card.slice(card.indexOf("styles.footer"), card.indexOf("props.bottomActionSlot"));
+  assert.match(header, /visibilityNode[\s\S]*help === "open"[\s\S]*name="help-circle"[\s\S]*props.ended && props.endedLabel \? <EndedMark/);
+  assert.doesNotMatch(header, /actionNode/);
+  assert.match(footer, /stats[\s\S]*owner && actionNode/);
+  assert.match(footer, /!owner && !web && props.ended/);
+  assert.doesNotMatch(footer, /help-circle/);
+  assert.match(css, /\.footer \.actionSlot button\[aria-haspopup="menu"\] \{[^}]*width: 26px[^}]*height: 26px/);
   assert.doesNotMatch(card, /help === "resolved"|name="check-circle"/);
   assert.match(css, /\.ownerEnded \{[^}]*top: 4px;[^}]*right: 4px;[^}]*font-size: 12px;/);
   assert.match(css, /data-app-owner[^}]*block-size: 2.5em;/);

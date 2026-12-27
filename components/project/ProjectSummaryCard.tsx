@@ -187,7 +187,14 @@ export default function ProjectSummaryCard(props: Props) {
             <span className={styles.ownerActions}>
               {props.unread && <span className={styles.unread} aria-hidden="true" />}
               {visibilityNode}
-              {actionNode}
+              {help === "open" ? (
+                <span role="img" className={styles.ownerHelp}
+                  aria-label={language === "zh" ? "求助中" : "Help requested"}
+                  style={{color: "#A56A37"}}>
+                  <UiIcon name="help-circle" size={16} />
+                </span>
+              ) : null}
+              {!web && props.ended && props.endedLabel ? <EndedMark /> : null}
             </span>
           </span>
         ) : web && Boolean(props.compactOwnerHeader) ? (
@@ -254,15 +261,9 @@ export default function ProjectSummaryCard(props: Props) {
 
         <span className={styles.footer}>
           {owner || hasClassification ? stats : <span className={styles.owner}>{props.ownerLine}</span>}
-          {help === "open" ? (
-            <span role="img" className={styles.ownerHelp}
-              aria-label={language === "zh" ? "求助中" : "Help requested"}
-              style={{color: "#A56A37"}}>
-              <UiIcon name="help-circle" size={16} />
-            </span>
-          ) : null}
-          {!web && props.ended && props.endedLabel ? (
-            <span style={{display: "inline-flex", flexShrink: 0, marginInlineStart: help === "open" ? 4 : "auto"}}>
+          {owner && actionNode}
+          {!owner && !web && props.ended && props.endedLabel ? (
+            <span style={{display: "inline-flex", flexShrink: 0, marginInlineStart: "auto"}}>
               <EndedMark />
             </span>
           ) : null}
