@@ -8,6 +8,7 @@ import MarketOwnerActions from "@/components/market/MarketOwnerActions";
 import { MarketFavoriteButton, type Favorite } from "./MarketFavorite";
 import type { MarketPostDisplayRow, MarketProfileBrief } from "@/lib/market-feed";
 import { formatMarketTime, getMarketCardTime, getMarketItemCategoryLabel, getMarketPostTypeLabel, getMarketPrice, formatMarketTransactionMethods } from "@/lib/market-types";
+import { getMediaStoragePathFromUrl } from "@/lib/media-urls";
 import { getMarketCity } from "@/lib/market-region";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
@@ -40,8 +41,9 @@ export default function MobileMarketFeedCard({ item, profile, eager, compact, cu
       <InternalLink href={`/market/${item.id}`} aria-label={`${t.market.view}：${item.title}`}
         style={{ position: "absolute", inset: 0, zIndex: 1, borderRadius: 14 }} />
       {app && cover ? <MarketCover key={item.id} src={cover} eager={eager}
-        path={item.display_cover_thumb_url ? item.cover_thumb_path : item.cover_image_path}
-        updated={item.updated_at} fallback={t.market.name} /> : app && item.coverPending ?
+        path={getMediaStoragePathFromUrl(cover) ||
+          (cover !== item.display_cover_image_url ? item.cover_thumb_path : item.cover_image_path)}
+        fallback={t.market.name} /> : app && item.coverPending ?
         <div style={imageStyle} /> : cover ? <img src={cover} alt="" style={imageStyle} loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : "auto"} /> :
         <div style={fallbackStyle}>{t.market.name}</div>}
       <div data-app-market-copy={app || undefined} style={app ? { ...contentStyle, justifyContent: "space-between", gap: 0 } : contentStyle}>
@@ -74,13 +76,16 @@ export default function MobileMarketFeedCard({ item, profile, eager, compact, cu
 }
 
 // A refreshed signed URL must not blank an already painted listing.
-function MarketCover({src, path, updated, eager, fallback}: {
-  src: string; path?: string | null; updated: string | null; eager?: boolean; fallback: string;
+function MarketCover({src, path, eager, fallback}: {
+  src: string; path?: string | null; eager?: boolean; fallback: string;
 }) {
-  const identity = path ? JSON.stringify([path, updated]) : src;
+  const identity = path || src;
   const [shown, setShown] = useState<{src: string; identity: string} | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const current = shown?.identity === identity ? shown.src : src;
+  // Keep the first in-flight request too. Renew its URL only if that request fails.
+  const [initial] = useState({src, identity});
+  const preferred = shown ?? initial;
+  const current = preferred.identity === identity && preferred.src !== failed ? preferred.src : src;
   const sources = shown && shown.src !== current ? [shown.src, current] : [current];
   return <div style={{...imageStyle, position: "relative", overflow: "hidden"}}>
     {!shown && failed === current && <div style={fallbackStyle}>{fallback}</div>}

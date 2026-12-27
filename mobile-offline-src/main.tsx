@@ -380,6 +380,7 @@ type CloudArchiveSummary = {
   view_count?: number | null;
   cover_image_url?: string | null;
   coverPending?: boolean;
+  coverMediaId?: string | null;
   cover_image_path?: string | null;
   cover_thumb_path?: string | null;
   display_cover_image_url?: string | null;
@@ -1072,6 +1073,10 @@ function App() {
   const projectScope = online && cloudUserId && auth.verification === "verified" && !auth.explicitSignedOut &&
     ["list", "activity", "following", "market", "my-experience", "video-cards", "cloud-detail"].includes(screen.kind)
     ? JSON.stringify([cloudUserId, language]) : "";
+  const keepMarket = useRecentlyVisibleList(screen.kind === "market",
+    online && cloudUserId && auth.verification === "verified" && !auth.explicitSignedOut &&
+    ["market", "market-detail", "activity", "following", "list", "my-experience", "video-cards"].includes(screen.kind)
+      ? JSON.stringify([cloudUserId, language]) : "");
   const keepProjects = useRecentlyVisibleList(screen.kind === "list", projectScope);
   const keepFollowing = useRecentlyVisibleList(screen.kind === "following", listScope);
   const keepExperience = useRecentlyVisibleList(screen.kind === "my-experience", listScope);
@@ -1379,7 +1384,7 @@ function App() {
     try {
       const { data, error, count } = await readCompleteOwnerCloudCatalog(resolvedUserId, (from, to) => supabase
         .from("archives")
-        .select("*,records!records_archive_id_fkey(record_time,note,primary_image_url,media!media_record_id_fkey(url,storage_path,thumb_path))", { count: "exact" })
+        .select("*,records!records_archive_id_fkey(record_time,note,primary_image_url,media!media_record_id_fkey(id,url,storage_path,thumb_path))", { count: "exact" })
         .order("record_time", { referencedTable: "records", ascending: false, nullsFirst: false })
         .order("id", { referencedTable: "records", ascending: true })
         .limit(1, { referencedTable: "records" })
@@ -1401,6 +1406,7 @@ function App() {
         const latest = records?.[0];
         const photo = latest?.media?.[0];
         return {...archive, last_record_time: latest?.record_time ?? null, latest_record_note: latest?.note ?? null,
+          coverMediaId: photo?.id ?? null,
           cover_image_url: photo?.url ?? latest?.primary_image_url ?? null,
           cover_image_path: photo?.storage_path ?? null, cover_thumb_path: photo?.thumb_path ?? null};
       });
@@ -2777,6 +2783,7 @@ function App() {
         ? {
             kind: "url" as const,
             url: liveCloudCardImageUrl(archive) || "",
+            mediaId: archive.coverMediaId,
             alt: archive.title || copy.project,
           }
         : null,
@@ -3825,7 +3832,7 @@ function App() {
         </div>
       ) : null}
 
-      {screen.kind === "market" || screen.kind === "market-detail" ? (
+      {screen.kind === "market" || screen.kind === "market-detail" || keepMarket ? (
         <div data-android-shell-page="market" hidden={screen.kind !== "market"}>
           <ShellPageOptions key={JSON.stringify([previewOwner, language, verifiedUserId])} verifiedUserId={verifiedUserId} cacheOwner={previewOwner} onReconnect={reconnect}>{online ? <MarketPage /> : <MobileNetworkUnavailableState onReconnect={reconnect} />}</ShellPageOptions>
         </div>

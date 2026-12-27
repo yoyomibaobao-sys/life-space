@@ -85,6 +85,7 @@ export function localArchiveToProjectView(
       ? {
           kind: "blob",
           blob: coverBlob,
+          mediaId: archive.cover_image?.sync?.cloud_media_id,
           alt: archive.title || copy.local_project_cover,
         }
       : null,

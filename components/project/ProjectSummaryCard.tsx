@@ -25,8 +25,8 @@ import { useLanguage } from "@/lib/i18n/useLanguage";
 import styles from "@/components/project/ProjectSummaryCard.module.css";
 
 type ProjectCover =
-  | { kind: "url"; url: string }
-  | { kind: "blob"; blob: Blob }
+  | { kind: "url"; mediaId?: string | null; url: string }
+  | { kind: "blob"; mediaId?: string | null; blob: Blob }
   | null;
 
 type InlineTaxonomyActionProps = {
@@ -331,11 +331,17 @@ function StableProjectCover({ cover, alt, fallbackIcon, pending }: { pending: bo
   // current image mounted while a replacement is being decoded.
   const [display, setDisplay] = useState<string | null>(remote);
   const [failed, setFailed] = useState(false);
-  const current = useRef<{ url: string; owned: boolean } | null>(remote ? { url: remote, owned: false } : null);
+  const mediaId = cover?.mediaId;
+  const current = useRef<{ url: string; owned: boolean; mediaId?: string | null } | null>(
+    remote ? { url: remote, owned: false, mediaId } : null);
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
   const blob = cover?.kind === "blob" ? cover.blob : null;
   useEffect(() => {
     if (!nearby) return;
-    if (remote && current.current?.url === remote) return;
+    // One media row may arrive first as a cached blob, then as a new signed URL.
+    if (mediaId && current.current?.mediaId === mediaId && current.current.url !== brokenUrl) return;
+    if (blob && current.current?.owned && current.current.url === brokenUrl && current.current.mediaId === mediaId) return;
+    if (remote && (current.current?.url === remote || remote === brokenUrl)) return;
     setFailed(false);
     let cancelled = false;
     let owned = false;
@@ -354,7 +360,7 @@ function StableProjectCover({ cover, alt, fallbackIcon, pending }: { pending: bo
     image.onload = () => {
       if (cancelled) return;
       const old = current.current;
-      current.current = { url: candidate, owned };
+      current.current = { url: candidate, owned, mediaId };
       setDisplay(candidate);
       if (old?.owned) URL.revokeObjectURL(old.url);
     };
@@ -366,14 +372,14 @@ function StableProjectCover({ cover, alt, fallbackIcon, pending }: { pending: bo
       image.onerror = null;
       if (owned && current.current?.url !== candidate) URL.revokeObjectURL(candidate);
     };
-  }, [remote, blob, nearby]);
+  }, [remote, blob, nearby, mediaId, brokenUrl]);
   useEffect(() => () => {
     if (current.current?.owned) URL.revokeObjectURL(current.current.url);
     current.current = null;
   }, []);
   return <span ref={slot} style={{display:"grid",gridTemplate:"100% / 100%",placeItems:"center",width:"100%",height:"100%"}}>
     {display ? <img src={display} loading="lazy" decoding="async" alt={alt} className={styles.image}
-      onError={() => { setDisplay(null); setFailed(true); }} />
+      onError={() => { setBrokenUrl(display); setDisplay(null); setFailed(true); }} />
       : !pending && (failed || (!remote && !blob)) ? <UiIcon name={fallbackIcon} size={29} strokeWidth={1.6} /> : null}
   </span>;
 }

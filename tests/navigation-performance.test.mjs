@@ -64,14 +64,70 @@ test("market cards keep the loaded image through URL rotation and failed replace
     {createElement: (tag, props, ...children) => ({tag, props, children})}, useState, {}, 112);
   function images(src, path) {
     cursor = 0;
-    return render({src, path, updated: "1"}).children.flat().filter(el => el?.tag === "img").map(el => el.props);
+    return render({src, path, updated: src}).children.flat().filter(el => el?.tag === "img").map(el => el.props);
   }
-  images("first", "a")[0].onLoad();
-  assert.deepEqual(images("renewed", "a").map(img => img.src), ["first"]);
+  const first = images("first", "a")[0];
+  assert.equal(images("renewed-before-load", "a")[0].src, "first");
+  first.onLoad();
+  for (let i = 0; i < 5; i++) {
+    assert.deepEqual(images("renewed-" + i, "a").map(img => img.src), ["first"]);
+  }
   const pair = images("second", "b");
   assert.deepEqual(pair.map(img => img.style.opacity), [1, 0]);
   pair[1].onError();
   assert.equal(images("second", "b")[0].src, "first");
   images("third", "c")[1].onLoad();
   assert.deepEqual(images("third", "c").map(img => img.src), ["third"]);
+});
+
+test("project cover keeps one decoded blob across cache reads and signed URL refreshes", () => {
+  const card = source("components/project/ProjectSummaryCard.tsx");
+  const code = compile(card.slice(card.indexOf("function StableProjectCover"), card.indexOf("function getInlineTaxonomyAction")));
+  const states = [], effects = [], requests = [], revoked = [];
+  let index, created = 0;
+  function useState(value) {
+    const i = index++;
+    if (!(i in states)) states[i] = value;
+    return [states[i], next => { states[i] = next; }];
+  }
+  const env = {
+    useState,
+    useRef(value) { return states[index++] ??= {current: value}; },
+    useEffect(fn, deps) {
+      const i = index++;
+      if (!states[i] || deps.some((d,n) => d !== states[i].deps[n])) {
+        effects.push(() => { states[i]?.cleanup?.(); states[i] = {deps, cleanup: fn()}; });
+      }
+    },
+    React: {createElement: (tag, props, child) => ({tag, props, child})},
+    UiIcon: "i", styles: {}, IntersectionObserver: undefined,
+    URL: {createObjectURL: () => "blob:" + ++created, revokeObjectURL: url => revoked.push(url)},
+    Image: class { constructor(){ requests.push(this); } },
+  };
+  const component = new Function(...Object.keys(env), code + ";return StableProjectCover")(...Object.values(env));
+  function render(cover) {
+    index = 0;
+    const el = component({cover});
+    states[0].current = {};
+    effects.splice(0).forEach(effect => effect());
+    return el.child?.props?.src;
+  }
+  const local = () => ({kind:"blob", blob:new Blob(), mediaId:"a"});
+  render(local());
+  render(local());
+  requests[0].onload();
+  for (let n = 0; n < 5; n++) {
+    assert.equal(render(local()), "blob:1");
+    assert.equal(render({kind:"url",url:"signed-" + n,mediaId:"a"}), "blob:1");
+  }
+  assert.equal(requests.length, 1);
+  assert.equal(created, 1);
+  assert.deepEqual(revoked, []);
+  const changed = {kind:"url", url:"new-image", mediaId:"b"};
+  assert.equal(render(changed), "blob:1");
+  requests[1].onload();
+  assert.equal(render(changed), "new-image");
+  assert.deepEqual(revoked, ["blob:1"]);
+  render(null);
+  assert.equal(render(null), undefined);
 });
