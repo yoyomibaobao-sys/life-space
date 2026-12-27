@@ -49,3 +49,29 @@ test("confirmed record deletions keep the other rows and discard out-of-order co
   assert.equal(archive.record_count,1);
   assert.equal(reloads,0);
 });
+
+test("market cards keep the loaded image through URL rotation and failed replacements", () => {
+  const card = source("components/market/MobileMarketFeedCard.tsx");
+  const code = compile(card.slice(card.indexOf("function MarketCover"), card.indexOf("const side =")));
+  const state = [];
+  let cursor;
+  function useState(initial) {
+    const index = cursor++;
+    if (!(index in state)) state[index] = initial;
+    return [state[index], value => { state[index] = value; }];
+  }
+  const render = new Function("React", "useState", "imageStyle", "side", code + ";return MarketCover")(
+    {createElement: (tag, props, ...children) => ({tag, props, children})}, useState, {}, 112);
+  function images(src, path) {
+    cursor = 0;
+    return render({src, path, updated: "1"}).children.flat().filter(el => el?.tag === "img").map(el => el.props);
+  }
+  images("first", "a")[0].onLoad();
+  assert.deepEqual(images("renewed", "a").map(img => img.src), ["first"]);
+  const pair = images("second", "b");
+  assert.deepEqual(pair.map(img => img.style.opacity), [1, 0]);
+  pair[1].onError();
+  assert.equal(images("second", "b")[0].src, "first");
+  images("third", "c")[1].onLoad();
+  assert.deepEqual(images("third", "c").map(img => img.src), ["third"]);
+});

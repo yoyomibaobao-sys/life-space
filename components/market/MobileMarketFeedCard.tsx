@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, type CSSProperties } from "react";
+import { useContext, useState, type CSSProperties } from "react";
 import { useWeb } from "@/components/ui/WebCards";
 import { AppCardContext, appCardDate } from "@/components/ui/AppCardContext";
 import InternalLink from "@/components/navigation/InternalLink";
@@ -39,7 +39,10 @@ export default function MobileMarketFeedCard({ item, profile, eager, compact, cu
     <article style={favoritesOnly && item.status === "ended" ? {...mobileMarketCardStyle,opacity:0.7,filter:"grayscale(1)"} : mobileMarketCardStyle}>
       <InternalLink href={`/market/${item.id}`} aria-label={`${t.market.view}：${item.title}`}
         style={{ position: "absolute", inset: 0, zIndex: 1, borderRadius: 14 }} />
-      {cover ? <img src={cover} alt="" style={imageStyle} loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : "auto"} /> :
+      {app && cover ? <MarketCover key={item.id} src={cover} eager={eager}
+        path={item.display_cover_thumb_url ? item.cover_thumb_path : item.cover_image_path}
+        updated={item.updated_at} fallback={t.market.name} /> : app && item.coverPending ?
+        <div style={imageStyle} /> : cover ? <img src={cover} alt="" style={imageStyle} loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : "auto"} /> :
         <div style={fallbackStyle}>{t.market.name}</div>}
       <div data-app-market-copy={app || undefined} style={app ? { ...contentStyle, justifyContent: "space-between", gap: 0 } : contentStyle}>
         <div style={headerStyle}>
@@ -52,7 +55,7 @@ export default function MobileMarketFeedCard({ item, profile, eager, compact, cu
         <h2 style={desktopWeb ? webTitleStyle : titleStyle}>{item.title}</h2>
         {item.description ? <p style={descriptionStyle}>{item.description}</p> : null}
         {method ? <div style={methodStyle}>{method}</div> : null}
-        <div style={app ? { ...metaStyle, marginTop: 0 } : metaStyle}>
+        <div style={app ? { ...metaStyle, marginTop: 0, height: 26 } : metaStyle}>
           {city ? <span style={ellipsis}>{city}</span> : null}
           {city && profile?.username ? <span aria-hidden="true">·</span> : null}
           {profile?.username ? <InternalLink href={own ? "/archive" : `/user/${item.user_id}`}
@@ -63,11 +66,30 @@ export default function MobileMarketFeedCard({ item, profile, eager, compact, cu
             <MarketFavoriteButton userId={currentUserId} postId={item.id}
               saved={favorites.get(item.id)} confirmRemove={favoritesOnly} />
           )}
-          <MarketOwnerActions item={item} currentUserId={currentUserId} online={online} onChanged={onChanged} />
+          <MarketOwnerActions app={app} item={item} currentUserId={currentUserId} online={online} onChanged={onChanged} />
         </div>
       </div>
     </article>
   );
+}
+
+// A refreshed signed URL must not blank an already painted listing.
+function MarketCover({src, path, updated, eager, fallback}: {
+  src: string; path?: string | null; updated: string | null; eager?: boolean; fallback: string;
+}) {
+  const identity = path ? JSON.stringify([path, updated]) : src;
+  const [shown, setShown] = useState<{src: string; identity: string} | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const current = shown?.identity === identity ? shown.src : src;
+  const sources = shown && shown.src !== current ? [shown.src, current] : [current];
+  return <div style={{...imageStyle, position: "relative", overflow: "hidden"}}>
+    {!shown && failed === current && <div style={fallbackStyle}>{fallback}</div>}
+    {sources.map(url => <img key={url} src={url} alt="" width={side} height={side}
+      style={{...imageStyle, position: "absolute", inset: 0, opacity: shown ? Number(shown.src === url) : Number(failed !== url)}}
+      loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : "auto"}
+      onLoad={() => { if (url === current) { setShown({src: url, identity}); setFailed(null); } }}
+      onError={() => setFailed(url)} />)}
+  </div>;
 }
 
 const side = 112;

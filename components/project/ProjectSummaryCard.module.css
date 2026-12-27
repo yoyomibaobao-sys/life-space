@@ -338,17 +338,17 @@ button.visibility:focus-visible { outline: 2px solid #6f9b68; outline-offset: 2p
   gap: 2px;
 }
 .card .body[data-app-owner] .compactTitleGrid {
-  grid-template-rows: minmax(26px, auto);
+  grid-template-rows: minmax(20px, auto);
   column-gap: 9px;
 }
 .body[data-app-owner] .compactTitleGrid .title { font-size: 14px; }
-.body[data-app-owner] .ownerActions .actionSlot button[aria-haspopup="menu"] {
+.body[data-app-owner] .footer .actionSlot button[aria-haspopup="menu"] {
   width: 26px !important;
   height: 26px !important;
   min-height: 0;
   position: relative;
 }
-.body[data-app-owner] .ownerActions .actionSlot button[aria-haspopup="menu"]::before {
+.body[data-app-owner] .footer .actionSlot button[aria-haspopup="menu"]::before {
   content: "";
   position: absolute;
   inset: -4px -4px -3px -2px;
@@ -396,7 +396,8 @@ button.visibility:focus-visible { outline: 2px solid #6f9b68; outline-offset: 2p
 .body[data-app-owner] .stats { overflow-x: auto; scrollbar-width: none; }
 .body[data-app-owner] .stats > span { gap: 0 clamp(2px, 1vw, 8px) !important; }
 .body[data-app-owner] .stats > span > span { gap: 2px !important; }
-.ownerHelp { display: inline-flex; flex: none; margin-inline-start: auto; }
+.ownerHelp { display: inline-flex; flex: none; }
+.body[data-app-owner] .footer .actionSlot { flex: none; margin-inline-start: auto; }
 
 .card .body[data-app-owner],
 .card .body:has([data-app-summary]) {

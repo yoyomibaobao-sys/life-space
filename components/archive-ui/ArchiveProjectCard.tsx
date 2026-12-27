@@ -22,7 +22,7 @@ type Props = {
   mobileMode?: boolean;
   compactOwnerHeader?: boolean;
   androidOwner?: AndroidOwnerPresentation;
-  stableCover?: boolean;
+  stableCover?: boolean | "pending";
   mobileClassificationSlot?: ReactNode;
   mobileShowCategoryBadge?: boolean;
   onEditTitle?: (project: ArchiveProjectView) => void;

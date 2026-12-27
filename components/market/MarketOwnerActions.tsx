@@ -11,7 +11,8 @@ import type { MarketPostRow } from "@/lib/market-types";
 import { requestMarketPostDeletion } from "@/lib/market-media-storage";
 import { supabase } from "@/lib/supabase";
 
-export default function MarketOwnerActions({ item, currentUserId, online = true, onChanged }: {
+export default function MarketOwnerActions({ item, currentUserId, online = true, onChanged, app }: {
+  app?: boolean;
   item: MarketPostRow;
   currentUserId?: string | null;
   online?: boolean;
@@ -73,8 +74,9 @@ export default function MarketOwnerActions({ item, currentUserId, online = true,
   return <div style={{ position: "relative", zIndex: 3, flexShrink: 0 }}>
     <details ref={menu} style={{ position: "relative" }}>
       <summary aria-label={language === "zh" ? "集市管理" : "Manage listing"}
+        data-market-more={app || undefined}
         style={{ listStyle: "none", display: "flex", cursor: "pointer", alignItems: "center", color: "#4f5d49" }}>
-        <UiIcon name="more" size={20} strokeWidth={2.1} />
+        <UiIcon name="more" size={app ? 19 : 20} strokeWidth={app ? undefined : 2.1} />
       </summary>
       <div data-ls-dropdown="market" style={menuStyle}>
         <InternalLink href={"/market/" + item.id + "/edit"} onClick={event => { closeMenu(); if (!online || working) event.preventDefault(); }} style={menuItemStyle}>

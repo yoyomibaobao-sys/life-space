@@ -3,7 +3,7 @@ import { useShellPageOptions } from "@/components/navigation/ShellPageOptions";
 
 import { listenForRefresh } from "@/lib/android-list-refresh";
 import { fitMarketToolbar } from "@/lib/fit-market-toolbar";
-import { marketHead } from "@/lib/android-personal-previews";
+import { marketHead, saveMarketPreview } from "@/lib/android-personal-previews";
 import { firstScreen } from "@/lib/android-first-screen";
 import InternalLink, { useInternalNavigate } from "@/components/navigation/InternalLink";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
@@ -170,10 +170,7 @@ export default function MarketPage() {
       setProfiles(mergedProfiles);
       setLoading(false);
       if (headOnly && cacheOwner) {
-        cache.save({
-          items: mergedItems.slice(0, 24),
-          profiles: [...mergedProfiles].filter(([id]) => mergedItems.some(item => item.user_id === id)),
-        });
+        saveMarketPreview(cacheOwner, language, mergedItems, mergedProfiles);
       }
     }
 

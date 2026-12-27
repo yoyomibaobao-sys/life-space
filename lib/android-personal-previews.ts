@@ -1,5 +1,5 @@
 import { getAndroidAuthSnapshot } from "./android-auth-state";
-import { fetchMarketFeed } from "./market-feed";
+import { fetchMarketFeed, type MarketFeedResult } from "./market-feed";
 import { supabase } from "./supabase";
 import { hydrateExperienceCardListItems } from "./experience-cards";
 import type { ExperienceCardRow } from "./experience-card-types";
@@ -8,17 +8,26 @@ import { firstScreen, previewExperienceCards, requestList, warmThumbnails } from
 
 const size = 8;
 
+export function saveMarketPreview(owner: string, language: string, rows: MarketFeedResult["items"], profiles: MarketFeedResult["profiles"]) {
+  const items = rows.slice(0, 24);
+  const people = [...profiles].filter(([id]) => items.some(row => row.user_id === id));
+  const compact = items.map(item => {
+    const thumb = item.display_cover_thumb_url !== item.display_cover_image_url ? item.display_cover_thumb_url : null;
+    return {...item, cover_image_url: null, display_cover_image_url: null, display_cover_thumb_url: thumb,
+      coverPending: !thumb && Boolean(item.display_cover_image_url)};
+  });
+  firstScreen(owner, language, "market").save<{items: typeof items; profiles: typeof people}>(
+    {items: compact, profiles: people}, {items, profiles: people});
+}
+
 export function marketHead(owner: string, language: string, background = false) {
   return requestList(JSON.stringify([owner, language, "market"]), async () => {
     const result = await fetchMarketFeed({ limit: size, offset: 0, sessionManagedByPage: true });
     if (result.error) throw result.error;
-    const items = result.items.map(item => ({
-      ...item, cover_image_url: null, display_cover_image_url: null,
-      display_cover_thumb_url: item.display_cover_thumb_url !== item.display_cover_image_url ? item.display_cover_thumb_url : null,
-    }));
-    const cache = firstScreen(owner, language, "market");
-    cache.save({ items, profiles: [...result.profiles].filter(([id]) => items.some(row => row.user_id === id)) });
-    if (getAndroidAuthSnapshot().sessionUserId === owner) warmThumbnails(items.map(row => row.display_cover_thumb_url));
+    saveMarketPreview(owner, language, result.items, result.profiles);
+    if (getAndroidAuthSnapshot().sessionUserId === owner) {
+      warmThumbnails(result.items.map(row => row.display_cover_thumb_url !== row.display_cover_image_url ? row.display_cover_thumb_url : null));
+    }
     return result;
   }, background);
 }

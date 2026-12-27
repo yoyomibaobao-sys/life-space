@@ -90,13 +90,20 @@ test("fallback covers are scoped to one session and never written to disk", () =
   const cache = api.firstScreen("one","zh","my-experience");
   const cards = [{id:"id",coverUrl:"private-cover",thumbnailUrl:null}];
   cache.save(api.previewExperienceCards(cards), cards);
+  const market = api.firstScreen("one","zh","market");
+  market.save({items:[]}, {items:["private-cover"]});
+  assert.equal(market.read().items[0], "private-cover");
   assert.equal(cache.read()[0].coverUrl,"private-cover");
   assert.doesNotMatch([...store.values()].join(""),/private-cover/);
   auth.sessionUserId="two";
+  assert.equal(market.read(),undefined);
   assert.equal(cache.read(),undefined);
   auth.sessionUserId="one";
   cache.clear();
   assert.equal(cache.read(),undefined);
+  assert.equal(market.read().items[0], "private-cover");
+  api.clearFirstScreens();
+  assert.notEqual(market.read()?.items[0], "private-cover");
 });
 
 test("discovery and personal projects share staged navigation without a horizontal cover", () => {
@@ -105,4 +112,29 @@ test("discovery and personal projects share staged navigation without a horizont
   assert.doesNotMatch(shell, /cover: liveCloudCardImageUrl\(openingProject\)|重新核验|正在核验云空间|云端连接已恢复/);
   assert.doesNotMatch(read("components/archive-ui/ReadonlyPublicProjectDetail.tsx"), /<img src=\{item.display_image_url\}/);
   assert.match(shell, /useLayoutEffect\(\(\) => \{\s*const top = pendingScroll.current/);
+});
+
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+test("space covers render a known URL immediately and reserve empty slots only while pending", () => {
+  const text = read("components/project/ProjectSummaryCard.tsx");
+  const source = text.slice(text.indexOf("function StableProjectCover"), text.indexOf("function getInlineTaxonomyAction"));
+  const context = { React, useState: React.useState, useRef: React.useRef, useEffect: React.useEffect,
+    styles: { image: "image" }, UiIcon: () => React.createElement("i") };
+  const component = vm.runInNewContext(ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React }
+  }).outputText + "\nStableProjectCover", context);
+  const render = (cover, pending = false) => renderToStaticMarkup(React.createElement(component, { cover, pending }));
+  assert.match(render({ kind: "url", url: "/cover.jpg" }), /<img[^>]*src="\/cover.jpg"/);
+  assert.doesNotMatch(render(null, true), /<i[ >]/);
+  assert.doesNotMatch(render({ kind: "blob", blob: new Blob() }), /<i[ >]/);
+  assert.match(render(null), /<i>/);
+});
+
+test("short project returns retain the list only inside the verified owner scope", () => {
+  const shell = read("mobile-offline-src/main.tsx");
+  assert.match(shell, /const projectScope = online && cloudUserId && auth.verification === "verified" && !auth.explicitSignedOut/);
+  assert.match(shell, /keepProjects && readOwnerContext\?\.userId === cloudUserId && cloudReadable/);
+  assert.match(shell, /hidden=\{screen.kind !== "list"\} data-android-shell-page="personal-space"/);
 });
