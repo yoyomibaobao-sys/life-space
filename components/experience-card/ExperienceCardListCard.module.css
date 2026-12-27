@@ -214,6 +214,12 @@
 :global([data-mine-only="true"]) .actionTools button { height: 28px; width: 28px; }
 
 @media (min-width: 760px) {
+  :global(.app-main [data-archive-project-detail-view="true"]) .card {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+  :global(.app-main [data-archive-project-detail-view="true"]) .card > a:first-child {
+    aspect-ratio: 3 / 4;
+  }
   :global(.app-main) .card .title { font-size: 15px; }
   :global(.app-main) .card .source { font-size: 12px; }
   :global(.app-main [data-mine-only="true"]) .card .source { font-size: 11.5px; }

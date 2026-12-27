@@ -45,3 +45,13 @@ test("desktop project attributes keep one set of owner actions and the mobile se
   assert.ok(settings.includes("onClick={() => setDeleteArchiveDialogOpen(true)}"));
   assert.ok(settings.includes("archiveCopy.move_to_trash"));
 });
+
+test("only desktop web project experience covers adopt the My Experience dimensions", () => {
+  const styles = source("components/experience-card/ExperienceCardListCard.module.css");
+  const [base, desktop] = styles.split("@media (min-width: 760px) {");
+  const scope = ':global(.app-main [data-archive-project-detail-view="true"]) .card';
+  assert.ok(!base.includes(scope));
+  assert.match(base, /aspect-ratio: 720 \/ 1280/);
+  assert.match(desktop.split(scope + " {")[1].split("}")[0], /grid-template-columns: 84px minmax\(0, 1fr\)/);
+  assert.match(desktop.split(scope + " > a:first-child {")[1].split("}")[0], /aspect-ratio: 3 \/ 4/);
+});
