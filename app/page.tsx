@@ -122,7 +122,7 @@ export default function Home() {
             ) : null}
             <Link href="/discover" style={actionBaseStyle}>{t.home.browse_discover}</Link>
           </div>
-          <Link className="home-membership-link" href="/membership" style={membershipLinkStyle}>
+          <Link className="home-membership-link" href={isNativeApp ? "/membership" : "/membership/benefits"} style={membershipLinkStyle}>
             <span style={membershipLinkCopyStyle}>
               <strong style={membershipLinkTitleStyle}>{t.home.membership_title}</strong>
               <span style={membershipLinkDescriptionStyle}>
