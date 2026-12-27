@@ -379,6 +379,7 @@ type CloudArchiveSummary = {
   record_count?: number | null;
   view_count?: number | null;
   cover_image_url?: string | null;
+  coverPending?: boolean;
   cover_image_path?: string | null;
   cover_thumb_path?: string | null;
   display_cover_image_url?: string | null;
@@ -1068,6 +1069,10 @@ function App() {
   const listScope = online && cloudUserId && auth.verification === "verified" &&
     ["following", "list", "activity", "my-experience", "video-cards"].includes(screen.kind)
     ? JSON.stringify([cloudUserId, language]) : "";
+  const projectScope = online && cloudUserId && auth.verification === "verified" && !auth.explicitSignedOut &&
+    ["list", "activity", "following", "market", "my-experience", "video-cards", "cloud-detail"].includes(screen.kind)
+    ? JSON.stringify([cloudUserId, language]) : "";
+  const keepProjects = useRecentlyVisibleList(screen.kind === "list", projectScope);
   const keepFollowing = useRecentlyVisibleList(screen.kind === "following", listScope);
   const keepExperience = useRecentlyVisibleList(screen.kind === "my-experience", listScope);
 
@@ -1399,10 +1404,23 @@ function App() {
           cover_image_url: photo?.url ?? latest?.primary_image_url ?? null,
           cover_image_path: photo?.storage_path ?? null, cover_thumb_path: photo?.thumb_path ?? null};
       });
+      void Promise.all([loadCloudProjectTaxonomy(resolvedUserId), getCloudArchiveCategoryDepths(resolvedUserId)])
+        .then(([entries, depths]) => {
+          if (requestId !== cloudListRequestRef.current || !isAndroidOnline() ||
+              getAndroidAuthSnapshot().status !== "signed-in" ||
+              getAndroidAuthSnapshot().explicitSignedOut ||
+              getAndroidAuthSnapshot().sessionUserId !== resolvedUserId) return;
+          setCloudTaxonomy(entries);
+          setCloudDepths(depths);
+        })
+        .catch((error) => console.warn("cloud taxonomy", error));
       // Show the first verified catalog without waiting for image signing.
       if (loadedOwnerRef.current !== resolvedUserId && cloudRows.length &&
           !cachedRowsRef.current.some(row => row.local_owner_user_id === resolvedUserId)) {
-        setCloudArchives(cloudRows.map(row => ({...row, cover_image_url: null})));
+        setCloudArchives(cloudRows.map(row => ({
+          ...row, cover_image_url: null,
+          coverPending: Boolean(row.cover_image_url || row.cover_image_path || row.cover_thumb_path),
+        })));
         setLoadedCloudOwner(resolvedUserId);
         setCloudError("");
       }
@@ -1430,16 +1448,6 @@ function App() {
       setCloudArchives(displayRows);
       setLoadedCloudOwner(resolvedUserId);
       setCloudError("");
-      void Promise.all([loadCloudProjectTaxonomy(resolvedUserId), getCloudArchiveCategoryDepths(resolvedUserId)])
-        .then(([entries, depths]) => {
-          if (requestId !== cloudListRequestRef.current || !isAndroidOnline() ||
-              getAndroidAuthSnapshot().status !== "signed-in" ||
-              getAndroidAuthSnapshot().explicitSignedOut ||
-              getAndroidAuthSnapshot().sessionUserId !== resolvedUserId) return;
-          setCloudTaxonomy(entries);
-          setCloudDepths(depths);
-        })
-        .catch((error) => console.warn("cloud taxonomy", error));
       if (!options.readOnly) {
         void refreshCloudOfflineCaches(
           (data || []) as CloudOfflineCacheArchiveSource[],
@@ -2805,7 +2813,7 @@ function App() {
     return (
       <ArchiveProjectCard
         key={`cloud:${readOwnerContext?.userId}:${archive.id}`}
-        stableCover
+        stableCover={archive.coverPending && !view.cover ? "pending" : true}
         project={{ ...view, storageLabel: pendingRecordLabel(archive.id) }}
         mobileMode
         compactOwnerHeader
@@ -3266,8 +3274,8 @@ function App() {
         auth.verification === "service-unavailable" ? (
           <MobileNetworkUnavailableState onReconnect={reconnect} />
         ) : <section className="app-list-frame" aria-busy="true" />
-      ) : screen.kind === "list" ? (
-        <div data-android-shell-page="personal-space" aria-busy={sourceFilter === "cloud" && auth.status === "signed-in" && online && !cloudReadable && !membership}>
+      ) : screen.kind === "list" || (keepProjects && readOwnerContext?.userId === cloudUserId && cloudReadable) ? (
+        <div hidden={screen.kind !== "list"} data-android-shell-page="personal-space" aria-busy={sourceFilter === "cloud" && auth.status === "signed-in" && online && !cloudReadable && !membership}>
         <ArchiveWorkspaceTemplate<ShellSourceFilter>
           headerSlot={
             spaceIdentity

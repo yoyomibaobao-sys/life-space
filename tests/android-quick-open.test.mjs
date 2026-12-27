@@ -106,3 +106,28 @@ test("discovery and personal projects share staged navigation without a horizont
   assert.doesNotMatch(read("components/archive-ui/ReadonlyPublicProjectDetail.tsx"), /<img src=\{item.display_image_url\}/);
   assert.match(shell, /useLayoutEffect\(\(\) => \{\s*const top = pendingScroll.current/);
 });
+
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+test("space covers render a known URL immediately and reserve empty slots only while pending", () => {
+  const text = read("components/project/ProjectSummaryCard.tsx");
+  const source = text.slice(text.indexOf("function StableProjectCover"), text.indexOf("function getInlineTaxonomyAction"));
+  const context = { React, useState: React.useState, useRef: React.useRef, useEffect: React.useEffect,
+    styles: { image: "image" }, UiIcon: () => React.createElement("i") };
+  const component = vm.runInNewContext(ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React }
+  }).outputText + "\nStableProjectCover", context);
+  const render = (cover, pending = false) => renderToStaticMarkup(React.createElement(component, { cover, pending }));
+  assert.match(render({ kind: "url", url: "/cover.jpg" }), /<img[^>]*src="\/cover.jpg"/);
+  assert.doesNotMatch(render(null, true), /<i[ >]/);
+  assert.doesNotMatch(render({ kind: "blob", blob: new Blob() }), /<i[ >]/);
+  assert.match(render(null), /<i>/);
+});
+
+test("short project returns retain the list only inside the verified owner scope", () => {
+  const shell = read("mobile-offline-src/main.tsx");
+  assert.match(shell, /const projectScope = online && cloudUserId && auth.verification === "verified" && !auth.explicitSignedOut/);
+  assert.match(shell, /keepProjects && readOwnerContext\?\.userId === cloudUserId && cloudReadable/);
+  assert.match(shell, /hidden=\{screen.kind !== "list"\} data-android-shell-page="personal-space"/);
+});

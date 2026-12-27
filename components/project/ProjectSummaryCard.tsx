@@ -82,7 +82,7 @@ type Props = {
   bottomActionSlot?: ReactNode;
   /** My Space owner cards use a compact one-line title and status beneath the menu. */
   compactOwnerHeader?: boolean;
-  stableCover?: boolean;
+  stableCover?: boolean | "pending";
 };
 
 export default function ProjectSummaryCard(props: Props) {
@@ -155,7 +155,7 @@ export default function ProjectSummaryCard(props: Props) {
   const content = (
     <>
       <span className={styles.media}>
-        {props.stableCover ? <StableProjectCover cover={props.cover} alt={props.imageAlt} fallbackIcon={props.fallbackIcon} /> : props.cover?.kind === "url" ? (
+        {props.stableCover ? <StableProjectCover pending={props.stableCover === "pending"} cover={props.cover} alt={props.imageAlt} fallbackIcon={props.fallbackIcon} /> : props.cover?.kind === "url" ? (
           <img
             src={props.cover.url}
             alt={props.imageAlt}
@@ -310,7 +310,7 @@ export default function ProjectSummaryCard(props: Props) {
   );
 }
 
-function StableProjectCover({ cover, alt, fallbackIcon }: { cover: ProjectCover; alt: string; fallbackIcon: UiIconName }) {
+function StableProjectCover({ cover, alt, fallbackIcon, pending }: { pending: boolean; cover: ProjectCover; alt: string; fallbackIcon: UiIconName }) {
   const slot = useRef<HTMLSpanElement>(null);
   const [nearby, setNearby] = useState(false);
   useEffect(() => {
@@ -325,17 +325,22 @@ function StableProjectCover({ cover, alt, fallbackIcon }: { cover: ProjectCover;
     observer.observe(slot.current);
     return () => observer.disconnect();
   }, [nearby]);
-  const [display, setDisplay] = useState<string | null>(null);
-  const current = useRef<{ url: string; owned: boolean } | null>(null);
   const remote = cover?.kind === "url" ? cover.url : null;
+  // Let the browser use an already cached URL on first paint. Keep the
+  // current image mounted while a replacement is being decoded.
+  const [display, setDisplay] = useState<string | null>(remote);
+  const [failed, setFailed] = useState(false);
+  const current = useRef<{ url: string; owned: boolean } | null>(remote ? { url: remote, owned: false } : null);
   const blob = cover?.kind === "blob" ? cover.blob : null;
   useEffect(() => {
     if (!nearby) return;
+    if (remote && current.current?.url === remote) return;
+    setFailed(false);
     let cancelled = false;
     let owned = false;
     let next: string | null = remote;
     if (blob) {
-      try { next = URL.createObjectURL(blob); owned = true; } catch { return; }
+      try { next = URL.createObjectURL(blob); owned = true; } catch { setFailed(true); return; }
     }
     if (!next) {
       if (current.current?.owned) URL.revokeObjectURL(current.current.url);
@@ -343,7 +348,6 @@ function StableProjectCover({ cover, alt, fallbackIcon }: { cover: ProjectCover;
       setDisplay(null);
       return;
     }
-    if (next === current.current?.url) return;
     const image = new Image();
     const candidate = next;
     image.onload = () => {
@@ -353,10 +357,12 @@ function StableProjectCover({ cover, alt, fallbackIcon }: { cover: ProjectCover;
       setDisplay(candidate);
       if (old?.owned) URL.revokeObjectURL(old.url);
     };
+    image.onerror = () => { if (!cancelled) setFailed(true); };
     image.src = candidate;
     return () => {
       cancelled = true;
       image.onload = null;
+      image.onerror = null;
       if (owned && current.current?.url !== candidate) URL.revokeObjectURL(candidate);
     };
   }, [remote, blob, nearby]);
@@ -364,9 +370,11 @@ function StableProjectCover({ cover, alt, fallbackIcon }: { cover: ProjectCover;
     if (current.current?.owned) URL.revokeObjectURL(current.current.url);
     current.current = null;
   }, []);
-  if (!nearby) return <span ref={slot} style={{display:"block",width:"100%",height:"100%"}} />;
-  return display ? <img src={display} decoding="async" alt={alt} className={styles.image} />
-    : <UiIcon name={fallbackIcon} size={29} strokeWidth={1.6} />;
+  return <span ref={slot} style={{display:"grid",gridTemplate:"100% / 100%",placeItems:"center",width:"100%",height:"100%"}}>
+    {display ? <img src={display} loading="lazy" decoding="async" alt={alt} className={styles.image}
+      onError={() => { setDisplay(null); setFailed(true); }} />
+      : !pending && (failed || (!remote && !blob)) ? <UiIcon name={fallbackIcon} size={29} strokeWidth={1.6} /> : null}
+  </span>;
 }
 
 function getInlineTaxonomyAction(actionSlot: ReactNode) {
