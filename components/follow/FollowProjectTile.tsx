@@ -122,6 +122,7 @@ export default function FollowProjectTile({
             recordCount={item.recordCount}
             durationDays={item.durationDays}
             ended={item.statusKind === "ended" || (app && item.ended)}
+            cardFollowerCount
             followerCount={app ? undefined : item.followerCount}
             order={["follow", "record", "duration"]}
             compactProjectStats

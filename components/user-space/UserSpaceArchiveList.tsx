@@ -79,7 +79,7 @@ export default function UserSpaceArchiveList({
           latestText: latest?.note || t.profile.space.no_public_records,
           latestTime: latest?.record_time || null,
           recordCount: stat?.count || archive.record_count || 0,
-          durationDays: getDurationDays(archive.created_at, archive.ended_at),
+          durationDays: getDurationDays(archive.created_at, archive.ended_at, archive.status),
           followerCount: archiveFollowerCounts[archive.id] || 0,
           helpLabel: stat?.hasHelp ? t.profile.space.help : web && stat?.hasResolved ? t.archive_workspace.help_resolved : null,
           statusLabel: isEnded ? t.profile.space.ended : null,

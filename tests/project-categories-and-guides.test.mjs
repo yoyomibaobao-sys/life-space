@@ -355,3 +355,24 @@ test("public discovery filters match My Projects category typography", async () 
   assert.match(guideTabsCss, /\.tabs button\[aria-current="page"\]\s*\{[\s\S]*font-weight: 650;/);
   assert.ok(filterCss.includes("font-size: var(--app-category-font-size, 13px);"));
 });
+
+test("new projects suggest without filling, reset after clearing, and offer an explicit custom name", async () => {
+  const web = await source("app/archive/new/page.tsx");
+  const app = await source("mobile-offline-src/main.tsx");
+  const selector = await source("components/archive/SystemNameSelector.tsx");
+  assert.doesNotMatch(web, /setSystemName\(inferred|const name = inferred|onResolveCandidate=/);
+  assert.match(web, /if \(!value\.trim\(\)\) resetGuide\(\)/);
+  assert.match(web, /function resetGuide\(\)[^}]*setGuideEdited\(false\)[^}]*setSystemName\(""\)[^}]*setSpeciesId\(null\)/);
+  assert.match(web, /fallbackName=\{!guideEdited && !systemOptions.length \? title.trim\(\) : ""\}/);
+  assert.match(web, /const cleanSystemName = systemName.trim\(\)/);
+  assert.match(web, /<SystemNameSelector\s+inlineSuggestions/);
+  assert.match(selector, /data-ls-dropdown=\{inlineSuggestions \? undefined : "suggestions"\}/);
+  assert.doesNotMatch(app, /setSelectedGuide\(inferred|setSystemName\(inferred/);
+  assert.match(app, /if \(!archive && !event.target.value.trim\(\)\)[^}]*setGuideEdited\(false\)[^}]*setSelectedGuide\(undefined\)[^}]*setSystemName\(""\)/);
+  assert.match(app, /!archive && !selectedGuide && !customConfirmed/);
+  for (const form of [web, app]) {
+    assert.match(form, /未找到匹配指引/);
+    assert.match(form, /作为备选名/);
+    assert.match(form, /aliases\?\.some\(\(alias\) => alias.toLowerCase\(\).includes/);
+  }
+});

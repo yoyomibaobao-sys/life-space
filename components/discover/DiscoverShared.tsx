@@ -497,6 +497,7 @@ export function ProjectCardRows({
           recordCount={archiveRecordCount}
           durationDays={archiveDurationDays}
           ended={lifecycleStatus === "ended"}
+          cardFollowerCount
           followerCount={archiveFollowerCount}
           viewCount={archiveViewCount}
           commentCount={commentCount}

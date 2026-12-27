@@ -4805,6 +4805,7 @@ async function replaceCloudOfflineCacheUnlocked(input: {
   is_public?: boolean;
   cycles: CloudOfflineCacheCycleInput[];
   status?: "active" | "ended";
+  ended_at?: string | null;
   cache_revision?: string | null;
   records: CloudOfflineCacheRecordInput[];
   images: CloudOfflineCacheImageInput[];
@@ -5005,7 +5006,7 @@ async function replaceCloudOfflineCacheUnlocked(input: {
     cycles,
     trashed_cycles: [],
     status: input.status || "active",
-    ended_at: input.status === "ended" ? previous?.ended_at || null : null,
+    ended_at: input.status === "ended" ? input.ended_at ?? previous?.ended_at ?? null : null,
     created_at: normalizeOptionalText(input.created_at) || previous?.created_at || timestamp,
     updated_at: timestamp,
     local_only: true,

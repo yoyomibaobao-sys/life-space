@@ -847,7 +847,7 @@ saveRecentArchiveBrowse({
     if (!isOwner || !requireCloudWriteAccess()) return;
 
     const isEnding = nextStatus === "ended";
-    const { error } = await supabase.rpc(
+    const { data: updated, error } = await supabase.rpc(
       isEnding ? "mark_archive_ended" : "restore_archive_active",
       { p_archive_id: activeArchive.id }
     );
@@ -857,7 +857,10 @@ saveRecentArchiveBrowse({
       return;
     }
 
-    setArchive((prev) => (prev ? { ...prev, status: nextStatus } : prev));
+    const row = Array.isArray(updated) ? updated[0] : updated;
+    setArchive((prev) => prev?.id === activeArchive.id
+      ? { ...prev, status: nextStatus, ended_at: isEnding ? row?.ended_at ?? null : null }
+      : prev);
     showToast(isEnding ? archiveCopy.marked_ended : archiveCopy.restored_ongoing);
   }
 
@@ -1965,7 +1968,7 @@ saveRecentArchiveBrowse({
       followerCount={projectFollowerCount}
       durationDays={getDurationDays(
         activeArchive.created_at,
-        activeArchive.status === "ended" ? activeArchive.ended_at : null,
+        activeArchive.ended_at, activeArchive.status,
       )}
       isProjectFollowed={isProjectFollowed}
       onToggleFollow={() => void toggleProjectFollow()}

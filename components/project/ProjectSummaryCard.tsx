@@ -124,6 +124,7 @@ export default function ProjectSummaryCard(props: Props) {
     <span className={styles.stats} data-web-stats={web || undefined}
       style={!web && !owner ? {display:"flex", alignItems:"center", justifyContent:"space-between", width:"100%", gap:4} : undefined}>
       <ProjectMetaLine
+        cardFollowerCount
         followerCount={props.followerCount}
         recordCount={props.recordCount}
         durationDays={props.durationDays}

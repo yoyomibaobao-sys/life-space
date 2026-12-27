@@ -1,4 +1,5 @@
 "use client";
+import { getDurationDays } from "@/lib/project-duration";
 
 import { useEffect, useState, type ReactNode } from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -44,16 +45,6 @@ import {
 } from "@/lib/local-offline-db";
 import { getLocalArchiveCategoryDepths } from "@/lib/archive-category-settings";
 import { findOfflineGuideEntry, loadOfflineGuideDirectory } from "@/lib/offline-guide-directory";
-
-function getOngoingDays(createdAt?: string | null, endedAt?: string | null) {
-  if (!createdAt) return null;
-  const startedAt = new Date(createdAt);
-  if (Number.isNaN(startedAt.getTime())) return null;
-  const startDate = new Date(startedAt.getFullYear(), startedAt.getMonth(), startedAt.getDate()).getTime();
-  const now = endedAt ? new Date(endedAt) : new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  return Math.max(1, Math.floor((today - startDate) / (24 * 60 * 60 * 1000)) + 1);
-}
 
 export default function DeviceOwnedProjectDetail({
   detail,
@@ -174,7 +165,7 @@ export default function DeviceOwnedProjectDetail({
     ? detail.records[detail.records.length - 1]?.record_time || archive.created_at
     : archive.created_at;
   const latestUpdate = detail.records[0]?.record_time || archive.updated_at || archive.created_at;
-  const ongoingDays = getOngoingDays(archive.created_at, archive.status === "ended" ? archive.ended_at : null);
+  const ongoingDays = getDurationDays(archive.created_at, archive.ended_at, archive.status);
   const localCategoryLabel =
     archive.category === "plant"
       ? archiveCopy.categories.plant_label

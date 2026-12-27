@@ -11,13 +11,7 @@ export function getTimeValue(value?: string | null) {
   return Number.isNaN(time) ? 0 : time;
 }
 
-export function getDurationDays(start?: string | null, end?: string | null) {
-  const startTime = getTimeValue(start);
-  const endTime = getTimeValue(end);
-  if (!startTime) return 0;
-  const safeEnd = endTime || Date.now();
-  return Math.max(1, Math.floor((safeEnd - startTime) / (1000 * 60 * 60 * 24)) + 1);
-}
+export { getDurationDays } from "./project-duration";
 
 export function formatDateTime(value?: string | null) {
   return formatCardDate(value) || "暂无";

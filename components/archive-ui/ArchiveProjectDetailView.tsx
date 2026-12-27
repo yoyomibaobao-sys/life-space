@@ -1,9 +1,9 @@
 "use client";
 
 
-import { useContext, useMemo, type CSSProperties, type ReactNode } from "react";
+import { useContext, type CSSProperties, type ReactNode } from "react";
 import { AppCardContext } from "@/components/ui/AppCardContext";
-import { endedProjectDays } from "@/lib/archive-detail-utils";
+import { getDurationDays } from "@/lib/project-duration";
 import { RecordReviews, ReviewButton, useReview } from "@/components/ui/Moderation";
 import ArchiveCycleTimeline from "@/components/archive-detail/ArchiveCycleTimeline";
 import ArchiveDetailHeader from "@/components/archive-detail/ArchiveDetailHeader";
@@ -224,10 +224,7 @@ export default function ArchiveProjectDetailView({
   dialogs?: ReactNode;
 }) {
   const endedInApp = useContext(AppCardContext) && archive.status === "ended";
-  const endedDays = useMemo(
-    () => endedInApp ? endedProjectDays(archive.created_at, records) : undefined,
-    [endedInApp, archive.created_at, records],
-  );
+  const endedDays = endedInApp ? getDurationDays(archive.created_at, archive.ended_at, archive.status) : undefined;
   const followButton = capabilities.canFollow && onToggleFollow ? (
     <button
       type="button"

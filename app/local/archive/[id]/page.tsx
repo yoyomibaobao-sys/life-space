@@ -1,4 +1,5 @@
 "use client";
+import { getDurationDays } from "@/lib/project-duration";
 
 import PlantingRegionEditor from "@/components/archive/PlantingRegionEditor";
 import RecordLocationField from "@/components/record/RecordLocationField";
@@ -118,20 +119,6 @@ function getDayNumber(startValue?: string | null, currentValue?: string | null) 
   const dayMs = 24 * 60 * 60 * 1000;
 
   return Math.max(1, Math.floor((currentDate.getTime() - startDate.getTime()) / dayMs) + 1);
-}
-
-function getOngoingDays(createdAt?: string | null) {
-  if (!createdAt) return null;
-
-  const startedAt = new Date(createdAt);
-  if (Number.isNaN(startedAt.getTime())) return null;
-
-  const startDate = new Date(startedAt.getFullYear(), startedAt.getMonth(), startedAt.getDate()).getTime();
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const dayMs = 24 * 60 * 60 * 1000;
-
-  return Math.max(1, Math.floor((today - startDate) / dayMs) + 1);
 }
 
 function fileListToArray(files: FileList | File[] | null) {
@@ -1036,7 +1023,7 @@ export default function LocalArchiveDetailPage() {
     ? records[records.length - 1]?.record_time || archive.created_at
     : archive.created_at;
   const latestUpdate = records[0]?.record_time || archive.updated_at || archive.created_at;
-  const ongoingDays = getOngoingDays(archive.created_at);
+  const ongoingDays = getDurationDays(archive.created_at, archive.ended_at, archive.status);
   const categoryDepth = getArchiveCategoryDepth(categoryDepths, archive.category);
   const localSystemNameLabel =
     archive.category === "plant"

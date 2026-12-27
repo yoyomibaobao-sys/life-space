@@ -1,3 +1,4 @@
+import { getDurationDays } from "@/lib/project-duration";
 import {
   getArchiveCategoryIcon,
   getArchiveCategoryLabel,
@@ -13,20 +14,6 @@ import type { ArchiveItem } from "@/lib/archive-page-types";
 import { getTranslations, type Language } from "@/lib/i18n";
 import type { ArchiveCategoryDepth } from "@/lib/archive-category-settings";
 import { normalizeLocalImageBlob } from "@/lib/local-image-blob";
-
-function getOngoingDays(createdAt?: string | null, endedAt?: string | null) {
-  if (!createdAt) return null;
-
-  const startedAt = new Date(createdAt);
-  if (Number.isNaN(startedAt.getTime())) return null;
-
-  const startDate = new Date(startedAt.getFullYear(), startedAt.getMonth(), startedAt.getDate()).getTime();
-  const now = endedAt ? new Date(endedAt) : new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const dayMs = 24 * 60 * 60 * 1000;
-
-  return Math.max(1, Math.floor((today - startDate) / dayMs) + 1);
-}
 
 export function getLocalArchiveOwnerLabel(
   archive: LocalArchiveSummary,
@@ -49,7 +36,7 @@ export function localArchiveToProjectView(
   const copy = getTranslations(language).archive_workspace;
   const archiveCopy = getTranslations(language).archive;
   const ended = archive.status === "ended";
-  const ongoingDays = getOngoingDays(archive.created_at, archive.ended_at);
+  const ongoingDays = getDurationDays(archive.created_at, archive.ended_at, archive.status);
   const latestTime = archive.latest_record_time || archive.updated_at;
   const latestSummary = archive.latest_record_note || archive.note || "";
   const isDeviceLocalProject = archive.local_role !== "cloud-offline-cache";
@@ -120,6 +107,7 @@ export function localArchiveToArchiveItem(archive: LocalArchiveSummary): Archive
     species_name_snapshot: systemName,
     species_display_name: systemName,
     created_at: archive.created_at,
+    ended_at: archive.ended_at,
     last_record_time: archive.record_count > 0 ? archive.latest_record_time || null : null,
     latest_record_note: archive.record_count > 0 ? archive.latest_record_note || archive.note || "" : "",
     latest_record_time: archive.record_count > 0 ? archive.latest_record_time || null : null,
