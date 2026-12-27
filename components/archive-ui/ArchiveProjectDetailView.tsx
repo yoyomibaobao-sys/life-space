@@ -369,7 +369,7 @@ export default function ArchiveProjectDetailView({
                 systemNameCandidatesLoading={systemNameCandidatesLoading}
                 systemNameMode={systemNameMode}
                 showPageChrome={false}
-                showProfileActions={!isMobileViewport && !desktopFollow}
+                showProfileActions={!isMobileViewport && !desktopFollow && !mobileOwnerSettings}
                 onToggleArchiveVisibility={onToggleArchiveVisibility}
                 onToggleArchiveStatus={onToggleArchiveStatus}
                 onDeleteArchive={onDeleteArchive}

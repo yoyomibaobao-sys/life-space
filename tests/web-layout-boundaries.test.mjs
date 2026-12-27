@@ -32,3 +32,16 @@ test("web section links and taxonomy dialogs retain their pre-mobile styles", ()
   const panel = source("components/archive-ui/ArchiveTaxonomyPanel.tsx");
   assert.ok(panel.includes('Capacitor.isNativePlatform() ? dialogBackdropStyle : { ...dialogBackdropStyle, alignItems: "flex-end" }'));
 });
+
+test("desktop project attributes keep one set of owner actions and the mobile settings remain available", () => {
+  const view = source("components/archive-ui/ArchiveProjectDetailView.tsx");
+  assert.ok(view.includes("showProfileActions={!isMobileViewport && !desktopFollow && !mobileOwnerSettings}"));
+  assert.ok(view.includes('!isMobileViewport && mode === "owner" ? (mobileOwnerSettings ?? desktopOwnerSettings)'));
+  assert.ok(view.includes('isMobileViewport && mode === "owner" ? mobileOwnerSettings : null'));
+  const page = source("app/archive/[id]/page.tsx");
+  const settings = page.split("mobileOwnerSettings={isOwner ? (")[1].split("recordComposer=")[0];
+  assert.match(settings, /onToggleEnded=[\s\S]*?updateArchiveStatus\(activeArchive.status === "ended" \? "active" : "ended"\)/);
+  assert.ok(settings.includes("onTogglePublic={() => void toggleArchiveVisibility()}"));
+  assert.ok(settings.includes("onClick={() => setDeleteArchiveDialogOpen(true)}"));
+  assert.ok(settings.includes("archiveCopy.move_to_trash"));
+});

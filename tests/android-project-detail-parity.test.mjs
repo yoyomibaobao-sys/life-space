@@ -167,5 +167,5 @@ test("cloud project detail removes the top-right three-dot owner menu without de
   assert.doesNotMatch(cloudDetail, /MobileArchiveActions/);
   assert.doesNotMatch(cloudDetail, /desktopFollow=\{!isMobileViewport && isOwner && canWriteCloud/);
   assert.match(sharedMenu, /function MobileArchiveActions/);
-  assert.match(detailView, /showProfileActions=\{!isMobileViewport && !desktopFollow\}/);
+  assert.match(detailView, /showProfileActions=\{!isMobileViewport && !desktopFollow && !mobileOwnerSettings\}/);
 });
