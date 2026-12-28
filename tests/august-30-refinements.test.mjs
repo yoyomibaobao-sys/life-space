@@ -729,7 +729,22 @@ test("plant filters remain unchanged while aquatic plants and fish expose habita
   assert.match(page, /type="checkbox" checked=\{checked\}/);
   assert.match(page, /activeSection\?\.slug === "aquatic_plants"/);
   assert.match(page, /activeSection\?\.slug === "fish_crustaceans"/);
-  assert.match(page, /\(waterPlants \|\| waterAnimals\) && hasCloudAccess/);
+  assert.match(page, /category === "insect_fish" && Boolean\(activeSection\) && hasCloudAccess/);
+  assert.match(page, /"waterTemperature" as const/);
+  assert.match(page, /\["ambientTemperature"\] as const/);
+});
+
+test("ecology water and ambient temperature filters use separate verified fields", () => {
+  const base = { light: [], temperature: [], waterType: [], growthForm: "all", difficulty: "all" };
+  const betta = waterEntry("斗鱼", { temperature_min_c: 24, temperature_max_c: 26, water_types: ["freshwater"] });
+  const rabbit = entry("insect_fish", "兔", { content: { filters: { ambient_temperature_min_c: 10, ambient_temperature_max_c: 20 } } });
+  assert.equal(guideLibrary.matchesPublicGuideFilters(betta, { ...base, waterTemperature: ["c0_10"] }), false);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(betta, { ...base, waterTemperature: ["c22_26"], waterType: ["freshwater"] }), true);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(betta, { ...base, waterTemperature: ["c22_26"], waterType: ["marine"] }), false);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(betta, { ...base, ambientTemperature: ["c22_26"] }), false);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(rabbit, { ...base, ambientTemperature: ["c10_18"] }), true);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(rabbit, { ...base, waterTemperature: ["c10_18"] }), false);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(entry("insect_fish", "未知"), { ...base, ambientTemperature: ["c10_18"] }), false);
 });
 
 test("guide directory URLs preserve the global query and original browsing category", () => {

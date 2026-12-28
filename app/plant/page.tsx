@@ -51,6 +51,7 @@ import {
   getPublicGuideSectionName,
   getPublicGuideSummary,
   getPublicGuideTemperatureLabel,
+  getPublicGuideAmbientTemperatureLabel,
   matchesPublicGuideFilters,
   publicGuideCopy,
   publicGuideWaterFilterOptions,
@@ -1772,6 +1773,8 @@ function PublicGuideLibrary({
     light: [],
     temperature: [],
     waterType: [],
+    waterTemperature: [],
+    ambientTemperature: [],
     growthForm: "all",
     difficulty: "all",
   });
@@ -1787,10 +1790,21 @@ function PublicGuideLibrary({
   );
   const waterPlants = activeSection?.slug === "aquatic_plants";
   const waterAnimals = activeSection?.slug === "fish_crustaceans";
-  const showWaterFilters = category === "insect_fish" && (waterPlants || waterAnimals) && hasCloudAccess;
-  const filterDimensions = waterAnimals
-    ? { temperature: waterFilters.temperature, waterType: waterFilters.waterType, light: [], growthForm: "all", difficulty: "all" }
-    : waterFilters;
+  const mixedHabitat = activeSection?.slug === "mollusks" || activeSection?.slug === "amphibians" || activeSection?.slug === "reptiles";
+  const showWaterFilters = category === "insect_fish" && Boolean(activeSection) && hasCloudAccess;
+  const habitatKeys = waterPlants ? [...(["temperature", "waterType", "light"] as const), "waterTemperature" as const]
+    : waterAnimals ? [...(["temperature", "waterType"] as const), "waterTemperature" as const]
+    : mixedHabitat ? (["waterType", "waterTemperature", "ambientTemperature"] as const)
+    : (["ambientTemperature"] as const);
+  const filterDimensions: PublicGuideFilters = {
+    light: waterPlants ? waterFilters.light : [],
+    temperature: waterPlants || waterAnimals ? waterFilters.temperature : [],
+    waterType: waterPlants || waterAnimals || mixedHabitat ? waterFilters.waterType : [],
+    waterTemperature: waterPlants || waterAnimals || mixedHabitat ? waterFilters.waterTemperature : [],
+    ambientTemperature: waterPlants || waterAnimals ? [] : waterFilters.ambientTemperature,
+    growthForm: waterPlants ? waterFilters.growthForm : "all",
+    difficulty: waterPlants ? waterFilters.difficulty : "all",
+  };
   const activeWaterFilterCount = showWaterFilters ? Object.values(filterDimensions).filter(
     (value) => typeof value === "string" ? value !== "all" : Boolean(value?.length),
   ).length : 0;
@@ -1813,6 +1827,8 @@ function PublicGuideLibrary({
       light: [],
       temperature: [],
       waterType: [],
+      waterTemperature: [],
+      ambientTemperature: [],
       growthForm: "all",
       difficulty: "all",
     });
@@ -1834,12 +1850,13 @@ function PublicGuideLibrary({
     );
     const traits = getPublicGuideFilterTraits(entry);
     const habitat = getAquaticHabitatTraits(entry);
-    const aquatic = category === "insect_fish" && (section?.slug === "aquatic_plants" || section?.slug === "fish_crustaceans");
-    const traitLabels = aquatic && hasCloudAccess
+    const ecology = category === "insect_fish";
+    const traitLabels = ecology && hasCloudAccess
       ? [
           ...habitat.temperature.map(value => getPublicGuideFilterLabel("temperature", value, language)),
           ...habitat.waterType.map(value => getPublicGuideFilterLabel("waterType", value, language)),
           getPublicGuideTemperatureLabel(entry, language),
+          getPublicGuideAmbientTemperatureLabel(entry, language),
           ...(section?.slug === "aquatic_plants" ? [getPublicGuideFilterLabel("light", traits.light, language)] : []),
         ].filter(Boolean)
       : [];
@@ -1877,7 +1894,7 @@ function PublicGuideLibrary({
   }
 
   const habitatFields = <>
-            {(waterAnimals ? (["temperature", "waterType"] as const) : (["temperature", "waterType", "light"] as const)).map((key) => {
+            {habitatKeys.map((key) => {
               const value = waterFilters[key];
               const selected = typeof value === "string" ? value === "all" ? [] : [value] : value ?? [];
               const choices = (
@@ -1930,7 +1947,7 @@ function PublicGuideLibrary({
       <WebCollectionControls name="guide">
       {categoryTabs}
       <div data-guide-controls data-guide-directory style={publicGuidePanelStyle(isMobile)}>
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? showWaterFilters ? "minmax(0, 1fr) 100px auto" : "minmax(0, 1fr) 100px" : showWaterFilters && !globalSearchActive ? `minmax(100px, 1.5fr) repeat(${waterAnimals ? 3 : 6}, minmax(0, 1fr))${activeWaterFilterCount ? " auto" : ""}` : "minmax(0, 1fr) minmax(90px, .8fr)", alignItems: "center", gap: 6 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? showWaterFilters ? "minmax(0, 1fr) 100px auto" : "minmax(0, 1fr) 100px" : showWaterFilters && !globalSearchActive ? `minmax(100px, 1.5fr) repeat(${1 + habitatKeys.length + (waterPlants ? 2 : 0)}, minmax(0, 1fr))${activeWaterFilterCount ? " auto" : ""}` : "minmax(0, 1fr) minmax(90px, .8fr)", alignItems: "center", gap: 6 }}>
         <MobileSearchField
           value={searchInput}
           onChange={onSearchInputChange}

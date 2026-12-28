@@ -75,6 +75,8 @@ export type PublicGuideFilterKey = keyof PublicGuideFilterTraits;
 export type PublicGuideFilterChoice = string | readonly string[];
 export type PublicGuideFilters = Record<PublicGuideFilterKey, PublicGuideFilterChoice> & {
   waterType?: PublicGuideFilterChoice;
+  waterTemperature?: PublicGuideFilterChoice;
+  ambientTemperature?: PublicGuideFilterChoice;
 };
 export type AquaticHabitatKey = "temperature" | "waterType";
 
@@ -110,6 +112,8 @@ export const publicGuideCopy = {
     light: "光照",
     temperature: "水温类型",
     waterType: "水体类型",
+    waterTemperature: "水温范围",
+    ambientTemperature: "环境温度",
     aquaticAnimalFilters: "鱼虾蟹筛选",
     referenceTemperature: "参考水温范围",
     temperatureReferenceNote: "资料所列范围，并非全程最适温度。",
@@ -157,6 +161,8 @@ export const publicGuideCopy = {
     light: "Light",
     temperature: "Temperature type",
     waterType: "Water type",
+    waterTemperature: "Water temperature range",
+    ambientTemperature: "Ambient temperature",
     aquaticAnimalFilters: "Fish and crustacean filters",
     referenceTemperature: "Reference water-temperature range",
     temperatureReferenceNote: "Published range, not an optimum throughout.",
@@ -189,6 +195,8 @@ export const publicGuideCopy = {
 
 export const publicGuideWaterFilterOptions = {
   zh: {
+    waterTemperature: [{ value: "all", label: "全部水温" }, { value: "c0_10", label: "0–10℃" }, { value: "c10_18", label: "10–18℃" }, { value: "c18_22", label: "18–22℃" }, { value: "c22_26", label: "22–26℃" }, { value: "c26_30", label: "26–30℃" }, { value: "c30_plus", label: "30℃以上" }],
+    ambientTemperature: [{ value: "all", label: "全部环境温度" }, { value: "c0_10", label: "0–10℃" }, { value: "c10_18", label: "10–18℃" }, { value: "c18_22", label: "18–22℃" }, { value: "c22_26", label: "22–26℃" }, { value: "c26_30", label: "26–30℃" }, { value: "c30_plus", label: "30℃以上" }],
     light: [
       { value: "all", label: "全部光照" },
       { value: "low", label: "弱光" },
@@ -223,6 +231,8 @@ export const publicGuideWaterFilterOptions = {
     ],
   },
   en: {
+    waterTemperature: [{ value: "all", label: "All water temperatures" }, { value: "c0_10", label: "0–10°C" }, { value: "c10_18", label: "10–18°C" }, { value: "c18_22", label: "18–22°C" }, { value: "c22_26", label: "22–26°C" }, { value: "c26_30", label: "26–30°C" }, { value: "c30_plus", label: "30°C+" }],
+    ambientTemperature: [{ value: "all", label: "All ambient temperatures" }, { value: "c0_10", label: "0–10°C" }, { value: "c10_18", label: "10–18°C" }, { value: "c18_22", label: "18–22°C" }, { value: "c22_26", label: "22–26°C" }, { value: "c26_30", label: "26–30°C" }, { value: "c30_plus", label: "30°C+" }],
     light: [
       { value: "all", label: "All light levels" },
       { value: "low", label: "Low light" },
@@ -349,12 +359,17 @@ export function matchesPublicGuideFilters(
     stem_floating: ["stem", "floating"],
   };
   const habitat = getAquaticHabitatTraits(entry);
-  return (Object.keys(filters) as (PublicGuideFilterKey | "waterType")[]).every((key) => {
+  return (Object.keys(filters) as (keyof PublicGuideFilters)[]).every((key) => {
     const choice = filters[key];
     const selected = typeof choice === "string" ? [choice] : choice ?? [];
     if (!selected.length || selected.includes("all")) return true;
     return selected.some((value) => {
       if (key === "waterType") return habitat.waterType.includes(value);
+      if (key === "waterTemperature") return matchesAquaticTemperature(entry, value);
+      if (key === "ambientTemperature") {
+        const f = isRecord(entry.content) && isRecord(entry.content.filters) ? entry.content.filters : {};
+        return matchesAquaticTemperature({ content: { filters: { temperature_min_c: f.ambient_temperature_min_c, temperature_max_c: f.ambient_temperature_max_c } } }, value);
+      }
       if (key === "temperature" && ["cool_ambient", "tropical"].includes(value)) return habitat.temperature.includes(value);
       // Keep the older numeric matcher compatible for stored callers; the UI
       // no longer offers these bands or the unknown choice.
@@ -370,6 +385,12 @@ export function matchesPublicGuideFilters(
 export function getPublicGuideTemperatureLabel(entry: PublicGuideEntry, language: PublicGuideLanguage) {
   const range = getAquaticTemperatureReference(entry);
   return range ? `${range.min}–${range.max}${language === "en" ? "°C" : "℃"}` : "";
+}
+
+export function getPublicGuideAmbientTemperatureLabel(entry: PublicGuideEntry, language: PublicGuideLanguage) {
+  const f = isRecord(entry.content) && isRecord(entry.content.filters) ? entry.content.filters : {};
+  const range = getAquaticTemperatureReference({ content: { filters: { temperature_min_c: f.ambient_temperature_min_c, temperature_max_c: f.ambient_temperature_max_c } } });
+  return range ? `${publicGuideCopy[language].ambientTemperature} ${range.min}–${range.max}${language === "en" ? "°C" : "℃"}` : "";
 }
 
 export function getPublicGuideTemperatureMatchLabel(

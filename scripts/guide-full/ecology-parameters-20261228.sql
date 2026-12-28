@@ -27,7 +27,7 @@ begin
 {"n":"宝塔草","slug":"aquatic_plants","zh":[{"label":"参考水温范围","value":"20–26℃","note":"仅适用于 Limnophila sessiliflora"},{"label":"水域类型","value":"淡水"}],"en":[{"label":"Reference water-temperature range","value":"20–26℃","note":"For Limnophila sessiliflora only"},{"label":"Water type","value":"Freshwater"}],"filter":{"temperature_min_c":20,"temperature_max_c":26},"url":"https://www.flowgrow.de/db/aquaticplants/limnophila-sessiliflora"},
 {"n":"宫廷草","slug":"aquatic_plants","zh":[{"label":"水域类型","value":"淡水"}],"en":[{"label":"Water type","value":"Freshwater"}],"filter":{}},
 {"n":"斑鸠","slug":"birds","zh":[{"label":"环境温度","value":"记录观察点的气温、日照和时段，区分成鸟与幼鸟"}],"en":[{"label":"Ambient temperature","value":"Log local air temperature, sun exposure and time. Distinguish adults from young"}],"filter":{}},
-{"n":"斗鱼","slug":"fish_crustaceans","zh":[{"label":"参考水温范围","value":"24–26℃","note":"泰国斗鱼（Betta splendens），用缸内温度计确认，室温不能代替水温。"},{"label":"水域类型","value":"淡水"}],"en":[{"label":"Reference water-temperature range","value":"24–26℃","note":"Siamese fighting fish (Betta splendens). Check the tank with a thermometer, not the room temperature."},{"label":"Water type","value":"Freshwater"}],"filter":{"temperature_min_c":24,"temperature_max_c":26},"url":"https://kb.rspca.org.au/categories/companion-animals/fish/how-should-i-care-for-my-siamese-fighting-fish"},
+{"n":"斗鱼","slug":"fish_crustaceans","zh":[{"label":"参考水温范围","value":"24–26℃","note":"泰国斗鱼（Betta splendens）日常饲养参考；全年稳定加温，用缸内温度计确认，室温不能代替水温。8℃不适合越冬。"},{"label":"水域类型","value":"淡水"},{"label":"养护重点","value":"加热棒和温度计稳定水温，水面留空气间隙，避免强水流。"}],"en":[{"label":"Reference water-temperature range","value":"24–26℃","note":"Routine care for Siamese fighting fish (Betta splendens). Heat year-round and check the tank with a thermometer, not room temperature. 8℃ is unsuitable for overwintering."},{"label":"Water type","value":"Freshwater"},{"label":"Care essentials","value":"Maintain stable temperature with a heater and thermometer, allow air above the water, and avoid strong currents."}],"filter":{"temperature_min_c":24,"temperature_max_c":26},"url":"https://kb.rspca.org.au/categories/companion-animals/fish/how-should-i-care-for-my-siamese-fighting-fish"},
 {"n":"树蛙","slug":"amphibians","zh":[{"label":"环境温度","value":"分开记录水生期水温与陆栖期躲藏处气温，按物种核对"}],"en":[{"label":"Ambient temperature","value":"Track aquatic water and terrestrial shelter temperatures separately by species and stage"}],"filter":{}},
 {"n":"椒草","slug":"aquatic_plants","zh":[{"label":"水域类型","value":"淡水"}],"en":[{"label":"Water type","value":"Freshwater"}],"filter":{}},
 {"n":"毛毛虫","slug":"insects","zh":[{"label":"环境温度","value":"记录寄主或停栖处气温、日照及发育阶段"}],"en":[{"label":"Ambient temperature","value":"Log air temperature and sun exposure at the host or perch, with life stage"}],"filter":{}},
@@ -81,7 +81,7 @@ begin
 {"n":"金鱼藻","slug":"aquatic_plants","zh":[{"label":"水域类型","value":"淡水"}],"en":[{"label":"Water type","value":"Freshwater"}],"filter":{}},
 {"n":"锦鲤","slug":"fish_crustaceans","zh":[{"label":"参考水温范围","value":"4–24℃","note":"室外池塘季节参考范围，低端不是生长目标。"},{"label":"水域类型","value":"淡水"}],"en":[{"label":"Reference water-temperature range","value":"4–24℃","note":"Seasonal pond range. The lower end is not a growth target."},{"label":"Water type","value":"Freshwater"}],"filter":{"temperature_min_c":4,"temperature_max_c":24},"url":"https://ornamentalfish.org/what-we-do/advice-information/care-sheets/caresheets-coldwater-fish/how-to-look-after-pond-fish/"},
 {"n":"青蛙","slug":"amphibians","zh":[{"label":"环境温度","value":"分开记录水生期水温与陆栖期躲藏处气温，按物种核对"}],"en":[{"label":"Ambient temperature","value":"Track aquatic water and terrestrial shelter temperatures separately by species and stage"}],"filter":{}},
-{"n":"面包虫","slug":"insects","zh":[{"label":"环境温度","value":"25–27℃","note":"黄粉虫饲养参考，在饲养盒内测量。"}],"en":[{"label":"Ambient temperature","value":"25–27℃","note":"Mealworm colony reference. Measure inside the rearing container."}],"filter":{},"url":"https://www.academia.edu/69054067/Learning_Sustainability_with_EPS_at_ISEP_Development_of_an_Insectarium"},
+{"n":"面包虫","slug":"insects","zh":[{"label":"环境温度","value":"25–27℃","note":"黄粉虫饲养参考，在饲养盒内测量。"}],"en":[{"label":"Ambient temperature","value":"25–27℃","note":"Mealworm colony reference. Measure inside the rearing container."}],"filter":{},"url":"https://pmc.ncbi.nlm.nih.gov/articles/PMC7583277/"},
 {"n":"马","slug":"backyard_animals","zh":[{"label":"环境温度","value":"结合冬毛、风雨和避风条件判断体感"}],"en":[{"label":"Ambient temperature","value":"Consider coat, wind, rain and shelter"}],"filter":{}},
 {"n":"鸡","slug":"backyard_animals","zh":[{"label":"环境温度","value":"约 16–24℃","note":"成年鸡舒适区，雏鸡育雏另计。"}],"en":[{"label":"Ambient temperature","value":"约 16–24℃","note":"Comfort range for mature chickens, not brooder settings."}],"filter":{},"url":"https://extension.umn.edu/agriculture/animals-and-livestock/poultry/preventing-heat-stress-in-poultry"},
 {"n":"鸭","slug":"backyard_animals","zh":[{"label":"环境温度","value":"约 30℃","note":"刚出壳的雏鸭育雏区，随日龄调整。"}],"en":[{"label":"Ambient temperature","value":"约 30℃","note":"Brooding area at hatch. Adjust as ducklings age."}],"filter":{},"url":"https://www.vet.cornell.edu/animal-health-diagnostic-center/programs/duck-research-laboratory/duck-housing-and-management"},
@@ -103,12 +103,11 @@ $rows$::jsonb) as r(n text, slug text, zh jsonb, en jsonb, filter jsonb, url tex
        and s.slug=item.slug and g.name=item.n;
     if target=any(seen) then raise exception 'Duplicate: %',item.n; end if;
     seen := array_append(seen,target);
-    if (overrides->'zh') ? 'parameters' or (overrides->'en') ? 'parameters' then
-      -- Older public cattle override masks the private array. Never expose
-      -- member data or drop existing public fields to work around it.
-      if item.n <> '牛' then raise exception 'Unexpected public override: %',item.n; end if;
-      raise notice 'Cattle has a public parameter override. Left intact.';
-      continue;
+    -- The cattle preset has a legacy public override replacing the entire
+    -- member parameter array. Move those exact values to member storage in
+    -- this transaction before removing only the redundant override key.
+    if ((overrides->'zh') ? 'parameters' or (overrides->'en') ? 'parameters') and item.n <> '牛' then
+      raise exception 'Unexpected public override: %',item.n;
     end if;
     foreach lang in array array['zh','en'] loop
       select case lang when 'zh' then content_zh else content_en end into strict doc
@@ -118,6 +117,12 @@ $rows$::jsonb) as r(n text, slug text, zh jsonb, en jsonb, filter jsonb, url tex
       if jsonb_typeof(params) is distinct from 'array' or
          jsonb_typeof(doc->'sources') is distinct from 'array' then
         raise exception 'Invalid content: % %',item.n,lang;
+      end if;
+      if item.n='牛' and (overrides->lang) ? 'parameters' then
+        if jsonb_typeof(overrides->lang->'parameters') is distinct from 'array' or params <> '[]'::jsonb then
+          raise exception 'Unexpected cattle parameter override shape: %',lang;
+        end if;
+        params := overrides->lang->'parameters';
       end if;
       for param in select value from jsonb_array_elements(case lang when 'zh' then item.zh else item.en end) loop
         prior := (select value from jsonb_array_elements(params) where value->>'label'=param->>'label');
@@ -147,7 +152,31 @@ $rows$::jsonb) as r(n text, slug text, zh jsonb, en jsonb, filter jsonb, url tex
         end if;
       end if;
     end loop;
+    if item.n='牛' and ((overrides->'zh') ? 'parameters' or (overrides->'en') ? 'parameters') then
+      update public.guide_entries set content=content-'parameters', content_en=content_en-'parameters'
+       where id=target and content is not distinct from overrides->'zh' and content_en is not distinct from overrides->'en';
+      if not found then raise exception 'Cattle override changed concurrently'; end if;
+    end if;
+    -- Only unambiguous detail labels imply a salinity filter. Mixed common
+    -- names (e.g. crabs, native fish) must not imply every species fits every tank.
+    if exists (select 1 from jsonb_array_elements(item.zh) where value->>'label'='水域类型' and value->>'value'='淡水') then
+      item.filter := item.filter || '{"water_types":["freshwater"]}'::jsonb;
+    elsif exists (select 1 from jsonb_array_elements(item.zh) where value->>'label'='水域类型' and value->>'value'='海水') then
+      item.filter := item.filter || '{"water_types":["marine"]}'::jsonb;
+    end if;
+    if item.n='螃蟹' then item.filter := item.filter - 'water_types'; end if;
+    -- Numeric ambient ranges are independently sourced; do not promote a
+    -- brooder, nest, basking point or substrate measurement into an air range.
+    if item.n='兔' then
+      item.filter := item.filter || '{"ambient_temperature_min_c":10,"ambient_temperature_max_c":20}'::jsonb;
+    elsif item.n='鸡' then
+      item.filter := item.filter || '{"ambient_temperature_min_c":16,"ambient_temperature_max_c":24}'::jsonb;
+    elsif item.n='面包虫' then
+      item.filter := item.filter || '{"ambient_temperature_min_c":25,"ambient_temperature_max_c":27}'::jsonb;
+    end if;
     if item.filter <> '{}'::jsonb then
+      insert into private.guide_member_filters(guide_id, filters) values (target, '{}'::jsonb)
+        on conflict (guide_id) do nothing;
       select filters into strict current_filters from private.guide_member_filters where guide_id=target for update;
       if jsonb_typeof(current_filters) is distinct from 'object' or exists (
         select 1 from jsonb_each(item.filter) where current_filters ? key
@@ -158,6 +187,6 @@ $rows$::jsonb) as r(n text, slug text, zh jsonb, en jsonb, filter jsonb, url tex
     end if;
     processed := processed+1;
   end loop;
-  if cardinality(seen) <> 74 or processed not in (73,74) then raise exception 'Unexpected guide count: %',processed; end if;
+  if cardinality(seen) <> 74 or processed <> 74 then raise exception 'Unexpected guide count: %',processed; end if;
 end
 $ecology$;

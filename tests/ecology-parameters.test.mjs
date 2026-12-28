@@ -10,7 +10,12 @@ test("ecology update targets only bilingual member parameters and filters", () =
   assert.equal(new Set(rows.map(row => row.n)).size, 74);
   assert.match(sql, /g.category='insect_fish'.*g.source='preset'/);
   assert.match(sql, /into strict target/);
-  assert.doesNotMatch(sql, /update public\.|insert into |delete from |alter table /i);
+  assert.doesNotMatch(sql, /insert into public\.|delete from |alter table /i);
+  assert.equal((sql.match(/update public\./g) || []).length, 1);
+  assert.match(sql, /update public\.guide_entries set content=content-'parameters', content_en=content_en-'parameters'/);
+  assert.match(sql, /params := overrides->lang->'parameters'/);
+  assert.match(sql, /insert into private\.guide_member_filters\(guide_id, filters\)/);
+  assert.match(sql, /on conflict \(guide_id\) do nothing/);
   for (const row of rows) {
     assert.equal(row.zh.length, row.en.length);
     for (const params of [row.zh, row.en]) {
