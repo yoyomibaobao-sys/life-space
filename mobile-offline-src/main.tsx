@@ -748,6 +748,7 @@ function App() {
   const pendingFlowRef = useRef<null | { landedCount: number; apply: () => void }>(null);
   const marketDetailSourceKindRef = useRef<string | null>(null);
   const [quickAddDraft, setQuickAddDraft] = useState<QuickAddDraft | null>(null);
+  const draftDestination = useRef<Screen | null>(null);
   const [detailAddRecordRequest, setDetailAddRecordRequest] = useState<{ archiveId: string; nonce: number } | null>(null);
   const [chooseCategory, setChooseCategory] = useState("");
   const [chooseName, setChooseName] = useState("");
@@ -841,6 +842,8 @@ function App() {
     setStaged(null);
     if (deferProfileExit(() => setScreen(next, replace))) return;
     const leaving = screenRef.current;
+    draftDestination.current = next.kind === "cloud-detail" && quickAddDraft &&
+      (leaving.kind === "choose-project" || leaving.kind === "new-project" || replaceCompletedFlowRef.current) ? next : null;
     const previousKey = listScrollKey(leaving.kind);
     if (previousKey) recentScroll.current.set(previousKey, window.scrollY);
     const replacing = replace || replaceCompletedFlowRef.current;
@@ -3105,7 +3108,10 @@ function App() {
     const cards = firstScreen(verifiedUserId, language, "my-experience").read<ExperienceCardListItem[]>();
     return Array.isArray(cards) ? cards.find(card => card.id === screen.id) : undefined;
   }, [screen, verifiedUserId, language]);
-  const membershipLabel = readOwnerContext && serviceConnectivity.status === "offline" ? (language === "zh" ? "离线" : "Offline") : readOwnerContext && !membership ? "—" : getUserTypeLabel(
+  useEffect(() => {
+    if (["list", "my-experience", "video-cards"].includes(screen.kind)) void recheckAndroidConnectivity();
+  }, [screen.kind]);
+  const membershipLabel = serviceConnectivity.status === "offline" ? (language === "zh" ? "离线" : "Offline") : readOwnerContext && !membership ? "—" : getUserTypeLabel(
     { signedIn: hasAuthenticatedIdentity, membership: hasAuthenticatedIdentity ? membership : null },
     language,
   );
@@ -3144,7 +3150,7 @@ function App() {
             uploadFeedback={scopedUploadFeedback}
             onEditPendingRecord={(recordId, localId) => setScreen({ kind: "edit-record", archiveId: localId, recordId })}
             onUploadPendingRecord={(recordId, localId) => uploadPendingRecord(recordId, localId)}
-            quickAddDraft={quickAddDraft}
+            quickAddDraft={draftDestination.current === screen ? quickAddDraft : null}
             addRecordRequest={detailAddRecordRequest?.archiveId === screen.archiveId ? detailAddRecordRequest.nonce : 0}
             onQuickAddSaved={() => setQuickAddDraft(null)}
           />

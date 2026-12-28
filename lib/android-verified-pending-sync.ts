@@ -126,7 +126,7 @@ async function runOne(params: One, alreadyOwnsFullQueue: boolean) {
     await confirmTarget(key, params.ownerContext, owner, params.targetRecordId);
     // Shared single-object executor independently rechecks getUser,
     // operation state and Owner before its scoped queue preparation/write.
-    return await syncPendingCloudArchive(params);
+    return await syncPendingCloudArchive({ ...params, resumeVerifiedObjects: true });
   } finally {
     activeArchives.delete(key);
   }

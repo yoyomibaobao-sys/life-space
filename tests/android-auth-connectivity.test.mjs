@@ -751,6 +751,10 @@ test("backgrounding the Android app does not turn a reachable connection offline
     retryDisconnected(); // Android never delivered the reconnect notification.
     await new Promise(resolve => setTimeout(resolve, 0));
     assert.equal(connectivity.getAndroidConnectivitySnapshot().status, "online");
+    globalThis.__testNetworkStatus = { connected: false };
+    retryDisconnected();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(connectivity.getAndroidConnectivitySnapshot().status, "offline");
     unsubscribe();
     assert.equal(retryDisconnected, undefined);
   } finally {

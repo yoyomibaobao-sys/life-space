@@ -248,7 +248,8 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
       }
       // Preserve the existing one-use restoration contract, after fresh Owner
       // and project authorization. A suspended or superseded read cannot reopen.
-      if (isAndroidRecordGallery() && peekCloudPickerResume(userId, archiveId)?.phase !== "reconcile-only" && peekCloudPickerResume(userId, archiveId)) {
+      const picker = isAndroidRecordGallery() && peekCloudPickerResume(userId, archiveId);
+      if (picker && ["picking", "selected", "unavailable", "canceled"].includes(picker.phase)) {
         const { data: { user } } = await supabase.auth.getUser();
         if (!accept()) return;
         if (user?.id === userId) {
@@ -285,11 +286,20 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
   };
 
   const revalidateRecordPublication = useCallback(async () => {
-    await reload();
+    // Check the same owner and entitlement without remounting the editor or
+    // replacing its write proof with a temporary loading state.
+    if (!hasPublicationAccess()) return false;
     const proof = writeProof.current;
-    return hasLiveAccess() && proof.allowed && proof.epoch === access.current.epoch &&
-      proof.authority === getAndroidAuthSnapshot();
-  }, [reload, hasLiveAccess]);
+    const [project, member] = await Promise.all([
+      supabase.from("archives").select("id,user_id,trashed_at").eq("id", archiveId)
+        .eq("user_id", userId).is("trashed_at", null).maybeSingle(),
+      supabase.rpc("get_my_membership"),
+    ]);
+    return proof === writeProof.current && hasPublicationAccess() &&
+      !project.error && project.data?.id === archiveId && project.data.user_id === userId &&
+      project.data.trashed_at === null && !member.error &&
+      canCreateMembershipContent(normalizeMembershipRpcResult(member.data));
+  }, [archiveId, userId, hasPublicationAccess]);
 
   useEffect(() => {
     if (suspended || !hasLiveAccess()) return;

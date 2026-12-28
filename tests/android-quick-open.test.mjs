@@ -138,3 +138,42 @@ test("short project returns retain the list only inside the verified owner scope
   assert.match(shell, /keepProjects && readOwnerContext\?\.userId === cloudUserId && cloudReadable/);
   assert.match(shell, /hidden=\{screen.kind !== "list"\} data-android-shell-page="personal-space"/);
 });
+
+test("only a real gallery interruption can reopen a project editor on load", async () => {
+  const from = controller.indexOf("const picker = isAndroidRecordGallery()");
+  const until = controller.indexOf("if (!accept()) return;",controller.indexOf("setAddOpen(true);",from));
+  assert.ok(from > 0 && until > from);
+  const run = compile("(async () => {" + controller.slice(from, until) + "})()");
+  for (const phase of ["submitting-unknown", "reconcile-only", "selected"]) {
+    let opens = 0;
+    await vm.runInNewContext(run, {
+      userId:"u", archiveId:"a", isAndroidRecordGallery:()=>true,
+      peekCloudPickerResume:()=>({phase}), accept:()=>true,
+      supabase:{auth:{getUser:async()=>({data:{user:{id:"u"}}})}},
+      setTab(){},setAddOpen(){opens++},
+    });
+    assert.equal(opens, phase === "selected" ? 1 : 0);
+  }
+});
+
+test("restoring an unsent single photo requires the exact pre-create failure, owner and request", async () => {
+  const form = read("app/archive/[id]/AddRecord.tsx");
+  const start = form.indexOf('if (interrupted.phase === "submitting-unknown" && publicationAccess');
+  const end = form.indexOf('if (interrupted.phase === "submitting-unknown" ||', start);
+  assert.ok(start > 0 && end > start);
+  const run = compile("(async () => {" + form.slice(start,end) + "})()");
+  for (const scenario of ["preflight", "receipt", "other", "auto", "stale", "network"]) {
+    const files = [];
+    await vm.runInNewContext(run,{
+      File, interrupted:{phase:"submitting-unknown",requestId:"r"}, archiveId:"a",
+      restored:{text:"test",previousPhotoCount:1},autoSubmit:scenario === "auto",
+      publicationAccess:{},user:{id:"u"},disposed:false, membershipScope:{current:{live:true}},
+      publicationAccessRef:{current:{ownerId:scenario==="other"?"v":"u",isCurrent:()=>true}},
+      readRecovery:async()=>({phase:"media-unknown",lastError:scenario==="network"?"network":"publication_authority_changed",
+        recordId:scenario==="receipt"?"id":null,note:"test",photos:[{image:new Blob(["abc"]),originalName:"test.jpg"}]}),
+      peekCloudPickerResume:()=>({requestId:scenario==="stale"?"s":"r"}),
+      restoredUnsent:{current:null},appendFiles:next=>files.push(...next),setSubmissionNeedsReview(){},
+    });
+    assert.equal(files.length, scenario === "preflight" ? 1 : 0);
+  }
+});

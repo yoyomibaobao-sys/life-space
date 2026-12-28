@@ -329,7 +329,18 @@ function start() {
   // A suspended WebView can miss the reconnect event. Re-read the native transport
   // while visible until it recovers, even if no subsequent event is delivered.
   const recoveryTimer = Capacitor.isNativePlatform() ? window.setInterval(() => {
-    if (document.visibilityState === "visible" && controller.getSnapshot().transportStatus === "disconnected") recheck();
+    if (document.visibilityState !== "visible") return;
+    if (controller.getSnapshot().transportStatus === "disconnected") { recheck(); return; }
+    // A missed disconnect must not leave a stale online verdict. Read only
+    // the local network interface here, never poll the service while online.
+    const seen = transportRead;
+    void Network.getStatus().then(({ connected }) => {
+      if (!connected && started && generation === startGeneration && seen === transportRead &&
+          document.visibilityState === "visible") {
+        ++transportRead;
+        controller.setTransport("disconnected");
+      }
+    }).catch(() => undefined);
   }, 5000) : undefined;
   void recheckAndroidConnectivity();
 
