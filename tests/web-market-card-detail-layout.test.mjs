@@ -37,3 +37,10 @@ test("Android market summaries retain two complete lines under APP typography", 
   assert.match(card, /descriptionStyle[^\n]*WebkitLineClamp: 2/);
   assert.match(shell, /\[data-app-market-copy\] > p\s*\{[^}]*max-height: none !important;[^}]*flex: 0 0 auto !important;/);
 });
+
+test("Android market cards share one price and delivery-method line, including no-price listings", () => {
+  assert.match(card, /app && \(price \|\| method\) \? \([\s\S]*?<div style=\{appPriceMethodStyle\}>[\s\S]*?\{price \?[\s\S]*?\{method \?/);
+  assert.match(card, /!app && method \? <div style=\{methodStyle\}>/);
+  assert.match(card, /!app && !compact && price/);
+  assert.match(card, /appPriceMethodStyle: CSSProperties = \{[^}]*display: "flex"[^}]*alignItems: "baseline"/);
+});

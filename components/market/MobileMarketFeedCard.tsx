@@ -53,13 +53,18 @@ export default function MobileMarketFeedCard({ item, profile, eager, compact, cu
         <div style={headerStyle}>
           <span style={typeStyle}>{getMarketPostTypeLabel(item.post_type, language)}</span>
           <span style={categoryStyle}>{getMarketItemCategoryLabel(item.item_category, language)}</span>
-          {!compact && price ? <span style={priceStyle} title={price}>{price}</span> : null}
+          {!app && !compact && price ? <span style={priceStyle} title={price}>{price}</span> : null}
           <span style={timeStyle}>{app || web ? appCardDate(cardTime) : cardTime}</span>
         </div>
-        {compact && price ? <div style={priceStyle} title={price}>{price}</div> : null}
+        {app && (price || method) ? (
+          <div style={appPriceMethodStyle}>
+            {price ? <span style={{ ...priceStyle, flex: "0 1 auto", maxWidth: method ? "65%" : "100%" }} title={price}>{price}</span> : null}
+            {method ? <span style={{ ...methodStyle, flex: "1 1 auto" }} title={method}>{method}</span> : null}
+          </div>
+        ) : !app && compact && price ? <div style={priceStyle} title={price}>{price}</div> : null}
         <h2 style={desktopWeb ? webTitleStyle : titleStyle}>{item.title}</h2>
         {item.description ? <p style={descriptionStyle}>{item.description}</p> : null}
-        {method ? <div style={methodStyle}>{method}</div> : null}
+        {!app && method ? <div style={methodStyle}>{method}</div> : null}
         <div style={app ? { ...metaStyle, marginTop: 0, height: 26 } : metaStyle}>
           {city ? <span style={ellipsis}>{city}</span> : null}
           {city && profile?.username ? <span aria-hidden="true">·</span> : null}
@@ -117,6 +122,7 @@ const headerStyle: CSSProperties = { display: "flex", alignItems: "center", gap:
 const typeStyle: CSSProperties = { ...ellipsis, flexShrink: 0, borderRadius: 999, background: "#edf4e8", color: "#4f7b45", padding: "1px 4px", fontSize: 10, fontWeight: 700 };
 const categoryStyle: CSSProperties = { ...typeStyle, flexShrink: 0, background: "#f5f3e8", color: "#7a6b35" };
 const priceStyle: CSSProperties = { ...ellipsis, color: "#a65d37", fontSize: 12, fontWeight: 700, lineHeight: "15px", flexShrink: 0, maxWidth: "100%" };
+const appPriceMethodStyle: CSSProperties = { display: "flex", alignItems: "baseline", gap: 6, minWidth: 0, flexShrink: 0 };
 const timeStyle: CSSProperties = { marginLeft: "auto", flexShrink: 0, whiteSpace: "nowrap", color: "#8a9585", fontSize: 11 };
 const titleStyle: CSSProperties = { ...ellipsis, margin: 0, color: "#1f2a1f", fontSize: 15, lineHeight: "19px", fontWeight: 700, flexShrink: 0 };
 const descriptionStyle: CSSProperties = { margin: 0, color: "#5f6a5b", fontSize: 12, lineHeight: "15px", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", minHeight: 0, maxHeight: 30, flex: "0 1 auto", overflowWrap: "anywhere" };
