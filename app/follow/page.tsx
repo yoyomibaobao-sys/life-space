@@ -171,7 +171,7 @@ type FollowUserCard = {
 };
 
 export default function FollowPage() {
-  const { guestActions, cacheOwner, visible = true, prepare = false, onReconnect } = useShellPageOptions();
+  const { feedNotice, guestActions, cacheOwner, visible = true, prepare = false, onReconnect } = useShellPageOptions();
   const shellNavigate = useInternalNavigate();
   const navigate = (href: string) => { if (!shellNavigate?.(href)) window.location.assign(href); };
   const { language, t } = useLanguage();
@@ -309,12 +309,17 @@ export default function FollowPage() {
     let cancelled = false;
     async function load() {
       if (!enabled) return;
-      setLoading(!preview && !cache.read());
+      setLoading(!preview && !cache.read() && !(feedNotice && (projectCards.length || userCards.length || savedExperienceCards.length)));
       setProjectLoadError(false);
       setUserProjectsError(false);
       setExperienceLoadError(false);
 
       if (!online) {
+        if (feedNotice && cacheOwner && currentUserId === cacheOwner) {
+          setLoading(false);
+          setExperiencePending(false);
+          return;
+        }
         setProjectCards([]);
         setSavedExperienceCards([]);
         setUserCards([]);
@@ -957,12 +962,13 @@ export default function FollowPage() {
     });
   }
 
+  const filteredVideos = videos && videos.user === currentUserId && !videos.error ? videos.items.filter(item => (selectedVideoCategoryId === "all" || followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] === selectedVideoCategoryId) && item.title.toLowerCase().includes(activeSearchKeyword.trim().toLowerCase())) : [];
   const followedVideos = !videos || videos.user !== currentUserId ? <p role="status">{language === "zh" ? "正在读取视频…" : "Loading videos…"}</p>
     : videos.error ? <p role="alert">{language === "zh" ? "读取关注的视频失败。" : "Could not load followed videos."}</p>
     : !videos.items.length ? <EmptyState
         title={language === "zh" ? "还没有关注的媒体条目" : "No followed media items yet"}
         description={language === "zh" ? "关注媒体条目后，可以在这里查看。" : "Media library you follow will appear here."} />
-    : <PublicVideoCardGallery viewerId={currentUserId} language={language} followedList items={videos.items.filter(item => (selectedVideoCategoryId === "all" || followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] === selectedVideoCategoryId) && item.title.toLowerCase().includes(activeSearchKeyword.trim().toLowerCase()))}
+    : <PublicVideoCardGallery viewerId={currentUserId} language={language} followedList items={filteredVideos}
         categoryAction={item => <FollowedCategoryAssignmentMenu web={web} categories={followedCategories.filter(category => category.scope === "video_cards")} selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] || null} language={language} onAssign={categoryId => assignFollowedCategory("video_cards", item.id, categoryId)} />}
         onRemoved={id => { videoCache.clear(); setVideos(prev => prev && ({ ...prev, items: prev.items.filter(item => item.id !== id) })); }} />;
   function replaceFollowedCategories(
@@ -1009,6 +1015,11 @@ export default function FollowPage() {
         onAssign={categoryId => assignFollowedCategory("experience_cards", item.id, categoryId)} />} />
   );
   const selectedUser = filteredUserCards.find(item => item.id === selectedUserId);
+  const hasFeedCards = Boolean(feedNotice && cacheOwner && currentUserId === cacheOwner && (
+    activeTab === "projects" ? filteredProjectCards.length :
+    activeTab === "users" ? filteredUserCards.length :
+    resourceKind === "videos" ? videos?.user === cacheOwner && filteredVideos.length : filteredExperienceCards.length
+  ));
   const selectedUserActions = selectedUser ? (
     <div style={selectedUserActionStyle} role="group" aria-label={selectedUser.username}>
       <InternalLink href={`/user/${selectedUser.id}`} style={{ ...primaryButtonStyle, ...userActionButton }}>
@@ -1230,9 +1241,10 @@ export default function FollowPage() {
         </WebCollectionControls>
         </div>
 
+        {feedNotice?.(hasFeedCards)}
         {guestActions ? guestActions : loading ? (
           <div style={emptyWrapStyle}>{followT.loading}</div>
-        ) : !online ? (
+        ) : !online && !hasFeedCards ? (
           <MobileNetworkUnavailableState onReconnect={onReconnect} />
         ) : isMobileViewport ? (
           activeTab === "projects" ? (

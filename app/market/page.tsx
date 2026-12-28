@@ -6,7 +6,7 @@ import { fitMarketToolbar } from "@/lib/fit-market-toolbar";
 import { marketHead, saveMarketPreview } from "@/lib/android-personal-previews";
 import { firstScreen } from "@/lib/android-first-screen";
 import InternalLink, { useInternalNavigate } from "@/components/navigation/InternalLink";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   getMarketItemCategoryOptions,
   getMarketPostTypeOptions,
@@ -30,7 +30,7 @@ import { scoreMarketRegion } from "@/lib/market-region";
 import { useAndroidConnectivity } from "@/lib/android-connectivity";
 
 export default function MarketPage() {
-  const { cacheOwner, verifiedUserId, onReconnect } = useShellPageOptions();
+  const { feedNotice, cacheOwner, verifiedUserId, onReconnect } = useShellPageOptions();
   const shellNavigate = useInternalNavigate();
   const { language, t } = useLanguage();
   const cache = firstScreen(cacheOwner, language, "market");
@@ -51,6 +51,7 @@ export default function MarketPage() {
   const [isMobileViewport, setIsMobileViewport] = useState(() => Boolean(shellNavigate && typeof window !== "undefined" && window.innerWidth < 760));
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const online = useAndroidConnectivity();
+  const offlineFeed = useRef(false);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const { rows, reload } = useMarketFavorites(currentUserId, online);
   const favorites = useMemo(() => rows ? new Map(rows.flatMap(row =>
@@ -115,18 +116,23 @@ export default function MarketPage() {
     async function loadMarketPosts(refresh = false) {
       if (!online) {
         if (cancelled) return;
-        setItems([]);
-        setProfiles(new Map());
+        offlineFeed.current = Boolean(feedNotice && cacheOwner && items.length);
+        if (!feedNotice || !cacheOwner) {
+          setItems([]);
+          setProfiles(new Map());
+        }
         setLoading(false);
         setLoadError(false);
         return;
       }
 
-      if (!refresh && !preview) setLoading(true);
+      const resuming = offlineFeed.current;
+      offlineFeed.current = false;
+      if (!refresh && !preview && !resuming) setLoading(true);
       setLoadError(false);
       const headOnly = typeFilter === "all" && categoryFilter === "all";
       if (!headOnly) setShowingPreview(false);
-      const preserveRows = shellNavigate && (showingPreview || refresh) && items.length > 8;
+      const preserveRows = shellNavigate && (showingPreview || refresh || resuming) && items.length > 8;
       const fetchRows = () => fetchMarketFeed({sessionManagedByPage:true, typeFilter, categoryFilter, ...(headOnly ? {limit:8,offset:0}: {})});
       let result;
       try {
@@ -195,9 +201,11 @@ export default function MarketPage() {
   const activeSaved = saved && saved.source === rows ? saved : undefined;
   const displayProfiles = favoritesOnly ? activeSaved?.profiles : profiles;
   const invalid = favoritesOnly && !hasFilter ? activeSaved?.unavailable ?? [] : [];
+  const filterCachedFeed = Boolean(feedNotice && !online);
   const visibleItems = useMemo(() => {
     const contentKeyword = contentFilter.trim().toLocaleLowerCase();
-    const feed = favoritesOnly ? (activeSaved?.items ?? []).filter(item =>
+    const source = favoritesOnly ? activeSaved?.items ?? [] : items;
+    const feed = favoritesOnly || filterCachedFeed ? source.filter(item =>
       (typeFilter === "all" || item.post_type === typeFilter) &&
       (categoryFilter === "all" || item.item_category === categoryFilter)) : items;
     return feed.map(item => ({
@@ -206,7 +214,8 @@ export default function MarketPage() {
     })).filter(({ item, score }) => score > 0 && (!contentKeyword ||
       [item.title, item.description].some(value => value?.toLocaleLowerCase().includes(contentKeyword))))
       .sort((a, b) => favoritesOnly ? 0 : b.score - a.score).map(({ item }) => item);
-  }, [items, displayProfiles, locationFilter, contentFilter, favoritesOnly, activeSaved, typeFilter, categoryFilter]);
+  }, [items, displayProfiles, locationFilter, contentFilter, favoritesOnly, activeSaved, typeFilter, categoryFilter, filterCachedFeed]);
+  const hasFeedCards = Boolean(feedNotice && cacheOwner && !favoritesOnly && visibleItems.length);
 
   const stableDesktopHeader = !shellNavigate && !isMobileViewport;
 
@@ -358,9 +367,10 @@ export default function MarketPage() {
             {language === "zh" ? "重试" : "Retry"}
           </button>
         </section> : null}
+        {feedNotice?.(hasFeedCards)}
         {(favoritesOnly ? online && rows !== null && !activeSaved : loading) ? (
           shellNavigate ? <section className="app-list-frame" aria-busy="true" /> : <section style={emptyStyle}>{t.market.loading}</section>
-        ) : !online ? (
+        ) : !online && !hasFeedCards ? (
           <MobileNetworkUnavailableState onReconnect={onReconnect} />
         ) : (favoritesOnly ? rows === null || activeSaved?.failed : loadError && visibleItems.length === 0) ? null : visibleItems.length === 0 && !invalid.length ? (
           <section style={emptyStyle}>

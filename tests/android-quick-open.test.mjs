@@ -177,3 +177,39 @@ test("restoring an unsent single photo requires the exact pre-create failure, ow
     assert.equal(files.length, scenario === "preflight" ? 1 : 0);
   }
 });
+
+test("Android feed previews survive a real disconnect only for the same owner and filters", () => {
+  const store = new Map();
+  const auth = { status: "signed-in", verification: "verified", sessionUserId: "one" };
+  const api = {}, navigator = { onLine: true };
+  let now = 1000;
+  vm.runInNewContext(compile(read("lib/android-first-screen.ts")), {
+    exports: api, Date: { now: () => now }, window: { navigator },
+    require: () => ({ getAndroidAuthSnapshot: () => auth, resolveAndroidReadOwner: () => ({ userId: auth.sessionUserId ?? auth.offlineReadOwner?.userId }) }),
+    localStorage: {getItem:key=>store.get(key),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}
+  });
+  const source = read("mobile-offline-src/main.tsx");
+  const key = new Function("auth","previewOwner","language","activityFilterMode","activityHelpOnly",
+    source.slice(source.indexOf("const activityScope ="),source.indexOf("const activityPreview =")) + "return activityScope;");
+  const scope = () => key(auth, "one", "zh", "all", false);
+  const pages = [scope(), "discover-experience", "following", "following-experience", "following-videos", "market"];
+  const cache = page => api.firstScreen("one","zh",page);
+  for (const page of pages) cache(page).save(["card"]);
+  navigator.onLine = false;
+  Object.assign(auth, { status:"offline-owner-read", verification:"offline-owner-read", sessionUserId:null, offlineReadOwner:{userId:"one"} });
+  assert.equal(scope(), pages[0]);
+  assert.equal(cache(key(auth,"one","zh","all",true)).read(), undefined);
+  for (const page of pages) {
+    cache(page).save([]);
+    assert.equal(cache(page).read()[0], "card");
+    assert.equal(api.firstScreen("one","en",page).read(), undefined);
+    auth.offlineReadOwner.userId = "two";
+    assert.equal(cache(page).read(), undefined);
+    auth.offlineReadOwner.userId = "one";
+    auth.explicitSignedOut = true;
+    assert.equal(cache(page).read(), undefined);
+    auth.explicitSignedOut = false;
+  }
+  now += 301000;
+  for (const page of pages) assert.equal(cache(page).read(), undefined);
+});

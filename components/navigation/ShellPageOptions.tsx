@@ -3,6 +3,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 
 type Options = {
+  feedNotice?: (hasCards: boolean) => ReactNode;
   guestActions?: ReactNode;
   prepare?: boolean;
   visible?: boolean;
