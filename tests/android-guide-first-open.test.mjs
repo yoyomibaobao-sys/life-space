@@ -77,10 +77,11 @@ test("My Space reports only a real disconnect and a single two-second recovery",
   }
   assert.equal(render("checking"), null);
   assert.equal(render("online"), null);
-  assert.equal(render("offline"), null); // A service timeout alone is not a lost network.
-  assert.equal(render("online"), null);
+  assert.equal(render("offline"), "服务未连接"); // Distinguish transport loss from service loss.
+  assert.equal(render("checking"), "连接中…");
+  assert.equal(render("online"), "已联网");
   assert.equal(render("offline", "disconnected"), "离线");
-  assert.equal(render("checking"), "离线");
+  assert.equal(render("checking"), "连接中…");
   assert.equal(render("online"), "已联网");
   const first = timer;
   assert.equal(render("online"), "已联网");
@@ -101,4 +102,16 @@ test("Android shows one connection label outside offline guides", () => {
   for (const kind of ["activity", "following", "market", "public-detail", "cloud-detail", "experience", "market-detail"])
     assert.equal(visible(kind, true), true, kind);
   assert.equal(visible("list", false), true);
+});
+
+test("My Space keeps its neutral frame when offline identity cannot be verified", () => {
+  const source = readFileSync("mobile-offline-src/main.tsx", "utf8");
+  const start = source.indexOf('screen.kind === "list" && auth.status === "checking" && !hasAuthenticatedIdentity ? (');
+  const fallback = source.slice(start, source.indexOf(') : screen.kind === "list" ||', start));
+  assert.ok(start >= 0);
+  assert.ok(fallback.includes("data-android-shell-page"));
+  assert.ok(fallback.includes("{spaceIdentity}"));
+  assert.ok(fallback.includes('<PersonalSpaceSectionNav active="projects" language={language} disabled />'));
+  assert.ok(fallback.includes("showConnecting"));
+  assert.ok(!fallback.includes("ArchiveWorkspaceTemplate"));
 });

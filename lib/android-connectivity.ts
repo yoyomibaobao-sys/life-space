@@ -309,7 +309,8 @@ export async function recheckAndroidConnectivity() {
     if (read !== transportRead || document.visibilityState === "hidden") return isAndroidOnline();
     controller.setTransport(transportConnected ? "connected" : "disconnected");
     if (!transportConnected) return false;
-    return await controller.probeNow();
+    await controller.probeNow();
+    return isAndroidOnline();
   } catch (error) {
     console.warn("connectivity status check", error);
     return isAndroidOnline();

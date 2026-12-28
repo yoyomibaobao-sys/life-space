@@ -748,18 +748,21 @@ function showShellConnection(kind: Screen["kind"], hasIdentity: boolean) {
 function useSpaceConnectionLabel(connection: ReturnType<typeof useAndroidConnectivityStatus>, language: string) {
   const disconnected = connection.transportStatus === "disconnected";
   const online = connection.status === "online";
-  const [phase, setPhase] = useState<"idle" | "offline" | "restored">(disconnected ? "offline" : "idle");
+  const interrupted = disconnected || connection.status === "offline";
+  const [phase, setPhase] = useState<"idle" | "offline" | "restored">(interrupted ? "offline" : "idle");
   useEffect(() => {
-    if (disconnected) setPhase("offline");
+    if (interrupted) setPhase("offline");
     else if (online && phase === "offline") setPhase("restored");
-    else if (!online && phase === "restored") setPhase("idle");
+    else if (!online && phase === "restored") setPhase("offline");
     else if (phase === "restored") {
       const timer = window.setTimeout(() => setPhase("idle"), 2000);
       return () => window.clearTimeout(timer);
     }
-  }, [disconnected, online, phase]);
+  }, [interrupted, online, phase]);
 
-  if (disconnected || (!online && phase === "offline")) return language === "zh" ? "离线" : "Offline";
+  if (disconnected) return language === "zh" ? "离线" : "Offline";
+  if (connection.status === "offline") return language === "zh" ? "服务未连接" : "Service unavailable";
+  if (!online && phase === "offline") return language === "zh" ? "连接中…" : "Connecting…";
   if (online && phase !== "idle") return language === "zh" ? "已联网" : "Back online";
   return null;
 }
@@ -3187,7 +3190,9 @@ function App() {
     { signedIn: hasAuthenticatedIdentity, membership: hasAuthenticatedIdentity ? membership : null },
     language,
   );
-  const identityLabel = connectionLabel
+  const identityLabel = !hasAuthenticatedIdentity && auth.status === "checking"
+    ? connectionLabel ?? "—"
+    : connectionLabel
     ? [membershipLabel === "—" ? null : membershipLabel, connectionLabel].filter(Boolean).join("\u2002")
     : membershipLabel;
   function renderOwnerDetail(screen: Extract<Screen, {kind: "cloud-detail"}>) {
@@ -3274,6 +3279,7 @@ function App() {
   }
 
   const pageStatus = !["activity", "experience", "following", "market"].includes(screen.kind)
+    && !(screen.kind === "list" && auth.status === "checking")
     && showShellConnection(screen.kind, hasAuthenticatedIdentity || (auth.status !== "checking" && auth.status !== "signed-out"))
     ? connectionLabel : null;
   const feedNotice = online && connectionLabel ? <div className="shell-connection" role="status">{connectionLabel}</div> : null;
@@ -3349,9 +3355,13 @@ function App() {
           onLogin={() => openCloudLogin("list-cloud")}
           onMembership={() => setScreen({ kind: "membership-benefits" })} />
       ) : screen.kind === "list" && auth.status === "checking" && !hasAuthenticatedIdentity ? (
-        auth.verification === "service-unavailable" ? (
-          <MobileNetworkUnavailableState onReconnect={reconnect} />
-        ) : <section className="app-list-frame" aria-busy="true" />
+        <div data-android-shell-page="personal-space">
+          {spaceIdentity}
+          <PersonalSpaceSectionNav active="projects" language={language} disabled />
+          {auth.verification === "service-unavailable" ? (
+            <MobileNetworkUnavailableState onReconnect={reconnect} showConnecting />
+          ) : <section className="app-list-frame" aria-busy="true" />}
+        </div>
       ) : screen.kind === "list" || (keepProjects && readOwnerContext?.userId === cloudUserId && cloudReadable) ? (
         <div hidden={screen.kind !== "list"} data-android-shell-page="personal-space" aria-busy={sourceFilter === "cloud" && auth.status === "signed-in" && online && !cloudReadable && !membership}>
         <ArchiveWorkspaceTemplate<ShellSourceFilter>
