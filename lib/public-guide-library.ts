@@ -118,7 +118,8 @@ export const publicGuideCopy = {
     referenceTemperature: "参考水温范围",
     temperatureReferenceNote: "资料所列范围，并非全程最适温度。",
     multiSelect: "可多选",
-    waterFilterHint: "同类条件选中任一项即可，不同条件同时满足。仅按已核实的适养环境筛选。",
+    singleSelect: "单选",
+    waterFilterHint: "水温类型、水体类型各选一项，仅按已核实的适养环境筛选。具体温度请查看指引。",
     growthForm: "生长方式",
     difficulty: "难度",
     overviewPractice: "概要与实操",
@@ -167,7 +168,8 @@ export const publicGuideCopy = {
     referenceTemperature: "Reference water-temperature range",
     temperatureReferenceNote: "Published range, not an optimum throughout.",
     multiSelect: "Select multiple",
-    waterFilterHint: "Match any choice within a condition and every selected condition. Only reviewed habitat classifications are used.",
+    singleSelect: "Select one",
+    waterFilterHint: "Select one water-temperature type and one water type. Reviewed habitat classifications only; see the guide for specific temperatures.",
     growthForm: "Growth form",
     difficulty: "Difficulty",
     overviewPractice: "Overview & practice",
@@ -205,7 +207,7 @@ export const publicGuideWaterFilterOptions = {
     ],
     temperature: [
       { value: "all", label: "全部水温" },
-      { value: "cool_ambient", label: "冷水／常温" },
+      { value: "cool_ambient", label: "常温" },
       { value: "tropical", label: "热带" },
     ],
     waterType: [
@@ -241,7 +243,7 @@ export const publicGuideWaterFilterOptions = {
     ],
     temperature: [
       { value: "all", label: "All temperatures" },
-      { value: "cool_ambient", label: "Cool / ambient" },
+      { value: "cool_ambient", label: "Ambient / unheated" },
       { value: "tropical", label: "Tropical" },
     ],
     waterType: [

@@ -1771,10 +1771,8 @@ function PublicGuideLibrary({
   );
   const [waterFilters, setWaterFilters] = useState<PublicGuideFilters>({
     light: [],
-    temperature: [],
-    waterType: [],
-    waterTemperature: [],
-    ambientTemperature: [],
+    temperature: "all",
+    waterType: "all",
     growthForm: "all",
     difficulty: "all",
   });
@@ -1791,17 +1789,15 @@ function PublicGuideLibrary({
   const waterPlants = activeSection?.slug === "aquatic_plants";
   const waterAnimals = activeSection?.slug === "fish_crustaceans";
   const mixedHabitat = activeSection?.slug === "mollusks" || activeSection?.slug === "amphibians" || activeSection?.slug === "reptiles";
-  const showWaterFilters = category === "insect_fish" && Boolean(activeSection) && hasCloudAccess;
-  const habitatKeys = waterPlants ? [...(["temperature", "waterType", "light"] as const), "waterTemperature" as const]
-    : waterAnimals ? [...(["temperature", "waterType"] as const), "waterTemperature" as const]
-    : mixedHabitat ? (["waterType", "waterTemperature", "ambientTemperature"] as const)
-    : (["ambientTemperature"] as const);
+  const habitatKeys = waterPlants ? (["temperature", "waterType", "light"] as const)
+    : waterAnimals ? (["temperature", "waterType"] as const)
+    : mixedHabitat ? (["waterType"] as const)
+    : ([] as const);
+  const showWaterFilters = category === "insect_fish" && hasCloudAccess && habitatKeys.length > 0;
   const filterDimensions: PublicGuideFilters = {
     light: waterPlants ? waterFilters.light : [],
-    temperature: waterPlants || waterAnimals ? waterFilters.temperature : [],
-    waterType: waterPlants || waterAnimals || mixedHabitat ? waterFilters.waterType : [],
-    waterTemperature: waterPlants || waterAnimals || mixedHabitat ? waterFilters.waterTemperature : [],
-    ambientTemperature: waterPlants || waterAnimals ? [] : waterFilters.ambientTemperature,
+    temperature: waterPlants || waterAnimals ? waterFilters.temperature : "all",
+    waterType: waterPlants || waterAnimals || mixedHabitat ? waterFilters.waterType : "all",
     growthForm: waterPlants ? waterFilters.growthForm : "all",
     difficulty: waterPlants ? waterFilters.difficulty : "all",
   };
@@ -1825,10 +1821,8 @@ function PublicGuideLibrary({
   function resetWaterFilters() {
     setWaterFilters({
       light: [],
-      temperature: [],
-      waterType: [],
-      waterTemperature: [],
-      ambientTemperature: [],
+      temperature: "all",
+      waterType: "all",
       growthForm: "all",
       difficulty: "all",
     });
@@ -1895,17 +1889,19 @@ function PublicGuideLibrary({
 
   const habitatFields = <>
             {habitatKeys.map((key) => {
+              const singleChoice = key !== "light";
               const value = waterFilters[key];
               const selected = typeof value === "string" ? value === "all" ? [] : [value] : value ?? [];
               const choices = (
                 <fieldset key={key} style={{ margin: 0, padding: 0, border: 0, minWidth: 0, gridColumn: isMobile ? "1 / -1" : undefined }}>
-                  <legend hidden={!isMobile} style={{ padding: 0, marginBottom: 6, fontSize: 13, fontWeight: 700 }}>{copy[key]} · {copy.multiSelect}</legend>
+                  <legend hidden={!isMobile} style={{ padding: 0, marginBottom: 6, fontSize: 13, fontWeight: 700 }}>{copy[key]} · {singleChoice ? copy.singleSelect : copy.multiSelect}</legend>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                     {publicGuideWaterFilterOptions[language][key].map((option) => {
                       const checked = option.value === "all" ? selected.length === 0 : selected.includes(option.value);
                       return (
                         <label key={option.value} style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "7px 9px", border: `1px solid ${checked ? "#96b78b" : "#dce5d8"}`, borderRadius: 10, background: checked ? "#eef6e9" : "#fff", fontSize: 13, cursor: "pointer" }}>
-                          <input type="checkbox" checked={checked} onChange={() => setWaterFilters((current) => {
+                          <input type={singleChoice ? "radio" : "checkbox"} name={singleChoice ? `guide-habitat-${key}` : undefined} checked={checked} onChange={() => setWaterFilters((current) => {
+                            if (singleChoice) return { ...current, [key]: option.value };
                             const currentValue = current[key];
                             const choices = typeof currentValue === "string" ? currentValue === "all" ? [] : [currentValue] : currentValue ?? [];
                             return { ...current, [key]: option.value === "all" ? [] : choices.includes(option.value) ? choices.filter((choice) => choice !== option.value) : [...choices, option.value] };
@@ -1986,7 +1982,7 @@ function PublicGuideLibrary({
       {isMobile && !globalSearchActive && showWaterFilters && waterFiltersOpen ? (
         <div style={publicGuideWaterFilterPanelStyle}>
           <div style={publicGuideWaterFilterHeadingStyle}>
-            <strong>{waterAnimals ? copy.aquaticAnimalFilters : copy.waterPlantFilters}</strong>
+            <strong>{waterAnimals ? copy.aquaticAnimalFilters : waterPlants ? copy.waterPlantFilters : copy.categoryFilter}</strong>
             <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
               {activeWaterFilterCount > 0 ? (
                 <button

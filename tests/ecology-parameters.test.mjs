@@ -44,3 +44,15 @@ test("numeric filters agree with water details and exclude mixed habitats", () =
     assert.equal(get(name).filter.temperature_min_c, undefined);
   }
 });
+
+test("goldfish follow-up preserves routine care but corrects the cold-water reference", () => {
+  const correction = readFileSync(new URL("../scripts/guide-full/goldfish-temperature-correction-20261228.sql", import.meta.url), "utf8");
+  assert.match(correction, /g.name='金鱼'/);
+  assert.match(correction, /"temperature_min_c":4,"temperature_max_c":25/);
+  assert.match(correction, /"temperature_regimes":\["cool_ambient"\]/);
+  assert.match(correction, /原缸养日常参考20–24℃仍保留/);
+  assert.match(correction, /prior routine aquarium reference of 20–24°C remains/);
+  assert.match(correction, /ornamentalfish\.org/);
+  assert.match(correction, /Unexpected goldfish temperature parameter/);
+  assert.doesNotMatch(correction, /delete from|alter table|update public\./i);
+});
