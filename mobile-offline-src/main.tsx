@@ -737,6 +737,25 @@ function OfflineProjectCategorySettings({
   );
 }
 
+function useSpaceConnectionLabel(connection: ReturnType<typeof useAndroidConnectivityStatus>, language: string) {
+  const disconnected = connection.transportStatus === "disconnected";
+  const online = connection.status === "online";
+  const [phase, setPhase] = useState<"idle" | "offline" | "restored">(disconnected ? "offline" : "idle");
+  useEffect(() => {
+    if (disconnected) setPhase("offline");
+    else if (online && phase === "offline") setPhase("restored");
+    else if (!online && phase === "restored") setPhase("idle");
+    else if (phase === "restored") {
+      const timer = window.setTimeout(() => setPhase("idle"), 2000);
+      return () => window.clearTimeout(timer);
+    }
+  }, [disconnected, online, phase]);
+
+  if (disconnected || (!online && phase === "offline")) return language === "zh" ? "离线" : "Offline";
+  if (online && phase !== "idle") return language === "zh" ? "已联网" : "Back online";
+  return null;
+}
+
 function App() {
   const [language, setLanguage] = useState<Language>(getLanguage);
   const copy = text[language];
@@ -3111,10 +3130,14 @@ function App() {
   useEffect(() => {
     if (["list", "my-experience", "video-cards"].includes(screen.kind)) void recheckAndroidConnectivity();
   }, [screen.kind]);
-  const membershipLabel = serviceConnectivity.status === "offline" ? (language === "zh" ? "离线" : "Offline") : readOwnerContext && !membership ? "—" : getUserTypeLabel(
+  const connectionLabel = useSpaceConnectionLabel(serviceConnectivity, language);
+  const membershipLabel = readOwnerContext && !membership ? "—" : getUserTypeLabel(
     { signedIn: hasAuthenticatedIdentity, membership: hasAuthenticatedIdentity ? membership : null },
     language,
   );
+  const identityLabel = connectionLabel
+    ? [membershipLabel === "—" ? null : membershipLabel, connectionLabel].filter(Boolean).join("\u2002")
+    : membershipLabel;
   function renderOwnerDetail(screen: Extract<Screen, {kind: "cloud-detail"}>) {
     return (
         <div hidden={Boolean(preparing)} style={preparing ? { display: "none" } : { display: "contents" }}>
@@ -3205,7 +3228,7 @@ function App() {
                   ? spaceProfile?.username || auth.email || (language === "zh" ? "我的空间" : "My space")
                   : language === "zh" ? "我的空间" : "My space"
               }
-              membershipLabel={membershipLabel}
+              membershipLabel={identityLabel}
               storageUsagePercent={hasAuthenticatedIdentity ? storageUsagePercent : null}
               storageTotalLabel={hasAuthenticatedIdentity ? storageTotalLabel : null}
               language={language}
