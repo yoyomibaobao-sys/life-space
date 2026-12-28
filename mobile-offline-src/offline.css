@@ -529,6 +529,9 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
   max-height: none !important;
   flex: 0 0 auto !important;
 }
+[data-app-market-copy] > h2 {
+  line-height: 1.2 !important;
+}
 [data-app-market-copy] > div:last-child, [data-app-market-copy] > div:first-child > span:last-child,
 [data-experience-summary] > span:not(:first-child) {
   font: var(--app-card-meta) !important;
@@ -659,9 +662,10 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
   gap: 6px !important;
 }
 [data-android-shell-page="market-mine"] main header + section { padding-block: 6px !important; }
-/* Keep the card’s space-between layout. Dense listings still need a minimum gap. */
+/* Fit the complete copy stack beside the fixed 112px thumbnail. Keep the
+   image baseline for short listings, without widening individual row gaps. */
 [data-market-posts] [data-app-market-copy] {
-  gap: 3px !important;
+  gap: 1px !important;
 }
 [data-android-shell-page="following"] [data-app-category-row] { margin-block: 2px !important; }
 [data-android-shell-page="following"] [data-app-category-row] button { padding-block: 2px !important; }

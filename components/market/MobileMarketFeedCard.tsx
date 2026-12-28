@@ -49,8 +49,8 @@ export default function MobileMarketFeedCard({ item, profile, eager, compact, cu
         fallback={t.market.name} /> : app && item.coverPending ?
         <div style={imageStyle} /> : cover ? <img src={cover} alt="" style={imageStyle} loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : "auto"} /> :
         <div style={fallbackStyle}>{t.market.name}</div>}
-      <div data-app-market-copy={app || undefined} style={app ? { ...contentStyle, justifyContent: "space-between", gap: 0 } : contentStyle}>
-        <div style={headerStyle}>
+      <div data-app-market-copy={app || undefined} style={app ? { ...contentStyle, justifyContent: "space-between", gap: 1 } : contentStyle}>
+        <div style={app ? { ...headerStyle, flexWrap: "nowrap" } : headerStyle}>
           <span style={typeStyle}>{getMarketPostTypeLabel(item.post_type, language)}</span>
           <span style={categoryStyle}>{getMarketItemCategoryLabel(item.item_category, language)}</span>
           {!app && !compact && price ? <span style={priceStyle} title={price}>{price}</span> : null}

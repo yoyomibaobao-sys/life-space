@@ -30,6 +30,10 @@ test("Android market copy distributes short rows down to the thumbnail baseline"
   assert.match(card, /contentStyle, justifyContent: "space-between"/);
   assert.match(card, /const contentStyle: CSSProperties = \{[^}]*minHeight: side[^}]*flexDirection: "column"/);
   assert.doesNotMatch(shell, /\[data-app-market-copy\]\s*\{[^}]*justify-content:\s*flex-start/);
+  assert.match(card, /contentStyle, justifyContent: "space-between", gap: 1/);
+  assert.match(card, /app \? \{ \.\.\.headerStyle, flexWrap: "nowrap" \}/);
+  assert.match(shell, /\[data-market-posts\] \[data-app-market-copy\]\s*\{[^}]*gap: 1px !important/);
+  assert.match(shell, /\[data-app-market-copy\] > h2\s*\{[^}]*line-height: 1\.2 !important/);
 });
 
 test("Android market summaries retain two complete lines under APP typography", () => {
