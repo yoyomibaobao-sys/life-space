@@ -523,6 +523,12 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
   font: var(--app-card-copy) !important;
   font-family: inherit !important;
 }
+/* The APP typography can have a taller line box than the web card's
+   fixed 30px summary cap. Let the two-line clamp, not a pixel cap, truncate. */
+[data-app-market-copy] > p {
+  max-height: none !important;
+  flex: 0 0 auto !important;
+}
 [data-app-market-copy] > div:last-child, [data-app-market-copy] > div:first-child > span:last-child,
 [data-experience-summary] > span:not(:first-child) {
   font: var(--app-card-meta) !important;

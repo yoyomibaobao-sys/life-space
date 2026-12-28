@@ -31,3 +31,9 @@ test("Android market copy distributes short rows down to the thumbnail baseline"
   assert.match(card, /const contentStyle: CSSProperties = \{[^}]*minHeight: side[^}]*flexDirection: "column"/);
   assert.doesNotMatch(shell, /\[data-app-market-copy\]\s*\{[^}]*justify-content:\s*flex-start/);
 });
+
+test("Android market summaries retain two complete lines under APP typography", () => {
+  const shell = read("../mobile-offline-src/offline.css");
+  assert.match(card, /descriptionStyle[^\n]*WebkitLineClamp: 2/);
+  assert.match(shell, /\[data-app-market-copy\] > p\s*\{[^}]*max-height: none !important;[^}]*flex: 0 0 auto !important;/);
+});
