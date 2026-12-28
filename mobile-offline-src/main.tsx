@@ -737,6 +737,13 @@ function OfflineProjectCategorySettings({
   );
 }
 
+function showShellConnection(kind: Screen["kind"], hasIdentity: boolean) {
+  if (["guides", "planting-timing", "plant-detail", "guide-detail"].includes(kind)) return false;
+  // The workspace already shows connectivity beside the membership.
+  if (kind === "list") return !hasIdentity;
+  return kind !== "my-experience" && kind !== "video-cards";
+}
+
 function useSpaceConnectionLabel(connection: ReturnType<typeof useAndroidConnectivityStatus>, language: string) {
   const disconnected = connection.transportStatus === "disconnected";
   const online = connection.status === "online";
@@ -3268,6 +3275,9 @@ function App() {
       <KeyboardLayoutGuard />
       <AndroidUpdateNotice pathname={screen.kind === "app-update" ? "/app-update" : "/archive"} />
     <main className="offline-shell">
+      {connectionLabel && showShellConnection(screen.kind, hasAuthenticatedIdentity || (auth.status !== "checking" && auth.status !== "signed-out")) ? (
+        <div className="shell-connection" role="status" lang={language}><span>{connectionLabel}</span></div>
+      ) : null}
       {openingPublic || preparing?.next.kind === "cloud-detail" ? <span className="project-opening" role="status" aria-label={language === "zh" ? "正在打开项目" : "Opening project"} /> : null}
       <PullRefresh page={screen.kind} online={online} english={language === "en"} />
       {screen.kind === "welcome" || screen.kind === "about" ? <AndroidBrandIntroduction

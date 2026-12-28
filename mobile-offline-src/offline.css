@@ -787,3 +787,36 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
 }
 [data-market-more]::-webkit-details-marker { display: none; }
 [data-market-more]::before { content: ""; position: absolute; inset: -4px -4px -3px -2px; }
+
+/* Android only. Headerless offline screens keep the label in normal flow. */
+.shell-connection {
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--green-dark);
+  white-space: nowrap;
+}
+.offline-shell:has(> .shell-connection) {
+  --connection-space: 46px;
+}
+.offline-shell:has(> .shell-connection[lang="en"]) {
+  --connection-space: 78px;
+}
+.offline-shell:has(> .shell-connection) :is([data-app-primary-tabs], [data-mobile-page-header]) {
+  padding-inline-end: var(--connection-space) !important;
+}
+.offline-shell:has(:is([data-app-primary-tabs], [data-mobile-page-header]):not([hidden], [hidden] *)) > .shell-connection {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 110;
+}
+.shell-connection span {
+  align-self: flex-start;
+  padding-inline: 2px;
+}
+.offline-shell:has(:is([data-app-primary-tabs], [data-mobile-page-header]):not([hidden], [hidden] *)) > .shell-connection span {
+  margin-top: calc(12px + var(--app-safe-area-top));
+}

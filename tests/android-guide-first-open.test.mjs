@@ -91,3 +91,14 @@ test("My Space reports only a real disconnect and a single two-second recovery",
   timer();
   assert.equal(render("online"), null);
 });
+
+test("Android shows one connection label outside offline guides", () => {
+  const source = readFileSync("mobile-offline-src/main.tsx", "utf8");
+  const logic = source.slice(source.indexOf("function showShellConnection"), source.indexOf("function useSpaceConnectionLabel"));
+  const visible = new Function(ts.transpile(logic) + ";return showShellConnection;")();
+  for (const kind of ["guides", "planting-timing", "plant-detail", "guide-detail", "list", "my-experience", "video-cards"])
+    assert.equal(visible(kind, true), false, kind);
+  for (const kind of ["activity", "following", "market", "public-detail", "cloud-detail", "experience", "market-detail"])
+    assert.equal(visible(kind, true), true, kind);
+  assert.equal(visible("list", false), true);
+});
