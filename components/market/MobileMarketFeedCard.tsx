@@ -1,5 +1,7 @@
 "use client";
 
+import { useShellPageOptions } from "@/components/navigation/ShellPageOptions";
+
 import { useContext, useState, type CSSProperties } from "react";
 import { useWeb } from "@/components/ui/WebCards";
 import { AppCardContext, appCardDate } from "@/components/ui/AppCardContext";
@@ -27,6 +29,7 @@ type Props = {
 
 export default function MobileMarketFeedCard({ item, profile, eager, compact, currentUserId, online, onChanged, showStatus, favorites, favoritesOnly }: Props) {
   const { language, t } = useLanguage();
+  const { rememberMarketTitle } = useShellPageOptions();
   const app = useContext(AppCardContext);
   const web = useWeb();
   const desktopWeb = web && !compact && !app;
@@ -38,7 +41,7 @@ export default function MobileMarketFeedCard({ item, profile, eager, compact, cu
   const own = currentUserId === item.user_id;
   return (
     <article style={favoritesOnly && item.status === "ended" ? {...mobileMarketCardStyle,opacity:0.7,filter:"grayscale(1)"} : mobileMarketCardStyle}>
-      <InternalLink href={`/market/${item.id}`} aria-label={`${t.market.view}：${item.title}`}
+      <InternalLink href={`/market/${item.id}`} onClick={rememberMarketTitle ? () => rememberMarketTitle(item.id, item.title) : undefined} aria-label={`${t.market.view}：${item.title}`}
         style={{ position: "absolute", inset: 0, zIndex: 1, borderRadius: 14 }} />
       {app && cover ? <MarketCover key={item.id} src={cover} eager={eager}
         path={getMediaStoragePathFromUrl(cover) ||

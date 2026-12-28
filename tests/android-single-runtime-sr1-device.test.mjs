@@ -116,7 +116,7 @@ test("cloud cache media cannot open lightbox; local and live cloud still can", (
   assert.doesNotMatch(cloud, /canOpenMediaLightbox=\{false\}/);
 });
 
-test("network feeds retain owner previews while uncached routes show unavailable", () => {
+test("Android keeps feed controls mounted but replaces cards when offline", () => {
   const shell = read("mobile-offline-src/main.tsx");
   const follow = read("app/follow/page.tsx");
   const market = read("app/market/page.tsx");
@@ -140,15 +140,15 @@ test("network feeds retain owner previews while uncached routes show unavailable
   assert.ok(followingStart >= 0);
   const followingBlock = shell.slice(followingStart, followingStart + 700);
   assert.match(followingBlock, /<FollowPage/);
-  assert.match(followingBlock, /!previewOwner && !online \? <MobileNetworkUnavailableState/);
+  assert.doesNotMatch(followingBlock, /!online.*MobileNetworkUnavailableState/);
   const marketStart = shell.indexOf(`{screen.kind === "market"`);
   assert.ok(marketStart >= 0);
   const marketBlock = shell.slice(marketStart, marketStart + 700);
   assert.match(marketBlock, /<MarketPage/);
-  assert.match(marketBlock, /previewOwner \|\| online \? <MarketPage[^\n]+ : <MobileNetworkUnavailableState/);
+  assert.doesNotMatch(marketBlock, /online \? <MarketPage/);
   for (const route of [follow, market]) {
-    assert.match(route, /!online && !hasFeedCards/);
-    assert.match(route, /feedNotice\?\.\(hasFeedCards\)/);
+    assert.match(route, /<MobileContentTopBar[\s\S]*shellNavigate && !online \? <MobileNetworkUnavailableState/);
+    assert.doesNotMatch(route, /hasFeedCards/);
   }
   assert.match(follow, /useAndroidConnectivity/);
   assert.match(follow, /<MobileNetworkUnavailableState/);

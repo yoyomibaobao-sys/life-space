@@ -1,5 +1,6 @@
 "use client";
 
+import DetailFrame from "@/components/mobile/DetailFrame";
 import { markProjectRead } from "@/lib/android-follow-records";
 import { useEffect, useRef, useState } from "react";
 import InternalLink from "@/components/navigation/InternalLink";
@@ -32,11 +33,12 @@ function getReturnPosition(scope: string): ReturnPosition | undefined {
 }
 
 // Public, local, cached and live owner details share the same presentation tree.
-export default function ReadonlyPublicProjectDetail({ item, language, onBack, onReady, currentUserId, androidCompactChrome = false }: {
+export default function ReadonlyPublicProjectDetail({ item, language, onBack, onReady, showLoadingHeader, currentUserId, androidCompactChrome = false }: {
   item: ReadonlyPublicProjectSummary;
   language: "zh" | "en";
   onBack: () => void;
   onReady?: () => void;
+  showLoadingHeader?: boolean;
   currentUserId?: string | null;
   androidCompactChrome?: boolean;
 }) {
@@ -169,6 +171,7 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, on
   }, [loading, onReady]);
   // Discovery keeps its list mounted until the actual detail is ready.
   if (onReady) return null;
+  if (loading && (showLoadingHeader || androidCompactChrome)) return <DetailFrame title={item.archive_title} onBack={onBack} />;
   if (loading) return <main aria-busy="true" className="app-detail-frame">
     <h1 style={{ fontSize: 16, margin: 0 }}>{item.archive_title}</h1>
   </main>;

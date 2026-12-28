@@ -171,7 +171,7 @@ type FollowUserCard = {
 };
 
 export default function FollowPage() {
-  const { feedNotice, guestActions, cacheOwner, visible = true, prepare = false, onReconnect } = useShellPageOptions();
+  const { feedNotice, feedPending, guestActions, cacheOwner, visible = true, prepare = false, onReconnect } = useShellPageOptions();
   const shellNavigate = useInternalNavigate();
   const navigate = (href: string) => { if (!shellNavigate?.(href)) window.location.assign(href); };
   const { language, t } = useLanguage();
@@ -249,13 +249,10 @@ export default function FollowPage() {
       ? resourceKind === "videos" ? (language === "zh" ? "搜索视频" : "Search videos") : followT.search_experience_cards
       : followT.search_users;
   const [expanded, setExpanded] = useState(false);
-  const visited = useRef(false);
   const bounded = prepare && !expanded;
-  const enabled = visible || prepare;
+  const enabled = (visible || prepare) && !feedPending;
   useEffect(() => {
     if (!visible || !prepare) return;
-    if (visited.current) { setExpanded(true); setLoadVersion(value=>value+1); }
-    visited.current = true;
     const expand = () => setExpanded(true);
     window.addEventListener("scroll", expand, {passive:true, once:true});
     return () => window.removeEventListener("scroll", expand);
@@ -309,17 +306,12 @@ export default function FollowPage() {
     let cancelled = false;
     async function load() {
       if (!enabled) return;
-      setLoading(!preview && !cache.read() && !(feedNotice && (projectCards.length || userCards.length || savedExperienceCards.length)));
+      setLoading(!preview && !cache.read());
       setProjectLoadError(false);
       setUserProjectsError(false);
       setExperienceLoadError(false);
 
       if (!online) {
-        if (feedNotice && cacheOwner && currentUserId === cacheOwner) {
-          setLoading(false);
-          setExperiencePending(false);
-          return;
-        }
         setProjectCards([]);
         setSavedExperienceCards([]);
         setUserCards([]);
@@ -962,13 +954,12 @@ export default function FollowPage() {
     });
   }
 
-  const filteredVideos = videos && videos.user === currentUserId && !videos.error ? videos.items.filter(item => (selectedVideoCategoryId === "all" || followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] === selectedVideoCategoryId) && item.title.toLowerCase().includes(activeSearchKeyword.trim().toLowerCase())) : [];
   const followedVideos = !videos || videos.user !== currentUserId ? <p role="status">{language === "zh" ? "正在读取视频…" : "Loading videos…"}</p>
     : videos.error ? <p role="alert">{language === "zh" ? "读取关注的视频失败。" : "Could not load followed videos."}</p>
     : !videos.items.length ? <EmptyState
         title={language === "zh" ? "还没有关注的媒体条目" : "No followed media items yet"}
         description={language === "zh" ? "关注媒体条目后，可以在这里查看。" : "Media library you follow will appear here."} />
-    : <PublicVideoCardGallery viewerId={currentUserId} language={language} followedList items={filteredVideos}
+    : <PublicVideoCardGallery viewerId={currentUserId} language={language} followedList items={videos.items.filter(item => (selectedVideoCategoryId === "all" || followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] === selectedVideoCategoryId) && item.title.toLowerCase().includes(activeSearchKeyword.trim().toLowerCase()))}
         categoryAction={item => <FollowedCategoryAssignmentMenu web={web} categories={followedCategories.filter(category => category.scope === "video_cards")} selectedCategoryId={followedCategoryAssignments[followedContentCategoryKey("video_cards", item.id)] || null} language={language} onAssign={categoryId => assignFollowedCategory("video_cards", item.id, categoryId)} />}
         onRemoved={id => { videoCache.clear(); setVideos(prev => prev && ({ ...prev, items: prev.items.filter(item => item.id !== id) })); }} />;
   function replaceFollowedCategories(
@@ -1015,11 +1006,6 @@ export default function FollowPage() {
         onAssign={categoryId => assignFollowedCategory("experience_cards", item.id, categoryId)} />} />
   );
   const selectedUser = filteredUserCards.find(item => item.id === selectedUserId);
-  const hasFeedCards = Boolean(feedNotice && cacheOwner && currentUserId === cacheOwner && (
-    activeTab === "projects" ? filteredProjectCards.length :
-    activeTab === "users" ? filteredUserCards.length :
-    resourceKind === "videos" ? videos?.user === cacheOwner && filteredVideos.length : filteredExperienceCards.length
-  ));
   const selectedUserActions = selectedUser ? (
     <div style={selectedUserActionStyle} role="group" aria-label={selectedUser.username}>
       <InternalLink href={`/user/${selectedUser.id}`} style={{ ...primaryButtonStyle, ...userActionButton }}>
@@ -1241,10 +1227,12 @@ export default function FollowPage() {
         </WebCollectionControls>
         </div>
 
-        {feedNotice?.(hasFeedCards)}
-        {guestActions ? guestActions : loading ? (
+        {feedNotice}
+        {shellNavigate && !online ? <MobileNetworkUnavailableState onReconnect={onReconnect} />
+          : feedPending ? <section className="app-list-frame" aria-busy="true" />
+          : guestActions ? guestActions : loading ? (
           <div style={emptyWrapStyle}>{followT.loading}</div>
-        ) : !online && !hasFeedCards ? (
+        ) : !online ? (
           <MobileNetworkUnavailableState onReconnect={onReconnect} />
         ) : isMobileViewport ? (
           activeTab === "projects" ? (

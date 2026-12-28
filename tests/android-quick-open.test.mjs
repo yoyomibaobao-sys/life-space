@@ -106,9 +106,11 @@ test("fallback covers are scoped to one session and never written to disk", () =
   assert.notEqual(market.read()?.items[0], "private-cover");
 });
 
-test("discovery and personal projects share staged navigation without a horizontal cover", () => {
+test("Android opens details immediately with a back action and no horizontal cover", () => {
   const shell = read("mobile-offline-src/main.tsx");
-  assert.match(shell, /\["list", "activity", "discover-search"\]\.includes\(screenRef.current.kind\).*next.kind === "cloud-detail"/);
+  assert.doesNotMatch(shell, /setStaged|pendingPublicSource|onReady=\{reveal\}/);
+  assert.match(shell, /setScreen\(\{ kind: "public-detail" \}\)/);
+  assert.match(read("components/archive-ui/ReadonlyPublicProjectDetail.tsx"), /<DetailFrame title=\{item.archive_title\} onBack=\{onBack\}/);
   assert.doesNotMatch(shell, /cover: liveCloudCardImageUrl\(openingProject\)|重新核验|正在核验云空间|云端连接已恢复/);
   assert.doesNotMatch(read("components/archive-ui/ReadonlyPublicProjectDetail.tsx"), /<img src=\{item.display_image_url\}/);
   assert.match(shell, /useLayoutEffect\(\(\) => \{\s*const top = pendingScroll.current/);
@@ -178,7 +180,7 @@ test("restoring an unsent single photo requires the exact pre-create failure, ow
   }
 });
 
-test("Android feed previews survive a real disconnect only for the same owner and filters", () => {
+test("Android feed previews accelerate online opens only for the same verified owner and filters", () => {
   const store = new Map();
   const auth = { status: "signed-in", verification: "verified", sessionUserId: "one" };
   const api = {}, navigator = { onLine: true };
@@ -189,7 +191,7 @@ test("Android feed previews survive a real disconnect only for the same owner an
     localStorage: {getItem:key=>store.get(key),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}
   });
   const source = read("mobile-offline-src/main.tsx");
-  const key = new Function("auth","previewOwner","language","activityFilterMode","activityHelpOnly",
+  const key = new Function("auth","cloudUserId","language","activityFilterMode","activityHelpOnly",
     source.slice(source.indexOf("const activityScope ="),source.indexOf("const activityPreview =")) + "return activityScope;");
   const scope = () => key(auth, "one", "zh", "all", false);
   const pages = [scope(), "discover-experience", "following", "following-experience", "following-videos", "market"];
@@ -197,19 +199,47 @@ test("Android feed previews survive a real disconnect only for the same owner an
   for (const page of pages) cache(page).save(["card"]);
   navigator.onLine = false;
   Object.assign(auth, { status:"offline-owner-read", verification:"offline-owner-read", sessionUserId:null, offlineReadOwner:{userId:"one"} });
-  assert.equal(scope(), pages[0]);
+  assert.notEqual(scope(), pages[0]);
+  for (const page of pages) assert.equal(cache(page).read(), undefined);
+  navigator.onLine = true;
+  for (const page of pages) assert.equal(cache(page).read(), undefined);
+  Object.assign(auth, {status:"signed-in", verification:"verified", sessionUserId:"one"});
+  now += 301000;
   assert.equal(cache(key(auth,"one","zh","all",true)).read(), undefined);
   for (const page of pages) {
+    navigator.onLine = false;
     cache(page).save([]);
+    assert.equal(cache(page).read(), undefined);
+    navigator.onLine = true;
     assert.equal(cache(page).read()[0], "card");
     assert.equal(api.firstScreen("one","en",page).read(), undefined);
-    auth.offlineReadOwner.userId = "two";
+    auth.sessionUserId = "two";
     assert.equal(cache(page).read(), undefined);
-    auth.offlineReadOwner.userId = "one";
+    auth.sessionUserId = "one";
     auth.explicitSignedOut = true;
     assert.equal(cache(page).read(), undefined);
     auth.explicitSignedOut = false;
   }
-  now += 301000;
+  now += 86400000;
   for (const page of pages) assert.equal(cache(page).read(), undefined);
+});
+
+test("near-end observer waits for scrolling and stops before requesting the next batch", () => {
+  let callback, stops = 0, loads = 0;
+  const api = {};
+  vm.runInNewContext(compile(read("lib/android-first-screen.ts")), {
+    exports: api, require: () => ({}),
+    IntersectionObserver: class {
+      constructor(fn, options) { callback = fn; assert.match(options.rootMargin, /480px/); }
+      observe() {}
+      disconnect() { stops++; }
+    }
+  });
+  const stop = api.observeFeedEnd({}, () => { assert.equal(stops, 1); loads++; });
+  callback([{isIntersecting:false}]);
+  assert.equal(loads, 0);
+  callback([{isIntersecting:true}]);
+  assert.equal(loads, 1);
+  stop();
+  assert.equal(stops, 2);
 });

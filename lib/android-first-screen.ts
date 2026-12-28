@@ -48,6 +48,11 @@ export function warmThumbnails(urls: (string | null | undefined)[]) {
 }
 
 export function firstScreen(owner: string | null | undefined, language: string, page: string) {
+  // Only public and followed feed previews can bridge launches. Never extend
+  // the lifetime of in-memory cover URLs, shared requests or personal data.
+  const feed = ["market", "following", "following-experience", "following-videos", "discover-experience"].includes(page)
+    || page.startsWith('["signed-in","verified",');
+  const diskLifetime = feed ? 24 * 60 * 60_000 : lifetime;
   const key = prefix + JSON.stringify([owner, language, page]);
   function canRead() {
     if (!owner || typeof window === "undefined") return false;
@@ -61,12 +66,12 @@ export function firstScreen(owner: string | null | undefined, language: string, 
   }
   return {
     read<T>(): T | undefined {
-      if (!canRead()) return;
+      if (!canRead() || (feed && !canWrite())) return;
       const head = sessionHeads.get(page);
       if (head?.key === key && Date.now() - head.time < lifetime) return head.data as T;
       try {
         const value = JSON.parse(localStorage.getItem(key) || "null");
-        if (value && Date.now() - value.time < lifetime) return value.data as T;
+        if (value && Date.now() - value.time < diskLifetime) return value.data as T;
         if (value) localStorage.removeItem(key);
       } catch { /* Cache is optional. */ }
     },
@@ -107,4 +112,16 @@ export function clearFirstScreens() {
       if (key.startsWith(prefix)) localStorage.removeItem(key);
     }
   } catch {}
+}
+
+export function observeFeedEnd(node: Element | null, load: () => void) {
+  if (!node) return;
+  if (typeof IntersectionObserver === "undefined") { load(); return; }
+  const observer = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    observer.disconnect();
+    load();
+  }, { rootMargin: "0px 0px 480px 0px" });
+  observer.observe(node);
+  return () => observer.disconnect();
 }

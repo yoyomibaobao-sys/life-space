@@ -1,5 +1,7 @@
 "use client";
 
+import { useShellPageOptions } from "@/components/navigation/ShellPageOptions";
+
 import { useEffect, useState, type CSSProperties } from "react";
 import styles from "./MarketDetailView.module.css";
 import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
@@ -78,8 +80,9 @@ export default function MarketDetailView({ payload, loading, working, online, on
     setLightboxIndex(nextIndex);
   }
 
-  const header = android ? <MobilePageHeaderView title={item?.title || t.market.detail_title}
-    titleText={item?.title || t.market.detail_title} onBack={onBack} ariaLabel={t.nav.back}
+  const { detailPreview } = useShellPageOptions();
+  const header = android ? <MobilePageHeaderView title={item?.title || ((loading || !online) && detailPreview?.title) || t.market.detail_title}
+    titleText={item?.title || ((loading || !online) && detailPreview?.title) || t.market.detail_title} onBack={onBack} ariaLabel={t.nav.back}
     right={item && <MarketShareButton item={item} disabled={!online} />} /> : null;
 
   if (loading) {
