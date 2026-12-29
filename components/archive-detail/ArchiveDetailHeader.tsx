@@ -1,7 +1,7 @@
 "use client";
 import { getDurationDays } from "@/lib/project-duration";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import ArchiveDetailHeaderView, {
   type ArchiveProfileFieldSave,
   type ArchiveProfileSystemNameValue,
@@ -88,6 +88,7 @@ export default function ArchiveDetailHeader({
   visibilityLabel?: string | null;
 }) {
   const { language, t } = useLanguage();
+  const [plantingRegionEditing, setPlantingRegionEditing] = useState(false);
   const copy = t.archive;
   const archiveCategory = normalizeArchiveCategory(archive.category);
   const createdAtText = formatDate(archive.created_at) || copy.none;
@@ -147,6 +148,7 @@ export default function ArchiveDetailHeader({
     ...(archiveCategory === "plant"
       ? [{
           label: copy.planting_region_required,
+          expandedContent: plantingRegionEditing,
           content: (
             <PlantingRegionEditor
               layout="attribute"
@@ -154,6 +156,7 @@ export default function ArchiveDetailHeader({
               value={archive.planting_region}
               canEdit={mode === "owner" && canWriteCloud}
               onSave={onSavePlantingRegion}
+              onEditingChange={setPlantingRegionEditing}
             />
           ),
         }]

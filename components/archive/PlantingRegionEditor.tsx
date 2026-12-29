@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Language } from "@/lib/i18n";
 import { formatPlantingRegion, normalizePlantingRegionForWrite, type PlantingRegion } from "@/lib/planting-region";
@@ -12,18 +12,24 @@ export default function PlantingRegionEditor({
   canEdit,
   language,
   layout = "card",
+  onEditingChange,
 }: {
   value?: PlantingRegion | null;
   onSave?: (region: PlantingRegion) => Promise<void>;
   canEdit: boolean;
   language: Language;
   layout?: "card" | "attribute";
+  onEditingChange?: (editing: boolean) => void;
 }) {
   const en = language === "en";
   const [draft, setDraft] = useState<PlantingRegion | null>(null);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => {
+    onEditingChange?.(editing && canEdit);
+    return () => onEditingChange?.(false);
+  }, [editing, canEdit, onEditingChange]);
   const unset = en ? "Not filled in" : "未填写";
   const editablePlaceholder = layout === "attribute" ? (en ? "Required · tap to fill" : "必填 · 点击填写") : unset;
   const display = formatPlantingRegion(value, language) || (canEdit && onSave ? editablePlaceholder : unset);
