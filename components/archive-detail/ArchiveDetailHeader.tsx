@@ -16,7 +16,7 @@ import {
 import type { ArchiveDetailArchive, ArchiveMode } from "@/lib/archive-detail-types";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import PlantingRegionEditor from "@/components/archive/PlantingRegionEditor";
-import { normalizePlantingRegion, type PlantingRegion } from "@/lib/planting-region";
+import { normalizePlantingRegionForWrite, type PlantingRegion } from "@/lib/planting-region";
 
 export default function ArchiveDetailHeader({
   mode,
@@ -182,7 +182,7 @@ export default function ArchiveDetailHeader({
     if (change.field === "category") {
       if (
         change.value === "plant" &&
-        !normalizePlantingRegion(archive.planting_region)
+        !normalizePlantingRegionForWrite(archive.planting_region)
       ) {
         throw new Error(
           language === "zh"

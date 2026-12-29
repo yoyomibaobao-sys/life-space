@@ -335,6 +335,7 @@ test("successful cloud upload replaces synced originals with offline cache rows 
     normalizeOptionalText: (value) => typeof value === "string" && value.trim() ? value.trim() : null,
     normalizeLocalArchiveCategory: (value) => value,
     normalizePlantingRegion: (value) => value,
+    normalizePlantingRegionForWrite: (value) => value,
     normalizeLocalSyncMeta: (value) => value || { status: "local-only", pending_fields: [] },
     localSyncMeta: (value) => ({ pending_fields: [], ...value }),
     isPendingCloudSyncStatus: (status) => ["pending-cloud-sync", "uploading", "failed"].includes(status),

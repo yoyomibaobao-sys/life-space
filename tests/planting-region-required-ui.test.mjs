@@ -11,7 +11,7 @@ test("planting region remains mandatory in creation and is visibly required in p
 
   assert.match(form, /category === "plant" && !normalizedRegion/);
   assert.match(form, /<PlantingRegionField[^>]*required/);
-  assert.match(header, /normalizePlantingRegion\(archive\.planting_region\)/);
+  assert.match(header, /normalizePlantingRegionForWrite\(archive\.planting_region\)/);
   assert.match(header, /种植地区为必填项，请先填写种植地区/);
   assert.match(editor, /layout === "attribute" \? \(en \? "Required · tap to fill" : "必填 · 点击填写"\)/);
   assert.match(editor, /<PlantingRegionField[^>]*required/);

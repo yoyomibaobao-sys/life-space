@@ -22,7 +22,7 @@ export default function PlantingRegionField({ value, onChange, language, require
       {hideLegend ? <legend style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{en ? "Planting region" : "种植地区"}{required ? " *" : ""}</legend> : <legend style={{ fontSize: 14, fontWeight: 600, marginBottom: 5 }}>{en ? "Planting region" : "种植地区"}{required ? " *" : ""}</legend>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
         <label style={labelStyle}>{en ? "Country / region" : "国家／地区"}
-          <select required={required} value={draft.country_code} onChange={(event) => onChange({ ...draft, country_code: event.target.value, country_name: getCountryName(event.target.value, "", language), region_name: "", city_name: "" })} style={inputStyle}>
+          <select required={required} value={draft.country_code} onChange={(event) => onChange({ ...draft, country_code: event.target.value, country_name: getCountryName(event.target.value, "", language), region_name: "", city_name: "", district_name: "" })} style={inputStyle}>
             <option value="">{en ? "Select" : "请选择"}</option>
             {!options.some((item) => item.code === draft.country_code) && draft.country_code ? <option value={draft.country_code}>{draft.country_name || draft.country_code}</option> : null}
             {options.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
@@ -30,11 +30,14 @@ export default function PlantingRegionField({ value, onChange, language, require
         </label>
         {draft.country_code === "OTHER" ? <label style={labelStyle}>{en ? "Country name" : "国家／地区名称"}<input required={required} maxLength={80} value={draft.country_name} onChange={(event) => onChange({ ...draft, country_name: event.target.value })} style={inputStyle} /></label> : null}
         <label style={labelStyle}>{en ? "State / province" : "省／州"}
-          <input value={draft.region_name} placeholder={en ? "State/province or city" : "省／州或城市至少填一项"} list={`${id}-regions`} maxLength={80} onChange={(event) => onChange({ ...draft, region_name: event.target.value })} style={inputStyle} />
+          <input value={draft.region_name} placeholder={en ? "State/province" : "省／州"} list={`${id}-regions`} maxLength={80} onChange={(event) => onChange({ ...draft, region_name: event.target.value, district_name: "" })} style={inputStyle} />
           <datalist id={`${id}-regions`}>{getRegionOptions(draft.country_code, language).map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</datalist>
         </label>
-        <label style={{ ...labelStyle, gridColumn: "1 / -1" }}>{en ? "City / district" : "城市／区县"}
-          <input value={draft.city_name} maxLength={80} onChange={(event) => onChange({ ...draft, city_name: event.target.value })} style={inputStyle} placeholder={en ? "Where this project is grown" : "填写项目实际种植的城市或区县"} />
+        <label style={labelStyle}>{en ? "City" : "城市"}
+          <input required={required} value={draft.city_name} maxLength={80} onChange={(event) => onChange({ ...draft, city_name: event.target.value, district_name: "" })} style={inputStyle} placeholder={en ? "City" : "城市"} />
+        </label>
+        <label style={labelStyle}>{en ? "District (optional)" : "区县（选填）"}
+          <input value={draft.district_name ?? ""} maxLength={80} onChange={(event) => onChange({ ...draft, district_name: event.target.value })} style={inputStyle} placeholder={en ? "District" : "区县"} />
         </label>
       </div>
     </fieldset>

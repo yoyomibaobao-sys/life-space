@@ -167,7 +167,7 @@ const stubs={
     "export const standardizeRecordPhotoFile=async()=>{throw Error('unexpected compression')};",
     "export const createImageThumbnailFile=async()=>({wasGenerated:true,file:new File(['thumbnail-bytes'],'thumbnail.jpg',{type:'image/jpeg'})});"
   ].join("\n"),
-  "@/lib/planting-region":"export const normalizePlantingRegion=x=>x;",
+  "@/lib/planting-region":"export const normalizePlantingRegion=x=>x; export const normalizePlantingRegionForWrite=x=>x;",
   "@/lib/storage-usage":[
     "export const reserveStorageUpload=args=>globalThis.__sr01.reserve(args);",
     "export const settleStorageUploadReservation=()=>globalThis.__sr01.settle();"

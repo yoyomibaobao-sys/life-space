@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { CSSProperties } from "react";
 import type { Language } from "@/lib/i18n";
-import { formatPlantingRegion, normalizePlantingRegion, type PlantingRegion } from "@/lib/planting-region";
+import { formatPlantingRegion, normalizePlantingRegionForWrite, type PlantingRegion } from "@/lib/planting-region";
 import PlantingRegionField from "./PlantingRegionField";
 
 export default function PlantingRegionEditor({
@@ -29,8 +29,8 @@ export default function PlantingRegionEditor({
   const display = formatPlantingRegion(value, language) || (canEdit && onSave ? editablePlaceholder : unset);
 
   async function save() {
-    const normalized = normalizePlantingRegion(draft);
-    if (!normalized) { setError(en ? "Enter a country and city / district." : "请填写国家及城市／区县。"); return; }
+    const normalized = normalizePlantingRegionForWrite(draft);
+    if (!normalized) { setError(en ? "Enter a country and city." : "请选择国家／地区并填写城市。"); return; }
     if (!onSave || busy) return;
     setBusy(true);
     setError("");

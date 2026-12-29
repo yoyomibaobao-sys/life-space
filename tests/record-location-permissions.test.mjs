@@ -68,6 +68,7 @@ before(async () => {
   await db.exec(original.slice(immutableStart, original.indexOf("-- ---------------------------------------------------------------------------", immutableStart)));
   await db.exec(await readFile("supabase/migrations/20260909092635_compact_account_numbers.sql", "utf8"));
   await db.exec(await readFile("supabase/migrations/20260909092818_project_planting_region.sql", "utf8"));
+  await db.exec(await readFile("supabase/migrations/20261229083000_planting_region_district.sql", "utf8"));
 });
 after(async () => { await db.close(); });
 
@@ -147,10 +148,14 @@ test("number migration preserves old identities, allocates permanent ranks and r
 test("new planting projects require a coarse region and preserve archive ownership and membership RLS", async () => {
   await asUser(3);
   await assert.rejects(db.query("select public.create_project($1::jsonb)", [JSON.stringify({ title: "无地区", category: "plant" })]), /planting_region_required/);
-  for (const region of [{...coarseRegion, latitude: 29.8}, {...coarseRegion, city_name: ""}, {...coarseRegion, city_name: 32}, [coarseRegion]]) {
+  for (const region of [{...coarseRegion, latitude: 29.8}, {...coarseRegion, city_name: ""}, {...coarseRegion, city_name: 32}, {...coarseRegion, district_name: 32}, {...coarseRegion, city_name: "", district_name: "鄞州区"}, [coarseRegion]]) {
     await assert.rejects(db.query("select public.create_project($1::jsonb)", [JSON.stringify({ title: "无效地区", category: "plant", planting_region: region })]), /planting_region_required/);
   }
   const created = (await db.query("select public.create_project($1::jsonb) as id", [JSON.stringify({ title: "真实地区", category: "plant", planting_region: coarseRegion, user_id: uid(1), is_public: true })])).rows[0].id;
+  const four = {...coarseRegion, district_name: "鄞州区"};
+  const districtProject = (await db.query("select public.create_project($1::jsonb) as id", [JSON.stringify({ title: "区县项目", category: "plant", planting_region: four })])).rows[0].id;
+  assert.deepEqual((await db.query("select planting_region from public.archives where id=$1", [districtProject])).rows[0].planting_region, four);
+  assert.deepEqual((await db.query("select planting_region from public.archives where id=$1", [created])).rows[0].planting_region, coarseRegion);
   assert.equal((await db.query("select user_id from public.archives where id=$1", [created])).rows[0].user_id, uid(3));
   await asUser(2); // membership ended in the earlier regression
   assert.deepEqual((await db.query("select planting_region from public.archives where id=$1", [created])).rows[0].planting_region, coarseRegion);

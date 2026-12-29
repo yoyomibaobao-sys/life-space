@@ -83,6 +83,7 @@ function scenario({ visible, member = plus, freshMember, membershipFailure = fal
     category: "other",
     plantingRegion: {},
     normalizePlantingRegion: () => null,
+    normalizePlantingRegionForWrite: () => null,
     speciesSearch: "",
     systemName: "QA system",
     systemSearch: "",

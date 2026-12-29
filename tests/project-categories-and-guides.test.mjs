@@ -124,9 +124,9 @@ test("web new project defaults to plant guide inference and requires a complete 
   assert.match(newProject, /const \[guideEdited, setGuideEdited\] = useState\(Boolean\(preselectedSystemName\)\)/);
   assert.match(newProject, /suggestionsOpen=\{suggestionsOpen\}/);
   assert.match(newProject, /mode: "local"/);
-  assert.match(newProject, /category === "plant" && !normalizePlantingRegion\(plantingRegion\)/);
-  assert.match(newProject, /请选择国家／地区，并填写省／州或城市／区县至少一级/);
-  assert.match(newProject, /Choose a country and enter a province\/state or city\/district/);
+  assert.match(newProject, /category === "plant" && !normalizePlantingRegionForWrite\(plantingRegion\)/);
+  assert.match(newProject, /请选择国家／地区并填写城市/);
+  assert.match(newProject, /Choose a country and enter a city/);
   assert.match(newProject, /PlantingRegionField value=\{plantingRegion\} onChange=\{changePlantingRegion\} language=\{language\} required/);
   assert.match(mobileProject, /category === "plant" && !normalizedRegion/);
 });
@@ -299,7 +299,9 @@ test("personal space tabs keep project, experience, and media cards aligned", as
   ]);
 
   assert.ok(nav.includes('gridTemplateColumns: createProjectSlot ? "repeat(3, minmax(0, 1fr)) 120px 36px"'));
-  assert.ok(nav.indexOf("{createProjectSlot ? <span") < nav.indexOf("{onSearch ? <button"));
+  const createSlot = nav.indexOf("{createProjectSlot ? <span");
+  const searchSlot = nav.indexOf(": onSearch ? <button");
+  assert.ok(createSlot >= 0 && searchSlot > createSlot);
   assert.match(archive, /personalSpaceDesktopCreateProjectStyle/);
   assert.match(workspace, /createProjectSlot=\{!mobile \? <Link href=\{createProjectHref\}/);
   assert.match(experience, /padding: "4px 0", marginBottom: 10/);

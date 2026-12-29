@@ -3,7 +3,7 @@ import { authNotice, connectionNotice } from "@/lib/user-notice";
 import { AppCardContext } from "@/components/ui/AppCardContext";
 import { installAppDropdowns } from "./app-dropdowns";
 import PlantingRegionField from "@/components/archive/PlantingRegionField";
-import { loadDefaultPlantingRegion, normalizePlantingRegion, type PlantingRegion } from "@/lib/planting-region";
+import { loadDefaultPlantingRegion, normalizePlantingRegion, normalizePlantingRegionForWrite, type PlantingRegion } from "@/lib/planting-region";
 import React, {
   useCallback,
   useEffect,
@@ -5098,9 +5098,9 @@ function ProjectForm({
       setError(language === "zh" ? "请选择或填写关联指引。" : "Choose or enter an associated guide.");
       return;
     }
-    const normalizedRegion = normalizePlantingRegion(plantingRegion);
+    const normalizedRegion = category === "plant" ? normalizePlantingRegionForWrite(plantingRegion) : normalizePlantingRegion(plantingRegion);
     if (category === "plant" && !normalizedRegion) {
-      setError(language === "en" ? "Choose a country and enter a province/state or city/district." : "请选择国家／地区，并填写省／州或城市／区县至少一级。");
+      setError(language === "en" ? "Choose a country and enter a city." : "请选择国家／地区并填写城市。");
       return;
     }
     setBusy(true);
