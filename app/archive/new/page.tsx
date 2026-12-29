@@ -251,8 +251,8 @@ function NewArchiveContent() {
 
     if (category === "plant" && !normalizePlantingRegionForWrite(plantingRegion)) {
       showToast(language === "en"
-        ? "Choose a country and enter a city."
-        : "请选择国家／地区并填写城市。");
+        ? "Choose a country, state/province and city."
+        : "请选择国家／地区、省／州和城市。");
       return;
     }
 

@@ -85,3 +85,13 @@ test("project details share playback entry, keep admin moderation, and move the 
   assert.match(loader, /controller|AbortSignal/);
   assert.doesNotMatch(player.slice(player.indexOf("export function ProjectRecordPlayback"), player.indexOf("const playerShellStyle")), /detail\.author|detail\.card|\.mp4/);
 });
+
+test("project fullscreen reuses edge-to-edge experience-card styles and hides project title", () => {
+  const src = readFileSync("components/experience-card/PublicExperiencePlayer.tsx", "utf8");
+  const p = src.slice(src.indexOf("export function ProjectRecordPlayback"),src.indexOf("const playerShellStyle"));
+  assert.match(p, /fullscreen \? fullscreenPlayerShellStyle/);
+  assert.match(p, /fullscreen \? fullscreenStageButtonStyle/);
+  assert.match(p, /fullscreen \? styles.fullscreenPhoto/);
+  assert.match(p, /!fullscreen && <strong[^>]*>\{archive.title\}/);
+  assert.match(p, /padding: fullscreen \? 0 : 12/);
+});

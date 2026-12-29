@@ -125,8 +125,8 @@ test("web new project defaults to plant guide inference and requires a complete 
   assert.match(newProject, /suggestionsOpen=\{suggestionsOpen\}/);
   assert.match(newProject, /mode: "local"/);
   assert.match(newProject, /category === "plant" && !normalizePlantingRegionForWrite\(plantingRegion\)/);
-  assert.match(newProject, /请选择国家／地区并填写城市/);
-  assert.match(newProject, /Choose a country and enter a city/);
+  assert.match(newProject, /请选择国家／地区、省／州和城市/);
+  assert.match(newProject, /Choose a country, state\/province and city/);
   assert.match(newProject, /PlantingRegionField value=\{plantingRegion\} onChange=\{changePlantingRegion\} language=\{language\} required/);
   assert.match(mobileProject, /category === "plant" && !normalizedRegion/);
 });

@@ -33,10 +33,10 @@ export function normalizePlantingRegion(value: unknown): PlantingRegion | null {
   return result;
 }
 
-/** New planting projects and explicit region edits require a city. */
+/** New planting projects and explicit region edits require country, first-level region, and city. */
 export function normalizePlantingRegionForWrite(value: unknown): PlantingRegion | null {
   const region = normalizePlantingRegion(value);
-  return region?.city_name ? region : null;
+  return region?.region_name && region.city_name ? { ...region, district_name: region.district_name || "" } : null;
 }
 
 export function formatPlantingRegion(value: unknown, language: Language = "zh") {

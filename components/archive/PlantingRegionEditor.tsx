@@ -36,7 +36,7 @@ export default function PlantingRegionEditor({
 
   async function save() {
     const normalized = normalizePlantingRegionForWrite(draft);
-    if (!normalized) { setError(en ? "Enter a country and city." : "请选择国家／地区并填写城市。"); return; }
+    if (!normalized) { setError(en ? "Choose a country, state/province and city." : "请选择国家／地区、省／州和城市。"); return; }
     if (!onSave || busy) return;
     setBusy(true);
     setError("");

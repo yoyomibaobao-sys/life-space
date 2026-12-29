@@ -5100,7 +5100,7 @@ function ProjectForm({
     }
     const normalizedRegion = category === "plant" ? normalizePlantingRegionForWrite(plantingRegion) : normalizePlantingRegion(plantingRegion);
     if (category === "plant" && !normalizedRegion) {
-      setError(language === "en" ? "Choose a country and enter a city." : "请选择国家／地区并填写城市。");
+      setError(language === "en" ? "Choose a country, state/province and city." : "请选择国家／地区、省／州和城市。");
       return;
     }
     setBusy(true);

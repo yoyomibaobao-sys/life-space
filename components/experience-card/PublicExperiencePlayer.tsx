@@ -253,19 +253,20 @@ export function ProjectRecordPlayback({ archive, records, cycles, cycleEnabled, 
   return <dialog ref={dialog} data-project-record-playback="true" data-mobile-swipe-ignore="true"
     aria-label={zh ? "播放记录" : "Play records"} onCancel={event => { event.preventDefault(); onClose(); }}
     style={{ position: "fixed", inset: fullscreen ? "0" : undefined, width: fullscreen ? "100%" : "min(calc(100% - 24px), 600px)", maxWidth: "none",
-      height: fullscreen ? "100%" : undefined, maxHeight: fullscreen ? "100%" : "90dvh", boxSizing: "border-box", overflow: "auto",
-      border: 0, padding: fullscreen ? "calc(8px + var(--app-safe-area-top, env(safe-area-inset-top, 0px))) 10px calc(8px + var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)))" : 12,
+      height: fullscreen ? "100%" : undefined, maxHeight: fullscreen ? "100%" : "90dvh", boxSizing: "border-box", overflow: fullscreen ? "hidden" : "auto",
+      border: 0, padding: fullscreen ? 0 : 12,
       margin: fullscreen ? 0 : "auto", borderRadius: fullscreen ? 0 : 16, background: fullscreen ? "#101710" : "#fff", color: fullscreen ? "#fff" : "#273327", zIndex: 10000 }}>
-    <div style={{ display: "flex", flexDirection: "column", gap: 8, height: fullscreen ? "100%" : undefined }}>
-      <header style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-        <strong style={{ flex: 1, minWidth: 0, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>{archive.title}</strong>
+    <div style={fullscreen ? fullscreenPlayerShellStyle : { display: "flex", flexDirection: "column", gap: 8 }}>
+      <header style={fullscreen ? { position: "absolute", top: "calc(10px + var(--app-safe-area-top, 0px))", left: 10, right: 108, zIndex: 5, display: "flex", alignItems: "center", gap: 8 } : { display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+        {fullscreen && <button type="button" aria-label={zh ? "关闭播放器" : "Close player"} onClick={onClose} className={styles.fullscreenClose} style={{position:"static",flexShrink:0}}><UiIcon name="close" size={20} /></button>}
+        {!fullscreen && <strong style={{ flex: 1, minWidth: 0, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>{archive.title}</strong>}
         {cycleEnabled && <select aria-label={zh ? "期次" : "Cycle"} value={period?.id || ""} style={{ maxWidth: "46%", minWidth: 0, padding: 6, borderRadius: 8 }}
           onChange={event => { setPeriodId(event.target.value); setPlayhead(0); setPaused(true); setSeeking(false); setReady({}); }}>
           {periods.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
         </select>}
-        <button type="button" aria-label={zh ? "关闭播放器" : "Close player"} onClick={onClose} style={projectPlaybackButtonStyle}><UiIcon name="close" size={20} /></button>
+        {!fullscreen && <button type="button" aria-label={zh ? "关闭播放器" : "Close player"} onClick={onClose} style={projectPlaybackButtonStyle}><UiIcon name="close" size={20} /></button>}
       </header>
-      <div style={{ position: "relative", flex: fullscreen ? "1 1 0" : undefined, minHeight: 0 }}>
+      <div style={fullscreen ? { position: "absolute", inset: 0 } : { position: "relative", minHeight: 0 }}>
         <button type="button" style={{ ...stageButtonStyle, ...(fullscreen ? fullscreenStageButtonStyle : { aspectRatio: "4 / 3", maxHeight: "54dvh" }),
           background: scene?.image ? "#101710" : "#edf2e8", color: scene?.image ? "#fff" : "#304530", boxShadow: "none" }}
           onClick={togglePlay} aria-label={paused || finished ? (zh ? "播放" : "Play") : (zh ? "暂停" : "Pause")}>
@@ -273,23 +274,24 @@ export function ProjectRecordPlayback({ archive, records, cycles, cycleEnabled, 
             const visible = image.id === scene?.image?.id;
             const src = visible && fullscreen ? image.full : image.thumb;
             return <GuardedRecordImage key={image.id} src={src} fallbackSrc={image.thumb} alt="" loading="eager"
-              style={{ ...sceneImageStyle, objectFit: "contain", visibility: visible ? "visible" : "hidden", pointerEvents: "none" }}
+              className={fullscreen ? styles.fullscreenPhoto : undefined}
+              style={{ ...sceneImageStyle, ...(fullscreen ? {} : { objectFit: "contain" }), visibility: visible ? "visible" : "hidden", pointerEvents: "none" }}
               onLoad={() => setReady(old => old[src] ? old : { ...old, [src]: true })}
               onError={() => setReady(old => old[src] ? old : { ...old, [src]: true })} />;
           })}
           {scene ? scene.image ? (
-            <span style={{ ...(fullscreen ? fullscreenRecordCaptionStyle : recordCaptionStyle), bottom: 12, gap: 4 }}>
+            <span style={fullscreen ? { ...fullscreenRecordCaptionStyle, bottom: "calc(66px + var(--app-safe-area-bottom, 0px))" } : { ...recordCaptionStyle, bottom: 12, gap: 4 }}>
               <span style={{ ...recordDateStyle, ...localCaptionStyle }}>{scene.date}</span>
               {scene.text && <span style={{ ...recordTextStyle, ...localCaptionStyle }}>{scene.text}</span>}
             </span>
           ) : (
-            <span style={{ display: "grid", placeContent: "center", gap: 12, padding: 20, textAlign: "center", height: "100%", boxSizing: "border-box" }}>
+            <span style={{ display: "grid", placeContent: "center", gap: 12, padding: fullscreen ? "55px 20px 80px" : 20, textAlign: "center", height: "100%", boxSizing: "border-box" }}>
               <span style={recordDateStyle}>{scene.date}</span>
               <span style={{ ...recordTextStyle, overflowWrap: "anywhere" }}>{scene.text}</span>
             </span>
           ) : <span role="status" style={{ display: "grid", placeContent: "center", height: "100%" }}>{loadStatus === "checking" ? (zh ? "正在读取记录…" : "Loading records…") : loadStatus === "error" ? (zh ? "读取失败，请关闭播放器后重试" : "Unable to load. Close and retry.") : (zh ? "本期还没有记录" : "No records in this cycle")}</span>}
         </button>
-        <div style={{ position: "absolute", top: 8, right: 8, display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ position: "absolute", top: fullscreen ? "calc(10px + var(--app-safe-area-top, 0px))" : 8, right: fullscreen ? 12 : 8, zIndex: 5, display: "flex", alignItems: "center", gap: 8 }}>
           {scene && <span style={{ ...localCaptionStyle, background: "rgba(25,35,25,.48)", color: "#fff", fontSize: 13 }} aria-label={zh ? "页数进度" : "Page progress"}>{index + 1}/{scenes.length}</span>}
           <button type="button" aria-label={fullscreen ? (zh ? "退出全屏" : "Exit fullscreen") : (zh ? "全屏" : "Fullscreen")} onClick={() => setFullscreen(v => !v)}
             style={{ ...projectPlaybackButtonStyle, color: "#fff", background: "rgba(25,35,25,.48)", borderRadius: 6 }}>{fullscreen ? "⤡" : "⤢"}</button>
@@ -299,11 +301,11 @@ export function ProjectRecordPlayback({ archive, records, cycles, cycleEnabled, 
         disabled={!duration} onChange={event => setPlayhead(event.currentTarget.valueAsNumber)}
         onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); setSeeking(true); }}
         onLostPointerCapture={() => setSeeking(false)} onPointerCancel={() => setSeeking(false)}
-        style={{ width: "100%", accentColor: "#648c60", touchAction: "none", margin: 0 }} />
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", alignItems: "center", flexShrink: 0 }}>
+        style={fullscreen ? { ...fullscreenProgressTrackStyle, bottom: "calc(32px + var(--app-safe-area-bottom, 0px))" } : { width: "100%", accentColor: "#648c60", touchAction: "none", margin: 0 }} />
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", alignItems: "center", flexShrink: 0, ...(fullscreen ? {position:"absolute",left:12,right:12,bottom:"calc(4px + var(--app-safe-area-bottom, 0px))",zIndex:4,color:scene?.image?"#fff":"#304530",textShadow:scene?.image?subtitleShadow:"none"} : {}) }}>
         <span style={{ fontSize: 13, whiteSpace: "nowrap" }}>{formatCompactPlaybackDuration(playhead)} / {formatCompactPlaybackDuration(duration)}</span>
         <button type="button" disabled={!duration} aria-label={paused || finished ? (zh ? "播放" : "Play") : (zh ? "暂停" : "Pause")} onClick={togglePlay}
-          style={{ ...projectPlaybackButtonStyle, justifySelf: "center", background: "#345d3a", color: "#fff", borderRadius: "50%", width: 40, height: 40 }}>{paused || finished ? "▶" : "Ⅱ"}</button>
+          style={{ ...projectPlaybackButtonStyle, justifySelf: "center", background: fullscreen ? "rgba(25,35,25,.45)" : "#345d3a", color: "#fff", borderRadius: "50%", width: fullscreen ? 32 : 40, height: fullscreen ? 32 : 40, fontSize: fullscreen ? 16 : 20 }}>{paused || finished ? "▶" : "Ⅱ"}</button>
         {scene && scene.imageCount > 0 && <span style={{ justifySelf: "end", fontSize: 13, whiteSpace: "nowrap" }} aria-label={zh ? "图片进度" : "Image progress"}>{zh ? "图片 " : "Images "}{scene.imageIndex}/{scene.imageCount}</span>}
       </div>
     </div>

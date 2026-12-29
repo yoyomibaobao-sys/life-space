@@ -35,12 +35,12 @@ test("legacy province-only and city-only addresses remain readable, completely e
 });
 
 test("planting form requires city, has optional district, and displays direct errors",()=>{
-  assert.match(regionField,/<input required=\{required\} value=\{draft\.city_name\}/);
-  assert.match(regionField,/<input value=\{draft\.district_name \?\? ""\}/);
+  assert.match(regionField,/<select required=\{required\}[^>]*value=\{city\}/);
+  assert.match(regionField,/value=\{draft\.district_name\|\|""\}/);
   assert.match(regionField,/区县（选填）/);
-  assert.match(regionField,/required=\{required\} value=\{draft\.country_code\}/);
+  assert.match(regionField,/required=\{required\}[^>]*value=\{code\}/);
   assert.match(form,/category === "plant" \? normalizePlantingRegionForWrite\(plantingRegion\) : normalizePlantingRegion\(plantingRegion\)/);
-  assert.match(form,/请选择国家／地区并填写城市/);
+  assert.match(form,/请选择国家／地区、省／州和城市/);
   assert.match(form,/请填写项目名称/);
   assert.match(form,/请选择或填写关联指引/);
   assert.match(form,/onSubmit=\{submit\} noValidate/);
