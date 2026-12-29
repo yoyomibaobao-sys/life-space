@@ -45,7 +45,7 @@ export type ProjectPlaybackScene = {
   imageIndex: number; imageCount: number;
 };
 
-export function buildProjectPlaybackScenes(archive: Pick<ArchiveDetailArchive, "created_at">, records: RecordItem[], periodStart: string | null, language: string): ProjectPlaybackScene[] {
+export function buildProjectPlaybackScenes(archive: Pick<ArchiveDetailArchive, "created_at">, records: RecordItem[], timelineStart: string | null, language: string): ProjectPlaybackScene[] {
   const mediaByRecord = records.map(record => {
     const seen = new Set<string>();
     return (record.media || []).filter(m => {
@@ -54,7 +54,9 @@ export function buildProjectPlaybackScenes(archive: Pick<ArchiveDetailArchive, "
     }).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
   });
   const total = mediaByRecord.reduce((sum, media) => sum + media.length, 0);
-  const start = periodStart || archive.created_at || records[0]?.record_time;
+  // Match the details timeline: the oldest visible record, not project creation
+  // or the selected cycle start, is day one (including backdated records).
+  const start = timelineStart || records[0]?.record_time || archive.created_at;
   let offset = 0;
   return records.flatMap((record, recordIndex) => {
     const media = mediaByRecord[recordIndex];

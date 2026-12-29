@@ -207,7 +207,8 @@ export function ProjectRecordPlayback({ archive, records, cycles, cycleEnabled, 
   const [periodId, setPeriodId] = useState(() => periods[0]?.id || "");
   const period = periods.find(p => p.id === periodId) || periods[0];
   const selected = useMemo(() => selectProjectPlaybackRecords(permitted, cycles, period?.id || ""), [permitted, cycles, period?.id]);
-  const scenes = useMemo(() => loadStatus === "ready" ? buildProjectPlaybackScenes(archive, selected, period?.start || null, language) : [], [archive, selected, period?.start, language, loadStatus]);
+  const timelineStart = permitted[0]?.record_time || null;
+  const scenes = useMemo(() => loadStatus === "ready" ? buildProjectPlaybackScenes(archive, selected, timelineStart, language) : [], [archive, selected, timelineStart, language, loadStatus]);
   const { duration, ends } = useMemo(() => projectPlaybackTimeline(scenes), [scenes]);
   const [playhead, setPlayhead] = useState(0);
   const [paused, setPaused] = useState(true);

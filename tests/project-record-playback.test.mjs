@@ -58,6 +58,12 @@ test("one thousand photos keep only the current image and four upcoming images, 
   assert.equal(p.projectPlaybackImageWindow(scenes, 998).length, 2);
   assert.equal(p.projectPlaybackImageWindow(scenes, 500)[0].thumb, "thumb-500");
 });
+test("record dates match detail day numbers for backdated records and selected periods", () => {
+  const rows = [record("old", 1), record("new", 3)];
+  const lateArchive = { created_at: "2026-12-09T12:00:00Z" };
+  assert.deepEqual(p.buildProjectPlaybackScenes(lateArchive, rows, null, "zh").map(s => s.date.split(" · ")[0]), ["第1天", "第3天"]);
+  assert.match(p.buildProjectPlaybackScenes(lateArchive, [rows[1]], rows[0].record_time, "zh")[0].date, /第3天/);
+});
 test("project details share playback entry, keep admin moderation, and move the existing report picker to footer", () => {
   const read = file => readFileSync(file, "utf8");
   const view = read("components/archive-ui/ArchiveProjectDetailView.tsx");
