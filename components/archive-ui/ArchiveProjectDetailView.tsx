@@ -1,7 +1,9 @@
 "use client";
 
 
-import { useContext, type CSSProperties, type ReactNode } from "react";
+import { useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { ProjectRecordPlayback } from "@/components/experience-card/PublicExperiencePlayer";
+import type { PlaybackCycle } from "@/lib/project-record-playback";
 import { AppCardContext } from "@/components/ui/AppCardContext";
 import { getDurationDays } from "@/lib/project-duration";
 import { RecordReviews, ReviewButton, useReview } from "@/components/ui/Moderation";
@@ -59,6 +61,9 @@ export default function ArchiveProjectDetailView({
   records,
   cycles,
   cycleEnabled,
+  playbackCycles,
+  cloudPlayback = false,
+  playbackAuthorized = true,
   mode,
   capabilities,
   isMobileViewport,
@@ -129,6 +134,9 @@ export default function ArchiveProjectDetailView({
   records: RecordItem[];
   cycles: ArchiveCycle[];
   cycleEnabled: boolean;
+  playbackCycles?: PlaybackCycle[];
+  cloudPlayback?: boolean;
+  playbackAuthorized?: boolean;
   mode: ArchiveMode;
   capabilities: ArchiveProjectDetailCapabilities;
   isMobileViewport: boolean;
@@ -223,6 +231,11 @@ export default function ArchiveProjectDetailView({
   extra?: ReactNode;
   dialogs?: ReactNode;
 }) {
+  const [playingRecords, setPlayingRecords] = useState<string | null>(null);
+  const playbackScope = archive.id + ":" + mode;
+  const playbackAllowed = playbackAuthorized && (mode === "owner" || archive.is_public);
+  const hasPlaybackRecords = playbackAllowed && records.some(record => mode === "owner" || record.visibility === "public");
+  useEffect(() => { if (!playbackAllowed || (playingRecords && playingRecords !== playbackScope)) setPlayingRecords(null); }, [playbackAllowed, playbackScope, playingRecords]);
   const endedInApp = useContext(AppCardContext) && archive.status === "ended";
   const endedDays = endedInApp ? getDurationDays(archive.created_at, archive.ended_at, archive.status) : undefined;
   const followButton = capabilities.canFollow && onToggleFollow ? (
@@ -327,7 +340,11 @@ export default function ArchiveProjectDetailView({
             order={["view", "follow", "record", "duration"]}
             style={{ minWidth: 0, flex: "1 1 auto", gap: "5px 10px", fontSize: 13 }}
           />
-          {reportSlot && <div style={{marginInlineStart:"auto"}}>{projectReview ? <ReviewButton control={projectReview} target="项目"/> : reportSlot}</div>}
+          {projectReview && <div style={{marginInlineStart:"auto"}}><ReviewButton control={projectReview} target="项目"/></div>}
+          {playbackAllowed && <button type="button" data-project-play-records="true" disabled={!hasPlaybackRecords}
+            onClick={() => setPlayingRecords(playbackScope)} style={{ marginInlineStart: "auto", flexShrink: 0, border: 0, background: "transparent", color: "#416b42", fontSize: 13, fontWeight: 600, padding: "4px 0", cursor: hasPlaybackRecords ? "pointer" : "default" }}>
+            ▷ {language === "zh" ? "播放记录" : "Play records"}
+          </button>}
         </div>
 
         {statusNotice}
@@ -414,7 +431,12 @@ export default function ArchiveProjectDetailView({
         ) : null}
 
         {extra}
+        {activeTab === "records" && reportSlot && !projectReview ? <div data-project-report-footer="true">{reportSlot}</div> : null}
       </main>
+
+      {playingRecords === playbackScope && hasPlaybackRecords ? <ProjectRecordPlayback key={playbackScope} archive={archive} records={records}
+        cycles={playbackCycles ?? cycles} cycleEnabled={playbackCycles !== undefined ? Boolean(archive.cycle_enabled) : cycleEnabled}
+        cloudPlayback={cloudPlayback} owner={mode === "owner"} language={language} onClose={() => setPlayingRecords(null)} /> : null}
 
       {lightbox && lightbox.images.length > 0 ? (
         <ArchiveLightbox

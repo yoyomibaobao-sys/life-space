@@ -1937,6 +1937,7 @@ saveRecentArchiveBrowse({
       records={records}
       cycles={cycles}
       cycleEnabled={cycleEnabled}
+      cloudPlayback
       mode={mode}
       capabilities={{
         canFollow: !isOwner,

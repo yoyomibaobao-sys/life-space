@@ -592,6 +592,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
     {error ? <p role="alert" style={{ color: "#a33622", padding: "8px 16px" }}>{error}</p> : null}
     <ArchiveProjectDetailView
       archive={archive} records={timeline.records} cycles={cycles} cycleEnabled={Boolean(archive.cycle_enabled)}
+      cloudPlayback playbackAuthorized={!quarantined}
       mode="owner" capabilities={{ canWriteArchive: canWrite, canAddRecord: canWrite, retainRecordComposer: addOpen && editorAuthorized.current && membershipState !== "denied", canManageCycle: canWrite && Boolean(archive.cycle_enabled), canDeleteArchive: true, canToggleVisibility: true }}
       isMobileViewport stickyMobileChrome={androidCompactChrome} language={language} copy={copy} username={detail.username || ""}
       profileExtra={archive.user_id && detail.username ? <InternalLink href={`/user/${archive.user_id}`} style={{ color: "#285637", textDecoration: "none" }}>{detail.username}</InternalLink> : undefined}

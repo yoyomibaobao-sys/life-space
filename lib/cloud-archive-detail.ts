@@ -9,6 +9,66 @@ export type ReadonlyPublicProjectSummary = Pick<DiscoveryProjectFeedItem,
   "archive_id" | "archive_title" | "profile_display_name" | "system_name" |
   "display_image_url" | "card_summary">;
 
+/** On-demand playback only: the normal timeline stays unchanged. Re-read the
+ * allowed metadata in pages; reuse matching URLs, not stale record content. */
+export async function loadCompleteProjectPlaybackRecords(
+  archive: Pick<ArchiveDetailArchive, "id" | "user_id">,
+  isOwner: boolean,
+  loaded: RecordItem[],
+  signal: AbortSignal,
+  client: typeof supabase = supabase,
+): Promise<RecordItem[]> {
+  if (isOwner) {
+    const verified = await client.auth.getUser();
+    if (verified.error || verified.data.user?.id !== archive.user_id) throw Error("playback_owner_unverified");
+  }
+  const authorizedArchive = await client.from("archives").select("id,user_id,is_public,trashed_at").eq("id", archive.id).abortSignal(signal).maybeSingle();
+  if (authorizedArchive.error || !authorizedArchive.data || authorizedArchive.data.trashed_at ||
+      (isOwner ? authorizedArchive.data.user_id !== archive.user_id : !authorizedArchive.data.is_public)) throw Error("playback_archive_unavailable");
+  let countQuery = client.from("records").select("id", { count: "exact", head: true }).eq("archive_id", archive.id).is("trashed_at", null);
+  if (!isOwner) countQuery = countQuery.eq("visibility", "public");
+  const countResult = await countQuery.abortSignal(signal);
+  if (countResult.error || countResult.count == null || signal.aborted) throw Error("playback_count_unavailable");
+  const cached = new Map(loaded.flatMap(record => (record.media || []).map(media => [media.id, media] as const)));
+  const records: RecordItem[] = [];
+  const pageSize = 200;
+  for (let from = 0; from < countResult.count; from += pageSize) {
+    if (signal.aborted) throw Error("playback_cancelled");
+    let query = client.from("records").select("id,cycle_id,note,record_time,visibility,status_tag,media!media_record_id_fkey(id,record_id,user_id,type,mime_type,sort_order,url,thumb_url,storage_path,thumb_path)")
+      .eq("archive_id", archive.id).is("trashed_at", null).order("record_time", { ascending: true }).order("id", { ascending: true }).range(from, from + pageSize - 1);
+    if (!isOwner) query = query.eq("visibility", "public");
+    const result = await query.abortSignal(signal);
+    if (result.error || signal.aborted) throw Error("playback_records_unavailable");
+    const rows = (result.data || []) as (RecordQueryRow & { media?: MediaItem[] })[];
+    if (rows.some(row => !Array.isArray(row.media))) throw Error("playback_media_unavailable");
+    const media = rows.flatMap(row => row.media || []);
+    const byRecord = new Map<string, MediaItem[]>();
+    const pending: MediaItem[] = [];
+    const append = (item: MediaItem) => {
+      if (item.record_id) byRecord.set(item.record_id, [...(byRecord.get(item.record_id) || []), item]);
+    };
+    for (const item of media) {
+      const previous = cached.get(item.id);
+      if (previous && previous.record_id === item.record_id && previous.storage_path === item.storage_path &&
+          previous.thumb_path === item.thumb_path && previous.url === item.url && previous.thumb_url === item.thumb_url &&
+          (previous.display_url || previous.display_thumb_url)) {
+        append({ ...item, display_url: previous.display_url, display_thumb_url: previous.display_thumb_url });
+      } else pending.push(item);
+    }
+    for (let i = 0; i < pending.length; i += 100) {
+      if (signal.aborted) throw Error("playback_cancelled");
+      for (const item of await attachMediaDisplayUrls(client, pending.slice(i, i + 100))) append(item);
+    }
+    records.push(...rows.map(row => ({ ...row, media: byRecord.get(row.id) || [] })));
+  }
+  if (signal.aborted || records.length !== countResult.count || new Set(records.map(r => r.id)).size !== records.length) throw Error("playback_records_changed");
+  if (isOwner) {
+    const verified = await client.auth.getUser();
+    if (verified.error || verified.data.user?.id !== archive.user_id) throw Error("playback_owner_unverified");
+  }
+  return records;
+}
+
 // Used by the website and the bundled Android controller. This module has no
 // Next route or document dependency; Supabase RLS remains the access boundary.
 export async function loadCloudArchiveTimeline(

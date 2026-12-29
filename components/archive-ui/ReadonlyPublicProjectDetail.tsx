@@ -14,6 +14,7 @@ import ProjectRecordReportPicker from "@/components/support/ProjectRecordReportP
 import ArchiveProjectDetailStatus from "@/components/archive-ui/ArchiveProjectDetailStatus";
 import type { ArchiveProjectDetailTabId } from "@/components/archive-ui/archiveProjectDetailLayout";
 import type { ArchiveDetailArchive, LightboxImage, RecordItem } from "@/lib/archive-detail-types";
+import type { PlaybackCycle } from "@/lib/project-record-playback";
 import type { ArchiveCategory } from "@/lib/archive-categories";
 import { getArchiveCategoryLabel } from "@/lib/archive-categories";
 import { findOfflineGuideEntry, loadOfflineGuideDirectory } from "@/lib/offline-guide-directory";
@@ -45,6 +46,7 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, on
   const { t } = useLanguage();
   const [archive, setArchive] = useState<ArchiveDetailArchive | null>(null);
   const [cycleOptions,setCycleOptions] = useState<{id:string; label:string}[]>([]);
+  const [playbackCycles, setPlaybackCycles] = useState<PlaybackCycle[]>([]);
   const [records, setRecords] = useState<RecordItem[]>([]);
   const [subcategoryLabel, setSubcategoryLabel] = useState<string | null>(null);
   const [groupLabel, setGroupLabel] = useState<string | null>(null);
@@ -121,10 +123,11 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, on
           images.length ? attachMediaDisplayUrls(supabase, images) : [],
           publicArchive.sub_tag_id ? supabase.from("sub_tags").select("name").eq("id", String(publicArchive.sub_tag_id)).maybeSingle() : null,
           publicArchive.group_tag_id ? supabase.from("group_tags").select("name").eq("id", String(publicArchive.group_tag_id)).maybeSingle() : null,
-          publicArchive.cycle_enabled ? supabase.from("archive_cycles").select("id,cycle_no,display_name").eq("archive_id",item.archive_id) : null,
+          publicArchive.cycle_enabled ? supabase.from("archive_cycles").select("id,cycle_no,display_name,status,started_at").eq("archive_id",item.archive_id) : null,
         ]);
         if (cancelled) return;
         setCycleOptions((cycles?.data || []).map(c => ({id:c.id, label:c.display_name || (language === "zh" ? `第${c.cycle_no}期` : `Cycle ${c.cycle_no}`)})));
+        setPlaybackCycles((cycles?.data || []) as PlaybackCycle[]);
         setArchive(publicArchive);
         setSubcategoryLabel(sub?.data?.name || null);
         setGroupLabel(group?.data?.name || null);
@@ -190,7 +193,7 @@ export default function ReadonlyPublicProjectDetail({ item, language, onBack, on
   ) : null;
 
   return <ArchiveProjectDetailView
-    archive={archive} records={records} cycles={[]} cycleEnabled={false}
+    archive={archive} records={records} cycles={[]} cycleEnabled={false} playbackCycles={playbackCycles} cloudPlayback
     mode="viewer" capabilities={{ canWriteArchive: false, canAddRecord: false, canManageCycle: false,
       canFollow: Boolean(currentUserId && currentUserId !== archive.user_id && currentFollow), canToggleVisibility: false }}
     isMobileViewport stickyMobileChrome={androidCompactChrome} language={language} copy={t.archive}

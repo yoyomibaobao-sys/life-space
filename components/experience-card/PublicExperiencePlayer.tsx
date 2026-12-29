@@ -2,7 +2,7 @@
 
 import Link from "@/components/navigation/InternalLink";
 import styles from "@/components/experience-card/PublicExperienceFeed.module.css";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
 import GuardedRecordImage from "@/components/archive-detail/GuardedRecordImage";
 import UiIcon from "@/components/ui/UiIcon";
 import {
@@ -13,6 +13,24 @@ import {
 import type { ExperienceCardDetail } from "@/lib/experience-card-types";
 import { useWeb } from "@/components/ui/WebCards";
 import { useLanguage } from "@/lib/i18n/useLanguage";
+import type { ArchiveDetailArchive, RecordItem } from "@/lib/archive-detail-types";
+import {
+  buildProjectPlaybackScenes, projectPlaybackImageWindow, projectPlaybackIndex,
+  projectPlaybackPeriods, projectPlaybackRecords, projectPlaybackTimeline, selectProjectPlaybackRecords,
+  type PlaybackCycle,
+} from "@/lib/project-record-playback";
+import { formatCompactPlaybackDuration } from "@/lib/experience-card-playback";
+import { loadCompleteProjectPlaybackRecords } from "@/lib/cloud-archive-detail";
+
+function usePlaybackTimer(active: boolean, paused: boolean, seeking: boolean, duration: number, setPlayhead: Dispatch<SetStateAction<number>>, loop = true) {
+  useEffect(() => {
+    if (!active || paused || seeking || duration <= 0) return;
+    const timer = window.setInterval(() => {
+      setPlayhead(time => loop ? (time + 0.1) % duration : Math.min(duration, time + 0.1));
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [active, paused, seeking, duration, setPlayhead, loop]);
+}
 
 export function getPublicPlaybackSelection(detail: ExperienceCardDetail) {
   const mediaIds = detail.card.playback_media_ids;
@@ -67,13 +85,7 @@ export default function PublicExperiencePlayer({
   });
   const progress = duration > 0 ? Math.min(1, playhead / duration) : 0;
 
-  useEffect(() => {
-    if (!active || paused || seeking || duration <= 0) return;
-    const timer = window.setInterval(() => {
-      setPlayhead((time) => (time + 0.1) % duration);
-    }, 100);
-    return () => window.clearInterval(timer);
-  }, [active, paused, seeking, duration]);
+  usePlaybackTimer(active, paused, seeking, duration, setPlayhead);
 
   if (!currentScene) return null;
 
@@ -166,6 +178,138 @@ export default function PublicExperiencePlayer({
     </article>
   );
 }
+
+/** Project playback uses the existing scene timing, guarded image renderer and caption styles.
+ * It never creates an experience card, a cover, or a video asset. */
+export function ProjectRecordPlayback({ archive, records, cycles, cycleEnabled, owner, language, onClose, cloudPlayback = false }: {
+  archive: ArchiveDetailArchive; records: RecordItem[]; cycles: PlaybackCycle[];
+  cycleEnabled: boolean; owner: boolean; language: string; onClose: () => void;
+  cloudPlayback?: boolean;
+}) {
+  const zh = language === "zh";
+  const dialog = useRef<HTMLDialogElement>(null);
+  const initialRecords = useRef(records);
+  const [fetchedRecords, setFetchedRecords] = useState<RecordItem[] | null>(null);
+  const [loadStatus, setLoadStatus] = useState<"checking" | "ready" | "error">(cloudPlayback ? "checking" : "ready");
+  useEffect(() => {
+    if (!cloudPlayback) return;
+    const controller = new AbortController();
+    setLoadStatus("checking");
+    const timeout = window.setTimeout(() => { setLoadStatus("error"); controller.abort(); }, 30000);
+    void loadCompleteProjectPlaybackRecords(archive, owner, projectPlaybackRecords(initialRecords.current, owner), controller.signal)
+      .then(rows => { if (!controller.signal.aborted) { setFetchedRecords(rows); setLoadStatus("ready"); } })
+      .catch(() => { if (!controller.signal.aborted) setLoadStatus("error"); })
+      .finally(() => window.clearTimeout(timeout));
+    return () => { window.clearTimeout(timeout); controller.abort(); };
+  }, [archive.id, archive.user_id, owner, cloudPlayback]);
+  const permitted = useMemo(() => projectPlaybackRecords(fetchedRecords ?? records, owner), [fetchedRecords, records, owner]);
+  const periods = useMemo(() => projectPlaybackPeriods(cycles, permitted, cycleEnabled, language), [cycles, permitted, cycleEnabled, language]);
+  const [periodId, setPeriodId] = useState(() => periods[0]?.id || "");
+  const period = periods.find(p => p.id === periodId) || periods[0];
+  const selected = useMemo(() => selectProjectPlaybackRecords(permitted, cycles, period?.id || ""), [permitted, cycles, period?.id]);
+  const scenes = useMemo(() => loadStatus === "ready" ? buildProjectPlaybackScenes(archive, selected, period?.start || null, language) : [], [archive, selected, period?.start, language, loadStatus]);
+  const { duration, ends } = useMemo(() => projectPlaybackTimeline(scenes), [scenes]);
+  const [playhead, setPlayhead] = useState(0);
+  const [paused, setPaused] = useState(true);
+  const [seeking, setSeeking] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [ready, setReady] = useState<Record<string, boolean>>({});
+  const index = projectPlaybackIndex(ends, playhead);
+  const scene = scenes[index];
+  const imageWindow = useMemo(() => projectPlaybackImageWindow(scenes, index), [scenes, index]);
+  const currentUrl = scene?.image ? (fullscreen ? scene.image.full : scene.image.thumb) : "";
+  const finished = duration > 0 && playhead >= duration;
+  const waiting = Boolean(currentUrl && !ready[currentUrl]);
+
+  useEffect(() => {
+    const el = dialog.current;
+    if (!el) return;
+    if (typeof el.showModal === "function") el.showModal();
+    else el.setAttribute("open", "");
+    return () => { if (el.open && typeof el.close === "function") el.close(); };
+  }, []);
+  useEffect(() => {
+    if (!currentUrl || !waiting) return;
+    // An unavailable image must not permanently stall the whole timeline.
+    const timer = window.setTimeout(() => setReady(old => ({ ...old, [currentUrl]: true })), 8000);
+    return () => window.clearTimeout(timer);
+  }, [currentUrl, waiting]);
+  useEffect(() => {
+    const retained = new Set(imageWindow.map(image => image.thumb));
+    if (currentUrl) retained.add(currentUrl);
+    setReady(old => {
+      const next = Object.fromEntries(Object.entries(old).filter(([url]) => retained.has(url)));
+      return Object.keys(next).length === Object.keys(old).length ? old : next;
+    });
+  }, [imageWindow, currentUrl]);
+  usePlaybackTimer(!waiting && !finished, paused, seeking, duration, setPlayhead, false);
+  function togglePlay() {
+    if (!duration) return;
+    if (finished) { setPlayhead(0); setPaused(false); }
+    else setPaused(p => !p);
+  }
+
+  return <dialog ref={dialog} data-project-record-playback="true" data-mobile-swipe-ignore="true"
+    aria-label={zh ? "播放记录" : "Play records"} onCancel={event => { event.preventDefault(); onClose(); }}
+    style={{ position: "fixed", inset: fullscreen ? "0" : undefined, width: fullscreen ? "100%" : "min(calc(100% - 24px), 600px)", maxWidth: "none",
+      height: fullscreen ? "100%" : undefined, maxHeight: fullscreen ? "100%" : "90dvh", boxSizing: "border-box", overflow: "auto",
+      border: 0, padding: fullscreen ? "calc(8px + var(--app-safe-area-top, env(safe-area-inset-top, 0px))) 10px calc(8px + var(--app-safe-area-bottom, env(safe-area-inset-bottom, 0px)))" : 12,
+      margin: fullscreen ? 0 : "auto", borderRadius: fullscreen ? 0 : 16, background: fullscreen ? "#101710" : "#fff", color: fullscreen ? "#fff" : "#273327", zIndex: 10000 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, height: fullscreen ? "100%" : undefined }}>
+      <header style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+        <strong style={{ flex: 1, minWidth: 0, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>{archive.title}</strong>
+        {cycleEnabled && <select aria-label={zh ? "期次" : "Cycle"} value={period?.id || ""} style={{ maxWidth: "46%", minWidth: 0, padding: 6, borderRadius: 8 }}
+          onChange={event => { setPeriodId(event.target.value); setPlayhead(0); setPaused(true); setSeeking(false); setReady({}); }}>
+          {periods.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+        </select>}
+        <button type="button" aria-label={zh ? "关闭播放器" : "Close player"} onClick={onClose} style={projectPlaybackButtonStyle}><UiIcon name="close" size={20} /></button>
+      </header>
+      <div style={{ position: "relative", flex: fullscreen ? "1 1 0" : undefined, minHeight: 0 }}>
+        <button type="button" style={{ ...stageButtonStyle, ...(fullscreen ? fullscreenStageButtonStyle : { aspectRatio: "4 / 3", maxHeight: "54dvh" }),
+          background: scene?.image ? "#101710" : "#edf2e8", color: scene?.image ? "#fff" : "#304530", boxShadow: "none" }}
+          onClick={togglePlay} aria-label={paused || finished ? (zh ? "播放" : "Play") : (zh ? "暂停" : "Pause")}>
+          {imageWindow.map(image => {
+            const visible = image.id === scene?.image?.id;
+            const src = visible && fullscreen ? image.full : image.thumb;
+            return <GuardedRecordImage key={image.id} src={src} fallbackSrc={image.thumb} alt="" loading="eager"
+              style={{ ...sceneImageStyle, objectFit: "contain", visibility: visible ? "visible" : "hidden", pointerEvents: "none" }}
+              onLoad={() => setReady(old => old[src] ? old : { ...old, [src]: true })}
+              onError={() => setReady(old => old[src] ? old : { ...old, [src]: true })} />;
+          })}
+          {scene ? scene.image ? (
+            <span style={{ ...(fullscreen ? fullscreenRecordCaptionStyle : recordCaptionStyle), bottom: 12, gap: 4 }}>
+              <span style={{ ...recordDateStyle, ...localCaptionStyle }}>{scene.date}</span>
+              {scene.text && <span style={{ ...recordTextStyle, ...localCaptionStyle }}>{scene.text}</span>}
+            </span>
+          ) : (
+            <span style={{ display: "grid", placeContent: "center", gap: 12, padding: 20, textAlign: "center", height: "100%", boxSizing: "border-box" }}>
+              <span style={recordDateStyle}>{scene.date}</span>
+              <span style={{ ...recordTextStyle, overflowWrap: "anywhere" }}>{scene.text}</span>
+            </span>
+          ) : <span role="status" style={{ display: "grid", placeContent: "center", height: "100%" }}>{loadStatus === "checking" ? (zh ? "正在读取记录…" : "Loading records…") : loadStatus === "error" ? (zh ? "读取失败，请关闭播放器后重试" : "Unable to load. Close and retry.") : (zh ? "本期还没有记录" : "No records in this cycle")}</span>}
+        </button>
+        <div style={{ position: "absolute", top: 8, right: 8, display: "flex", alignItems: "center", gap: 8 }}>
+          {scene && <span style={{ ...localCaptionStyle, background: "rgba(25,35,25,.48)", color: "#fff", fontSize: 13 }} aria-label={zh ? "页数进度" : "Page progress"}>{index + 1}/{scenes.length}</span>}
+          <button type="button" aria-label={fullscreen ? (zh ? "退出全屏" : "Exit fullscreen") : (zh ? "全屏" : "Fullscreen")} onClick={() => setFullscreen(v => !v)}
+            style={{ ...projectPlaybackButtonStyle, color: "#fff", background: "rgba(25,35,25,.48)", borderRadius: 6 }}>{fullscreen ? "⤡" : "⤢"}</button>
+        </div>
+      </div>
+      <input type="range" aria-label={zh ? "播放进度" : "Playback position"} min={0} max={duration || 1} step={0.01} value={Math.min(playhead, duration)}
+        disabled={!duration} onChange={event => setPlayhead(event.currentTarget.valueAsNumber)}
+        onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); setSeeking(true); }}
+        onLostPointerCapture={() => setSeeking(false)} onPointerCancel={() => setSeeking(false)}
+        style={{ width: "100%", accentColor: "#648c60", touchAction: "none", margin: 0 }} />
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", alignItems: "center", flexShrink: 0 }}>
+        <span style={{ fontSize: 13, whiteSpace: "nowrap" }}>{formatCompactPlaybackDuration(playhead)} / {formatCompactPlaybackDuration(duration)}</span>
+        <button type="button" disabled={!duration} aria-label={paused || finished ? (zh ? "播放" : "Play") : (zh ? "暂停" : "Pause")} onClick={togglePlay}
+          style={{ ...projectPlaybackButtonStyle, justifySelf: "center", background: "#345d3a", color: "#fff", borderRadius: "50%", width: 40, height: 40 }}>{paused || finished ? "▶" : "Ⅱ"}</button>
+        {scene && scene.imageCount > 0 && <span style={{ justifySelf: "end", fontSize: 13, whiteSpace: "nowrap" }} aria-label={zh ? "图片进度" : "Image progress"}>{zh ? "图片 " : "Images "}{scene.imageIndex}/{scene.imageCount}</span>}
+      </div>
+    </div>
+  </dialog>;
+}
+
+const projectPlaybackButtonStyle: CSSProperties = { border: 0, cursor: "pointer", background: "transparent", color: "inherit", fontSize: 20, padding: "4px 8px", flexShrink: 0 };
 
 const playerShellStyle: CSSProperties = {
   width: "min(100%, 330px)",
