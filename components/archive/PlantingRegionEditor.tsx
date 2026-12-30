@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Language } from "@/lib/i18n";
-import { formatPlantingRegion, normalizePlantingRegion, type PlantingRegion } from "@/lib/planting-region";
+import { formatPlantingRegion, normalizePlantingRegionForWrite, type PlantingRegion } from "@/lib/planting-region";
 import PlantingRegionField from "./PlantingRegionField";
 
 export default function PlantingRegionEditor({
@@ -11,26 +11,34 @@ export default function PlantingRegionEditor({
   onSave,
   canEdit,
   language,
+  required = true,
   layout = "card",
+  onEditingChange,
 }: {
   value?: PlantingRegion | null;
-  onSave?: (region: PlantingRegion) => Promise<void>;
+  onSave?: (region: PlantingRegion | null) => Promise<void>;
   canEdit: boolean;
   language: Language;
+  required?: boolean;
   layout?: "card" | "attribute";
+  onEditingChange?: (editing: boolean) => void;
 }) {
   const en = language === "en";
   const [draft, setDraft] = useState<PlantingRegion | null>(null);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => {
+    onEditingChange?.(editing && canEdit);
+    return () => onEditingChange?.(false);
+  }, [editing, canEdit, onEditingChange]);
   const unset = en ? "Not filled in" : "未填写";
-  const editablePlaceholder = layout === "attribute" ? (en ? "Required · tap to fill" : "必填 · 点击填写") : unset;
+  const editablePlaceholder = !required ? (en ? "Optional" : "选填") : layout === "attribute" ? (en ? "Required · tap to fill" : "必填 · 点击填写") : unset;
   const display = formatPlantingRegion(value, language) || (canEdit && onSave ? editablePlaceholder : unset);
 
   async function save() {
-    const normalized = normalizePlantingRegion(draft);
-    if (!normalized) { setError(en ? "Enter a country and city / district." : "请填写国家及城市／区县。"); return; }
+    const normalized = normalizePlantingRegionForWrite(draft);
+    if (!normalized && (required || draft?.country_code)) { setError(en ? "Choose a country, state/province and city." : "请选择国家／地区、省／州和城市。"); return; }
     if (!onSave || busy) return;
     setBusy(true);
     setError("");
@@ -48,7 +56,7 @@ export default function PlantingRegionEditor({
 
   const editor = editing && canEdit ? (
     <>
-      <PlantingRegionField value={draft} onChange={setDraft} language={language} disabled={busy} required hideLegend={layout === "attribute"} />
+      <PlantingRegionField value={draft} onChange={setDraft} language={language} disabled={busy} required={required} hideLegend={layout === "attribute"} />
       <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: layout === "attribute" ? 8 : 12 }}>
         <button type="button" disabled={busy} onClick={() => { setEditing(false); setError(""); }} style={buttonStyle}>{en ? "Cancel" : "取消"}</button>
         <button type="button" disabled={busy} onClick={() => void save()} style={{ ...buttonStyle, background: "#527c46", color: "#fff" }}>{busy ? (en ? "Saving…" : "保存中…") : (en ? "Save" : "保存")}</button>

@@ -68,7 +68,7 @@ export default function MobileArchiveTaxonomyInline({
       {maxDepth >= 2 && availableSubTags.length > 0 ? (
         <InlineSelect compact={androidOwner}
           naturalWordWrap={language === "en"}
-          label={selectedSubTag?.name || t.archive_workspace.subcategory}
+          label={selectedSubTag?.name || (androidOwner && language === "en" ? "Group" : t.archive_workspace.subcategory)}
           ariaLabel={t.archive_workspace.subcategory}
           sectionLabel={t.archive_workspace.subcategory}
           value={selectedSubTag?.id || ""}

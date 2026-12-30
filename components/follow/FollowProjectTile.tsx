@@ -1,12 +1,12 @@
 "use client";
 import { useContext, useState, type ReactNode } from "react";
 import InternalLink from "@/components/navigation/InternalLink";
-import ProjectMetaLine from "@/components/ui/ProjectMetaLine";
+
 import UiIcon, { type UiIconName } from "@/components/ui/UiIcon";
 import { AppCardContext, compactCategory } from "@/components/ui/AppCardContext";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { EndedMark, HelpMark, useWeb } from "@/components/ui/WebCards";
-import InlineRecordSummary from "@/components/ui/InlineRecordSummary";
+import FeedProjectContent from "@/components/project/FeedProjectContent";
 import vertical from "@/components/ui/VerticalFeedCard.module.css";
 import feed from "@/components/discover/DiscoverProjectFeed.module.css";
 import tile from "./FollowTile.module.css";
@@ -89,7 +89,7 @@ export default function FollowProjectTile({
             </div>
           )}
           <div className={feed.imageMeta}>
-            <span className={feed.categoryChip}>{app || web ? compactCategory(item.categoryLabel) : item.categoryLabel}</span>
+            <span data-feed-category className={feed.categoryChip}>{app || web ? compactCategory(item.categoryLabel) : item.categoryLabel}</span>
             {app && (
               <span className={tile.imageHelp}><HelpMark state={item.statusKind === "help" ? "help" : null} /></span>
             )}
@@ -109,32 +109,15 @@ export default function FollowProjectTile({
             </h2>
           </div>
         </InternalLink>
-        <div className={feed.textRegion + " " + vertical.copy}>
-          <div className={feed.body}>
-            <InlineRecordSummary
-              text={item.latestNote}
-              time={item.latestRecordTime}
-              className={feed.summary}
-            />
-          </div>
-        <div className="web-feed-stats" style={web ? undefined : app ? {display:"flex",alignItems:"center",gap:4,minWidth:0} : {display:"contents"}}>
-          <ProjectMetaLine
-            recordCount={item.recordCount}
-            durationDays={item.durationDays}
-            ended={item.statusKind === "ended" || (app && item.ended)}
-            cardFollowerCount
-            followerCount={app ? undefined : item.followerCount}
-            order={["follow", "record", "duration"]}
-            compactProjectStats
-            style={{ flexWrap: "nowrap", gap: 8 }}
-            className={feed.projectMeta}
-          />
+        <FeedProjectContent app={app} web={web} note={item.latestNote} time={item.latestRecordTime}
+          records={item.recordCount} days={item.durationDays} ended={item.statusKind === "ended" || (app && item.ended)}
+          followers={item.followerCount} status={<>
           {web && <HelpMark state={item.statusKind === "help" ? "help" : null} />}
           {app && (item.ended || item.statusKind === "ended") && <EndedMark />}
-        </div>
+          </>}>
           <div className={feed.ownerRow} style={{ paddingRight: app || web ? 0 : 40, gap: app ? 2 : undefined }}>
             <InternalLink
-              className={feed.owner}
+              data-card-owner className={feed.owner}
               href={"/user/" + item.ownerId}
               style={{ textDecoration: "none" }}
             >
@@ -147,7 +130,7 @@ export default function FollowProjectTile({
             </span>}
             {app && actions && <span className={tile.inlineActions} data-no-card-nav="true">{actions}</span>}
           </div>
-        </div>
+        </FeedProjectContent>
       </div>
       {!app && !web && actions && <div className={tile.actions}>{actions}</div>}
     </article>

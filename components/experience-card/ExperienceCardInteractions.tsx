@@ -127,7 +127,8 @@ export default function ExperienceCardInteractions({
 
   useEffect(() => {
     async function init() {
-      if (!currentUserId || !isPublic) return;
+      if (!isPublic) return;
+      if (!currentUserId) return loadSummary();
       await Promise.all([loadSummary(), loadComments()]);
     }
     void init();
@@ -271,7 +272,7 @@ export default function ExperienceCardInteractions({
             data-web-project-follow={webStats || undefined}
             onClick={() => void toggleBookmark()}
             style={webStats ? projectPageFollowStyle(summary.bookmarkedByMe) : mobileFollowStyle(summary.bookmarkedByMe)}>
-            <UiIcon name="eye" size={15} />
+            <UiIcon name={androidDetail ? "user" : "eye"} size={15} />
             {language === "en" ? (summary.bookmarkedByMe ? "Following" : "Follow") : (summary.bookmarkedByMe ? "已关注" : "关注")}
           </button>
           {webStats && helpfulButton}
@@ -279,8 +280,8 @@ export default function ExperienceCardInteractions({
       {statsTarget && createPortal(
         <div className={styles.metrics} data-app-metrics={appMetrics || undefined}>
           <span>{t.meta.views} {viewCount ?? "—"}</span>
-          <span><UiIcon name="follow" size={15} />{t.experience.bookmarked_metric} {summary.bookmarkCount}</span>
-          <span><UiIcon name="helpful" size={15} />{t.experience.helpful} {summary.helpfulCount}</span>
+          <span><UiIcon name={androidDetail ? "user" : "follow"} size={15} />{!androidDetail && t.experience.bookmarked_metric} {summary.bookmarkCount}</span>
+          <span><UiIcon name="helpful" size={15} />{!androidDetail && t.experience.helpful} {summary.helpfulCount}</span>
           {appMetrics && helpfulButton}
         </div>, statsTarget)}
       <div className={styles.actionRow}>

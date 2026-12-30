@@ -57,6 +57,9 @@ for (const shell of [true, false]) for (const language of ["zh","en"]) {
           assert.doesNotMatch(html, /<progress/);
         } else assert.ok(html.includes(t.market.loading));
         assert.doesNotMatch(html, /未联网|Offline|button/);
+      } else if (shell) {
+        assert.ok(html.includes(zh ? "当前离线，联网后自动加载" : "Offline. Content will load when connected."));
+        assert.doesNotMatch(html, /<button/);
       } else {
         assert.ok(html.includes(t.discover.reload));
         assert.match(html, transportStatus === "connected" ? /连接服务|Service unavailable/ : /未联网|Offline/);

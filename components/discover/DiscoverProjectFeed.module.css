@@ -361,13 +361,6 @@
 
 /* Android discovery and followed projects share the same image and copy tracks. */
 .card[data-app-feed] .imageMeta { padding: 6px; }
-:global([data-android-shell-page="following"] [data-follow-cards] [data-summary-category]) {
-  top: 6px;
-  left: 6px;
-  border: 0;
-  backdrop-filter: blur(5px);
-}
-:global([data-android-shell-page="following"] [data-follow-cards] [data-summary-category]),
 .card[data-app-feed] .imageMeta > .categoryChip:first-child {
   width: fit-content;
   padding: 1px 4px;
@@ -396,6 +389,10 @@
 .card[data-app-feed] .body { display: contents; }
 .card[data-app-feed] .summary { display: block; position: relative; line-height: 1.2; }
 .card[data-app-feed] .owner { line-height: 1.2; }
+:global(.offline-shell) .card[data-app-feed] :is(.owner,.projectMeta,.categoryChip) {
+  font: var(--app-card-meta) !important;
+  font-family: inherit !important;
+}
 .card[data-app-feed] .projectMeta { padding: 0; line-height: 1.2 !important; }
 .card[data-app-feed] .ownerRow { min-height: 18px; margin: auto 0 0; align-self: stretch; }
 .card[data-app-feed] .ownerRow > .owner { flex: 1 1 0; }

@@ -30,6 +30,14 @@ export default function MarketOwnerActions({ item, currentUserId, online = true,
     if (menu.current) menu.current.open = false;
   }, [item.id, currentUserId, online]);
 
+  useEffect(() => {
+    if (!app || !owner) return;
+    const dismiss = (e: PointerEvent) => {
+      if (menu.current?.open && e.target instanceof Node && !menu.current.contains(e.target)) menu.current.open = false;
+    };
+    document.addEventListener("pointerdown", dismiss, true);
+    return () => document.removeEventListener("pointerdown", dismiss, true);
+  }, [app, owner]);
   function closeMenu() { if (menu.current) menu.current.open = false; }
   async function stillOwner() {
     if (!owner || !online) return false;

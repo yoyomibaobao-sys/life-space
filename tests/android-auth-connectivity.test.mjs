@@ -205,6 +205,25 @@ function createAuthHarness(authModule, {
   };
 }
 
+test("offline transition preempts an in-flight cloud check and ignores late replies", async () => {
+  const module = await loadAuthModule();
+  const h = createAuthHarness(module, { user: { id: "a" }, proof: { userId: "a" }, deferGetUser: true });
+  await h.controller.initialize();
+  h.setOnline(true);
+  const request = h.controller.revalidate();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(h.getUserCalls(), 1);
+  h.setOnline(false);
+  await h.controller.revalidate();
+  assert.equal(h.controller.getSnapshot().status, "offline-owner-read");
+  h.resolveGetUser({ data: { user: { id: "a" } }, error: null });
+  await request;
+  assert.equal(h.controller.getSnapshot().status, "offline-owner-read");
+  h.setProof({ userId: "b" });
+  await h.controller.revalidate();
+  assert.equal(module.resolveAndroidReadOwner(h.controller.getSnapshot()), null);
+});
+
 test("remembered local owner is not an authenticated Android session", async () => {
   const authModule = await loadAuthModule();
   const rememberedOwner = { userId: "remembered", email: "old@example.test" };
@@ -751,6 +770,10 @@ test("backgrounding the Android app does not turn a reachable connection offline
     retryDisconnected(); // Android never delivered the reconnect notification.
     await new Promise(resolve => setTimeout(resolve, 0));
     assert.equal(connectivity.getAndroidConnectivitySnapshot().status, "online");
+    globalThis.__testNetworkStatus = { connected: false };
+    retryDisconnected();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(connectivity.getAndroidConnectivitySnapshot().status, "offline");
     unsubscribe();
     assert.equal(retryDisconnected, undefined);
   } finally {

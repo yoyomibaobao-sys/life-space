@@ -37,6 +37,7 @@ test("cards put the follow count before the person; detail retains its icon orde
 
 test("project details keep the default and discovery cards opt in", () => {
   const src = path => readFileSync(root+"components/"+path+".tsx","utf8");
-  assert.match(src("discover/DiscoverProjectCard"), /<ProjectMetaLine[^>]*cardFollowerCount/);
+  assert.match(src("discover/DiscoverProjectCard"), /<FeedProjectContent[^>]*followers=\{item\.follower_count\}/);
+  assert.match(src("project/FeedProjectContent"), /<ProjectMetaLine[^>]*cardFollowerCount/);
   assert.doesNotMatch(src("archive-ui/ArchiveProjectDetailView"), /cardFollowerCount/);
 });

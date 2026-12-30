@@ -4,9 +4,9 @@ import { useShellPageOptions } from "@/components/navigation/ShellPageOptions";
 import { listenForRefresh } from "@/lib/android-list-refresh";
 import { fitMarketToolbar } from "@/lib/fit-market-toolbar";
 import { marketHead, saveMarketPreview } from "@/lib/android-personal-previews";
-import { firstScreen } from "@/lib/android-first-screen";
+import { firstScreen, observeFeedEnd } from "@/lib/android-first-screen";
 import InternalLink, { useInternalNavigate } from "@/components/navigation/InternalLink";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   getMarketItemCategoryOptions,
   getMarketPostTypeOptions,
@@ -30,11 +30,14 @@ import { scoreMarketRegion } from "@/lib/market-region";
 import { useAndroidConnectivity } from "@/lib/android-connectivity";
 
 export default function MarketPage() {
-  const { cacheOwner, verifiedUserId, onReconnect } = useShellPageOptions();
+  const { feedNotice, cacheOwner, verifiedUserId, onReconnect } = useShellPageOptions();
   const shellNavigate = useInternalNavigate();
   const { language, t } = useLanguage();
   const cache = firstScreen(cacheOwner, language, "market");
   const [preview] = useState(() => cache.read<{items: MarketPostDisplayRow[]; profiles: [string,ProfileBrief][]}>());
+  const marketEnd = useRef<HTMLDivElement | null>(null);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const generation = useRef(0);
   const [showingPreview, setShowingPreview] = useState(Boolean(preview));
   const [items, setItems] = useState<MarketPostDisplayRow[]>(preview?.items ?? []);
   const [profiles, setProfiles] = useState<Map<string, ProfileBrief>>(new Map(preview?.profiles));
@@ -113,6 +116,8 @@ export default function MarketPage() {
     let cancelled = false;
 
     async function loadMarketPosts(refresh = false) {
+      const request = shellNavigate ? ++generation.current : generation.current;
+      setNextOffset(null);
       if (!online) {
         if (cancelled) return;
         setItems([]);
@@ -135,6 +140,7 @@ export default function MarketPage() {
         if (!cancelled) { setLoadError(true); setLoading(false); }
         return;
       }
+      if (request !== generation.current) return;
       if (!result) { if (!cancelled) setLoading(false); return; }
 
       if (cancelled) return;
@@ -147,7 +153,9 @@ export default function MarketPage() {
 
       let mergedItems = result.items;
       let mergedProfiles = new Map(result.profiles);
-      if (headOnly && result.items.length === 8) {
+      if (shellNavigate && headOnly && result.items.length === 8 && !preserveRows) {
+        setNextOffset(8);
+      } else if (headOnly && result.items.length === 8) {
         // Do not briefly collapse a restored long list to eight rows.
         if (!preserveRows) {
           setItems(result.items);
@@ -164,7 +172,7 @@ export default function MarketPage() {
           mergedItems = [...result.items, ...tail.items.filter(item => !result.items.some(row => row.id === item.id))];
         }
       }
-      if (cancelled) return;
+      if (cancelled || request !== generation.current) return;
       setShowingPreview(false);
       setItems(mergedItems);
       setProfiles(mergedProfiles);
@@ -181,6 +189,27 @@ export default function MarketPage() {
       stop?.();
     };
   }, [typeFilter, categoryFilter, online, retryKey]);
+
+  useEffect(() => {
+    if (!shellNavigate || !online || nextOffset === null || favoritesOnly || typeFilter !== "all" || categoryFilter !== "all") return;
+    let active = true;
+    const request = generation.current;
+    const stop = observeFeedEnd(marketEnd.current, async () => {
+      const tail = await fetchMarketFeed({sessionManagedByPage:true, typeFilter, categoryFilter,
+        limit: Math.min(16, 80 - nextOffset), offset: nextOffset}).catch(() => null);
+      if (!active || request !== generation.current) return;
+      if (!tail || tail.error) { setLoadError(true); return; }
+      const ids = new Set(items.map(item => item.id));
+      const merged = [...items, ...tail.items.filter(item => !ids.has(item.id))];
+      const people = new Map([...profiles, ...tail.profiles]);
+      setItems(merged);
+      setProfiles(people);
+      if (cacheOwner) saveMarketPreview(cacheOwner, language, merged, people);
+      const next = nextOffset + tail.items.length;
+      setNextOffset(tail.items.length === 16 && next < 80 ? next : null);
+    });
+    return () => { active = false; stop?.(); };
+  }, [shellNavigate, online, nextOffset, favoritesOnly, typeFilter, categoryFilter, items, profiles, cacheOwner, language]);
 
   const hasFilter =
     typeFilter !== "all" ||
@@ -220,7 +249,7 @@ export default function MarketPage() {
             { key: "all", label: t.market.all, active: typeFilter === "all", onClick: () => setTypeFilter("all") },
             ...getMarketPostTypeOptions(language).map((item) => ({
               key: item.value,
-              label: item.label,
+              label: shellNavigate && language === "en" ? ({offer:"Sale", gift:"Free", wanted:"Wanted", exchange:"Swap"})[item.value] : item.label,
               active: typeFilter === item.value,
               onClick: () => setTypeFilter(item.value),
             })),
@@ -358,7 +387,8 @@ export default function MarketPage() {
             {language === "zh" ? "重试" : "Retry"}
           </button>
         </section> : null}
-        {(favoritesOnly ? online && rows !== null && !activeSaved : loading) ? (
+        {feedNotice}
+        {shellNavigate && !online ? <MobileNetworkUnavailableState onReconnect={onReconnect} /> : (favoritesOnly ? online && rows !== null && !activeSaved : loading) ? (
           shellNavigate ? <section className="app-list-frame" aria-busy="true" /> : <section style={emptyStyle}>{t.market.loading}</section>
         ) : !online ? (
           <MobileNetworkUnavailableState onReconnect={onReconnect} />
@@ -382,6 +412,7 @@ export default function MarketPage() {
             ))}
           </section>
         )}
+        {shellNavigate && nextOffset !== null && !favoritesOnly ? <div ref={marketEnd} aria-hidden="true" /> : null}
       </div>
       </main>
     </>

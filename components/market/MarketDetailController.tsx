@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import MarketDetailView from "@/components/market/MarketDetailView";
+import { withDetailDeadline } from "@/lib/android-detail-load";
 import AppConfirmDialog from "@/components/mobile/AppConfirmDialog";
 import { showToast } from "@/components/Toast";
 import { loadMarketPostDetail, type MarketDetailPayload } from "@/lib/market-detail-loader";
@@ -23,6 +24,8 @@ export default function MarketDetailController({ id, online, onBack, onDeleted, 
   const [payload, setPayload] = useState<MarketDetailPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; ownerId: string } | null>(null);
   const canConfirmDelete = Boolean(online && !loading && !working && deleteTarget &&
     deleteTarget.id === id && payload?.item?.id === id &&
@@ -36,14 +39,24 @@ export default function MarketDetailController({ id, online, onBack, onDeleted, 
     if (!online || !id) { setPayload(null); setLoading(false); onTitleChange?.(""); return; }
     let cancelled = false;
     setLoading(true);
-    void loadMarketPostDetail(supabase, id).then((value) => {
+    setFailed(false);
+    const request = android ? withDetailDeadline(loadMarketPostDetail(supabase, id, listing => {
+      if (!cancelled) { setPayload(listing); setLoading(false); }
+    })) : loadMarketPostDetail(supabase, id);
+    void request.then((value) => {
       if (!cancelled) { setPayload(value); setLoading(false); onTitleChange?.(value?.item?.title || ""); }
     }).catch((error) => {
       console.error("load market detail error:", error);
+      if (android && !cancelled) {
+        cancelled = true;
+        setLoading(false);
+        setFailed(true);
+        return;
+      }
       if (!cancelled) { setPayload(null); setLoading(false); onTitleChange?.(""); }
     });
     return () => { cancelled = true; };
-  }, [id, online, onTitleChange]);
+  }, [id, online, onTitleChange, android, attempt]);
 
   async function updateStatus(nextStatus: "active" | "ended") {
     const item = payload?.item;
@@ -87,6 +100,7 @@ export default function MarketDetailController({ id, online, onBack, onDeleted, 
 
   return <>
     <MarketDetailView android={android} payload={online ? payload : null} loading={online && loading} working={working} online={online}
+      onRetry={android && online && failed ? () => setAttempt(value => value + 1) : undefined}
       onBack={onBack} onStatus={(status) => void updateStatus(status)}
       onDelete={() => {
         const item = payload?.item;

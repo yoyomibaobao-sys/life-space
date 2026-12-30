@@ -1,4 +1,6 @@
 "use client";
+import CardFollowerCount from "@/components/ui/CardFollowerCount";
+import { useVideoFollowerCounts } from "./useVideoFollowerCounts";
 
 import { Capacitor } from "@capacitor/core";
 import Link from "@/components/navigation/InternalLink";
@@ -42,12 +44,21 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
   const [preview] = useState(() => cache.read<{cards: VideoCardRow[]; categories: VideoCardCategory[]}>());
   const [userId, setUserId] = useState<string | null>(null);
   const [cards, setCards] = useState<VideoCardRow[]>(preview?.cards ?? []);
+  const {counts} = useVideoFollowerCounts(cards,userId);
   const [categories, setCategories] = useState<VideoCardCategory[]>(preview?.categories ?? []);
   const [categoryFilter, setCategoryFilter] = useState<"all" | string>("all");
   const [isPlus, setIsPlus] = useState(false);
   const [membershipReady, setMembershipReady] = useState(false);
   const [loading, setLoading] = useState(!preview);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!mobileMode || !openMenuId) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!(event.target instanceof Element) || event.target.closest("[data-active-media-menu]") === null) setOpenMenuId(null);
+    };
+    document.addEventListener("pointerdown", dismiss, true);
+    return () => document.removeEventListener("pointerdown", dismiss, true);
+  }, [mobileMode, openMenuId]);
   const [busyAction, setBusyAction] = useState(false);
   const [busyCardId, setBusyCardId] = useState<string | null>(null);
   const [errorText, setErrorText] = useState("");
@@ -327,8 +338,8 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
                         onClick={() => { setOpenMenuId(null); setConfirmTarget({ kind: "card", id: card.id, label: card.title }); }}>{copy.remove}</button>
             </> : null;
             return (
-            <article key={card.id} data-web-media-card="owner" style={{...cardStyle, boxSizing:"border-box", minWidth:0, minHeight:130,
-              gridTemplateColumns:"minmax(0,1fr)", gap:2, padding:"6px 10px", alignContent:"space-between"}}>
+            <article key={card.id} data-web-media-card="owner" style={{...cardStyle, boxSizing:"border-box", minWidth:0, minHeight:mobileMode && !card.description && !(card.source_type === "quoted" && card.source_credit) ? 0 : 130,
+              gridTemplateColumns:"minmax(0,1fr)", gap:mobileMode ? 4 : 2, padding:"6px 10px", alignContent:"space-between"}}>
               <div style={cardMetaStyle}>
                 <span style={platformStyle}>{getVideoPlatformLabel(card.video_url, english ? "en" : "zh")}</span>
                 <span style={mutedStyle}>{card.visibility === "private" ? copy.private : copy.public}</span>
@@ -345,7 +356,10 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
                 <a href={card.video_url} target="_blank" rel="noopener noreferrer" style={openLinkStyle}>
                   {copy.open} <UiIcon name="arrow-right" size={14} />
                 </a>
-                <div style={{ position: "relative", zIndex: openMenuId === card.id ? 20 : 1 }}>
+                <span style={mobileMode ? {marginInlineStart:"auto",color:"#71806e",fontSize:13} : undefined}>
+                  <CardFollowerCount value={counts?.get(card.id) ?? "—"} label={english ? "Followers" : "关注数"} />
+                </span>
+                <div data-active-media-menu={openMenuId === card.id || undefined} style={{ position: "relative", zIndex: openMenuId === card.id ? 20 : 1 }}>
                   <button type="button" className={cardActions.trigger} data-app-more={mobileMode || undefined}
                     aria-label={english ? "More actions" : "更多操作"}
                     aria-haspopup="menu" aria-expanded={openMenuId === card.id}

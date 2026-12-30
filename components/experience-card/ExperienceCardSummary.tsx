@@ -1,12 +1,15 @@
 "use client";
+import UiIcon from "@/components/ui/UiIcon";
 
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
+import { AppCardContext } from "@/components/ui/AppCardContext";
+import ProjectMetaLine from "@/components/ui/ProjectMetaLine";
 import Link from "@/components/navigation/InternalLink";
 import CardFollowerCount from "@/components/ui/CardFollowerCount";
 import CompactActivityTime from "@/components/ui/CompactActivityTime";
 import type { ExperienceCardListItem } from "@/lib/experience-card-types";
 import { formatCompactPlaybackDuration } from "@/lib/experience-card-playback";
-import { useWeb } from "@/components/ui/WebCards";
+
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import styles from "@/components/experience-card/ExperienceCardSummary.module.css";
 
@@ -20,7 +23,7 @@ export default function ExperienceCardSummary({
   titleAction?: ReactNode;
 }) {
   const { t, language } = useLanguage();
-  const web = useWeb();
+  const app = useContext(AppCardContext);
   const guideCategory = item.archiveCategory === "plant" ||
     item.archiveCategory === "system" ||
     item.archiveCategory === "insect_fish" ||
@@ -66,11 +69,13 @@ export default function ExperienceCardSummary({
       </span>
       <span className={gallery ? `${styles.footer} ${styles.galleryFooter}` : styles.footer}>
         <span className={gallery ? `${styles.metrics} ${styles.galleryMetrics}` : styles.metrics}>
-          <CardFollowerCount value={item.bookmarkCount} label={`${t.experience.follow_count} ${item.bookmarkCount}`} />
-          {(!gallery || web) && <><span aria-hidden="true"> · </span>{t.experience.adoption_count} {item.helpfulCount}</>}
+          {app ? <ProjectMetaLine cardFollowerCount followerCount={item.bookmarkCount} commentCount={item.commentCount} helpfulCount={item.helpfulCount} /> : <>
+            <CardFollowerCount value={item.bookmarkCount} label={`${t.experience.follow_count} ${item.bookmarkCount}`} />
+            {" · "}{t.meta.comments} {item.commentCount}{" · "}{t.experience.adoption_count} {item.helpfulCount}
+          </>}
         </span>
-        <Link href={`/experience-cards/${item.id}`} className={gallery ? `${styles.details} ${styles.galleryDetails}` : styles.details}>
-          {t.experience.open_details}<span aria-hidden="true"> &gt;</span>
+        <Link data-open-detail href={`/experience-cards/${item.id}`} className={gallery ? `${styles.details} ${styles.galleryDetails}` : styles.details}>
+          {app ? (language === "zh" ? "详情" : "View") : t.experience.open_details}<span aria-hidden="true">{app ? <UiIcon name="arrow-right" size={14} /> : " >"}</span>
         </Link>
       </span>
     </span>

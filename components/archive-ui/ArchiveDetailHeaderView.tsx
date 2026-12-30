@@ -27,6 +27,7 @@ export type ArchiveProfileRow = {
   value?: ReactNode;
   field?: ArchiveProfileEditableField;
   content?: ReactNode;
+  expandedContent?: boolean;
 };
 
 export type ArchiveSystemNameCandidate = SystemNameSelectorCandidate;
@@ -473,6 +474,7 @@ export default function ArchiveDetailHeaderView({
               return (
                 <div
                   key={row.label}
+                  data-attribute-row={row.expandedContent ? "expanded" : "normal"}
                   role={editable ? "button" : undefined}
                   tabIndex={editable ? 0 : undefined}
                   onClick={() => {
@@ -491,6 +493,7 @@ export default function ArchiveDetailHeaderView({
                     ...(compactProfile ? compactProfileRowStyle : {}),
                     ...(editable ? profileRowEditableStyle : {}),
                     ...(editing ? profileRowEditingStyle : {}),
+                    ...(row.expandedContent ? { gridColumn: "1 / -1", gridTemplateColumns: "minmax(0, 1fr)", width: "100%" } : {}),
                   }}
                 >
                   <span style={profileLabelStyle}>{profileEditor ? row.label : row.label.replace(/\s*\*\s*$/, "")}</span>

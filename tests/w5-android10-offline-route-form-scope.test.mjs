@@ -25,7 +25,7 @@ vm.runInNewContext(output,ctx);
 const normalized=ctx.normalizePlantingRegion;
 const field=(region_name="",city_name="",country_code="CN")=>({country_code,country_name:"China",region_name,city_name});
 
-test("province-only and city-only addresses are accepted, completely empty locality rejected",()=>{
+test("legacy province-only and city-only addresses remain readable, completely empty locality rejected",()=>{
   assert.ok(normalized(field("浙江省","")));
   assert.ok(normalized(field("","宁波市")));
   assert.ok(normalized(field("浙江省","宁波市")));
@@ -34,11 +34,13 @@ test("province-only and city-only addresses are accepted, completely empty local
   assert.equal(normalized({...field("浙江省","","OTHER"),country_name:""}),null);
 });
 
-test("form requires country and one locality, not mandatory city, and displays direct errors",()=>{
-  assert.doesNotMatch(regionField,/<input required=\{required\} value=\{draft\.city_name\}/);
-  assert.match(regionField,/required=\{required\} value=\{draft\.country_code\}/);
-  assert.match(form,/normalizePlantingRegion\(plantingRegion\)/);
-  assert.match(form,/省／州或城市／区县至少一级/);
+test("planting form requires city, has optional district, and displays direct errors",()=>{
+  assert.match(regionField,/<select required=\{required\}[^>]*value=\{city\}/);
+  assert.match(regionField,/value=\{draft\.district_name\|\|""\}/);
+  assert.match(regionField,/区县（选填）/);
+  assert.match(regionField,/required=\{required\}[^>]*value=\{code\}/);
+  assert.match(form,/category === "plant" \? normalizePlantingRegionForWrite\(plantingRegion\) : normalizePlantingRegion\(plantingRegion\)/);
+  assert.match(form,/请选择国家／地区、省／州和城市/);
   assert.match(form,/请填写项目名称/);
   assert.match(form,/请选择或填写关联指引/);
   assert.match(form,/onSubmit=\{submit\} noValidate/);

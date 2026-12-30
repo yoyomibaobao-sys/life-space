@@ -31,18 +31,18 @@ function actualShellNavigation(initial) {
   `)(parseAndroidShellPath, initial);
 }
 
-function renderedExperienceDetail(screen, onBack) {
+function renderedExperienceDetail(screen, onBack, owner = "other") {
   const start = shell.indexOf('{screen.kind === "experience-detail" ?');
   const end = shell.indexOf('{screen.kind === "guides" ?', start);
   assert.ok(start > 0 && end > start);
   const fragment = shell.slice(start, end);
-  const transformed = transformSync(`function render(screen, setScreen) { const goBackInShell = setScreen; const online = true; const openingCard = { title: "Card" }; const ShellPageOptions = "test-options"; return (<React.Fragment>${fragment}</React.Fragment>); }`, {
+  const transformed = transformSync(`function render(screen, setScreen, owner) { const verifiedUserId = "self"; const goBackInShell = setScreen; const online = true; const openingCard = { title: "Card", user_id: owner }; const ShellPageOptions = "test-options"; return (<React.Fragment>${fragment}</React.Fragment>); }`, {
     loader: "tsx", format: "cjs", jsx: "transform", jsxFactory: "React.createElement", jsxFragment: "React.Fragment",
   }).code;
   const ExperienceCardContent = function ExperienceCardContent() {};
   const AndroidExperienceCardDetail = function AndroidExperienceCardDetail() {};
   const render = new Function("React", "ExperienceCardContent", "AndroidExperienceCardDetail", "openCloudLogin", "applyShellPath", `${transformed}; return render;`)(React, ExperienceCardContent, AndroidExperienceCardDetail, () => {}, () => false);
-  const tree = render(screen, onBack);
+  const tree = render(screen, onBack, owner);
   const route = React.Children.toArray(tree.props.children)[0];
   return route?.type === "test-options" ? route.props.children : route;
 }
@@ -63,6 +63,11 @@ test("personal and public experience routes remain distinct and their detail bac
   assert.equal(navigation.current().kind, "my-experience");
 
   navigation.navigate("/experience");
+  assert.equal(navigation.current().kind, "experience");
+  navigation.navigate("/experience-cards/card-2");
+  const own = renderedExperienceDetail(navigation.current(), navigation.setScreen, "self");
+  assert.equal(own.type.name, "ExperienceCardContent");
+  own.props.onBack();
   assert.equal(navigation.current().kind, "experience");
   navigation.navigate("/experience-cards/card-2");
   const publicDetail = renderedExperienceDetail(navigation.current(), navigation.setScreen);

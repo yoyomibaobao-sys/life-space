@@ -152,6 +152,15 @@ export default function ArchiveRecordCard({
   const [addPhotosOpen, setAddPhotosOpen] = useState(false);
   const [replacingMedia, setReplacingMedia] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const recordMenuRoot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menuOpen || !(androidAppMode || isLocalMode)) return;
+    const dismiss = (event: PointerEvent) => {
+      if (event.target instanceof Node && !recordMenuRoot.current?.contains(event.target)) setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", dismiss, true);
+    return () => document.removeEventListener("pointerdown", dismiss, true);
+  }, [menuOpen, androidAppMode, isLocalMode]);
   const [tagEditorOpen, setTagEditorOpen] = useState(false);
   const [editPanelOpen, setEditPanelOpen] = useState(false);
   const [cycleSaving, setCycleSaving] = useState(false);
@@ -252,8 +261,8 @@ export default function ArchiveRecordCard({
 
   const webStatus = (
     <span className="web-record-state">
-      <span>{!archive.is_public || item.visibility === "private"
-        ? (language === "zh" ? "私密" : "Private") : (language === "zh" ? "公开" : "Public")}</span>
+      {mode !== "viewer" && <span>{!archive.is_public || item.visibility === "private"
+        ? (language === "zh" ? "私密" : "Private") : (language === "zh" ? "公开" : "Public")}</span>}
       {statusBadge && <span style={mobileRecordInlineStatusStyle(statusBadge.kind)}>{statusBadge.label}</span>}
     </span>
   );
@@ -276,14 +285,14 @@ export default function ArchiveRecordCard({
   ) : null;
 
   const recordMoreMenu = mode === "owner" || pendingActions ? (
-                <div style={{ position: "relative", flexShrink: 0 }}>
+                <div ref={recordMenuRoot} style={{ position: "relative", flexShrink: 0 }}>
                   <button
                     type="button"
                     onClick={() => {
                       setMenuOpen((value) => !value);
                     }}
                     aria-label={copy.more_actions}
-                    style={mobileRecordMoreButtonStyle}
+                    data-app-more aria-expanded={menuOpen} style={mobileRecordMoreButtonStyle}
                   >
                     <UiIcon name="more" size={16} strokeWidth={2.1} />
                   </button>
@@ -492,10 +501,10 @@ export default function ArchiveRecordCard({
                   showCommentInputTrigger={webRecordLayout}
                   autoOpenComposerOnExpand={webRecordLayout ? false : undefined}
                   trailingAction={androidAppMode ? (<>
-                    <span style={mobileRecordVisibilityTextStyle}>
-                      {mode === "viewer" || (archive.is_public && item.visibility !== "private")
+                    {mode !== "viewer" && <span style={mobileRecordVisibilityTextStyle}>
+                      {archive.is_public && item.visibility !== "private"
                         ? (language === "zh" ? "公开" : "Public") : (language === "zh" ? "私密" : "Private")}
-                    </span>
+                    </span>}
                     {statusBadge && (
                     <span style={{ ...mobileRecordInlineStatusStyle(statusBadge.kind), fontSize: 13, whiteSpace: "nowrap" }}>
                       {statusBadge.label}
@@ -847,7 +856,7 @@ function DesktopAndMobileRecordActions({
           e.currentTarget.querySelector("summary")?.focus();
         }
       }}>
-      <summary aria-label={language === "zh" ? "记录操作" : "Record actions"}><UiIcon name="more" size={19} /></summary>
+      <summary data-record-more aria-label={language === "zh" ? "记录操作" : "Record actions"}><UiIcon name="more" size={19} /></summary>
       <div data-ls-dropdown="record">
       {archive.is_public ? (
         <RecordVisibilitySwitch

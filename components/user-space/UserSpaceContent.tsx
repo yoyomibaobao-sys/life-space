@@ -96,28 +96,30 @@ function getMediaPreviewUrl(media?: MediaItem | null) {
   return media?.display_thumb_url || getMediaUrl(media);
 }
 
-export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode = false }: { onBack?: () => void; userId: string; onLogin: (href: string) => void; mobileMode?: boolean }) {
+export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode = false, offlineContent }: { onBack?: () => void; userId: string; onLogin: (href: string) => void; mobileMode?: boolean; offlineContent?: React.ReactNode }) {
+  const offline = Boolean(offlineContent);
   const { language, t } = useLanguage();
   const [section, setSection] = useState<"info" | "projects" | "experience" | "videos">("info");
   const [authorCards, setAuthorCards] = useState<{owner:string; viewer:string | null; cards:ExperienceCardListItem[]} | null>(null);
   const [publicVideos, setPublicVideos] = useState<{ owner: string; cards: VideoCardListItem[] } | null>(null);
   const [publicMarket, setPublicMarket] = useState<{ owner: string; items: MarketPostDisplayRow[]; profiles: Map<string, MarketProfileBrief> } | null>(null);
   useEffect(() => {
-    if (section !== "videos" || publicVideos?.owner === userId) return;
+    if (offline || section !== "videos" || publicVideos?.owner === userId) return;
     let active = true;
     void loadPublicVideoCards(userId).then(cards => {
       if (active) setPublicVideos({ owner: userId, cards });
     }).catch(error => { console.error("Unable to load author media items", error); });
     return () => { active = false; };
-  }, [userId, section, publicVideos?.owner]);
+  }, [userId, section, publicVideos?.owner, offline]);
 
   useEffect(() => {
+    if (offline) return;
     let active = true;
     void fetchMarketFeed({ userId, limit: 40, sessionManagedByPage: true }).then(result => {
       if (active) setPublicMarket({ owner: userId, items: result.items, profiles: result.profiles });
     }).catch(error => { console.error("Unable to load author market listings", error); });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, offline]);
 
   async function refreshPublicMarket() {
     const result = await fetchMarketFeed({ userId, limit: 40, sessionManagedByPage: true });
@@ -131,6 +133,7 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
   const [videoCount, setVideoCount] = useState<number | null>(null);
   const [sources, setSources] = useState<Array<{id:string; title:string; href:string}> | null>(null);
   useEffect(() => {
+    if (offline) return;
     let active = true;
     void Promise.all([
       supabase.from("market_posts").select("id", { count:"exact", head:true }).eq("user_id", userId).eq("status","active"),
@@ -149,11 +152,11 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
       }
     });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, offline]);
   const [username, setUsername] = useState("");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   useEffect(() => {
-    if (!viewerReady) return;
+    if (offline || !viewerReady) return;
     let active = true;
     void (async () => {
       const {data, error} = await supabase.from("experience_cards").select("*").eq("user_id",userId).eq("status","published").order("updated_at",{ascending:false});
@@ -164,7 +167,7 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
       if (active) setAuthorCards({owner:userId,viewer:viewerId,cards});
     })().catch(error => { console.error("Unable to load author experience cards",error); });
     return () => {active = false;};
-  },[userId,viewerId,viewerReady,language]);
+  },[userId,viewerId,viewerReady,language,offline]);
 
   const [isFollowingUser, setIsFollowingUser] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
@@ -295,11 +298,12 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
   }
 
   useEffect(() => {
+    if (offline) return;
     let active = true;
     void loadData(() => active).catch(() => { if (active) setViewerReady(true); });
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [userId, offline]);
 
   const publicArchiveIds = useMemo(
     () => new Set(archives.map((a) => a.id)),
@@ -473,12 +477,12 @@ export default function UserSpaceContent({ userId, onLogin, onBack, mobileMode =
         isSelf={viewerId === userId}
         isFollowing={isFollowingUser}
         followBusy={followBusy}
-        onToggleFollow={() => void toggleUserFollow()}
+        onToggleFollow={offline ? undefined : () => void toggleUserFollow()}
       />
       <nav data-web-primary-rail="user" aria-label={language === "zh" ? "用户空间" : "User space"} style={{display:"grid",gridTemplateColumns:"repeat(4,max-content)",justifyContent:"space-around",overflowX:"auto",gap:6,margin:onBack ? "12px 0" : "3px 0 8px"}}>
         {(["info","projects","experience","videos"] as const).map(key => <button type="button" key={key} aria-pressed={section === key} onClick={() => setSection(key)} style={{whiteSpace:"nowrap",padding:"8px 3px",background:"transparent",border:0,borderBottom:section === key ? "2px solid #4f7252" : "2px solid transparent",color:section === key ? "#284e36" : "#586454",fontWeight:section === key ? 700 : 400}}>{language === "zh" ? ({info:"用户信息",projects:"项目",experience:"经验卡",videos:"媒体库"}[key]) : ({info:"Profile",projects:"Projects",experience:"Cards",videos:"Media library"}[key])}{key !== "info" && ` ${({projects:archives.length,experience:visibleCards?.length,videos:videoCount}[key]) ?? "…"}`}</button>)}
       </nav>
-      {section === "info" ? (
+      {offline ? offlineContent : section === "info" ? (
         <>
         <section className={info.panel} data-web-profile={!mobileMode || undefined}>
           <div className={info.field}>

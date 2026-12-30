@@ -211,8 +211,12 @@ test("new local planting projects require a region without changing legacy proje
   await fixture();
   await assert.rejects(dbModule.createLocalArchive({title:"new",category:"plant"}), /Enter the planting region/);
   const region = {country_code:"CN",country_name:"中国",region_name:"浙江",city_name:"宁波"};
+  await assert.rejects(dbModule.createLocalArchive({title:"new",category:"plant",planting_region:{...region,city_name:"",district_name:"鄞州区"}}), /Enter the planting region/);
   const created = await dbModule.createLocalArchive({title:"new",category:"plant",planting_region:region});
   assert.deepEqual(created.planting_region, region);
+  const withDistrict = {...region, district_name:"鄞州区"};
+  const four = await dbModule.createLocalArchive({title:"new",category:"plant",planting_region:withDistrict});
+  assert.deepEqual(four.planting_region, withDistrict);
   const legacy = await dbModule.getLocalArchiveDetail("old-project", owner);
   assert.equal(legacy.archive.planting_region, undefined);
   await assertOriginalPhoto(legacy);

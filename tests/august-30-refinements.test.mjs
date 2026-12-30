@@ -373,7 +373,10 @@ test("only vertical Home discovery and experience cards share the fixed height m
     assert.match(code, /VerticalFeedCard\.module\.css/);
     assert.match(code, /verticalCard\.card/);
     assert.match(code, /verticalCard\.media/);
-    assert.match(code, /verticalCard\.copy/);
+    if (path.includes("DiscoverProjectCard")) {
+      assert.match(code, /<FeedProjectContent/);
+      assert.match(source("components/project/FeedProjectContent.tsx"), /vertical\.copy/);
+    } else assert.match(code, /verticalCard\.copy/);
   }
   for (const path of ["components/project/ProjectSummaryCard.tsx", "components/archive/ArchiveCard.tsx", "components/archive-ui/ArchiveProjectCard.tsx", "components/discover/FollowedProjectCard.tsx", "app/market/page.tsx", "components/experience-card/ExperienceCardListCard.tsx"]) {
     assert.doesNotMatch(source(path), /VerticalFeedCard/);
@@ -720,16 +723,32 @@ test("temperature result labels show only the actual overlap and preserve gaps b
   assert.equal(guideLibrary.getPublicGuideTemperatureLabel(hornwort, "en"), "1–28°C");
 });
 
-test("plant filters remain unchanged while aquatic plants and fish expose habitat conditions", () => {
+test("plant filters remain unchanged while ecology uses simple single-choice habitat conditions", () => {
   const page = source("app/plant/page.tsx");
   assert.match(page, /useState<EnvironmentFilters>\(\{\s*light: "all",\s*water: "all",\s*temperature: "all",\s*scene: "all",\s*indoor: "all"/);
   assert.match(page, /matchesEnvironmentFilters\(/);
   assert.match(page, /\["temperature", "waterType", "light"\] as const/);
   assert.match(page, /\["temperature", "waterType"\] as const/);
-  assert.match(page, /type="checkbox" checked=\{checked\}/);
+  assert.match(page, /type="radio" name=\{`guide-habitat-\$\{key\}`\}/);
+  assert.match(page, /setWaterFilters\(\(current\) => \(\{ \.\.\.current, \[key\]: option.value \}\)\)/);
   assert.match(page, /activeSection\?\.slug === "aquatic_plants"/);
   assert.match(page, /activeSection\?\.slug === "fish_crustaceans"/);
-  assert.match(page, /\(waterPlants \|\| waterAnimals\) && hasCloudAccess/);
+  assert.match(page, /category === "insect_fish" && hasCloudAccess && habitatKeys.length > 0/);
+  assert.match(page, /mixedHabitat \? \(\["waterType"\] as const\)/);
+  assert.doesNotMatch(page, /waterFilters\.(waterTemperature|ambientTemperature)/);
+});
+
+test("ecology water and ambient temperature filters use separate verified fields", () => {
+  const base = { light: [], temperature: [], waterType: [], growthForm: "all", difficulty: "all" };
+  const betta = waterEntry("斗鱼", { temperature_min_c: 24, temperature_max_c: 26, water_types: ["freshwater"] });
+  const rabbit = entry("insect_fish", "兔", { content: { filters: { ambient_temperature_min_c: 10, ambient_temperature_max_c: 20 } } });
+  assert.equal(guideLibrary.matchesPublicGuideFilters(betta, { ...base, waterTemperature: ["c0_10"] }), false);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(betta, { ...base, waterTemperature: ["c22_26"], waterType: ["freshwater"] }), true);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(betta, { ...base, waterTemperature: ["c22_26"], waterType: ["marine"] }), false);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(betta, { ...base, ambientTemperature: ["c22_26"] }), false);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(rabbit, { ...base, ambientTemperature: ["c10_18"] }), true);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(rabbit, { ...base, waterTemperature: ["c10_18"] }), false);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(entry("insect_fish", "未知"), { ...base, ambientTemperature: ["c10_18"] }), false);
 });
 
 test("guide directory URLs preserve the global query and original browsing category", () => {
@@ -1192,7 +1211,13 @@ test("aquatic habitat categories use reviewed explicit classifications, not tole
   const unclassified = row("水榕", { temperature: "warm", temperature_min_c: 22, temperature_max_c: 28 });
   assert.equal(guideLibrary.matchesPublicGuideFilters(cool, { ...base, temperature: ["cool_ambient"], waterType: ["freshwater"] }), true);
   assert.equal(guideLibrary.matchesPublicGuideFilters(cool, { ...base, temperature: ["tropical"] }), false);
-  assert.equal(guideLibrary.matchesPublicGuideFilters(both, { ...base, temperature: ["tropical"] }), true);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(cool, { ...base, temperature: "cool_ambient", waterType: "freshwater" }), true);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(cool, { ...base, temperature: "tropical", waterType: "freshwater" }), false);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(tropical, { ...base, temperature: "tropical", waterType: "marine" }), true);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(tropical, { ...base, temperature: "tropical", waterType: "freshwater" }), false);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(both, { ...base, temperature: ["tropical"] }), false);
+  assert.equal(guideLibrary.matchesPublicGuideFilters(both, { ...base, temperature: "cool_ambient" }), true);
+  assert.deepEqual(guideLibrary.getAquaticHabitatTraits(both).temperature, ["cool_ambient"]);
   assert.equal(guideLibrary.matchesPublicGuideFilters(tropical, { ...base, temperature: ["tropical"], waterType: ["marine", "brackish"] }), true);
   assert.equal(guideLibrary.matchesPublicGuideFilters(tropical, { ...base, temperature: ["tropical"], waterType: ["freshwater"] }), false);
   assert.equal(guideLibrary.matchesPublicGuideFilters(unclassified, base), true);

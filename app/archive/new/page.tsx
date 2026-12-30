@@ -5,7 +5,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import PlantingRegionField from "@/components/archive/PlantingRegionField";
 import { usePlantingRegionDraft } from "@/lib/use-planting-region";
-import { normalizePlantingRegion } from "@/lib/planting-region";
+import { normalizePlantingRegion, normalizePlantingRegionForWrite } from "@/lib/planting-region";
 import { useRouter, useSearchParams } from "next/navigation";
 import { showToast } from "@/components/Toast";
 import ArchiveNewProjectFormShell, {
@@ -249,10 +249,10 @@ function NewArchiveContent() {
       return;
     }
 
-    if (category === "plant" && !normalizePlantingRegion(plantingRegion)) {
+    if (category === "plant" && !normalizePlantingRegionForWrite(plantingRegion)) {
       showToast(language === "en"
-        ? "Choose a country and enter a province/state or city/district."
-        : "请选择国家／地区，并填写省／州或城市／区县至少一级。");
+        ? "Choose a country, state/province and city."
+        : "请选择国家／地区、省／州和城市。");
       return;
     }
 

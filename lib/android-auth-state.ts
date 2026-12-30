@@ -203,7 +203,8 @@ export function createAndroidAuthController(options: AndroidAuthControllerOption
       return snapshot;
     }
     if (epoch !== authEpoch || options.isExplicitlySignedOut() || loginInProgress) return snapshot;
-    if (owner?.userId) {
+    const expected = pendingSessionUserId || snapshot.sessionUserId || snapshot.offlineReadOwner?.userId;
+    if (owner?.userId && (!expected || expected === owner.userId)) {
       publish({
         status: "offline-owner-read", sessionUserId: null, email: null,
         rememberedOwner: options.loadRememberedOwner(), explicitSignedOut: false,
@@ -245,6 +246,7 @@ export function createAndroidAuthController(options: AndroidAuthControllerOption
     // Persist only the exact Session whose access token was verified by the
     // authenticated getUser request; the staged storage value must match it.
     const safeToSeal = await commitVerifiedAndroidStartupSession(user.id, session);
+    if (epoch !== authEpoch || options.isExplicitlySignedOut()) return;
     if (!safeToSeal) {
       publishChecking("service-unavailable");
       return;
@@ -288,10 +290,12 @@ export function createAndroidAuthController(options: AndroidAuthControllerOption
     if (!initialized) return initialize();
     if (options.isExplicitlySignedOut() || loginInProgress ||
         snapshot.status === "signed-out") return snapshot;
-    if (revalidation && revalidationEpoch === authEpoch) return revalidation;
     if (!options.isServiceOnline()) {
+      // A pending cloud check must not block or overwrite the local read.
+      if (revalidation && revalidationEpoch === authEpoch) authEpoch += 1;
       return restoreOfflineOwner();
     }
+    if (revalidation && revalidationEpoch === authEpoch) return revalidation;
 
     const epoch = authEpoch;
     revalidationEpoch = epoch;

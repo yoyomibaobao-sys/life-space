@@ -11,6 +11,11 @@ export type UiIconName =
   | "calendar"
   | "check"
   | "help-circle"
+  | "play-circle"
+  | "player-expand"
+  | "player-collapse"
+  | "player-play"
+  | "player-pause"
   | "check-circle"
   | "chevron-down"
   | "chevron-up"
@@ -84,6 +89,16 @@ function IconPaths({ name }: { name: UiIconName }) {
       return <path d="M6 4.5A2.5 2.5 0 0 1 8.5 2h7A2.5 2.5 0 0 1 18 4.5V21l-6-3.7L6 21Z" fill={name === "bookmark-filled" ? "currentColor" : "none"} />;
     case "calendar":
       return <><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M8 2.5v5M16 2.5v5M3.5 9.5h17" /></>;
+    case "player-expand":
+      return <path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5" />;
+    case "player-collapse":
+      return <path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5" />;
+    case "player-play":
+      return <path d="M7.8 5.3 19 12 7.8 18.7Z" fill="currentColor" strokeWidth="1.5" />;
+    case "player-pause":
+      return <path d="M8.5 5.5v13m7-13v13" strokeWidth="3" />;
+    case "play-circle":
+      return <><circle cx="12" cy="12" r="9.5" /><path d="M10 8.6 15.5 12 10 15.4Z" fill="currentColor" strokeWidth="1.3" /></>;
     case "help-circle":
       return <><circle cx="12" cy="12" r="9" /><path d="M9.4 9a2.7 2.7 0 1 1 4.1 2.3C12.5 12 12 12.5 12 14M12 17h.01" /></>;
     case "check-circle":
@@ -199,6 +214,7 @@ export default function UiIcon({
 
   return (
     <svg
+      data-ui-icon={name}
       data-back-icon={name === "arrow-left" || undefined}
       viewBox="0 0 24 24"
       width={size}

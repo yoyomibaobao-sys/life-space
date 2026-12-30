@@ -86,6 +86,13 @@ test("Android system bars use modern edge-to-edge insets and page-aware contrast
   assert.match(nativeSystemUi, /setAppearanceLightStatusBars\(darkIcons\)/);
 });
 
+test("Android app increases text by ten percent while preserving the system preference and page scale", () => {
+  const activity = read("android/app/src/main/java/com/youshi/cultivation/MainActivity.java");
+  assert.match(activity, /systemScale = getResources\(\).getConfiguration\(\).fontScale/);
+  assert.match(activity, /setTextZoom\(Math.round\(systemScale \* 110\)\)/);
+  assert.doesNotMatch(activity, /setInitialScale|Settings\.System\.put/);
+});
+
 test("Android login uses one resize path and blocks IME extracted-text overlays", () => {
   const config = read("capacitor.config.ts");
   const login = read("app/login/page.tsx");

@@ -11,12 +11,12 @@ test("Android discovery uses an ended icon and preserves web text and administra
   assert.match(card, /review\.change/);
 });
 
-test("Android followed project puts category control on the footer and hides follow count", () => {
+test("Android followed project puts category control on the footer and shows follow count", () => {
   const card = read("components/follow/FollowProjectTile.tsx");
-  assert.match(card, /followerCount=\{app \? undefined : item\.followerCount\}/);
+  assert.match(card, /followers=\{item\.followerCount\}/);
   assert.match(card, /ownerRow[\s\S]*?app && actions && <span className=\{tile.inlineActions\}/);
   assert.match(card, /feed.imageMeta[\s\S]*?app &&[\s\S]*?tile.imageHelp.*HelpMark[\s\S]*?feed.imageTitleArea/);
-  assert.match(card, /web-feed-stats[\s\S]*?web && <HelpMark[\s\S]*?app && .*<EndedMark [^]*?feed.ownerRow/);
+  assert.match(card, /FeedProjectContent[\s\S]*?web && <HelpMark[\s\S]*?app && .*<EndedMark [^]*?feed.ownerRow/);
   assert.doesNotMatch(card.slice(card.indexOf("feed.ownerRow")), /<EndedMark/);
 });
 test("Android experience details use compact comment interaction, playback metadata and real view count", () => {
@@ -25,11 +25,11 @@ test("Android experience details use compact comment interaction, playback metad
   const player = read("components/experience-card/PublicExperiencePlayer.tsx");
   assert.match(detail, /bookmarkTarget=\{bookmarkTarget\}/);
   assert.match(detail, /androidDetail\s+bookmarkTarget=[^\n]+\s+viewCount=\{viewCount/);
-  assert.match(interactions, /data-app-metrics=[^]*?t\.meta\.views[^]*?name="follow"[^]*?name="helpful"[^]*?name="comment"/);
+  assert.match(interactions, /data-app-metrics=[^]*?t\.meta\.views[^]*?name=\{androidDetail \? "user" : "follow"\}[^]*?name="helpful"[^]*?name="comment"/);
   assert.match(detail, /getExperienceCardVideoDuration\(scenes\)/);
   assert.match(detail, /incrementExperienceCardViewCount/);
   assert.match(detail, /viewCount/);
   assert.match(interactions, /compactDetail = webDetail \|\| androidDetail/);
   assert.match(interactions, /isPublic && !compactDetail/);
-  assert.match(player, /appFullscreen && currentScene.kind === "record" && currentScene.imageIndex !== null/);
+  assert.match(player, /appFullscreen \? imageLabel && \(\s*<span data-experience-image-count[^]*?\{imageLabel\}/);
 });

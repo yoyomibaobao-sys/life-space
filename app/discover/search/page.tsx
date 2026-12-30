@@ -28,7 +28,8 @@ import type { FeedItem } from "@/lib/discover-types";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
 export default function DiscoverSearchPage() {
-  const { onBack, onOpenProject, initialSearch } = useContext(DiscoverSearchContext);
+  const { onBack, onOpenProject, initialSearch, offlineContent } = useContext(DiscoverSearchContext);
+  const offline = Boolean(offlineContent);
   const { t, language } = useLanguage();
   const web = useWeb();
   const [similarQuery, setSimilarQuery] = useState("");
@@ -45,6 +46,7 @@ export default function DiscoverSearchPage() {
   const [initialized, setInitialized] = useState(false);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const skipNextUrlSyncRef = useRef(false);
+  const searchEpoch = useRef(0);
 
 async function performSearch(
   nextFilters: SearchFilters,
@@ -69,6 +71,7 @@ async function performSearch(
     );
   }
 
+  const epoch = ++searchEpoch.current;
   setSearchLoading(true);
   setSearchHasRun(true);
   if (nextKind === "all") {
@@ -76,12 +79,17 @@ async function performSearch(
       fetchDiscoverProjectSearchResults(nextFilters, web),
       fetchDiscoverSearchResults(nextFilters),
     ]);
+    if (epoch !== searchEpoch.current) return;
     setProjectResults(projects);
     setRecordResults(records);
   } else if (nextKind === "projects") {
-    setProjectResults(await fetchDiscoverProjectSearchResults(nextFilters, web));
+    const projects = await fetchDiscoverProjectSearchResults(nextFilters, web);
+    if (epoch !== searchEpoch.current) return;
+    setProjectResults(projects);
   } else {
-    setRecordResults(await fetchDiscoverSearchResults(nextFilters, related ? { sourceRecord } : undefined));
+    const records = await fetchDiscoverSearchResults(nextFilters, related ? { sourceRecord } : undefined);
+    if (epoch !== searchEpoch.current) return;
+    setRecordResults(records);
   }
   setSearchLoading(false);
 }
@@ -158,17 +166,18 @@ const hasFilters = Object.entries(filters).some(([key, value]) =>
 }, [initialSearch, web]);
 
  useEffect(() => {
-  if (!initialized || similarQuery) return;
+  if (!initialized || similarQuery || offline) return;
+  let active = true;
   const timer = window.setTimeout(() => {
     const syncUrl = initialSearch === undefined && !skipNextUrlSyncRef.current;
     skipNextUrlSyncRef.current = false;
-    void performSearch(filters, searchKind, { syncUrl }).catch(() => { setRecordResults([]); setSearchLoading(false); });
+    void performSearch(filters, searchKind, { syncUrl }).catch(() => { if (active) { setRecordResults([]); setSearchLoading(false); } });
   }, related ? 0 : 280);
 
-  return () => window.clearTimeout(timer);
+  return () => { active = false; ++searchEpoch.current; window.clearTimeout(timer); };
   // performSearch intentionally runs from the latest filter snapshot.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [filters, initialized, searchKind, similarQuery]);
+}, [filters, initialized, searchKind, similarQuery, offline]);
 
   if (similarQuery) return <WebSimilarRecords search={similarQuery} key={similarQuery}/>;
 
@@ -179,7 +188,7 @@ const hasFilters = Object.entries(filters).some(([key, value]) =>
         onSearchKindChange={changeSearchKind}
         onBack={onBack}
       />)}
-      <main data-desktop-collection=""
+      {offlineContent ?? <main data-desktop-collection=""
       style={{
         padding: "10px 14px 14px",
         maxWidth: 960,
@@ -230,7 +239,7 @@ const hasFilters = Object.entries(filters).some(([key, value]) =>
           hideHeader={isMobileViewport}
         />
       ) : null}
-      </main>
+      </main>}
     </>
   );
 }

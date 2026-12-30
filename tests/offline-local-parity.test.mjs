@@ -137,8 +137,8 @@ test("local projects reuse the cloud archive card and detail header without redu
   assert.match(archivePage, /endedLocalArchives\.map\(\(archive\) => renderLocalArchiveCard\(archive\)\)/);
   assert.match(localView, /help_status: null,\s*view_count: 0,\s*};/);
   assert.doesNotMatch(localView, /follower_count: 0/);
-  assert.match(cloudCard, /followerCount: href \? undefined : item\.follower_count/);
-  assert.match(cloudCard, /followerCount=\{href \? undefined : item\.follower_count\}/);
+  assert.match(cloudCard, /followerCount: item\.follower_count/);
+  assert.match(cloudCard, /followerCount=\{item\.follower_count\}/);
   assert.match(localDetail, /view=\{ArchiveProjectDetailView\}/);
   assert.match(localDetail, /archiveCopy\.local_project/);
   assert.doesNotMatch(localDetail, /archiveCopy\.saved_on_this_device/);

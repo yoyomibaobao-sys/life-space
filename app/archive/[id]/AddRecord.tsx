@@ -192,6 +192,7 @@ export default function AddRecord({
   // Only an interrupted native cloud picker is recoverable, once, on the next
   // authenticated open of the same cloud project. This is not a drafts system.
   const restoreCheckedRef = useRef(false);
+  const restoredUnsent = useRef<string | null>(null);
   const restoredVisibilityRef = useRef(false);
   useEffect(() => {
     if (restoreCheckedRef.current || !mobileMode || !isAndroidRecordGallery() ||
@@ -215,6 +216,25 @@ export default function AddRecord({
       setIsHelpRecord(!publicationAccess && restored.isHelpRecord);
       setSelectedCycleId(restored.selectedCycleId ?? undefined);
       setEndSelectedCycleAfterSave(restored.endSelectedCycleAfterSave);
+      if (interrupted.phase === "submitting-unknown" && publicationAccess && !autoSubmit &&
+          !restored.isHelpRecord && restored.previousPhotoCount === 1) {
+        // In 1.0.35 a single-photo attempt checks authority before create.
+        // After create, the journal must have a receipt before the next check.
+        setSubmissionNeedsReview(true);
+        const draft = await readRecovery(user.id, archiveId, interrupted.requestId);
+        if (disposed || !membershipScope.current.live || membershipScope.current.revoked ||
+            !publicationAccessRef.current?.isCurrent() || publicationAccessRef.current.ownerId !== user.id ||
+            peekCloudPickerResume(user.id, archiveId)?.requestId !== interrupted.requestId) return;
+        if (draft?.phase === "media-unknown" && draft.lastError === "publication_authority_changed" &&
+            draft.recordId === null && !draft.recordProof && draft.photos.length === 1 &&
+            draft.note === restored.text.trim() && draft.photos[0].image?.size > 0) {
+          const photo = draft.photos[0];
+          restoredUnsent.current = interrupted.requestId;
+          appendFiles([new File([photo.image], photo.originalName, { type: photo.image.type || "image/jpeg" })]);
+          setSubmissionNeedsReview(false);
+          return;
+        }
+      }
       if (interrupted.phase === "submitting-unknown" || interrupted.phase === "reconcile-only") {
         setSubmissionNeedsReview(true);
         return;
@@ -1089,8 +1109,9 @@ export default function AddRecord({
 
       // The persisted uncertainty gate also applies during the brief window
       // before the recovery useEffect has set React button state.
-      if (mobileMode && isAndroidRecordGallery() &&
-          ["submitting-unknown", "reconcile-only"].includes(peekCloudPickerResume(user.id, archiveId)?.phase || "")) {
+      const pending = mobileMode && isAndroidRecordGallery() ? peekCloudPickerResume(user.id, archiveId) : null;
+      if (pending && (pending.phase === "reconcile-only" ||
+          (pending.phase === "submitting-unknown" && (autoSubmit || pending.requestId !== restoredUnsent.current)))) {
         setSubmissionNeedsReview(true);
         setLoading(false);
         return;
@@ -1181,6 +1202,11 @@ export default function AddRecord({
               quality: selectedQuality(files[0], freshMembership),
             });
           }
+          // Photo compression and local persistence may outlast the permission
+          // check. No cloud write has started, so do not fence an unsent draft.
+          assertPublicationCurrent();
+          const currentMarker = peekCloudPickerResume(user.id, archiveId);
+          if (currentMarker && currentMarker.requestId !== restoredUnsent.current) throw Error("publication_changed");
           saveCloudPickerResume({
             version: 1, ownerId: user.id, archiveId,
             requestId, phase: "submitting-unknown",
@@ -1330,6 +1356,10 @@ export default function AddRecord({
       }
       if (submissionOwnerId && submissionRequestId) {
         clearCloudPickerResume(submissionOwnerId, archiveId, submissionRequestId);
+        if (restoredUnsent.current) {
+          await eraseRecovery(submissionOwnerId, archiveId, restoredUnsent.current).catch(() => undefined);
+          restoredUnsent.current = null;
+        }
         if (stagedSinglePhoto) {
           await eraseRecovery(submissionOwnerId, archiveId, submissionRequestId).catch(() => undefined);
         }

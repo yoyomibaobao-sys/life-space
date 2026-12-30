@@ -208,6 +208,7 @@ const bridgeHtml = bridgeTemplate.replace(
 );
 
 await fs.mkdir(outputRoot, { recursive: true });
+await fs.cp(path.join(root, "public/planting-regions"), path.join(outputRoot, "planting-regions"), { recursive: true });
 await fs.mkdir(path.join(outputRoot, "payments"), { recursive: true });
 await fs.copyFile(path.join(root, "public/payments/alipay-cloud-membership-64.jpg"), path.join(outputRoot, "payments/alipay-cloud-membership-64.jpg"));
 await fs.copyFile(path.join(root, "public/payments/proof-example.svg"), path.join(outputRoot, "payments/proof-example.svg"));

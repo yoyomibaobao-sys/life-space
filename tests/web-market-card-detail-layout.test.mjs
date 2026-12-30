@@ -30,4 +30,21 @@ test("Android market copy distributes short rows down to the thumbnail baseline"
   assert.match(card, /contentStyle, justifyContent: "space-between"/);
   assert.match(card, /const contentStyle: CSSProperties = \{[^}]*minHeight: side[^}]*flexDirection: "column"/);
   assert.doesNotMatch(shell, /\[data-app-market-copy\]\s*\{[^}]*justify-content:\s*flex-start/);
+  assert.match(card, /contentStyle, justifyContent: "space-between", gap: 1/);
+  assert.match(card, /app \? \{ \.\.\.headerStyle, flexWrap: "nowrap" \}/);
+  assert.match(shell, /\[data-market-posts\] \[data-app-market-copy\]\s*\{[^}]*gap: 1px !important/);
+  assert.match(shell, /\[data-app-market-copy\] > h2\s*\{[^}]*line-height: 1\.2 !important/);
+});
+
+test("Android market summaries retain two complete lines under APP typography", () => {
+  const shell = read("../mobile-offline-src/offline.css");
+  assert.match(card, /descriptionStyle[^\n]*WebkitLineClamp: 2/);
+  assert.match(shell, /\[data-app-market-copy\] > p\s*\{[^}]*max-height: none !important;[^}]*flex: 0 0 auto !important;/);
+});
+
+test("Android market cards share one price and delivery-method line, including no-price listings", () => {
+  assert.match(card, /app && \(price \|\| method\) \? \([\s\S]*?<div style=\{appPriceMethodStyle\}>[\s\S]*?\{price \?[\s\S]*?\{method \?/);
+  assert.match(card, /!app && method \? <div style=\{methodStyle\}>/);
+  assert.match(card, /!app && !compact && price/);
+  assert.match(card, /appPriceMethodStyle: CSSProperties = \{[^}]*display: "flex"[^}]*alignItems: "baseline"/);
 });

@@ -1,5 +1,5 @@
 import { isConfirmedCloudSourceMissing } from "@/lib/confirmed-cloud-catalog";
-import { normalizePlantingRegion, type PlantingRegion } from "@/lib/planting-region";
+import { normalizePlantingRegion, normalizePlantingRegionForWrite, type PlantingRegion } from "@/lib/planting-region";
 import { loadDefaultRecordLocation, normalizeRecordLocation, type RecordLocation } from "@/lib/record-location";
 import type { ArchiveCategory } from "@/lib/archive-categories";
 import { isLocalDateBefore, toLocalDateEndIso } from "@/lib/archive-cycle-dates";
@@ -306,6 +306,8 @@ export type PendingCloudSyncSummary = {
   title: string;
   latest_pending_time: string | null;
   record_count: number;
+  new_record_count?: number;
+  pending_parent_count?: number;
   image_count: number;
   estimated_media_bytes: number;
   failed_record_count: number;
@@ -2063,7 +2065,7 @@ export async function listPendingCloudSyncSummaries(
         archiveParticipatesInPendingCloudSync(archive) &&
         isLocalArchiveVisibleToOwner(archive, ownerContext)
     )
-    .map((archive) => {
+    .map((archive): PendingCloudSyncSummary | null => {
       const pendingRecords = records
         .filter((record) => record.archive_id === archive.id)
         .map((record) => ({
@@ -2105,6 +2107,8 @@ export async function listPendingCloudSyncSummaries(
           return !latest || Date.parse(time) > Date.parse(latest) ? time : latest;
         }, null),
         record_count: pendingRecords.length,
+        new_record_count: pendingRecords.filter(r => r.sync.operation_kind === "create-record").length,
+        pending_parent_count: new Set([...pendingRecords.map(r => r.id), ...pendingImages.map(i => i.record_id)]).size,
         image_count: pendingImages.length,
         estimated_media_bytes: pendingImages.reduce(
           (total, image) => total + Math.max(0, Number(image.cached_size) || 0),
@@ -4376,7 +4380,7 @@ export async function createLocalArchive(input: {
 }) {
   const timestamp = nowIso();
   const category = normalizeLocalArchiveCategory(input.category);
-  if (category === "plant" && !normalizePlantingRegion(input.planting_region)) {
+  if (category === "plant" && !normalizePlantingRegionForWrite(input.planting_region)) {
     throw new Error("请填写项目种植地区 / Enter the planting region.");
   }
   const ownerUserId = normalizeOptionalText(input.local_owner_user_id);

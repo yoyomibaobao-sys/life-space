@@ -106,9 +106,11 @@ test("fallback covers are scoped to one session and never written to disk", () =
   assert.notEqual(market.read()?.items[0], "private-cover");
 });
 
-test("discovery and personal projects share staged navigation without a horizontal cover", () => {
+test("Android opens details immediately with a back action and no horizontal cover", () => {
   const shell = read("mobile-offline-src/main.tsx");
-  assert.match(shell, /\["list", "activity", "discover-search"\]\.includes\(screenRef.current.kind\).*next.kind === "cloud-detail"/);
+  assert.doesNotMatch(shell, /setStaged|pendingPublicSource|onReady=\{reveal\}/);
+  assert.match(shell, /setScreen\(\{ kind: "public-detail" \}\)/);
+  assert.match(read("components/archive-ui/ReadonlyPublicProjectDetail.tsx"), /<DetailFrame title=\{item.archive_title\} onBack=\{onBack\}/);
   assert.doesNotMatch(shell, /cover: liveCloudCardImageUrl\(openingProject\)|重新核验|正在核验云空间|云端连接已恢复/);
   assert.doesNotMatch(read("components/archive-ui/ReadonlyPublicProjectDetail.tsx"), /<img src=\{item.display_image_url\}/);
   assert.match(shell, /useLayoutEffect\(\(\) => \{\s*const top = pendingScroll.current/);
@@ -137,4 +139,107 @@ test("short project returns retain the list only inside the verified owner scope
   assert.match(shell, /const projectScope = online && cloudUserId && auth.verification === "verified" && !auth.explicitSignedOut/);
   assert.match(shell, /keepProjects && readOwnerContext\?\.userId === cloudUserId && cloudReadable/);
   assert.match(shell, /hidden=\{screen.kind !== "list"\} data-android-shell-page="personal-space"/);
+});
+
+test("only a real gallery interruption can reopen a project editor on load", async () => {
+  const from = controller.indexOf("const picker = isAndroidRecordGallery()");
+  const until = controller.indexOf("if (!accept()) return;",controller.indexOf("setAddOpen(true);",from));
+  assert.ok(from > 0 && until > from);
+  const run = compile("(async () => {" + controller.slice(from, until) + "})()");
+  for (const phase of ["submitting-unknown", "reconcile-only", "selected"]) {
+    let opens = 0;
+    await vm.runInNewContext(run, {
+      userId:"u", archiveId:"a", isAndroidRecordGallery:()=>true,
+      peekCloudPickerResume:()=>({phase}), accept:()=>true,
+      supabase:{auth:{getUser:async()=>({data:{user:{id:"u"}}})}},
+      setTab(){},setAddOpen(){opens++},
+    });
+    assert.equal(opens, phase === "selected" ? 1 : 0);
+  }
+});
+
+test("restoring an unsent single photo requires the exact pre-create failure, owner and request", async () => {
+  const form = read("app/archive/[id]/AddRecord.tsx");
+  const start = form.indexOf('if (interrupted.phase === "submitting-unknown" && publicationAccess');
+  const end = form.indexOf('if (interrupted.phase === "submitting-unknown" ||', start);
+  assert.ok(start > 0 && end > start);
+  const run = compile("(async () => {" + form.slice(start,end) + "})()");
+  for (const scenario of ["preflight", "receipt", "other", "auto", "stale", "network"]) {
+    const files = [];
+    await vm.runInNewContext(run,{
+      File, interrupted:{phase:"submitting-unknown",requestId:"r"}, archiveId:"a",
+      restored:{text:"test",previousPhotoCount:1},autoSubmit:scenario === "auto",
+      publicationAccess:{},user:{id:"u"},disposed:false, membershipScope:{current:{live:true}},
+      publicationAccessRef:{current:{ownerId:scenario==="other"?"v":"u",isCurrent:()=>true}},
+      readRecovery:async()=>({phase:"media-unknown",lastError:scenario==="network"?"network":"publication_authority_changed",
+        recordId:scenario==="receipt"?"id":null,note:"test",photos:[{image:new Blob(["abc"]),originalName:"test.jpg"}]}),
+      peekCloudPickerResume:()=>({requestId:scenario==="stale"?"s":"r"}),
+      restoredUnsent:{current:null},appendFiles:next=>files.push(...next),setSubmissionNeedsReview(){},
+    });
+    assert.equal(files.length, scenario === "preflight" ? 1 : 0);
+  }
+});
+
+test("Android feed previews accelerate online opens only for the same verified owner and filters", () => {
+  const store = new Map();
+  const auth = { status: "signed-in", verification: "verified", sessionUserId: "one" };
+  const api = {}, navigator = { onLine: true };
+  let now = 1000;
+  vm.runInNewContext(compile(read("lib/android-first-screen.ts")), {
+    exports: api, Date: { now: () => now }, window: { navigator },
+    require: () => ({ getAndroidAuthSnapshot: () => auth, resolveAndroidReadOwner: () => ({ userId: auth.sessionUserId ?? auth.offlineReadOwner?.userId }) }),
+    localStorage: {getItem:key=>store.get(key),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}
+  });
+  const source = read("mobile-offline-src/main.tsx");
+  const key = new Function("auth","cloudUserId","language","activityFilterMode","activityHelpOnly",
+    source.slice(source.indexOf("const activityScope ="),source.indexOf("const activityPreview =")) + "return activityScope;");
+  const scope = () => key(auth, "one", "zh", "all", false);
+  const pages = [scope(), "discover-experience", "following", "following-experience", "following-videos", "market"];
+  const cache = page => api.firstScreen("one","zh",page);
+  for (const page of pages) cache(page).save(["card"]);
+  navigator.onLine = false;
+  Object.assign(auth, { status:"offline-owner-read", verification:"offline-owner-read", sessionUserId:null, offlineReadOwner:{userId:"one"} });
+  assert.notEqual(scope(), pages[0]);
+  for (const page of pages) assert.equal(cache(page).read(), undefined);
+  navigator.onLine = true;
+  for (const page of pages) assert.equal(cache(page).read(), undefined);
+  Object.assign(auth, {status:"signed-in", verification:"verified", sessionUserId:"one"});
+  now += 301000;
+  assert.equal(cache(key(auth,"one","zh","all",true)).read(), undefined);
+  for (const page of pages) {
+    navigator.onLine = false;
+    cache(page).save([]);
+    assert.equal(cache(page).read(), undefined);
+    navigator.onLine = true;
+    assert.equal(cache(page).read()[0], "card");
+    assert.equal(api.firstScreen("one","en",page).read(), undefined);
+    auth.sessionUserId = "two";
+    assert.equal(cache(page).read(), undefined);
+    auth.sessionUserId = "one";
+    auth.explicitSignedOut = true;
+    assert.equal(cache(page).read(), undefined);
+    auth.explicitSignedOut = false;
+  }
+  now += 86400000;
+  for (const page of pages) assert.equal(cache(page).read(), undefined);
+});
+
+test("near-end observer waits for scrolling and stops before requesting the next batch", () => {
+  let callback, stops = 0, loads = 0;
+  const api = {};
+  vm.runInNewContext(compile(read("lib/android-first-screen.ts")), {
+    exports: api, require: () => ({}),
+    IntersectionObserver: class {
+      constructor(fn, options) { callback = fn; assert.match(options.rootMargin, /480px/); }
+      observe() {}
+      disconnect() { stops++; }
+    }
+  });
+  const stop = api.observeFeedEnd({}, () => { assert.equal(stops, 1); loads++; });
+  callback([{isIntersecting:false}]);
+  assert.equal(loads, 0);
+  callback([{isIntersecting:true}]);
+  assert.equal(loads, 1);
+  stop();
+  assert.equal(stops, 2);
 });

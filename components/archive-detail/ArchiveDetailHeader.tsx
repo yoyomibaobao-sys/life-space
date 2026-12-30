@@ -1,7 +1,7 @@
 "use client";
 import { getDurationDays } from "@/lib/project-duration";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import ArchiveDetailHeaderView, {
   type ArchiveProfileFieldSave,
   type ArchiveProfileSystemNameValue,
@@ -16,7 +16,7 @@ import {
 import type { ArchiveDetailArchive, ArchiveMode } from "@/lib/archive-detail-types";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import PlantingRegionEditor from "@/components/archive/PlantingRegionEditor";
-import { normalizePlantingRegion, type PlantingRegion } from "@/lib/planting-region";
+import { normalizePlantingRegionForWrite, type PlantingRegion } from "@/lib/planting-region";
 
 export default function ArchiveDetailHeader({
   mode,
@@ -79,7 +79,7 @@ export default function ArchiveDetailHeader({
   onSaveSource?: (value: string) => Promise<void> | void;
   onSaveNote?: (value: string) => Promise<void> | void;
   onSaveArchiveSummary?: (value: string) => Promise<void> | void;
-  onSavePlantingRegion?: (region: PlantingRegion) => Promise<void>;
+  onSavePlantingRegion?: (region: PlantingRegion | null) => Promise<void>;
   profileExtra?: ReactNode;
   showPageChrome?: boolean;
   showProfileActions?: boolean;
@@ -88,6 +88,7 @@ export default function ArchiveDetailHeader({
   visibilityLabel?: string | null;
 }) {
   const { language, t } = useLanguage();
+  const [plantingRegionEditing, setPlantingRegionEditing] = useState(false);
   const copy = t.archive;
   const archiveCategory = normalizeArchiveCategory(archive.category);
   const createdAtText = formatDate(archive.created_at) || copy.none;
@@ -144,20 +145,21 @@ export default function ArchiveDetailHeader({
       field: "systemName" as const,
     },
     { label: copy.category_required, value: localizedCategoryLabel, field: "category" as const },
-    ...(archiveCategory === "plant"
-      ? [{
-          label: copy.planting_region_required,
+    {
+          label: archiveCategory === "plant" ? copy.planting_region_required : language === "zh" ? "地址（选填）" : "Location (optional)",
+          expandedContent: plantingRegionEditing,
           content: (
             <PlantingRegionEditor
               layout="attribute"
+              required={archiveCategory === "plant"}
               language={language}
               value={archive.planting_region}
               canEdit={mode === "owner" && canWriteCloud}
               onSave={onSavePlantingRegion}
+              onEditingChange={setPlantingRegionEditing}
             />
           ),
-        }]
-      : []),
+    },
     { label: copy.source, value: archive.source || copy.not_filled, field: "source" as const },
     { label: copy.note, value: archive.note || copy.not_filled, field: "note" as const },
     {
@@ -182,7 +184,7 @@ export default function ArchiveDetailHeader({
     if (change.field === "category") {
       if (
         change.value === "plant" &&
-        !normalizePlantingRegion(archive.planting_region)
+        !normalizePlantingRegionForWrite(archive.planting_region)
       ) {
         throw new Error(
           language === "zh"

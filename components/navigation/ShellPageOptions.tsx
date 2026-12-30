@@ -3,6 +3,9 @@
 import { createContext, useContext, type ReactNode } from "react";
 
 type Options = {
+  feedNotice?: ReactNode;
+  feedPending?: boolean;
+  rememberMarketTitle?: (id: string, title: string) => void;
   guestActions?: ReactNode;
   prepare?: boolean;
   visible?: boolean;

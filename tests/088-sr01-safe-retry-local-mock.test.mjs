@@ -66,7 +66,7 @@ const fakeSupabase={
   storage:{
     from(bucket){
       assert.equal(bucket,"media");
-      return {list:async(folder,{search})=>{
+      return {download: async key => ({data:state.remoteObjects.has(key)?new Blob([state.changed?"different":key.includes("/thumbs/")?"thumbnail-bytes":"original-bytes"]):null,error:null}),list:async(folder,{search})=>{
         if(state.storageError)return {data:null,error:{message:"storage list failed"}};
         return {data:[...state.remoteObjects].filter(x=>x.startsWith(folder+"/")).map(x=>({name:x.slice(folder.length+1)})).filter(x=>x.name.includes(search)),error:null};
       }};
@@ -81,6 +81,7 @@ globalThis.fetch=async(input,init)=>{
     assert.ok(key.startsWith(owner+"/"));
     assert.ok(state.remoteObjects.has(key),"verification requires a staged object");
     state.verificationPosts.push(key);
+    if(state.mode==="pending")return new Response("{}",{status:503});
     if(state.mode==="verify503")return new Response('{"error":"unavailable"}',{status:503});
     return new Response('{"status":"verified"}',{status:200});
   }
@@ -166,7 +167,7 @@ const stubs={
     "export const standardizeRecordPhotoFile=async()=>{throw Error('unexpected compression')};",
     "export const createImageThumbnailFile=async()=>({wasGenerated:true,file:new File(['thumbnail-bytes'],'thumbnail.jpg',{type:'image/jpeg'})});"
   ].join("\n"),
-  "@/lib/planting-region":"export const normalizePlantingRegion=x=>x;",
+  "@/lib/planting-region":"export const normalizePlantingRegion=x=>x; export const normalizePlantingRegionForWrite=x=>x;",
   "@/lib/storage-usage":[
     "export const reserveStorageUpload=args=>globalThis.__sr01.reserve(args);",
     "export const settleStorageUploadReservation=()=>globalThis.__sr01.settle();"
@@ -192,7 +193,7 @@ const bundle=await build({
   }}]
 });
 const mod=await import("data:text/javascript;base64,"+Buffer.from(bundle.outputFiles[0].contents).toString("base64"));
-const send=()=>mod.syncPendingCloudArchive({localArchiveId,targetRecordId:localRecordId,ownerContext:{userId:owner}});
+const send=()=>mod.syncPendingCloudArchive({resumeVerifiedObjects:true,localArchiveId,targetRecordId:localRecordId,ownerContext:{userId:owner}});
 const img=()=>state.local.records[0].images[0];
 const pathPair=()=>mod.buildPendingMediaStoragePaths({userId:owner,recordId,operationId:opId,fileName:"original.jpg",thumbnailName:"thumbnail.jpg"});
 const noRemoteWrites=()=>{assert.equal(state.reserves.length,0);assert.equal(state.storagePosts.length,0);assert.equal(state.writes,0);};
@@ -347,3 +348,18 @@ test("first normal upload still works and second dispatch is a no-op",async()=>{
 });
 
 process.on("exit",()=>{globalThis.fetch=prevFetch;});
+
+test("an interrupted verification resumes only for matching stored bytes without reupload",async()=>{
+  reset("pending-cloud-sync",null,0,"pending");
+  assert.equal((await send()).success,false);
+  assert.equal(img().sync.last_error,"record_photo_verification_pending");
+  state.mode="success";
+  state.changed=true;
+  assert.equal((await send()).success,false);
+  assert.equal(state.writes,0);
+  state.changed=false;
+  assert.equal((await send()).success,true);
+  assert.equal(state.storagePosts.length,2);
+  assert.equal(state.writes,1);
+  assert.equal(img().sync.status,"synced");
+});

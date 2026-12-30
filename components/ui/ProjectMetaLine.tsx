@@ -1,6 +1,7 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useContext, type CSSProperties } from "react";
+import { AppCardContext } from "./AppCardContext";
 import CardFollowerCount from "@/components/ui/CardFollowerCount";
 import CompactActivityTime from "@/components/ui/CompactActivityTime";
 import UiIcon, { type UiIconName } from "@/components/ui/UiIcon";
@@ -55,6 +56,7 @@ export default function ProjectMetaLine({
   className?: string;
   style?: CSSProperties;
 }) {
+  const app = useContext(AppCardContext);
   const { language, t } = useLanguage();
   const compactNumberFormatter = new Intl.NumberFormat(
     language === "en" ? "en" : "zh-CN",
@@ -82,7 +84,7 @@ export default function ProjectMetaLine({
     items.push({
       key: "record",
       icon: "record",
-      hideIcon: compactProjectStats,
+      hideIcon: compactProjectStats || app,
       accessibleLabel: `${t.meta.records} ${count}`,
       value: `${compactNumberFormatter.format(count)}${t.meta.record_suffix}`,
     });
@@ -92,7 +94,7 @@ export default function ProjectMetaLine({
     items.push({
       key: "duration",
       icon: "duration",
-      hideIcon: compactProjectStats,
+      hideIcon: compactProjectStats || app,
       accessibleLabel: `${ended ? t.meta.duration_ended : t.meta.duration_ongoing} ${days} ${t.meta.day_suffix}`,
       value: `${compactNumberFormatter.format(days)}${t.meta.day_suffix}`,
     });
@@ -105,7 +107,7 @@ export default function ProjectMetaLine({
       viewItem.value = `${t.meta.views} ${viewItem.value}`;
     }
   }
-  addCount("follow", "follow", t.meta.follows, followerCount);
+  addCount("follow", app ? "user" : "follow", t.meta.follows, followerCount);
   addCount("comment", "comment", t.meta.comments, commentCount);
   addCount("photo", "image", t.meta.photos, photoCount);
   addCount("project", "project", t.meta.projects, projectCount);
@@ -134,7 +136,7 @@ export default function ProjectMetaLine({
 
   return (
     <span
-      className={className}
+      data-statistics className={className}
       style={{
         display: "inline-flex",
         alignItems: "center",
@@ -151,6 +153,7 @@ export default function ProjectMetaLine({
       ) : (
         <span
           key={item.key}
+          data-stat={item.key}
           className={item.key === "view" && !textViewCount ? "mobile-app-desktop-only" : undefined}
           aria-label={item.accessibleLabel}
           style={{ display: "inline-flex", alignItems: "center", gap: 4 }}

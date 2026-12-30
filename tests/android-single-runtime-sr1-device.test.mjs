@@ -116,7 +116,7 @@ test("cloud cache media cannot open lightbox; local and live cloud still can", (
   assert.doesNotMatch(cloud, /canOpenMediaLightbox=\{false\}/);
 });
 
-test("public-detail and network feeds show unavailable after going offline", () => {
+test("Android keeps feed controls mounted but replaces cards when offline", () => {
   const shell = read("mobile-offline-src/main.tsx");
   const follow = read("app/follow/page.tsx");
   const market = read("app/market/page.tsx");
@@ -133,19 +133,24 @@ test("public-detail and network feeds show unavailable after going offline", () 
     const start = shell.indexOf(`{screen.kind === "${kind}"`);
     assert.ok(start >= 0, kind);
     const block = shell.slice(start, start + 700);
-    assert.match(block, /!online/);
-    assert.match(block, /<MobileNetworkUnavailableState/);
+    assert.match(block, kind === "discover-search" ? /offlineContent=\{online \? undefined/ : /!online/);
+    if (kind === "discover-search") assert.match(block, /<MobileNetworkUnavailableState/);
+    else assert.doesNotMatch(block, /<MobileNetworkUnavailableState/);
   }
   const followingStart = shell.indexOf(`{screen.kind === "following"`);
   assert.ok(followingStart >= 0);
   const followingBlock = shell.slice(followingStart, followingStart + 700);
   assert.match(followingBlock, /<FollowPage/);
-  assert.match(followingBlock, /!online \? <MobileNetworkUnavailableState/);
+  assert.doesNotMatch(followingBlock, /!online.*MobileNetworkUnavailableState/);
   const marketStart = shell.indexOf(`{screen.kind === "market"`);
   assert.ok(marketStart >= 0);
   const marketBlock = shell.slice(marketStart, marketStart + 700);
   assert.match(marketBlock, /<MarketPage/);
-  assert.match(marketBlock, /online \? <MarketPage[^\n]+ : <MobileNetworkUnavailableState/);
+  assert.doesNotMatch(marketBlock, /online \? <MarketPage/);
+  for (const route of [follow, market]) {
+    assert.match(route, /<MobileContentTopBar[\s\S]*shellNavigate && !online \? <MobileNetworkUnavailableState/);
+    assert.doesNotMatch(route, /hasFeedCards/);
+  }
   assert.match(follow, /useAndroidConnectivity/);
   assert.match(follow, /<MobileNetworkUnavailableState/);
   assert.match(market, /useAndroidConnectivity/);

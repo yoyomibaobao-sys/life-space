@@ -1,5 +1,8 @@
 "use client";
 
+import { supabase } from "@/lib/supabase";
+import { useShellPageOptions } from "@/components/navigation/ShellPageOptions";
+
 import { useEffect, useState, type CSSProperties } from "react";
 import styles from "./MarketDetailView.module.css";
 import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
@@ -16,7 +19,8 @@ import { extractExternalHttpUrl } from "@/lib/external-url";
 import type { LightboxImage } from "@/lib/archive-detail-types";
 import type { MarketDetailPayload, MarketPostDisplayRow, MarketDetailMediaRow as MarketMediaRow } from "@/lib/market-detail-loader";
 
-export default function MarketDetailView({ payload, loading, working, online, onBack, onStatus, onDelete, onExternalLink, android = false }: {
+export default function MarketDetailView({ payload, loading, working, online, onBack, onStatus, onDelete, onExternalLink, android = false, onRetry }: {
+  onRetry?: () => void;
   payload: MarketDetailPayload | null;
   loading: boolean;
   working: boolean;
@@ -39,6 +43,24 @@ export default function MarketDetailView({ payload, loading, working, online, on
   const favorite = currentUserId && !isOwner && item && marks && (item.status === "active" || marks.length > 0)
     ? <MarketFavoriteButton key={item.id} userId={currentUserId} postId={item.id} saved={marks[0]} label />
     : null;
+  const postId = item?.id;
+  const [total, setTotal] = useState<{id:string; count:number} | null>(null);
+  useEffect(() => {
+    if (!online || !postId) return;
+    let version = 0;
+    async function refresh(id: string) {
+      const current = ++version;
+      const { data, error } = await supabase.from("market_favorite_counts")
+        .select("favorite_count").eq("post_id", id).maybeSingle();
+      if (current === version) setTotal(!error && data ? {id, count:Number(data.favorite_count)} : null);
+    }
+    const update = () => { void refresh(postId); };
+    update();
+    window.addEventListener("market-favorites-changed", update);
+    return () => { version++; window.removeEventListener("market-favorites-changed", update); };
+  }, [online, postId, currentUserId]);
+  const savedCount = total && total.id === postId
+    ? <span>{language === "zh" ? "收藏" : "Saves"} {total.count}</span> : null;
   const [lightboxImages, setLightboxImages] = useState<LightboxImage[]>([]);
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
@@ -78,12 +100,14 @@ export default function MarketDetailView({ payload, loading, working, online, on
     setLightboxIndex(nextIndex);
   }
 
-  const header = android ? <MobilePageHeaderView title={item?.title || t.market.detail_title}
-    titleText={item?.title || t.market.detail_title} onBack={onBack} ariaLabel={t.nav.back}
+  const { detailPreview } = useShellPageOptions();
+  const header = android ? <MobilePageHeaderView wrapTitle title={<span data-market-title>{item?.title || detailPreview?.title || t.market.detail_title}</span>}
+    titleText={item?.title || detailPreview?.title || t.market.detail_title} onBack={onBack} ariaLabel={t.nav.back}
     right={item && <MarketShareButton item={item} disabled={!online} />} /> : null;
 
+  const retry = onRetry && <button type="button" style={backLinkStyle} onClick={onRetry}>{language === "zh" ? "重新加载" : "Reload"}</button>;
   if (loading) {
-    return <main data-market-detail-view="true" style={pageStyle}>{header}{android ? <section aria-busy="true" className="app-detail-frame" /> : t.market.loading}</main>;
+    return <main data-market-detail-view="true" style={pageStyle}>{header}{android ? <section aria-busy="true" className="app-detail-frame">{t.market.loading}</section> : t.market.loading}</main>;
   }
 
   if (!item) {
@@ -93,7 +117,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
           <button type="button" onClick={onBack} className="mobile-app-desktop-only" style={backLinkStyle}>
             <UiIcon name="arrow-left" size={15} /> {t.market.back_to_market}
           </button>
-          <section style={emptyStyle}>{online ? t.market.not_found : (language === "zh" ? "当前未联网，联网后查看集市详情" : "Offline. Connect to view this listing.")}</section>
+          {(online || !android) && <section style={emptyStyle}>{retry || (online ? t.market.not_found : (language === "zh" ? "当前未联网，联网后查看集市详情" : "Offline. Connect to view this listing."))}</section>}
         </div>
       </main>
     );
@@ -123,6 +147,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
   return (
     <>
       {header}
+      {retry}
       <main data-market-detail-view="true" style={android ? { ...pageStyle, paddingTop: 6 } : pageStyle}>
         <div style={shellStyle} className={!android ? styles.webShell : undefined}>
           <button type="button" onClick={onBack} className="mobile-app-desktop-only" style={backLinkStyle}>
@@ -130,18 +155,17 @@ export default function MarketDetailView({ payload, loading, working, online, on
           </button>
 
           <section style={android ? { ...panelStyle, paddingTop: 8 } : panelStyle} className={!android && (coverImageUrl || additionalMarketMedia.length) ? `market-listing-wide ${styles.webWidePanel}` : undefined}>
-            <div className="listing-heading" style={{display:"contents"}}>
+            <div className="listing-heading" style={android ? {display:"grid",gridTemplateColumns:"minmax(0,1fr)",gap:6,marginBottom:8,minWidth:0} : {display:"contents"}}>
             {android ? <>
-              <div style={{display:"flex",alignItems:"center",gap:"4px 8px",flexWrap:"wrap",fontSize:12,color:"#758070"}}>
-                <InternalLink href={isOwner ? "/archive" : `/user/${item.user_id}`} style={publisherLinkStyle}>{profile?.username || t.market.unset_username}</InternalLink>
+                <InternalLink href={isOwner ? "/archive" : `/user/${item.user_id}`} style={{...publisherLinkStyle,overflow:"hidden",whiteSpace:"nowrap",textOverflow:"ellipsis"}}>{profile?.username || t.market.unset_username}</InternalLink>
+              <div data-market-stats style={{display:"flex",alignItems:"center",gap:"4px 9px",flexWrap:"wrap",fontSize:13,lineHeight:1.4,color:"#677565"}}>
                 <span>{language === "zh" ? "发布" : "Posted"} {compactDate(item.published_at || item.created_at,false)}</span>
                 {updated && <span>{language === "zh" ? "更新" : "Updated"} {compactDate(updated,false)}</span>}
-                <span style={{display:"flex",flex:"1 0 auto",alignItems:"center",justifyContent:"space-between",gap:6}}>
-                  <span>{language === "zh" ? "浏览" : "Views"} {item.view_count ?? 0}</span>
-                  {favorite}
-                </span>
+                <span>{language === "zh" ? "浏览" : "Views"} {item.view_count ?? 0}</span>
+                {savedCount}
+                {favorite && <span style={{marginInlineStart:"auto"}}>{favorite}</span>}
               </div>
-              <div style={badgeRowStyle}>
+              <div data-market-badges style={badgeRowStyle}>
                 <span style={typeBadgeStyle}>{getMarketPostTypeLabel(item.post_type,language)}</span>
                 <span style={categoryBadgeStyle}>{getMarketItemCategoryLabel(item.item_category,language)}</span>
                 {price && <strong style={{fontSize:16,color:"#a65d37"}}>{price}</strong>}
@@ -154,6 +178,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
                 <span>{language === "zh" ? "发布" : "Posted"} {compactDate(item.published_at || item.created_at, false)}</span>
                 {updated && <span>{language === "zh" ? "更新" : "Updated"} {compactDate(updated, false)}</span>}
                 <span>{language === "zh" ? "浏览" : "Views"} {item.view_count ?? 0}</span>
+                {savedCount}
                 <span style={{display:"inline-flex",alignItems:"center",gap:6}}>
                   {favorite}
                   <MarketShareButton item={item} disabled={!online} />
@@ -252,7 +277,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
 
             {transaction}
             {item.description ? (
-              <section style={descriptionBlockStyle}>{item.description}</section>
+              <section style={android ? {...descriptionBlockStyle, lineHeight:1.55} : descriptionBlockStyle}>{item.description}</section>
             ) : null}
 
             {hasSource && sourceArchiveId ? <section style={summaryInlineStyle}>

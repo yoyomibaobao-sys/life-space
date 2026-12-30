@@ -8,7 +8,7 @@ import {
   type MouseEvent,
 } from "react";
 import UiIcon from "@/components/ui/UiIcon";
-import PublicExperiencePlayer from "@/components/experience-card/PublicExperiencePlayer";
+import PublicExperiencePlayer, { useExperienceFullscreen } from "@/components/experience-card/PublicExperiencePlayer";
 import styles from "@/components/experience-card/PublicExperienceFeed.module.css";
 import { loadExperienceCard } from "@/lib/experience-cards";
 import type {
@@ -16,11 +16,6 @@ import type {
   ExperienceCardListItem,
 } from "@/lib/experience-card-types";
 import { useLanguage } from "@/lib/i18n/useLanguage";
-import {
-  APP_STATUS_BAR_DARK,
-  APP_STATUS_BAR_LIGHT,
-  setAppStatusBarTheme,
-} from "@/components/StatusBarTheme";
 import ExperienceCardSummary from "@/components/experience-card/ExperienceCardSummary";
 import verticalCard from "@/components/ui/VerticalFeedCard.module.css";
 import { getArchiveCategoryLabel } from "@/lib/archive-categories";
@@ -91,12 +86,12 @@ export default function PublicExperienceGallery({
                   className={styles.previewImage}
                 />
               ) : (
-                <span className={styles.previewPlaceholder}>
+                <span data-empty-experience className={styles.previewPlaceholder}>
                   <UiIcon name="image" size={23} />
                 </span>
               )}
               {showCategoryBadge && item.archiveCategory ? (
-                <span className={styles.previewCategoryBadge}>
+                <span data-feed-category className={styles.previewCategoryBadge}>
                   {getArchiveCategoryLabel(item.archiveCategory, language)}
                 </span>
               ) : null}
@@ -136,11 +131,9 @@ function ExperienceFullscreenViewer({
   const pushedHistoryRef = useRef(false);
   const [activeIndex, setActiveIndex] = useState(initialIndex);
 
+  useExperienceFullscreen(true);
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     document.documentElement.dataset.mobileOverlayOpen = "true";
-    setAppStatusBarTheme(APP_STATUS_BAR_DARK);
 
     window.history.pushState(
       { ...(window.history.state || {}), __experienceFullscreen: true },
@@ -172,9 +165,7 @@ function ExperienceFullscreenViewer({
       if (frameRef.current !== null) window.cancelAnimationFrame(frameRef.current);
       window.removeEventListener("popstate", handlePopState);
       window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
       delete document.documentElement.dataset.mobileOverlayOpen;
-      setAppStatusBarTheme(APP_STATUS_BAR_LIGHT);
     };
     // This overlay owns one temporary browser-history entry while mounted.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -204,7 +195,7 @@ function ExperienceFullscreenViewer({
 
   return (
     <div
-      className={styles.fullscreenOverlay}
+      data-experience-screen className={styles.fullscreenOverlay}
       role="dialog"
       aria-modal="true"
       aria-label={t.experience.fullscreen_aria}
@@ -242,11 +233,9 @@ export function ExperienceFullscreenDetail({
   const { t } = useLanguage();
   const pushedHistoryRef = useRef(false);
 
+  useExperienceFullscreen(true);
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     document.documentElement.dataset.mobileOverlayOpen = "true";
-    setAppStatusBarTheme(APP_STATUS_BAR_DARK);
 
     window.history.pushState(
       { ...(window.history.state || {}), __experienceFullscreen: true },
@@ -269,9 +258,7 @@ export function ExperienceFullscreenDetail({
     return () => {
       window.removeEventListener("popstate", handlePopState);
       window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
       delete document.documentElement.dataset.mobileOverlayOpen;
-      setAppStatusBarTheme(APP_STATUS_BAR_LIGHT);
     };
     // One temporary history entry belongs to this overlay mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -287,7 +274,7 @@ export function ExperienceFullscreenDetail({
 
   return (
     <div
-      className={styles.fullscreenOverlay}
+      data-experience-screen className={styles.fullscreenOverlay}
       role="dialog"
       aria-modal="true"
       aria-label={t.experience.fullscreen_aria}

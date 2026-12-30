@@ -171,7 +171,7 @@ type FollowUserCard = {
 };
 
 export default function FollowPage() {
-  const { guestActions, cacheOwner, visible = true, prepare = false, onReconnect } = useShellPageOptions();
+  const { feedNotice, feedPending, guestActions, cacheOwner, visible = true, prepare = false, onReconnect } = useShellPageOptions();
   const shellNavigate = useInternalNavigate();
   const navigate = (href: string) => { if (!shellNavigate?.(href)) window.location.assign(href); };
   const { language, t } = useLanguage();
@@ -249,13 +249,10 @@ export default function FollowPage() {
       ? resourceKind === "videos" ? (language === "zh" ? "搜索视频" : "Search videos") : followT.search_experience_cards
       : followT.search_users;
   const [expanded, setExpanded] = useState(false);
-  const visited = useRef(false);
   const bounded = prepare && !expanded;
-  const enabled = visible || prepare;
+  const enabled = (visible || prepare) && !feedPending;
   useEffect(() => {
     if (!visible || !prepare) return;
-    if (visited.current) { setExpanded(true); setLoadVersion(value=>value+1); }
-    visited.current = true;
     const expand = () => setExpanded(true);
     window.addEventListener("scroll", expand, {passive:true, once:true});
     return () => window.removeEventListener("scroll", expand);
@@ -1230,7 +1227,10 @@ export default function FollowPage() {
         </WebCollectionControls>
         </div>
 
-        {guestActions ? guestActions : loading ? (
+        {feedNotice}
+        {shellNavigate && !online ? <MobileNetworkUnavailableState onReconnect={onReconnect} />
+          : feedPending ? <section className="app-list-frame" aria-busy="true" />
+          : guestActions ? guestActions : loading ? (
           <div style={emptyWrapStyle}>{followT.loading}</div>
         ) : !online ? (
           <MobileNetworkUnavailableState onReconnect={onReconnect} />
@@ -1628,7 +1628,7 @@ function MobileFollowProjectCard({
       unread={unread}
       latestText={item.latestNote}
       latestTime={item.latestRecordTime}
-      followerCount={web ? item.followerCount : undefined}
+      followerCount={item.followerCount}
       recordCount={item.recordCount}
       durationDays={item.durationDays}
       ownerLine={`${item.ownerName}${item.ownerRegion ? ` · ${item.ownerRegion}` : ""}`}

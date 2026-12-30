@@ -97,6 +97,16 @@ test("coarse project region never inherits a profile street address or record GP
   assert.equal("longitude" in provinceOnly, false);
   assert.equal(regions.normalizePlantingRegion({...input, city_name:22}), null);
   assert.equal(regions.formatPlantingRegion(input), "中国 · 浙江 · 宁波");
+  assert.equal(regions.normalizePlantingRegionForWrite({...input, city_name:""}), null);
+  assert.equal(regions.normalizePlantingRegionForWrite({...input, region_name:""}), null);
+  assert.equal(regions.normalizePlantingRegionForWrite(input).district_name, "");
+  const four = {...input, district_name:" 鄞州区 "};
+  assert.deepEqual(regions.normalizePlantingRegionForWrite(four), {country_code:"CN",country_name:"中国",region_name:"浙江",city_name:"宁波",district_name:"鄞州区"});
+  assert.equal(regions.formatPlantingRegion(four), "中国 · 浙江 · 宁波 · 鄞州区");
+  assert.equal(regions.normalizePlantingRegionForWrite({...four, city_name:""}), null);
+  assert.equal(regions.normalizePlantingRegion({...input, district_name:22}), null);
+  assert.equal(regions.normalizePlantingRegion({...input, district_name:"a\u0001b"}), null);
+  assert.equal(regions.normalizePlantingRegion({...input, district_name:"x".repeat(81)}), null);
 });
 
 test("cloud processing failures cannot silently upload the original photo", async () => {

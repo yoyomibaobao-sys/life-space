@@ -56,11 +56,21 @@ export type MarketDetailPayload = {
 export async function loadMarketPostDetail(
   client: SupabaseClient,
   id: string,
+  onListing?: (listing: MarketDetailPayload) => void,
 ): Promise<MarketDetailPayload> {
-  const [{ data: { user } }, { data, error }] = await Promise.all([
-    client.auth.getUser(),
-    client.from("market_posts").select("*").eq("id", id).maybeSingle(),
-  ]);
+  const identity = client.auth.getUser();
+  const post = client.from("market_posts").select("*").eq("id", id).maybeSingle();
+  const [auth, { data, error }] = onListing
+    ? await Promise.all([identity.catch(() => null), post.then(result => {
+        if (result.error) throw result.error;
+        if (result.data?.id === id) {
+          onListing({ item: result.data as MarketPostRow, currentUserId: null, profile: null,
+            archive: null, sourceRecord: null, marketMedia: [] });
+        }
+        return result;
+      })])
+    : await Promise.all([identity, post]);
+  const user = auth?.data.user;
 
   if (error) {
     console.error("load market detail error:", error);

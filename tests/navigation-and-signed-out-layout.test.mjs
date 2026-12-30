@@ -556,11 +556,13 @@ test("project archive label, following cards, and discover cards use the refined
   assert.match(followedCss, /\.body \{[\s\S]*?height: 104px/);
 
   assert.match(discoverCard, /className=\{styles\.imageTitleArea\}/);
-  assert.match(discoverCard, /<InlineRecordSummary text=\{item\.card_summary\} time=\{item\.public_activity_at\}/);
-  assert.match(discoverCard, /className=\{styles\.projectMeta\}/);
-  assert.match(discoverCard, /<ProjectMetaLine[\s\S]*?recordCount=\{item\.public_record_count\}[\s\S]*?durationDays=\{durationDays\}[\s\S]*?ended=\{Boolean\(item\.archive_ended_at\)\}/);
+  assert.match(discoverCard, /<FeedProjectContent[^>]*item\.card_summary\}[^>]*time=\{item\.public_activity_at\}/);
+  const content = await source("components/project/FeedProjectContent.tsx");
+  assert.match(content, /<InlineRecordSummary text=\{note\} time=\{time\}/);
+  assert.match(content, /<ProjectMetaLine[^>]*recordCount=\{records\} durationDays=\{days\} ended=\{ended\}[^>]*className=\{feed\.projectMeta\}/);
+  assert.match(discoverCard, /<FeedProjectContent[\s\S]*?records=\{item\.public_record_count\}[\s\S]*?days=\{durationDays\}[\s\S]*?ended=\{Boolean\(item\.archive_ended_at\)\}/);
   assert.doesNotMatch(discoverCard, /item\.public_comment_count/);
-  assert.match(discoverCard, /followerCount=\{item\.follower_count\}/);
+  assert.match(discoverCard, /followers=\{item\.follower_count\}/);
   assert.doesNotMatch(discoverCard, /viewCount=/);
   assert.doesNotMatch(discoverCard, /getProjectSystemName|species_name_snapshot/);
   assert.match(discoverCss, /\.grid \{[\s\S]*?align-items: stretch/);

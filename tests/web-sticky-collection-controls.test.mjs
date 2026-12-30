@@ -20,7 +20,7 @@ test("each public collection groups only its title and controls above the scroll
   for (const [page, name, marker, card] of [
     ["discover", "discover", "<DiscoverFilterBar", "<DiscoverProjectGrid"],
     ["experience", "experience", "data-web-taxonomy=", "<PublicExperienceGallery"],
-    ["follow", "follow", "data-web-follow-users-rail", "{guestActions ? guestActions : loading ?"],
+    ["follow", "follow", "data-web-follow-users-rail", "projectTiles"],
     ["market", "market", 'className="desktop-market-filters"', "<MobileMarketFeedCard"],
   ]) {
     const text = read("../app/" + page + "/page.tsx");
@@ -29,6 +29,10 @@ test("each public collection groups only its title and controls above the scroll
     assert.ok(start >= 0 && end > start, page);
     assert.ok(text.slice(start,end).includes(marker), page + " controls");
     assert.ok(text.indexOf(card, end) > end, page + " cards remain outside");
+    if (page === "follow") {
+      assert.ok(text.indexOf("{feedNotice}", end) > end, "follow loading and connectivity remain outside sticky controls");
+      assert.ok(!text.slice(start, end).includes("projectTiles"), "follow project tiles never enter sticky controls");
+    }
     const diagnostics = ts.transpileModule(text, { fileName: "page.tsx", compilerOptions: { jsx: ts.JsxEmit.ReactJSX }, reportDiagnostics: true }).diagnostics;
     assert.equal(diagnostics.filter(x=>x.category===ts.DiagnosticCategory.Error).length, 0, page + " TSX syntax");
   }

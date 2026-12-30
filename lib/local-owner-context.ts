@@ -153,9 +153,17 @@ export async function readTrustedOfflineOwner(): Promise<StoredLocalOwnerContext
   if (!environment || !continuity) return null;
   try {
     await offlineRevocation;
-    const result = await offlineOwnerKeystore.inspectOfflineOwnerProofReadOnly({
+    const inspect = () => offlineOwnerKeystore.inspectOfflineOwnerProofReadOnly({
       environment, ownerId: continuity.ownerId, sessionId: continuity.sessionId,
     });
+    const result = await inspect().catch(async () => {
+      await new Promise(resolve => setTimeout(resolve, 250));
+      const latest = cachedOfflineSession(environment);
+      if (epoch !== offlineProofEpoch || wasLocalOwnerExplicitlySignedOut() ||
+          latest?.ownerId !== continuity.ownerId || latest.sessionId !== continuity.sessionId) return null;
+      return inspect();
+    });
+    if (!result) return null;
     // Recheck current SDK hints after the asynchronous bridge response.
     const current = cachedOfflineSession(environment);
     return epoch === offlineProofEpoch && !wasLocalOwnerExplicitlySignedOut() &&
@@ -163,7 +171,13 @@ export async function readTrustedOfflineOwner(): Promise<StoredLocalOwnerContext
       result.status === "valid" && result.persistentStateUnchanged === true &&
       result.ownerMatchesExpected === true && result.sessionMatchesExpected === true
       ? { userId: continuity.ownerId, email: null } : null;
-  } catch { return null; }
+  } catch (error) {
+    const latest = cachedOfflineSession(environment);
+    if (epoch !== offlineProofEpoch || wasLocalOwnerExplicitlySignedOut() ||
+        latest?.ownerId !== continuity.ownerId || latest.sessionId !== continuity.sessionId) return null;
+    // Only a transport error may retain an already verified in-process grant.
+    throw error;
+  }
 }
 
 export async function sealTrustedOfflineOwner(

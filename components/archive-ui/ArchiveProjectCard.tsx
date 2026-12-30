@@ -210,10 +210,9 @@ export default function ArchiveProjectCard({
               recordCount={project.recordCount}
               durationDays={project.durationDays}
               ended={Boolean(project.ended)}
-              viewCount={project.viewCount}
+              order={["follow", "record", "duration"]}
               cardFollowerCount
               followerCount={project.followerCount}
-              commentCount={project.commentCount}
               compactProjectStats
             />
           ) : (

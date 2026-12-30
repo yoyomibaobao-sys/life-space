@@ -769,7 +769,25 @@ async function hasPendingMediaStorageObject(storagePath: string) {
   return data.some((entry) => entry.name === name);
 }
 
+// Both object uploads returned success. Never replay either Storage write.
+function pendingPhotoVerification(sync: LocalImage["sync"]) {
+  return sync.status === "failed" && sync.operation_kind === "upload-image" &&
+    (sync.attempt_count || 0) > 0 && sync.last_attempt_outcome === "unknown" &&
+    sync.last_error === "record_photo_verification_pending" &&
+    !!sync.cloud_archive_id && !!sync.cloud_record_id &&
+    !!sync.client_operation_id && sync.cloud_media_id === sync.client_operation_id;
+}
+
+async function requireMatchingPhoto(path: string, local: Blob) {
+  const { data, error } = await supabase.storage.from("media").download(path);
+  if (error || !data || data.size !== local.size) throw Error("record_photo_verification_pending");
+  const remote = new Uint8Array(await data.arrayBuffer());
+  const bytes = new Uint8Array(await local.arrayBuffer());
+  if (!bytes.every((value, i) => remote[i] === value)) throw Error("record_photo_verification_pending");
+}
+
 async function syncImage(params: {
+  resumeVerifiedObjects?: boolean;
   image: LocalImage;
   cloudArchiveId: string;
   cloudRecordId: string;
@@ -783,7 +801,8 @@ async function syncImage(params: {
   if (image.sync.status === "failed" && !isFailedRetry) {
     throw new Error("失败图片缺少有效尝试记录，已阻止自动重试。");
   }
-  if (isFailedRetry && image.sync.last_attempt_outcome !== "definite-rejection") {
+  const verifyOnly = params.resumeVerifiedObjects && pendingPhotoVerification(image.sync);
+  if (isFailedRetry && !verifyOnly && image.sync.last_attempt_outcome !== "definite-rejection") {
     throw new Error("上次上传结果不确定，必须先核账，禁止自动重试。");
   }
   if (isFailedRetry) {
@@ -843,7 +862,12 @@ async function syncImage(params: {
     return;
   }
 
-  if (isFailedRetry) {
+  if (verifyOnly) {
+    await requireMatchingPhoto(storagePath, uploadFile);
+    if (thumbPath && thumbFile) await requireMatchingPhoto(thumbPath, thumbFile);
+    await assertRecordPhotoAttachmentsVerified([storagePath, thumbPath]);
+    await assertPendingImageRetryTarget(params);
+  } else if (isFailedRetry) {
     const paths = [storagePath, ...(thumbPath ? [thumbPath] : [])];
     const objectStates = await Promise.all(
       paths.map(async (path) => ({
@@ -908,39 +932,41 @@ async function syncImage(params: {
       throw new Error("容量预约状态未证明可安全使用，已停止图片上传。");
     }
 
-    const mainUpload = await uploadMediaStorageObject(storagePath, uploadFile, {
-      contentType: uploadFile.type || "image/jpeg",
-      upsert: !isFailedRetry,
-    });
-    if (mainUpload.error) {
-      attemptOutcome =
-        mainUpload.failure_kind === "definite-rejection" &&
-        (mainUpload.status_code === undefined ||
-          isDefiniteStorageUploadRejection(mainUpload.status_code))
-          ? "definite-rejection"
-          : "unknown";
-      throw new Error("图片上传未获成功回执，已保留本机照片。");
-    }
-
-    let uploadedThumbPath: string | null = null;
-    let uploadedThumbBytes = 0;
-    if (thumbFile && thumbPath) {
-      const thumbUpload = await uploadMediaStorageObject(thumbPath, thumbFile, {
-        contentType: thumbFile.type || "image/jpeg",
+    let uploadedThumbPath: string | null = verifyOnly ? thumbPath : null;
+    let uploadedThumbBytes = verifyOnly ? thumbFile?.size || 0 : 0;
+    if (!verifyOnly) {
+      const mainUpload = await uploadMediaStorageObject(storagePath, uploadFile, {
+        contentType: uploadFile.type || "image/jpeg",
         upsert: !isFailedRetry,
       });
-      if (thumbUpload.error) {
-        // Main object may exist; never publish a media row without its thumb.
-        // Keep the original and operation for conservative Owner reconciliation.
-        attemptOutcome = "unknown";
-        throw new Error("缩略图上传未获确认，已保留本机原图及待上传任务，需先核账。");
-      } else {
-        uploadedThumbPath = thumbPath;
-        uploadedThumbBytes = thumbFile.size;
+      if (mainUpload.error) {
+        attemptOutcome =
+          mainUpload.failure_kind === "definite-rejection" &&
+          (mainUpload.status_code === undefined ||
+            isDefiniteStorageUploadRejection(mainUpload.status_code))
+            ? "definite-rejection"
+            : "unknown";
+        throw new Error("图片上传未获成功回执，已保留本机照片。");
       }
-    }
 
-    await assertRecordPhotoAttachmentsVerified([storagePath, uploadedThumbPath]);
+      if (thumbFile && thumbPath) {
+        const thumbUpload = await uploadMediaStorageObject(thumbPath, thumbFile, {
+          contentType: thumbFile.type || "image/jpeg",
+          upsert: !isFailedRetry,
+        });
+        if (thumbUpload.error) {
+          // Main object may exist; never publish a media row without its thumb.
+          // Keep the original and operation for conservative Owner reconciliation.
+          attemptOutcome = "unknown";
+          throw new Error("缩略图上传未获确认，已保留本机原图及待上传任务，需先核账。");
+        } else {
+          uploadedThumbPath = thumbPath;
+          uploadedThumbBytes = thumbFile.size;
+        }
+      }
+
+      await assertRecordPhotoAttachmentsVerified([storagePath, uploadedThumbPath]);
+    }
     const actualBytes = uploadFile.size + uploadedThumbBytes;
     const mediaPayload = {
       id: mediaId,
@@ -1164,6 +1190,7 @@ type ActiveArchiveSync = {
 const activeArchiveSyncs = new Map<string, ActiveArchiveSync>();
 
 export function syncPendingCloudArchive(params: {
+  resumeVerifiedObjects?: boolean;
   localArchiveId: string;
   ownerContext: LocalArchiveOwnerContext;
   /** Explicit record-only scope; never runs sibling records or unrelated images. */
@@ -1192,6 +1219,7 @@ export function syncPendingCloudArchive(params: {
 }
 
 async function syncPendingCloudArchiveUnlocked(params: {
+  resumeVerifiedObjects?: boolean;
   localArchiveId: string;
   ownerContext: LocalArchiveOwnerContext;
   targetRecordId?: string;
@@ -1281,15 +1309,11 @@ async function syncPendingCloudArchiveUnlocked(params: {
   const unsafe = (sync: { status: string; attempt_count?: number }) =>
     sync.status === "uploading" ||
     ((sync.attempt_count || 0) > 0 && sync.status !== "synced");
-  const unsafeImage = (sync: {
-    status: string;
-    attempt_count?: number;
-    last_attempt_outcome?: string | null;
-  }) =>
+  const unsafeImage = (sync: LocalImage["sync"]) =>
     sync.status === "uploading" ||
     (sync.status === "failed" &&
       ((sync.attempt_count || 0) <= 0 ||
-        sync.last_attempt_outcome !== "definite-rejection")) ||
+        (sync.last_attempt_outcome !== "definite-rejection" && !(params.resumeVerifiedObjects && pendingPhotoVerification(sync))))) ||
     ((sync.attempt_count || 0) > 0 &&
       sync.status !== "synced" && sync.status !== "failed");
   const candidateImages = candidateRecords.flatMap((record) => record.images);
@@ -1549,6 +1573,8 @@ async function syncPendingCloudArchiveUnlocked(params: {
     );
     for (const record of (refreshed?.records || [])
       .filter((record) => !params.targetRecordId || record.id === params.targetRecordId)) {
+      // A reserved ID alone does not mean the server accepted the parent record.
+      if (params.resumeVerifiedObjects && record.sync.operation_kind === "create-record" && record.sync.status !== "synced") continue;
       for (const image of record.images.filter((candidate) =>
         isPendingCloudSyncStatus(candidate.sync.status)
       )) {
@@ -1580,6 +1606,7 @@ async function syncPendingCloudArchiveUnlocked(params: {
         }
         try {
           const mirrorOutcome = await syncImage({
+            resumeVerifiedObjects: params.resumeVerifiedObjects,
             image,
             cloudArchiveId,
             cloudRecordId: cloudRecordId!,
