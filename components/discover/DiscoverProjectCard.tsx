@@ -12,11 +12,11 @@ import {
 import type { DiscoveryProjectFeedItem } from "@/lib/discover-project-types";
 import { getDurationDays } from "@/lib/follow-utils";
 import { getCompactCardLocation } from "@/lib/card-location";
-import ProjectMetaLine from "@/components/ui/ProjectMetaLine";
+
 import UiIcon from "@/components/ui/UiIcon";
 import { AppCardContext, compactCategory } from "@/components/ui/AppCardContext";
 import { EndedMark, HelpMark, useWeb } from "@/components/ui/WebCards";
-import InlineRecordSummary from "@/components/ui/InlineRecordSummary";
+import FeedProjectContent from "@/components/project/FeedProjectContent";
 import verticalCard from "@/components/ui/VerticalFeedCard.module.css";
 import styles from "@/components/discover/DiscoverProjectFeed.module.css";
 import { useLanguage } from "@/lib/i18n/useLanguage";
@@ -106,7 +106,7 @@ export function DiscoverProjectCard({
         {showCategoryBadge || (!web && !app && item.has_public_help) ? (
           <div className={styles.imageMeta}>
             {showCategoryBadge ? (
-              <span className={styles.categoryChip}>{app || web ? compactCategory(categoryLabel) : categoryLabel}</span>
+              <span data-feed-category className={styles.categoryChip}>{app || web ? compactCategory(categoryLabel) : categoryLabel}</span>
             ) : null}
             {!web && !app && item.has_public_help ? (
               <span className={styles.statusStack}>
@@ -121,32 +121,13 @@ export function DiscoverProjectCard({
         </div>
       </div>
 
-      <div className={`${styles.textRegion} ${verticalCard.copy}`}>
-        <div className={styles.body}>
-          {app ? (
-            <InlineRecordSummary text={item.latest_public_record_note} time={item.public_activity_at} className={styles.summary} />
-          ) : (
-            <InlineRecordSummary text={item.card_summary} time={item.public_activity_at} className={styles.summary} />
-          )}
-        </div>
-
-        <div className="web-feed-stats" style={web ? undefined : app ? {display:"flex",alignItems:"center",gap:4,minWidth:0} : {display:"contents"}}>
-        <ProjectMetaLine
-          recordCount={item.public_record_count}
-          durationDays={durationDays}
-          ended={Boolean(item.archive_ended_at)}
-          cardFollowerCount
-          followerCount={item.follower_count}
-          order={["follow", "record", "duration"]}
-          compactProjectStats
-          style={{ flexWrap: "nowrap", gap: app ? 4 : 8 }}
-          className={styles.projectMeta}
-        />
-          {(web || app) && <HelpMark state={item.has_public_help ? "help" : null} />}
-        </div>
+      <FeedProjectContent app={app} web={web} note={app ? item.latest_public_record_note : item.card_summary}
+        time={item.public_activity_at} records={item.public_record_count} days={durationDays}
+        ended={Boolean(item.archive_ended_at)} followers={item.follower_count}
+        status={(web || app) && <HelpMark state={item.has_public_help ? "help" : null} />}>
 
         <div className={styles.ownerRow}>
-          <span className={styles.owner}>
+          <span data-card-owner className={styles.owner}>
             {ownerName}
             {region ? ` · ${region}` : ""}
           </span>
@@ -157,7 +138,7 @@ export function DiscoverProjectCard({
             {web && <ReviewButton control={review} target=""/>}
           </span>}
         </div>
-      </div>
+      </FeedProjectContent>
     </>;
   if (web && review) return (
     <div data-web-feed="true" className={className} style={{position:"relative"}}>

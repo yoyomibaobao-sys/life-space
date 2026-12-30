@@ -1628,7 +1628,7 @@ function MobileFollowProjectCard({
       unread={unread}
       latestText={item.latestNote}
       latestTime={item.latestRecordTime}
-      followerCount={web ? item.followerCount : undefined}
+      followerCount={item.followerCount}
       recordCount={item.recordCount}
       durationDays={item.durationDays}
       ownerLine={`${item.ownerName}${item.ownerRegion ? ` · ${item.ownerRegion}` : ""}`}

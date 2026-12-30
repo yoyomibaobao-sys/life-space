@@ -39,6 +39,7 @@ function harness({ writeError = null, readError = null, readData = null, readPro
     "@/components/Toast": { showToast: (message) => alerts.push(message) },
     "@/components/market/MarketDetailView": { __esModule: true, default: () => null },
     "@/lib/market-detail-loader": { loadMarketPostDetail() { throw Error("unexpected load"); } },
+    "@/lib/android-detail-load": { withDetailDeadline(request) { return request; } },
     "@/lib/market-media-storage": { requestMarketPostDeletion() { throw Error("unexpected delete"); } },
     "@/lib/supabase": { supabase: { from: () => query, rpc: async () => ({ data: true, error: writeError }) } },
     "@/lib/i18n/useLanguage": { useLanguage: () => ({ t: { market: { post_limit_alert: "limit", status_update_failed: "failed" } } }) },

@@ -214,6 +214,7 @@ type ExperienceCardVideoPanelProps = {
   detail: ExperienceCardDetail;
   readOnly?: boolean;
   integrated?: boolean;
+  appPreview?: boolean;
   previewOnly?: boolean;
   selectionOnly?: boolean;
   hideGenerateAction?: boolean;
@@ -232,6 +233,7 @@ const ExperienceCardVideoPanel = forwardRef<
     detail,
     readOnly = false,
     integrated = false,
+    appPreview = false,
     previewOnly = false,
     selectionOnly = false,
     hideGenerateAction = false,
@@ -845,7 +847,7 @@ const ExperienceCardVideoPanel = forwardRef<
 
       {!selectionOnly ? (
         <div style={readOnly ? publicPreviewWrapStyle : contentGridStyle}>
-          <div style={previewShellStyle}>
+          <div data-app-preview={appPreview || undefined} style={previewShellStyle}>
             {readOnly ? (
               <PublicExperiencePlayer detail={detail} active showMeta={false} />
             ) : videoUrl ? (
@@ -858,6 +860,8 @@ const ExperienceCardVideoPanel = forwardRef<
                 onEnded={(event) => restartGeneratedVideo(event.currentTarget)}
                 style={previewStyle}
               />
+            ) : appPreview ? (
+              <PublicExperiencePlayer detail={detail} active showMeta={false} previewScenes={scenes} />
             ) : (
               <canvas
                 ref={canvasRef}

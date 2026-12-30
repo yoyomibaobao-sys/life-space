@@ -949,7 +949,7 @@ saveRecentArchiveBrowse({
     return true;
   }
 
-  async function saveArchivePlantingRegion(region: PlantingRegion) {
+  async function saveArchivePlantingRegion(region: PlantingRegion | null) {
     const { data, error } = await supabase.from("archives").update({ planting_region: region })
       .eq("id", activeArchive.id).eq("user_id", activeArchive.user_id).select("id").single();
     if (error || !data) throw new Error("planting_region_save_failed");
@@ -2324,7 +2324,7 @@ function MobileArchiveProfile({
   onSaveSource: () => void;
   onSaveNote: () => void;
   onSaveArchiveSummary: () => void;
-  onSavePlantingRegion?: (region: PlantingRegion) => Promise<void>;
+  onSavePlantingRegion?: (region: PlantingRegion | null) => Promise<void>;
   onGuideSuggestionsOpenChange: (open: boolean) => void;
   headerAction?: ReactNode;
 }) {
@@ -2442,18 +2442,17 @@ function MobileArchiveProfile({
         </select>
       </MobileArchiveEditableField>
 
-      {archive.category === "plant" ? (
         <div style={mobileArchiveFieldStyle}>
-          <span style={mobileArchiveLabelStyle}>{copy.planting_region_required}</span>
+          <span style={mobileArchiveLabelStyle}>{archive.category === "plant" ? copy.planting_region_required : language === "zh" ? "地址（选填）" : "Location (optional)"}</span>
           <PlantingRegionEditor
             layout="attribute"
+            required={archive.category === "plant"}
             language={language}
             value={archive.planting_region}
             canEdit={canEdit}
             onSave={onSavePlantingRegion}
           />
         </div>
-      ) : null}
 
       <MobileArchiveEditableField
         label={copy.source}

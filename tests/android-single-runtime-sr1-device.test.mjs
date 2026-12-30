@@ -133,8 +133,9 @@ test("Android keeps feed controls mounted but replaces cards when offline", () =
     const start = shell.indexOf(`{screen.kind === "${kind}"`);
     assert.ok(start >= 0, kind);
     const block = shell.slice(start, start + 700);
-    assert.match(block, /!online/);
-    assert.match(block, /<MobileNetworkUnavailableState/);
+    assert.match(block, kind === "discover-search" ? /offlineContent=\{online \? undefined/ : /!online/);
+    if (kind === "discover-search") assert.match(block, /<MobileNetworkUnavailableState/);
+    else assert.doesNotMatch(block, /<MobileNetworkUnavailableState/);
   }
   const followingStart = shell.indexOf(`{screen.kind === "following"`);
   assert.ok(followingStart >= 0);

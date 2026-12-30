@@ -369,7 +369,7 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
             </>
           ) : <button type="button" disabled={!online || !live} onClick={() => startEditing("country")}
             aria-label={t.profile.country_region} style={{ ...profileIdentityLocationButtonStyle, cursor: online && live ? "text" : "default" }}>
-              {countryDisplay || t.profile.country_region}
+              {countryDisplay || (language === "en" ? "Country" : t.profile.country_region)}
             </button>}
         </span>
         <span aria-hidden="true">·</span>
@@ -388,7 +388,7 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
               style={profileIdentityInlineControlStyle} />) :
             <button type="button" disabled={!online || !live} onClick={() => startEditing("region")}
               aria-label={t.profile.region} style={{ ...profileIdentityLocationButtonStyle, cursor: online && live ? "text" : "default" }}>
-              {locationParts.regionName || (language === "zh" ? "省/州" : t.profile.region)}
+              {locationParts.regionName || (language === "zh" ? "省/州" : "Region")}
             </button>}
         </span>
         <span aria-hidden="true">·</span>

@@ -1,5 +1,34 @@
 import type { CSSProperties } from "react";
+import type { ExperienceCardListItem } from "@/lib/experience-card-types";
+import { formatCompactPlaybackDuration } from "@/lib/experience-card-playback";
+import { formatExperienceCardDate } from "@/lib/experience-cards";
+import { useLanguage } from "@/lib/i18n/useLanguage";
 import InternalLink from "@/components/navigation/InternalLink";
+
+// Use only the current list row. Never cache private detail or enable actions before authorization.
+export function ExperiencePreviewFields({ item }: { item?: ExperienceCardListItem }) {
+  const { language, t } = useLanguage();
+  const labels = t.experience;
+  const records = item ? [
+    item.durationDays ? item.durationDays + labels.day_suffix : null,
+    item.source_record_count != null ? item.source_record_count + labels.record_suffix : null,
+  ].filter(Boolean).join(" · ") : "";
+  return <>
+    <OverviewItem label={labels.user} value={item?.authorName || "—"} />
+    <OverviewItem label={labels.project} value={item?.archiveTitle || "—"} />
+    <OverviewItem label={labels.system_name} value={item?.systemName || "—"} />
+    <OverviewItem label={labels.records} value={records || "—"} />
+    <OverviewItem label={language === "zh" ? "播放时长" : "Duration"}
+      value={item?.playbackDurationSeconds ? formatCompactPlaybackDuration(item.playbackDurationSeconds) : "—"} />
+    <OverviewItem label={labels.created} value={item?.created_at ? formatExperienceCardDate(item.created_at) : "—"} />
+  </>;
+}
+
+export function ExperiencePreviewMedia({ cover }: { cover?: string | null }) {
+  return <div data-app-preview-media aria-hidden="true">
+    {cover && <img src={cover} alt="" fetchPriority="high" />}
+  </div>;
+}
 
 export function OverviewItem({
   label,
@@ -20,7 +49,7 @@ export function OverviewItem({
   );
 
   return href ? (
-    <InternalLink href={href} data-wide-project={wide || undefined} style={{ ...overviewItemStyle, ...overviewLinkItemStyle }}>
+    <InternalLink href={href} data-media-link data-wide-project={wide || undefined} style={{ ...overviewItemStyle, ...overviewLinkItemStyle }}>
       {content}
     </InternalLink>
   ) : (

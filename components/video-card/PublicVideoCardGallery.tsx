@@ -1,4 +1,7 @@
 "use client";
+import UiIcon from "@/components/ui/UiIcon";
+import CardFollowerCount from "@/components/ui/CardFollowerCount";
+import { useVideoFollowerCounts } from "./useVideoFollowerCounts";
 
 import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
@@ -24,6 +27,7 @@ export default function PublicVideoCardGallery({
 }) {
   const english = language === "en";
   const native = useIsNativeApp();
+  const {counts,reloadCounts} = useVideoFollowerCounts(items,viewerId);
   const [unfollowTarget, setUnfollowTarget] = useState<{ id: string; owner: string } | null>(null);
   const [marks, setMarks] = useState<{ user: string; ids: Set<string> } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,6 +47,7 @@ export default function PublicVideoCardGallery({
       const result = followed ? await table.delete().eq("user_id", viewerId).eq("card_id", id) : await table.insert({user_id: viewerId, card_id: id});
       if (result.error) throw result.error;
       setMarks(previous => { const ids = new Set(previous?.user === viewerId ? previous.ids : []); if (followed) ids.delete(id); else ids.add(id); return { user: viewerId, ids }; });
+      reloadCounts();
       if (followed) onRemoved?.(id);
     } catch { showToast(english ? "Could not update follow status." : "关注状态更新失败，请重试。"); }
     finally { setBusy(false); }
@@ -105,9 +110,12 @@ export default function PublicVideoCardGallery({
               </button>;
             })()}
             {categoryAction ? <div data-web-media-menu style={native ? {display:"block",gridColumn:3,justifySelf:"end",order:2} : undefined}>{categoryAction(item)}</div> : null}
-            <a data-web-media-open href={item.video_url} target="_blank" rel="noopener noreferrer" style={native ? {...openLinkStyle,gridColumn:"1 / 3",justifySelf:"start",fontSize:12,order:1} : openLinkStyle}>
+            <span style={native ? {gridColumn:2,order:1,justifySelf:"end",fontSize:13,color:"#71806e"} : undefined}>
+              <CardFollowerCount value={counts?.get(item.id) ?? "—"} label={english ? "Followers" : "关注数"} />
+            </span>
+            <a data-web-media-open href={item.video_url} target="_blank" rel="noopener noreferrer" style={native ? {...openLinkStyle,gridColumn:1,justifySelf:"start",fontSize:12,order:1} : openLinkStyle}>
               {english ? "Open video" : "打开视频"}
-              <span aria-hidden="true">↗</span>
+              <span aria-hidden="true"><UiIcon name="arrow-right" size={14} style={native ? undefined : {transform:"rotate(-45deg)"}} /></span>
             </a>
           </div>
         </article>

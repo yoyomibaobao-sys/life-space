@@ -21,6 +21,9 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         WebView.setWebContentsDebuggingEnabled(true);
         if (bridge != null) {
+            // Keep Android's font preference and increase only the app's text, never page zoom.
+            float systemScale = getResources().getConfiguration().fontScale;
+            bridge.getWebView().getSettings().setTextZoom(Math.round(systemScale * 110));
             bridge.getWebView().setWebViewClient(
                 new LifeSpaceWebViewClient(bridge, getAssets())
             );

@@ -249,7 +249,7 @@ export default function MarketPage() {
             { key: "all", label: t.market.all, active: typeFilter === "all", onClick: () => setTypeFilter("all") },
             ...getMarketPostTypeOptions(language).map((item) => ({
               key: item.value,
-              label: item.label,
+              label: shellNavigate && language === "en" ? ({offer:"Sale", gift:"Free", wanted:"Wanted", exchange:"Swap"})[item.value] : item.label,
               active: typeFilter === item.value,
               onClick: () => setTypeFilter(item.value),
             })),

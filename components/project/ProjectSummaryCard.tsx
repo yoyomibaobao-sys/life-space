@@ -231,7 +231,7 @@ export default function ProjectSummaryCard(props: Props) {
         )}
 
         {props.locationText?.trim() ? <span className={styles.location}>{props.locationText.trim()}</span> : null}
-        <InlineRecordSummary text={props.latestText} time={props.latestTime}
+        <InlineRecordSummary text={props.androidOwner && props.storageLabel ? props.storageLabel : props.latestText} time={props.latestTime}
           ownerDate={Boolean(owner)} reserveEmptyLine={Boolean(owner || props.reserveEmptyLine)} className={styles.update} />
 
         {owner || hasClassification ? (
@@ -254,7 +254,6 @@ export default function ProjectSummaryCard(props: Props) {
                 ) : null}
               </>
             )}
-            {owner && storageNode}
           </span>
         ) : (
           stats

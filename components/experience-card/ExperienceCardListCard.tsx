@@ -1,4 +1,6 @@
 "use client";
+import { useContext } from "react";
+import { AppCardContext } from "@/components/ui/AppCardContext";
 
 import InternalLink from "@/components/navigation/InternalLink";
 import type { ReactNode } from "react";
@@ -35,6 +37,7 @@ export default function ExperienceCardListCard({
   summaryLayout?: boolean;
 }) {
   const { t } = useLanguage();
+  const app = useContext(AppCardContext);
 
   return (
     <div className={styles.card}>
@@ -48,7 +51,7 @@ export default function ExperienceCardListCard({
             fetchPriority={priority ? "high" : "auto"}
           />
         ) : (
-          <div className={styles.placeholder}>{t.experience.no_image}</div>
+          <div data-owner-placeholder className={styles.placeholder}>{t.experience.no_image}</div>
         )}
       </InternalLink>
 
@@ -94,9 +97,9 @@ export default function ExperienceCardListCard({
           <ProjectMetaLine
             commentCount={item.commentCount}
             cardFollowerCount
-            followerCount={personal ? item.bookmarkCount : undefined}
-            bookmarkCount={personal ? undefined : item.bookmarkCount}
-            order={personal ? ["comment", "follow", "helpful"] : undefined}
+            followerCount={app || personal ? item.bookmarkCount : undefined}
+            bookmarkCount={app || personal ? undefined : item.bookmarkCount}
+            order={app ? ["follow", "comment", "helpful"] : personal ? ["comment", "follow", "helpful"] : undefined}
             helpfulCount={item.helpfulCount}
             className={styles.interactionMeta}
           />

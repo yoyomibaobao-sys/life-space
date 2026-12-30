@@ -190,7 +190,7 @@ export default function ArchiveProjectDetailView({
   onSaveSource?: (value: string) => Promise<void> | void;
   onSaveNote?: (value: string) => Promise<void> | void;
   onSaveArchiveSummary?: (value: string) => Promise<void> | void;
-  onSavePlantingRegion?: (region: PlantingRegion) => Promise<void>;
+  onSavePlantingRegion?: (region: PlantingRegion | null) => Promise<void>;
   storageLabel?: string;
   storageTone?: "cloud" | "device";
   visibilityLabel?: string | null;
@@ -236,7 +236,8 @@ export default function ArchiveProjectDetailView({
   const playbackAllowed = playbackAuthorized && (mode === "owner" || archive.is_public);
   const hasPlaybackRecords = playbackAllowed && records.some(record => mode === "owner" || record.visibility === "public");
   useEffect(() => { if (!playbackAllowed || (playingRecords && playingRecords !== playbackScope)) setPlayingRecords(null); }, [playbackAllowed, playbackScope, playingRecords]);
-  const endedInApp = useContext(AppCardContext) && archive.status === "ended";
+  const inApp = useContext(AppCardContext);
+  const endedInApp = inApp && archive.status === "ended";
   const endedDays = endedInApp ? getDurationDays(archive.created_at, archive.ended_at, archive.status) : undefined;
   const followButton = capabilities.canFollow && onToggleFollow ? (
     <button
@@ -245,7 +246,7 @@ export default function ArchiveProjectDetailView({
       aria-pressed={isProjectFollowed}
       style={mobileFollowStyle(isProjectFollowed)}
     >
-      <UiIcon name="eye" size={15} />
+      <UiIcon name={inApp ? "user" : "eye"} size={15} />
       {language === "en" ? (isProjectFollowed ? "Following" : "Follow project") : (isProjectFollowed ? "已关注" : "关注项目")}
     </button>
   ) : null;
@@ -329,22 +330,30 @@ export default function ArchiveProjectDetailView({
             <span data-pending-record-count="true" style={{color: "#5b6b57", fontSize: 12, lineHeight: 1.4}}>{statusDetail}</span>
           ) : null}
           
-          {profileExtra && <span aria-hidden="true" style={{flexBasis:"100%",height:0}} />}
+          {profileExtra && !playbackAllowed && <span aria-hidden="true" style={{flexBasis:"100%",height:0}} />}
+          <div data-project-playback-row={playbackAllowed || undefined} style={playbackAllowed ? {
+            display: "flex", alignItems: "center", flex: profileExtra ? "1 1 100%" : "1 1 auto", minWidth: 0, flexWrap: "nowrap", gap: 6,
+          } : { display: "contents" }}>
           <ProjectMetaLine
             followerCount={followerCount}
             viewCount={viewCount}
+            compactProjectStats={inApp}
             textViewCount
             recordCount={recordCount}
             durationDays={durationDays !== null && endedInApp ? endedDays : durationDays}
             ended={archive.status === "ended"}
             order={["view", "follow", "record", "duration"]}
-            style={{ minWidth: 0, flex: "1 1 auto", gap: "5px 10px", fontSize: 13 }}
+            style={{ minWidth: 0, flex: "1 1 auto", gap: "5px 10px", fontSize: 13,
+              ...(playbackAllowed ? { flexWrap: "nowrap", whiteSpace: "nowrap", gap: "clamp(4px, 1.7vw, 10px)",
+                overflowX: "auto", scrollbarWidth: "none" } : {}) }}
           />
           {projectReview && <div style={{marginInlineStart:"auto"}}><ReviewButton control={projectReview} target="项目"/></div>}
           {playbackAllowed && <button type="button" data-project-play-records="true" disabled={!hasPlaybackRecords}
-            onClick={() => setPlayingRecords(playbackScope)} style={{ marginInlineStart: "auto", flexShrink: 0, border: 0, background: "transparent", color: "#416b42", fontSize: 13, fontWeight: 600, padding: "4px 0", cursor: hasPlaybackRecords ? "pointer" : "default" }}>
-            ▷ {language === "zh" ? "播放记录" : "Play records"}
+            onClick={() => setPlayingRecords(playbackScope)} style={{ marginInlineStart: "auto", display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap", flexShrink: 0, border: 0, background: "transparent", color: "#416b42", fontSize: 13, fontWeight: 600, padding: "4px 0", cursor: hasPlaybackRecords ? "pointer" : "default" }}>
+            <UiIcon name="play-circle" size={17} strokeWidth={1.8} />
+            {language === "zh" ? "播放记录" : "Play records"}
           </button>}
+          </div>
         </div>
 
         {statusNotice}
@@ -356,7 +365,9 @@ export default function ArchiveProjectDetailView({
           labels={{
             records: copy.details,
             profile: copy.dossier,
-            experience: experienceTabLabel,
+            experience: stickyMobileChrome && language === "en"
+              ? experienceTabLabel.replace(/^Experience cards?/i, "Cards")
+              : experienceTabLabel,
           }}
         />
         </div>

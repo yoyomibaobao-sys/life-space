@@ -68,7 +68,7 @@ export function buildProjectPlaybackScenes(archive: Pick<ArchiveDetailArchive, "
       const text = chunks[Math.min(i, chunks.length - 1)] || "";
       return {
         id: `${record.id}:${i}`, text, date,
-        duration: text ? getExperienceCardSceneTextDuration(text) : 3.8,
+        duration: image ? 3 : text ? getExperienceCardSceneTextDuration(text) : 3.8,
         image: image ? { id: image.id, thumb: image.display_thumb_url || image.display_url!, full: image.display_url || image.display_thumb_url! } : null,
         imageIndex: image ? offset + Math.min(i + 1, media.length) : offset,
         imageCount: total,

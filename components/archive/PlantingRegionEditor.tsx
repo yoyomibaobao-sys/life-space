@@ -11,13 +11,15 @@ export default function PlantingRegionEditor({
   onSave,
   canEdit,
   language,
+  required = true,
   layout = "card",
   onEditingChange,
 }: {
   value?: PlantingRegion | null;
-  onSave?: (region: PlantingRegion) => Promise<void>;
+  onSave?: (region: PlantingRegion | null) => Promise<void>;
   canEdit: boolean;
   language: Language;
+  required?: boolean;
   layout?: "card" | "attribute";
   onEditingChange?: (editing: boolean) => void;
 }) {
@@ -31,12 +33,12 @@ export default function PlantingRegionEditor({
     return () => onEditingChange?.(false);
   }, [editing, canEdit, onEditingChange]);
   const unset = en ? "Not filled in" : "未填写";
-  const editablePlaceholder = layout === "attribute" ? (en ? "Required · tap to fill" : "必填 · 点击填写") : unset;
+  const editablePlaceholder = !required ? (en ? "Optional" : "选填") : layout === "attribute" ? (en ? "Required · tap to fill" : "必填 · 点击填写") : unset;
   const display = formatPlantingRegion(value, language) || (canEdit && onSave ? editablePlaceholder : unset);
 
   async function save() {
     const normalized = normalizePlantingRegionForWrite(draft);
-    if (!normalized) { setError(en ? "Choose a country, state/province and city." : "请选择国家／地区、省／州和城市。"); return; }
+    if (!normalized && (required || draft?.country_code)) { setError(en ? "Choose a country, state/province and city." : "请选择国家／地区、省／州和城市。"); return; }
     if (!onSave || busy) return;
     setBusy(true);
     setError("");
@@ -54,7 +56,7 @@ export default function PlantingRegionEditor({
 
   const editor = editing && canEdit ? (
     <>
-      <PlantingRegionField value={draft} onChange={setDraft} language={language} disabled={busy} required hideLegend={layout === "attribute"} />
+      <PlantingRegionField value={draft} onChange={setDraft} language={language} disabled={busy} required={required} hideLegend={layout === "attribute"} />
       <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: layout === "attribute" ? 8 : 12 }}>
         <button type="button" disabled={busy} onClick={() => { setEditing(false); setError(""); }} style={buttonStyle}>{en ? "Cancel" : "取消"}</button>
         <button type="button" disabled={busy} onClick={() => void save()} style={{ ...buttonStyle, background: "#527c46", color: "#fff" }}>{busy ? (en ? "Saving…" : "保存中…") : (en ? "Save" : "保存")}</button>

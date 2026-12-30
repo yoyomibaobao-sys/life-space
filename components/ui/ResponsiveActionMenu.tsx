@@ -40,7 +40,7 @@ export default function ResponsiveActionMenu({
       <div className={styles.mobile}>
         <button
           type="button"
-          className={styles.summary}
+          data-app-more="true" className={styles.summary}
           aria-label={resolvedLabel}
           aria-expanded={open}
           onClick={(event) => {

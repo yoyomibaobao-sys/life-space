@@ -96,6 +96,14 @@
   white-space: nowrap;
 }
 
+:global(.offline-shell) .card .source {
+  font: var(--app-card-copy) !important;
+  font-family: inherit !important;
+}
+:global(.offline-shell) .card :is(.statusRow,.sourceMeta,.interactionMeta) {
+  font: var(--app-card-meta) !important;
+  font-family: inherit !important;
+}
 .sourceRow {
   display: flex;
   align-items: center;

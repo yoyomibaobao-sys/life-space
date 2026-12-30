@@ -79,7 +79,7 @@ export default function ArchiveDetailHeader({
   onSaveSource?: (value: string) => Promise<void> | void;
   onSaveNote?: (value: string) => Promise<void> | void;
   onSaveArchiveSummary?: (value: string) => Promise<void> | void;
-  onSavePlantingRegion?: (region: PlantingRegion) => Promise<void>;
+  onSavePlantingRegion?: (region: PlantingRegion | null) => Promise<void>;
   profileExtra?: ReactNode;
   showPageChrome?: boolean;
   showProfileActions?: boolean;
@@ -145,13 +145,13 @@ export default function ArchiveDetailHeader({
       field: "systemName" as const,
     },
     { label: copy.category_required, value: localizedCategoryLabel, field: "category" as const },
-    ...(archiveCategory === "plant"
-      ? [{
-          label: copy.planting_region_required,
+    {
+          label: archiveCategory === "plant" ? copy.planting_region_required : language === "zh" ? "地址（选填）" : "Location (optional)",
           expandedContent: plantingRegionEditing,
           content: (
             <PlantingRegionEditor
               layout="attribute"
+              required={archiveCategory === "plant"}
               language={language}
               value={archive.planting_region}
               canEdit={mode === "owner" && canWriteCloud}
@@ -159,8 +159,7 @@ export default function ArchiveDetailHeader({
               onEditingChange={setPlantingRegionEditing}
             />
           ),
-        }]
-      : []),
+    },
     { label: copy.source, value: archive.source || copy.not_filled, field: "source" as const },
     { label: copy.note, value: archive.note || copy.not_filled, field: "note" as const },
     {

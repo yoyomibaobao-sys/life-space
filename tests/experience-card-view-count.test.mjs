@@ -27,7 +27,7 @@ test("detail playback duration uses the player and views belong to interactions,
   assert.doesNotMatch(web.split("const recordSummary = [")[1].split("]")[0], /viewCount|浏览/);
   assert.match(web, /formatCompactPlaybackDuration\(videoStatus.durationSeconds\)/);
   assert.match(web, /webStats=\{!routerless\}/);
-  assert.match(interactions, /styles.metrics[^]*?t\.meta\.views[^]*?name="follow"[^]*?name="helpful"[^]*?styles.actionRow[^]*?name="comment"/);
+  assert.match(interactions, /styles.metrics[^]*?t\.meta\.views[^]*?name=\{androidDetail \? "user" : "follow"\}[^]*?name="helpful"[^]*?styles.actionRow[^]*?name="comment"/);
   assert.doesNotMatch(interactions.split("<div className={styles.actionRow}>")[1], /summary.helpfulCount|summary.bookmarkCount|durationSeconds/);
   assert.match(app, /播放时长[^\n]*formatCompactPlaybackDuration/);
   assert.match(web, /播放时长[^]*?formatCompactPlaybackDuration\(videoStatus.durationSeconds\)[^]*?t.experience.created/);
@@ -42,8 +42,8 @@ test("web and Android details record the view and Android displays it first", ()
   assert.match(app, /incrementExperienceCardViewCount\(cardId\)/);
   assert.match(app, /<ExperienceCardInteractions[^]*?viewCount=\{viewCount/);
   const row = readFileSync("components/experience-card/ExperienceCardInteractions.tsx", "utf8").split("className={styles.metrics}")[1];
-  assert.doesNotMatch(row.split("name=\"follow\"")[0], /name="(?:view|eye)"/);
-  assert.match(row, /t\.meta\.views[^]*?viewCount[^]*?name="follow"[^]*?summary.bookmarkCount/);
+  assert.doesNotMatch(row.split("name={androidDetail")[0], /name="(?:view|eye)"/);
+  assert.match(row, /t\.meta\.views[^]*?viewCount[^]*?name=\{androidDetail \? "user" : "follow"\}[^]*?summary.bookmarkCount/);
 });
 
 test("Only other public cards expose one Helpful action in the web title or Android stats row", () => {

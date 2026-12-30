@@ -41,7 +41,7 @@ export default function PersonalSpaceSectionNav({ active, language, projectCount
   const entries = [
     { key: "projects", href: "/archive", label: zh ? "我的项目" : "Projects", count: projectCount, action: onProjects },
     { key: "experience", href: "/experience-cards", label: zh ? "经验卡" : "Cards", count: experienceCount, action: onExperience },
-    { key: "videos", href: "/video-cards", label: zh ? "媒体库" : "Media library", count: videoCount, action: onVideos },
+    { key: "videos", href: "/video-cards", label: zh ? "媒体库" : onVideos ? "Media" : "Media library", count: videoCount, action: onVideos },
   ] as const;
   return <nav data-web-primary-rail="personal" aria-label={zh ? "我的空间" : "My space"} style={{ display: "grid", gridTemplateColumns: createProjectSlot ? "repeat(3, minmax(0, 1fr)) 120px 36px" : "repeat(3, minmax(0, 1fr)) 36px", alignItems: "center", gap: createProjectSlot ? 10 : 3, padding: "2px 0", borderBottom: "1px solid #e4e8df" }}>
     {entries.map(({ key, href, label, count, action }) => {

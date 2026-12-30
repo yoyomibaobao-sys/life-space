@@ -48,6 +48,7 @@ import { findOfflineGuideEntry, loadOfflineGuideDirectory } from "@/lib/offline-
 
 export default function DeviceOwnedProjectDetail({
   detail,
+  pendingPhotos,
   ownerContext,
   onBack,
   onChanged,
@@ -63,6 +64,7 @@ export default function DeviceOwnedProjectDetail({
   view: View = ArchiveProjectDetailView,
 }: {
   detail: LocalArchiveDetail;
+  pendingPhotos?: LocalArchiveDetail | null;
   ownerContext: LocalArchiveOwnerContext | null;
   onBack: () => void;
   onChanged: () => Promise<void>;
@@ -140,8 +142,29 @@ export default function DeviceOwnedProjectDetail({
 
   useEffect(() => {
     const urls: string[] = [];
+    // The cloud cache and the upload queue can have different local IDs.
+    // Join only for display. All edit/delete actions still use the original detail.
+    const queue = androidCompactChrome && isCloudCache && ownerContext?.userId &&
+      archive.local_owner_user_id === ownerContext.userId &&
+      pendingPhotos?.archive.local_owner_user_id === ownerContext.userId &&
+      archive.source_cloud_archive_id && pendingPhotos.archive.source_cloud_archive_id === archive.source_cloud_archive_id &&
+      pendingPhotos.archive.id !== archive.id ? pendingPhotos : null;
     const items = detail.records.map((record) => {
-      const imageUrls = record.images.map((image) => {
+      const cloudId = record.sync.cloud_record_id;
+      const queued = cloudId && queue ? queue.records.find(r =>
+        r.archive_id === queue.archive.id && r.sync.cloud_record_id === cloudId) : undefined;
+      const images = [...record.images];
+      for (const photo of queued?.images || []) {
+        if (photo.archive_id !== queue?.archive.id || photo.record_id !== queued?.id ||
+            !isPendingCloudSyncStatus(photo.sync.status) ||
+            (photo.sync.cloud_record_id && photo.sync.cloud_record_id !== cloudId)) continue;
+        const existing = images.findIndex(i => i.id === photo.id ||
+          (photo.sync.cloud_media_id && i.sync.cloud_media_id === photo.sync.cloud_media_id));
+        if (existing < 0) images.push(photo);
+        else if (!images[existing].blob?.size) images[existing] = photo;
+      }
+      images.sort((a,b) => a.sort_order - b.sort_order);
+      const imageUrls = images.map((image) => {
         const blob = normalizeLocalImageBlob(image.blob, image.mime_type);
         if (!blob) return "";
         try {
@@ -152,13 +175,13 @@ export default function DeviceOwnedProjectDetail({
           return "";
         }
       });
-      return localRecordToRecordItem(record, imageUrls);
+      return localRecordToRecordItem({ ...record, images }, imageUrls);
     });
     setRecordItems(items);
     return () => {
       urls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [detail]);
+  }, [detail, pendingPhotos, ownerContext?.userId, androidCompactChrome, isCloudCache, archive]);
 
   const cycleTerminology = getArchiveCycleTerminology(archive.category, language);
   const startTime = detail.records.length

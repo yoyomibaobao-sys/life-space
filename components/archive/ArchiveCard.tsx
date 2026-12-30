@@ -454,9 +454,9 @@ export default function ArchiveCard({
           recordCount={item.record_count || 0}
           durationDays={ongoingDays}
           ended={ended}
-          viewCount={item.view_count || 0}
+          order={["follow", "record", "duration"]}
           cardFollowerCount
-          followerCount={href ? undefined : item.follower_count}
+          followerCount={item.follower_count}
           style={{ flexWrap:"wrap" }}
         />
         <HelpMark state={item.help_status} />
@@ -556,7 +556,7 @@ function MobileArchiveCard({
     latestTime: latestRecordTime,
     recordCount: item.record_count || 0,
     durationDays: ongoingDays,
-    followerCount: href ? undefined : item.follower_count,
+    followerCount: item.follower_count,
     helpLabel: item.help_status === "open"
       ? t.archive_workspace.help_open
       : null,

@@ -1889,23 +1889,17 @@ function PublicGuideLibrary({
 
   const habitatFields = <>
             {habitatKeys.map((key) => {
-              const singleChoice = key !== "light";
               const value = waterFilters[key];
               const selected = typeof value === "string" ? value === "all" ? [] : [value] : value ?? [];
               const choices = (
                 <fieldset key={key} style={{ margin: 0, padding: 0, border: 0, minWidth: 0, gridColumn: isMobile ? "1 / -1" : undefined }}>
-                  <legend hidden={!isMobile} style={{ padding: 0, marginBottom: 6, fontSize: 13, fontWeight: 700 }}>{copy[key]} · {singleChoice ? copy.singleSelect : copy.multiSelect}</legend>
+                  <legend hidden={!isMobile} style={{ padding: 0, marginBottom: 6, fontSize: 13, fontWeight: 700 }}>{copy[key]} · {copy.singleSelect}</legend>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                     {publicGuideWaterFilterOptions[language][key].map((option) => {
                       const checked = option.value === "all" ? selected.length === 0 : selected.includes(option.value);
                       return (
                         <label key={option.value} style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "7px 9px", border: `1px solid ${checked ? "#96b78b" : "#dce5d8"}`, borderRadius: 10, background: checked ? "#eef6e9" : "#fff", fontSize: 13, cursor: "pointer" }}>
-                          <input type={singleChoice ? "radio" : "checkbox"} name={singleChoice ? `guide-habitat-${key}` : undefined} checked={checked} onChange={() => setWaterFilters((current) => {
-                            if (singleChoice) return { ...current, [key]: option.value };
-                            const currentValue = current[key];
-                            const choices = typeof currentValue === "string" ? currentValue === "all" ? [] : [currentValue] : currentValue ?? [];
-                            return { ...current, [key]: option.value === "all" ? [] : choices.includes(option.value) ? choices.filter((choice) => choice !== option.value) : [...choices, option.value] };
-                          })} />
+                          <input type="radio" name={`guide-habitat-${key}`} checked={checked} onChange={() => setWaterFilters((current) => ({ ...current, [key]: option.value }))} />
                           {option.label}
                         </label>
                       );

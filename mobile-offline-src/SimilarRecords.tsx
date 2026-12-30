@@ -31,7 +31,8 @@ export async function guideRecords(scope: SearchFilters, source: string) {
   return rows;
 }
 
-export default function SimilarRecords({search, onBack}: {search: string; onBack?: () => void}) {
+export default function SimilarRecords({search, onBack, offlineContent}: {search: string; onBack?: () => void; offlineContent?: React.ReactNode}) {
+  const offline = Boolean(offlineContent);
   const {language, t} = useLanguage();
   const zh = language === "zh";
   const params = new URLSearchParams(search);
@@ -41,12 +42,15 @@ export default function SimilarRecords({search, onBack}: {search: string; onBack
   const [users, setUsers] = useState<Set<string> | null>(null);
   const {countryCode, countryName, region, city} = filters;
   useEffect(() => {
+    if (offline) return;
+    fail(false);
     let active = true;
     guideRecords(parseSearchFiltersFromUrl(search), new URLSearchParams(search).get("fromRecord") || "")
       .then(data => { if (active) setRows(data); }).catch(() => { if (active) fail(true); });
     return () => { active = false; };
-  }, [search]);
+  }, [search, offline]);
   useEffect(() => {
+    if (offline) return;
     if (!(countryCode || countryName || region || city)) { setUsers(null); return; }
     let active = true;
     setUsers(new Set());
@@ -55,7 +59,7 @@ export default function SimilarRecords({search, onBack}: {search: string; onBack
         .then(ids => { if (active) setUsers(new Set(ids)); }).catch(() => { if (active) setUsers(new Set()); });
     }, 220);
     return () => { active = false; clearTimeout(timer); };
-  }, [countryCode, countryName, region, city]);
+  }, [countryCode, countryName, region, city, offline]);
   const patch = (p: Partial<SearchFilters>) => set(old => ({...old, ...p}));
   const guide = params.get("guide") || filters.name || rows?.[0]?.species_name_snapshot || rows?.[0]?.system_name;
   const tags = new Set(rows?.flatMap(row => row.display_tags || []));
@@ -70,7 +74,7 @@ export default function SimilarRecords({search, onBack}: {search: string; onBack
       <button type="button" aria-label={t.nav.back} onClick={onBack}><UiIcon name="arrow-left" size={20}/></button>
       <strong>{guide && guide + " · "}{zh ? "同类记录" : "Similar records"}</strong>
     </header>
-    <div className="similar-filters">
+    {offlineContent ?? <><div className="similar-filters">
       <select aria-label={zh ? "标签" : "Tag"} value={tag} onChange={e => patch({tag:e.target.value})}>
         <option value="">{t.discover.search_ui.all}</option>
         {tag && !tags.has(tag) && <option hidden value={tag}>{getBehaviorTagLabel(tag, language)}</option>}
@@ -88,5 +92,6 @@ export default function SimilarRecords({search, onBack}: {search: string; onBack
     {failed ? <p role="alert">{zh ? "读取失败，请重试" : "Could not load records"}</p> :
       <Results kind="records" androidRecord="similar" recordItems={matches} projectItems={[]} experienceItems={[]}
         loading={!rows} hasRun hideHeader/>}
+    </>}
   </main>;
 }

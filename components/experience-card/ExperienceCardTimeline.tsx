@@ -22,7 +22,7 @@ export default function ExperienceCardTimeline({
   const { language, t } = useLanguage();
 
   return (
-    <section style={timelineStyle} aria-label={t.experience.timeline_aria}>
+    <section data-experience-timeline style={timelineStyle} aria-label={t.experience.timeline_aria}>
       {records.map((record, index) => {
         const imageMedia = record.media.filter((media) =>
           Boolean(media.display_thumb_url || media.display_url)
@@ -175,13 +175,13 @@ const stageStyle: CSSProperties = {
   borderRadius: 999,
   background: "#edf4ea",
   color: "#42633f",
-  fontSize: 12,
+  fontSize: "var(--timeline-label, 12px)",
   fontWeight: 800,
 };
 
 const dateStyle: CSSProperties = {
   color: "#778273",
-  fontSize: 13,
+  fontSize: "var(--timeline-date, 13px)",
 };
 
 const tagRowStyle: CSSProperties = {
@@ -202,7 +202,7 @@ const tagStyle: CSSProperties = {
 const noteStyle: CSSProperties = {
   margin: 0,
   color: "#2f3b2e",
-  fontSize: 14,
+  fontSize: "var(--timeline-note, 14px)",
   lineHeight: 1.65,
   whiteSpace: "pre-wrap",
   overflowWrap: "anywhere",

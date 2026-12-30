@@ -77,7 +77,7 @@ test("My Space reports only a real disconnect and a single two-second recovery",
   }
   assert.equal(render("checking"), null);
   assert.equal(render("online"), null);
-  assert.equal(render("offline"), "服务未连接"); // Distinguish transport loss from service loss.
+  assert.equal(render("offline"), "离线");
   assert.equal(render("checking"), "连接中…");
   assert.equal(render("online"), "已联网");
   assert.equal(render("offline", "disconnected"), "离线");
@@ -97,11 +97,13 @@ test("Android shows one connection label outside offline guides", () => {
   const source = readFileSync("mobile-offline-src/main.tsx", "utf8");
   const logic = source.slice(source.indexOf("function showShellConnection"), source.indexOf("function useSpaceConnectionLabel"));
   const visible = new Function(ts.transpile(logic) + ";return showShellConnection;")();
-  for (const kind of ["guides", "planting-timing", "plant-detail", "guide-detail", "list", "my-experience", "video-cards"])
+  for (const kind of ["guides", "planting-timing", "plant-detail", "guide-detail", "detail", "public-detail", "public-cloud-detail", "cloud-detail", "experience-detail", "market-detail", "list", "my-experience", "video-cards"])
     assert.equal(visible(kind, true), false, kind);
-  for (const kind of ["activity", "following", "market", "public-detail", "cloud-detail", "experience", "market-detail"])
+  for (const kind of ["activity", "following", "market", "experience"])
     assert.equal(visible(kind, true), true, kind);
   assert.equal(visible("list", false), true);
+  assert.ok(source.includes('!["activity", "experience", "following", "market"].includes(screen.kind)'));
+  assert.ok(source.includes("const feedNotice = online && connectionLabel"));
 });
 
 test("My Space keeps its neutral frame when offline identity cannot be verified", () => {
@@ -112,6 +114,7 @@ test("My Space keeps its neutral frame when offline identity cannot be verified"
   assert.ok(fallback.includes("data-android-shell-page"));
   assert.ok(fallback.includes("{spaceIdentity}"));
   assert.ok(fallback.includes('<PersonalSpaceSectionNav active="projects" language={language} disabled />'));
-  assert.ok(fallback.includes("showConnecting"));
+  assert.ok(!fallback.includes("MobileNetworkUnavailableState"));
+  assert.ok(fallback.includes("copy.noCachedProjects"));
   assert.ok(!fallback.includes("ArchiveWorkspaceTemplate"));
 });

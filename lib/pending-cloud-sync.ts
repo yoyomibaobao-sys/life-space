@@ -1573,6 +1573,8 @@ async function syncPendingCloudArchiveUnlocked(params: {
     );
     for (const record of (refreshed?.records || [])
       .filter((record) => !params.targetRecordId || record.id === params.targetRecordId)) {
+      // A reserved ID alone does not mean the server accepted the parent record.
+      if (params.resumeVerifiedObjects && record.sync.operation_kind === "create-record" && record.sync.status !== "synced") continue;
       for (const image of record.images.filter((candidate) =>
         isPendingCloudSyncStatus(candidate.sync.status)
       )) {

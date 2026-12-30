@@ -38,6 +38,7 @@ test("text-only pages occupy duration, long text and repeated images do not infl
   assert.ok(scenes[0].duration >= 4.8);
   const photo = scenes.filter(s => s.id.startsWith("photo:"));
   assert.ok(photo.length > 1);
+  assert.ok(photo.every(s => s.duration === 3));
   assert.ok(photo.every(s => s.imageIndex === 1 && s.imageCount === 3));
   const text = scenes.filter(s => s.id.startsWith("text:"));
   assert.ok(text.length > 1 && text.every(s => s.image === null && s.imageIndex === 1 && s.duration > 0));
@@ -50,9 +51,10 @@ test("one thousand photos keep only the current image and four upcoming images, 
   const scenes = p.buildProjectPlaybackScenes(archive, [record("many", 1, { media: Array.from({ length: 1000 }, (_, i) => image(String(i))) })], null, "zh");
   const { duration, ends } = p.projectPlaybackTimeline(scenes);
   assert.equal(scenes.length, 1000);
-  assert.ok(duration > 3000);
+  assert.equal(duration, 3000);
   assert.equal(p.projectPlaybackIndex(ends, 0), 0);
   assert.equal(p.projectPlaybackIndex(ends, ends[499]), 500);
+  assert.equal(p.projectPlaybackIndex(ends, 3), 1);
   assert.equal(p.projectPlaybackIndex(ends, duration), 999);
   assert.equal(p.projectPlaybackImageWindow(scenes, 500).length, 5);
   assert.equal(p.projectPlaybackImageWindow(scenes, 998).length, 2);
@@ -71,6 +73,10 @@ test("project details share playback entry, keep admin moderation, and move the 
   const player = read("components/experience-card/PublicExperiencePlayer.tsx");
   const loader = read("lib/cloud-archive-detail.ts");
   assert.match(view, /data-project-play-records="true"/);
+  const row = view.slice(view.indexOf("<div data-project-playback-row"), view.indexOf("{statusNotice}", view.indexOf("<div data-project-playback-row")));
+  assert.match(row, /flexWrap: "nowrap"[^]*?<ProjectMetaLine[^]*?whiteSpace: "nowrap"[^]*?overflowX: "auto"[^]*?data-project-play-records="true"/);
+  assert.match(row, /data-project-play-records="true"[^]*?whiteSpace: "nowrap", flexShrink: 0[^]*?<UiIcon name="play-circle"[^]*?播放记录/);
+  assert.doesNotMatch(row, /▷/);
   assert.match(view, /projectReview && <div[\s\S]*?<ReviewButton/);
   assert.match(view, /activeTab === "records" && reportSlot && !projectReview[\s\S]*?data-project-report-footer/);
   assert.match(view, /playingRecords === playbackScope && hasPlaybackRecords/);
@@ -86,12 +92,29 @@ test("project details share playback entry, keep admin moderation, and move the 
   assert.doesNotMatch(player.slice(player.indexOf("export function ProjectRecordPlayback"), player.indexOf("const playerShellStyle")), /detail\.author|detail\.card|\.mp4/);
 });
 
+test("images and short captions each use three seconds while text-only pages retain reading time", () => {
+  const scenes = p.buildProjectPlaybackScenes(archive, [
+    record("plain", 1, { media: [image("a")] }),
+    record("caption", 2, { note: "开花了", media: [image("b")] }),
+    record("text", 3, { note: "新芽" }),
+    record("longer", 4, { note: "今天开了三朵花，新枝上还能看到好几个小花苞。" }),
+  ], null, "zh");
+  assert.deepEqual(scenes.slice(0, 3).map(s => s.duration), [3, 3, 4.8]);
+  assert.ok(scenes[3].duration > scenes[2].duration);
+  assert.equal(scenes[3].imageIndex, 2);
+});
+
 test("project fullscreen reuses edge-to-edge experience-card styles and hides project title", () => {
   const src = readFileSync("components/experience-card/PublicExperiencePlayer.tsx", "utf8");
-  const p = src.slice(src.indexOf("export function ProjectRecordPlayback"),src.indexOf("const playerShellStyle"));
+  const p = src.slice(src.indexOf("export function useExperienceFullscreen"),src.indexOf("const playerShellStyle"));
+  assert.equal((p.match(/<ExperienceProgress /g) || []).length, 2);
+  assert.equal((p.match(/<ExperienceStage /g) || []).length, 2);
+  assert.match(p, /useExperienceFullscreen\(fullscreen\)/);
   assert.match(p, /fullscreen \? fullscreenPlayerShellStyle/);
   assert.match(p, /fullscreen \? fullscreenStageButtonStyle/);
   assert.match(p, /fullscreen \? styles.fullscreenPhoto/);
   assert.match(p, /!fullscreen && <strong[^>]*>\{archive.title\}/);
   assert.match(p, /padding: fullscreen \? 0 : 12/);
+  assert.match(p, /if \(!fullscreen \|\| !Capacitor\.isNativePlatform\(\) \|\| Capacitor\.getPlatform\(\) !== "android"\) return;/);
+  assert.match(p, /setOverlaysWebView\(\{ overlay: true \}\)[^]*?SystemBars\.hide\(\)[^]*?return \(\) => \{\s*void SystemBars\.show\(\)[^]*?setOverlaysWebView\(\{ overlay: false \}\)/);
 });

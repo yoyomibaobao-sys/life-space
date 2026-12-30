@@ -92,7 +92,10 @@ test("offline-owner proof origins match isolated QA and production configuration
   assert.equal(androidConfig.server.hostname, "qa-pr95.life-space.uk");
   assert.match(plugin, /QA_PR95_WEB = "https:\/\/qa-pr95\.life-space\.uk"/);
   assert.match(plugin, /QA_R18_WEB = "https:\/\/lifespace-site-media-qa-20261028\.lifespace-assets-isolated-lab\.workers\.dev"/);
-  assert.match(plugin, /QA_PACKAGE\.equals\(packageName\)\) return QA_PR95_WEB/);
+  assert.match(plugin, /QA_1224_PACKAGE = "com\.youshi\.cultivation\.qa1224"/);
+  assert.match(plugin, /QA_PACKAGE\.equals\(packageName\) \|\| QA_1224_PACKAGE\.equals\(packageName\)\) return QA_PR95_WEB/);
+  assert.match(plugin, /QA_1224_PACKAGE\.equals\(packageName\) \|\| QA_R18_PACKAGE\.equals\(packageName\)\) return QA;/);
+  assert.match(plugin, /throw new SecurityException\("OFFLINE_OWNER_UNSUPPORTED_INSTALL"\)/);
   assert.match(plugin, /QA_R18_PACKAGE\.equals\(packageName\)\) return QA_R18_WEB/);
   assert.match(plugin, /PROD_PACKAGE\.equals\(packageName\)\) return PROD_WEB/);
   assert.match(plugin, /String expected = expectedWebOriginForPackage\(getContext\(\)\.getPackageName\(\)\)/);

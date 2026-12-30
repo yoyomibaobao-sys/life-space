@@ -34,6 +34,15 @@ test("Android cloud login preserves autofill and supports accessible password vi
 });
 
 
+test("signed-out warmup and login share a single live verification widget without mounting credentials early", () => {
+  const shell = fs.readFileSync("mobile-offline-src/main.tsx", "utf8");
+  assert.match(shell, /prepareLogin = AUTH_CAPTCHA_ENABLED && online && auth.status === "signed-out"/);
+  assert.match(shell, /prepareLogin \|\| screen.kind === "cloud-login" \? <CloudLogin[^>]*preparing=\{prepareLogin\}/);
+  const login = shell.slice(shell.indexOf("function CloudLogin("), shell.indexOf("function ProjectForm("));
+  assert.match(login, /!preparing && <>[^]*?ref=\{passwordInputRef\}[^]*?<\/>\}\s*<AuthCaptcha\s+action="auth"\s+interactionOnly/);
+  assert.equal(login.match(/<AuthCaptcha/g)?.length, 1);
+});
+
 test("Android login keeps one title and the requested compact actions", () => {
   const shell = fs.readFileSync("mobile-offline-src/main.tsx", "utf8");
   const login = shell.slice(shell.indexOf("function CloudLogin("), shell.indexOf("function ProjectForm("));

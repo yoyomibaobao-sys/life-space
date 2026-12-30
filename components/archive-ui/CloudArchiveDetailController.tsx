@@ -628,7 +628,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
       onSaveSource={(value) => patchArchive({ source: value || null }, true)}
       onSaveNote={(value) => patchArchive({ note: value || null }, true)}
       onSaveArchiveSummary={(value) => patchArchive({ archive_summary: value || null }, true)}
-      onSavePlantingRegion={(region: PlantingRegion) => patchArchive({ planting_region: region }, true)}
+      onSavePlantingRegion={(region: PlantingRegion | null) => patchArchive({ planting_region: region }, true)}
       storageLabel={copy.cloud_project} storageTone="cloud"
       headerFallbackHref="/archive" headerBackLabel={t.nav.my_space} onHeaderBack={onBack}
       mobileOwnerSettings={<>

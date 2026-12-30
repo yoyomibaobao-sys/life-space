@@ -474,6 +474,7 @@ export default function ArchiveDetailHeaderView({
               return (
                 <div
                   key={row.label}
+                  data-attribute-row={row.expandedContent ? "expanded" : "normal"}
                   role={editable ? "button" : undefined}
                   tabIndex={editable ? 0 : undefined}
                   onClick={() => {

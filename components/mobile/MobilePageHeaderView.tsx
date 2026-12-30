@@ -9,6 +9,7 @@ export default function MobilePageHeaderView({
   right,
   showBack = true,
   compact = false,
+  wrapTitle = false,
   ariaLabel,
   onBack,
   className,
@@ -18,6 +19,7 @@ export default function MobilePageHeaderView({
   right?: ReactNode;
   showBack?: boolean;
   compact?: boolean;
+  wrapTitle?: boolean;
   ariaLabel?: string;
   onBack?: () => void;
   className?: string;
@@ -56,7 +58,7 @@ export default function MobilePageHeaderView({
         ) : null}
       </div>
 
-      <div title={titleText} style={titleStyle}>
+      <div title={titleText} style={wrapTitle ? { ...titleStyle, display: "block", minHeight: 0, overflow: "visible", whiteSpace: "normal", overflowWrap: "anywhere", textOverflow: "clip" } : titleStyle}>
         {title}
       </div>
 

@@ -1,8 +1,10 @@
 "use client";
 import { getExperienceCardPreview } from "@/lib/experience-card-preview";
+import { withDetailDeadline } from "@/lib/android-detail-load";
+import ExperienceDetailRetry from "./ExperienceDetailRetry";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { getSystemNameHref, OverviewItem } from "./ExperienceOverview";
+import { getSystemNameHref, OverviewItem, ExperiencePreviewFields, ExperiencePreviewMedia } from "./ExperienceOverview";
 import { formatExperienceCardDate } from "@/lib/experience-cards";
 import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
 import PublicExperiencePlayer, { getPublicPlaybackSelection } from "@/components/experience-card/PublicExperiencePlayer";
@@ -12,14 +14,16 @@ import ExperienceCardInteractions from "@/components/experience-card/ExperienceC
 import { buildExperienceCardVideoScenes, getExperienceCardVideoDuration } from "@/lib/experience-card-video";
 import { formatCompactPlaybackDuration } from "@/lib/experience-card-playback";
 import { incrementExperienceCardViewCount, loadExperienceCard } from "@/lib/experience-cards";
-import type { ExperienceCardDetail } from "@/lib/experience-card-types";
+import type { ExperienceCardDetail, ExperienceCardListItem } from "@/lib/experience-card-types";
 import { supabase } from "@/lib/supabase";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
 export default function AndroidExperienceCardDetail({
   cardId,
   onBack,
+  initialCard,
 }: {
+  initialCard?: ExperienceCardListItem;
   cardId: string;
   onBack: () => void;
 }) {
@@ -28,6 +32,7 @@ export default function AndroidExperienceCardDetail({
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const [bookmarkTarget, setBookmarkTarget] = useState<HTMLSpanElement | null>(null);
   const [statsTarget, setStatsTarget] = useState<HTMLDivElement | null>(null);
@@ -36,10 +41,18 @@ export default function AndroidExperienceCardDetail({
 
   useEffect(() => {
     let active = true;
-    void Promise.all([
-      loadExperienceCard(cardId),
-      supabase.auth.getUser(),
-    ]).then(([value, auth]) => {
+    // Authentication metadata must not block the detail itself from rendering.
+    void supabase.auth.getSession().then(auth => {
+      if (active) setViewerId(auth.data.session?.user.id || null);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [cardId]);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setFailed(false);
+    void withDetailDeadline(loadExperienceCard(cardId)).then(value => {
       if (!active) return;
       setDetail(value);
       setViewCount((current) => current ?? Number(value?.card.view_count || 0));
@@ -47,9 +60,8 @@ export default function AndroidExperienceCardDetail({
         countedViewCardRef.current = cardId;
         void incrementExperienceCardViewCount(cardId).then((count) => {
           if (active && count !== null) setViewCount(count);
-        });
+        }).catch(() => {});
       }
-      setViewerId(auth.data.user?.id || null);
       setFailed(!value);
       setLoading(false);
     }).catch(() => {
@@ -59,10 +71,11 @@ export default function AndroidExperienceCardDetail({
       setLoading(false);
     });
     return () => { active = false; };
-  }, [cardId]);
+  }, [cardId, loadAttempt]);
 
-  const preview = loading ? getExperienceCardPreview(cardId) : null;
-  const title = detail?.card.title || preview?.title || (language === "zh" ? "经验卡详情" : "Experience details");
+  const preview = useMemo(() => getExperienceCardPreview(cardId), [cardId]);
+  const item = initialCard?.id === cardId ? initialCard : undefined;
+  const title = detail?.card.title || item?.title || preview?.title || (loading ? "" : language === "zh" ? "经验卡详情" : "Experience details");
   const scenes = useMemo(() => detail ? buildExperienceCardVideoScenes(detail, getPublicPlaybackSelection(detail), undefined, "life-space.uk", language) : [], [detail, language]);
   const days = detail?.records.map(r => Date.parse(r.record_time)).filter(Number.isFinite) ?? [];
   const span = days.length ? 1 + Math.floor((Math.max(...days)-Math.min(...days))/86400000) : 0;
@@ -73,19 +86,25 @@ export default function AndroidExperienceCardDetail({
         title={title}
         right={detail && viewerId !== detail.card.user_id ? <span ref={setBookmarkTarget} style={{display:"inline-flex"}} /> : undefined}
         titleText={title}
+        wrapTitle
         showBack
         ariaLabel={language === "zh" ? "返回经验" : "Back to experience"}
         onBack={onBack}
       />
       {loading ? (
-        <section aria-busy="true" className="app-detail-frame">
-          {preview?.coverUrl ? <img src={preview.coverUrl} alt="" fetchPriority="high" /> : null}
-        </section>
+        <main style={pageStyle} aria-busy="true">
+          <div role="status" aria-label={t.experience.reading_card} data-app-card-metrics />
+          <ExperiencePreviewMedia cover={item?.thumbnailUrl || item?.coverUrl || preview?.coverUrl} />
+          <section style={{...heroStyle, display: "grid", gap: 5, marginTop: 12}} data-app-overview>
+            <ExperiencePreviewFields item={item} />
+          </section>
+          <section style={sectionStyle}><h2 style={sectionTitleStyle}>{language === "zh" ? "记录过程" : "Timeline"}</h2></section>
+        </main>
       ) : failed || !detail ? (
-        <section style={stateStyle}>{language === "zh" ? "这张经验卡暂时无法加载。" : "This experience card is unavailable."}</section>
+        <ExperienceDetailRetry onRetry={() => setLoadAttempt(attempt => attempt + 1)} />
       ) : (
         <main style={pageStyle}>
-          <div ref={setStatsTarget} />
+          <div ref={setStatsTarget} data-app-card-metrics />
 
           <div
             style={playerWrapStyle}
@@ -137,18 +156,9 @@ export default function AndroidExperienceCardDetail({
 }
 
 const pageStyle: CSSProperties = {
-  padding: "10px 12px calc(84px + var(--app-safe-area-bottom, 0px))",
+  padding: "2px 12px calc(84px + var(--app-safe-area-bottom, 0px))",
   background: "#f6f8f3",
   minHeight: "100vh",
-};
-
-const stateStyle: CSSProperties = {
-  margin: 14,
-  padding: 18,
-  borderRadius: 15,
-  background: "#fff",
-  color: "#667163",
-  textAlign: "center",
 };
 
 const heroStyle: CSSProperties = {

@@ -84,10 +84,12 @@ export function getAquaticHabitatTraits(entry: Pick<PublicGuideEntry, "content">
   const filters = isRecord(entry.content) && isRecord(entry.content.filters) ? entry.content.filters : {};
   const choices = (raw: unknown, allowed: readonly string[]) =>
     Array.isArray(raw) ? [...new Set(raw.filter((value): value is string => typeof value === "string" && allowed.includes(value)))] : [];
-  // Only explicitly reviewed habitat classifications are used. A minimum or
-  // maximum tolerated temperature is not an aquarium husbandry classification.
+  // Only explicitly reviewed habitat classifications are used. An animal or
+  // plant that can live in unheated water belongs to the ambient class even
+  // if it also grows well in a tropical tank. Preserve unknown classifications.
+  const temperature = choices(filters.temperature_regimes, ["cool_ambient", "tropical"]);
   return {
-    temperature: choices(filters.temperature_regimes, ["cool_ambient", "tropical"]),
+    temperature: temperature.includes("cool_ambient") ? ["cool_ambient"] : temperature,
     waterType: choices(filters.water_types, ["freshwater", "marine", "brackish"]),
   };
 }

@@ -117,7 +117,7 @@ export default function MobileArchiveActions({
         aria-label={moreLabel}
         aria-haspopup="menu"
         aria-expanded={Boolean(panelMode)}
-        style={moreButtonStyle}
+        data-app-more="true" style={moreButtonStyle}
       >
         <UiIcon name="more" size={19} />
       </button>

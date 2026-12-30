@@ -1,7 +1,9 @@
 "use client";
 
-import { OverviewItem, getSystemNameHref, overviewItemStyle, overviewLabelStyle, overviewValueStyle } from "@/components/experience-card/ExperienceOverview";
+import { ExperiencePreviewFields, ExperiencePreviewMedia, OverviewItem, getSystemNameHref, overviewItemStyle, overviewLabelStyle, overviewValueStyle } from "@/components/experience-card/ExperienceOverview";
 import { formatCompactPlaybackDuration } from "@/lib/experience-card-playback";
+import { withDetailDeadline } from "@/lib/android-detail-load";
+import ExperienceDetailRetry from "@/components/experience-card/ExperienceDetailRetry";
 import InternalLink from "@/components/navigation/InternalLink";
 import {
   use,
@@ -44,7 +46,7 @@ import { formatStorageBytes, hasActivePlus, normalizeMembershipRpcResult, type M
 import { supabase } from "@/lib/supabase";
 import { publicExperienceCardUrl, sharePublicCard } from "@/lib/android-native-share";
 import { useLanguage } from "@/lib/i18n/useLanguage";
-import DetailFrame from "@/components/mobile/DetailFrame";
+import type { ExperienceCardListItem as PreviewCard } from "@/lib/experience-card-types";
 
 type PendingAction = "publish" | "unpublish" | "delete" | null;
 
@@ -68,7 +70,8 @@ export default function ExperienceCardPage({
   return <ExperienceCardContent id={id} onDeleted={() => router.replace("/experience-cards")} />;
 }
 
-export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMissingUser, onOpenHref }: {
+export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMissingUser, onOpenHref, initialCard }: {
+  initialCard?: PreviewCard;
   id: string;
   onBack?: () => void;
   onDeleted?: () => void;
@@ -111,23 +114,39 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
     setMembership(null);
     setCanManageExistingCard(false);
     try {
-      const [{ data: { user }, error: authError }, nextDetail] = await Promise.all([
-        supabase.auth.getUser(), loadExperienceCard(id),
-      ]);
+      const identity = routerless ? withDetailDeadline(supabase.auth.getUser()).catch(() => null) : supabase.auth.getUser();
+      const pending = loadExperienceCard(id);
+      const [nextDetail, webAuth] = routerless
+        ? [await withDetailDeadline(pending), null] as const
+        : await Promise.all([pending, identity]);
       if (epoch !== loadEpoch.current) return;
-      const [membershipResult, lifecycleResult] = await Promise.all([
-        user && !authError ? supabase.rpc("get_my_membership") : Promise.resolve(null),
-        user && !authError ? supabase.rpc("can_manage_existing_experience_card") : Promise.resolve(null),
-      ]);
+      function showDetail() {
+        setDetail(nextDetail);
+        setViewCount(Number(nextDetail?.card.view_count ?? 0));
+        if (nextDetail?.isPubliclyAvailable && countedViewCardRef.current !== id) {
+          countedViewCardRef.current = id;
+          void incrementExperienceCardViewCount(id).then((count) => {
+            if (epoch === loadEpoch.current && count !== null) setViewCount(count);
+          }).catch(() => {});
+        }
+      }
+      if (routerless) {
+        showDetail();
+        setLoading(false);
+      }
+      const auth = routerless ? await identity : webAuth;
       if (epoch !== loadEpoch.current) return;
-      setViewerId(authError ? null : user?.id || null);
-      setDetail(nextDetail);
-      setViewCount(Number(nextDetail?.card.view_count ?? 0));
-      if (nextDetail?.isPubliclyAvailable && countedViewCardRef.current !== id) {
-        countedViewCardRef.current = id;
-        void incrementExperienceCardViewCount(id).then((count) => {
-          if (epoch === loadEpoch.current && count !== null) setViewCount(count);
-        });
+      const user = auth && !auth.error ? auth.data.user : null;
+      if (routerless) setViewerId(user?.id || null);
+      const permissions = Promise.all([
+        user ? supabase.rpc("get_my_membership") : Promise.resolve(null),
+        user ? supabase.rpc("can_manage_existing_experience_card") : Promise.resolve(null),
+      ]);
+      const [membershipResult, lifecycleResult] = await (routerless ? withDetailDeadline(permissions) : permissions);
+      if (epoch !== loadEpoch.current) return;
+      if (!routerless) {
+        setViewerId(user?.id || null);
+        showDetail();
       }
       const nextMembership = membershipResult && !membershipResult.error
         ? normalizeMembershipRpcResult(membershipResult.data) : null;
@@ -136,6 +155,9 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
         ? (Array.isArray(lifecycleResult.data) ? lifecycleResult.data[0] : lifecycleResult.data) === true
         : false;
       setCanManageExistingCard(Boolean(user && nextDetail?.card.user_id === user.id && lifecycleAllowed));
+    } catch (error) {
+      if (!routerless) throw error;
+      if (epoch === loadEpoch.current && showLoading) setLoading(false);
     } finally {
       if (epoch === loadEpoch.current) setLoading(false);
     }
@@ -418,11 +440,34 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
   }
 
   if (loading) {
-    if (routerless && onBack) return <DetailFrame title={language === "zh" ? "经验卡详情" : "Experience details"} onBack={onBack} />;
+    if (routerless && onBack) {
+      const item = initialCard?.id === id ? initialCard : undefined;
+      return <>
+        <MobilePageHeaderView className="mobile-app-grid-only" title={item?.title || ""} wrapTitle showBack onBack={onBack} ariaLabel={t.nav.back} />
+        <main aria-busy="true" aria-label={t.experience.reading_card} style={{ ...pageStyle, paddingTop: 2 }}>
+          <div data-app-card-metrics />
+          <section style={heroStyle}>
+            <div style={videoColumnStyle} data-app-owner-preview>
+              <ExperiencePreviewMedia cover={item?.thumbnailUrl || item?.coverUrl} />
+            </div>
+            <article data-app-card-info style={infoColumnStyle}>
+              <h1 style={titleStyle}>{item?.title || " "}</h1>
+              <div style={overviewGridStyle} data-app-overview>
+                <ExperiencePreviewFields item={item} />
+              </div>
+            </article>
+          </section>
+        </main>
+      </>;
+    }
     return <main style={pageStyle}>{t.experience.reading_card}</main>;
   }
 
   if (!detail) {
+    if (routerless && onBack) return <>
+      <MobilePageHeaderView title={language === "zh" ? "经验卡详情" : "Experience details"} onBack={onBack} />
+      <ExperienceDetailRetry onRetry={() => void reload()} />
+    </>;
     return (
       <main style={pageStyle}>
         <section style={emptyStyle}>
@@ -464,10 +509,11 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
   return (
     <>
       {onBack ? <MobilePageHeaderView className="mobile-app-grid-only" title={detail.card.title}
+        wrapTitle={routerless}
         showBack onBack={onBack} ariaLabel={t.nav.back} /> : <MobilePageHeader
         title={detail.card.title} fallbackHref={isOwner ? "/experience-cards" : "/discover"}
         ariaLabel={t.nav.back} />}
-      <main style={pageStyle}>
+      <main style={routerless ? { ...pageStyle, paddingTop: 2 } : pageStyle}>
       <header className="mobile-app-desktop-only" style={topBarStyle}>
         <WebReturnLink
           href={isOwner ? "/experience-cards" : `/user/${detail.card.user_id}`}
@@ -478,7 +524,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
         </WebReturnLink>
       </header>
 
-      {routerless && <div ref={setStatsTarget} />}
+      {routerless && <div ref={setStatsTarget} data-app-card-metrics />}
       <section style={heroStyle} aria-label={t.experience.finished_aria}>
         <div style={videoColumnStyle}>
           {isOwner ? (
@@ -486,6 +532,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
               key={detail.card.updated_at}
               ref={videoPanelRef}
               detail={detail}
+              appPreview={routerless}
               previewOnly
               integrated
               hideGenerateAction
@@ -493,11 +540,11 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
               onStatusChange={setVideoStatus}
             />
           ) : (
-            <ExperienceCardVideoPanel detail={detail} readOnly integrated onStatusChange={setVideoStatus} />
+            <ExperienceCardVideoPanel detail={detail} readOnly integrated appPreview={routerless} onStatusChange={setVideoStatus} />
           )}
         </div>
 
-        <article style={infoColumnStyle}>
+        <article style={infoColumnStyle} data-app-card-info={routerless || undefined}>
           {canEditCard && renaming ? (
             <div style={renameEditorStyle}>
               <input
@@ -678,7 +725,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
 
           {canManageExistingCard ? (
             <div style={ownerActionStackStyle} aria-label={t.experience.card_actions_aria}>
-              <div style={actionButtonRowStyle} aria-label={t.experience.mp4_actions_aria}>
+              <div data-app-video-actions={routerless || undefined} style={actionButtonRowStyle} aria-label={t.experience.mp4_actions_aria}>
                 <button
                   type="button"
                   onClick={generateVideo}
@@ -830,7 +877,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
                 setEditorOpen((value) => !value);
                 if (editorOpen) setEditorDirty(false);
               }}
-              style={editorHeadingButtonStyle}
+              data-app-card-action={routerless || undefined} style={editorHeadingButtonStyle}
             >
               {editorOpen ? t.experience.collapse_editor : t.experience.edit_card}
               <UiIcon
@@ -862,7 +909,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
               if (!requireSavedEditor()) return;
               setPendingAction("delete");
             }}
-            style={deleteExperienceCardButtonStyle}
+            data-app-card-action={routerless || undefined} style={deleteExperienceCardButtonStyle}
           >
             <UiIcon name="trash" size={14} /> {t.experience.delete_title}
           </button>

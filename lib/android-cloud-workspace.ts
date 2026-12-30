@@ -58,7 +58,7 @@ export function buildAndroidCloudWorkspace<L extends LocalArchiveSummary, C exte
     entry.cache ||= cacheById.get(summary.local_archive_id) || null;
     entry.creating ||= summary.archive_create_pending;
     entry.failed ||= summary.archive_failed || summary.failed_record_count > 0 || summary.failed_image_count > 0 || Boolean(summary.last_error);
-    entry.recordCount += summary.record_count;
+    entry.recordCount += summary.pending_parent_count ?? summary.record_count;
     entry.imageCount += summary.image_count;
   }
 

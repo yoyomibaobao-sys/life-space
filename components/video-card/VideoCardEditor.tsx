@@ -1,5 +1,6 @@
 "use client";
 
+import UiIcon from "@/components/ui/UiIcon";
 import Link from "@/components/navigation/InternalLink";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -194,8 +195,8 @@ export function VideoCardEditorContent({ cardId, onSaved, onRequireLogin }: Vide
     plusHint: english ? "You can still view public media items with a Free account." : "Free 用户仍可浏览公开媒体条目。",
     plusLink: english ? "View Plus membership" : "查看 Plus 会员",
     externalOnly: english
-      ? "Media library keep an external link only. LifeSpace does not upload, host, download, or play videos inside the app."
-      : "媒体条目只保存外部链接。LifeSpace 不上传、不托管、不下载视频，也不提供站内播放。",
+      ? "Only external links are saved. Videos are not uploaded, hosted or downloaded."
+      : "仅保存外部链接，不上传、托管或下载视频。",
     back: english ? "Back to media items" : "返回媒体库",
   };
 
@@ -218,11 +219,11 @@ export function VideoCardEditorContent({ cardId, onSaved, onRequireLogin }: Vide
   }
 
   return (
-    <main style={shellStyle}>
-      <p style={{ margin: "0 0 16px" }}><Link href="/video-cards">{copy.back}</Link></p>
+    <main data-media-editor style={shellStyle}>
+      <p data-media-back style={{ margin: "0 0 16px" }}><Link href="/video-cards" aria-label={copy.back}><span>{copy.back}</span><i hidden><UiIcon name="arrow-left" size={18} /></i></Link><strong hidden>{copy.title}</strong></p>
       <form onSubmit={submit} style={panelStyle}>
         <h1 style={{ margin: 0, fontSize: 24 }}>{copy.title}</h1>
-        <p style={{ margin: 0, color: "var(--muted)", lineHeight: 1.6 }}>{copy.externalOnly}</p>
+        {!cardId && <p style={{ margin: 0, color: "var(--muted)", lineHeight: 1.6 }}>{copy.externalOnly}</p>}
 
         <label style={fieldStyle}>
           {copy.name}

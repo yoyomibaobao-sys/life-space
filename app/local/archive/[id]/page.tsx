@@ -1077,12 +1077,12 @@ export default function LocalArchiveDetailPage() {
       value: localCategoryLabel,
       field: "category" as const,
     },
-    ...(archive.category === "plant"
-      ? [{
-          label: archiveCopy.planting_region_required,
+    {
+          label: archive.category === "plant" ? archiveCopy.planting_region_required : language === "zh" ? "地址（选填）" : "Location (optional)",
           content: (
             <PlantingRegionEditor
               layout="attribute"
+              required={archive.category === "plant"}
               language={language}
               value={archive.planting_region}
               canEdit
@@ -1092,8 +1092,7 @@ export default function LocalArchiveDetailPage() {
               }}
             />
           ),
-        }]
-      : []),
+    },
     {
       label: archiveCopy.source,
       value: archive.source || archiveCopy.not_filled,

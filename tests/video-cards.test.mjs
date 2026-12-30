@@ -101,7 +101,7 @@ test("personal video-card categories are private and never exposed in public gal
 });
 
 test("video cards are external links only; no in-app player or upload control is introduced", () => {
-  assert.match(editor, /LifeSpace does not upload, host, download, or play videos inside the app/);
+  assert.match(editor, /Only external links are saved. Videos are not uploaded, hosted or downloaded/);
   assert.match(editor, /video_card_plus_required/);
   assert.match(editor, /sourceType === "quoted"/);
   assert.match(editor, /visibility/);
@@ -134,7 +134,7 @@ test("web My Space moves new project into the section row and opens the existing
   const nav = readFileSync(new URL("../components/archive-ui/PersonalSpaceSectionNav.tsx", import.meta.url), "utf8");
   assert.match(nav, /createProjectSlot\?: ReactNode/);
   assert.match(nav, /createProjectSlot \? "repeat\(3, minmax\(0, 1fr\)\) 120px 36px"/);
-  assert.ok(nav.indexOf("{createProjectSlot ? <span") < nav.indexOf("{onSearch ? <button"));
+  assert.ok(nav.indexOf("{createProjectSlot ? <span") < nav.indexOf("onSearch ? <button"));
   assert.match(archivePage, /personalSpaceDesktopCreateProjectStyle/);
   assert.match(archivePage, /createProjectSlot=\{!Capacitor\.isNativePlatform\(\) && !isMobileViewport \? <Link href=\{mobileCreateHref\}/);
   assert.match(archivePage, /showCreateToolbar=\{Capacitor\.isNativePlatform\(\) && !isMobileViewport\}/);

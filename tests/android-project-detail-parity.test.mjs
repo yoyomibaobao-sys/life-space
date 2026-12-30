@@ -97,8 +97,13 @@ test("Android project detail pins its title, stats and tabs and shortens latest 
 
 test("offline language toggle notifies the shared i18n hook", () => {
   const offline = read("mobile-offline-src/main.tsx");
-  assert.match(offline, /setStoredLanguage\(resolved\)/);
-  assert.match(offline, /lifespace-language-change/);
+  const shared = read("lib/i18n/useLanguage.ts");
+  assert.match(offline, /const \{ language, setLanguage \} = useLanguage\(\)/);
+  assert.match(offline, /setLanguage\(resolved\)/);
+  assert.match(shared, /setStoredLanguage\(next\)/);
+  assert.match(shared, /LANGUAGE_EVENT = "lifespace-language-change"/);
+  assert.match(shared, /dispatchEvent\(new CustomEvent<Language>\(LANGUAGE_EVENT/);
+  assert.match(shared, /addEventListener\(LANGUAGE_EVENT, handleLanguageChange\)/);
 });
 
 test("mobile detail renders one header even without the website stylesheet", async () => {

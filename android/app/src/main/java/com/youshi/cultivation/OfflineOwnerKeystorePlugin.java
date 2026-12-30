@@ -36,6 +36,7 @@ public class OfflineOwnerKeystorePlugin extends Plugin {
     private static final String QA = "https://mablwxlipcgbmbnfdbkc.supabase.co";
     private static final String PROD = "https://eidltoikfpnrzxruvawf.supabase.co";
     private static final String QA_PACKAGE = "com.youshi.cultivation.w5freshqa20261103a";
+    private static final String QA_1224_PACKAGE = "com.youshi.cultivation.qa1224";
     private static final String QA_R18_PACKAGE = "com.youshi.cultivation.w5qa20261109r18";
     private static final String PROD_PACKAGE = "com.youshi.cultivation";
     private static final String PROD_WEB = "https://life-space.uk";
@@ -49,13 +50,13 @@ public class OfflineOwnerKeystorePlugin extends Plugin {
     }
 
     static String environmentForPackage(String packageName) {
-        if (QA_PACKAGE.equals(packageName) || QA_R18_PACKAGE.equals(packageName)) return QA;
+        if (QA_PACKAGE.equals(packageName) || QA_1224_PACKAGE.equals(packageName) || QA_R18_PACKAGE.equals(packageName)) return QA;
         if (PROD_PACKAGE.equals(packageName)) return PROD;
         throw new SecurityException("OFFLINE_OWNER_UNSUPPORTED_INSTALL");
     }
 
     static String expectedWebOriginForPackage(String packageName) {
-        if (QA_PACKAGE.equals(packageName)) return QA_PR95_WEB;
+        if (QA_PACKAGE.equals(packageName) || QA_1224_PACKAGE.equals(packageName)) return QA_PR95_WEB;
         if (QA_R18_PACKAGE.equals(packageName)) return QA_R18_WEB;
         if (PROD_PACKAGE.equals(packageName)) return PROD_WEB;
         throw new SecurityException("OFFLINE_OWNER_UNSUPPORTED_INSTALL");

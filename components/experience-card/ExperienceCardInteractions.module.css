@@ -42,8 +42,9 @@
 .metrics button[aria-pressed=true] { color: #36703a; }
 .metrics[data-app-metrics] {
   justify-content: flex-start;
-  gap: 2px clamp(5px, 2vw, 12px);
-  font-size: 12px;
+  gap: 2px clamp(6px, 2vw, 12px);
+  font-size: 14px;
+  padding-block: 2px 4px;
 }
 .metrics[data-app-metrics] > * { gap: 3px; }
 .metrics[data-app-metrics] > button {

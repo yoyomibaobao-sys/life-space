@@ -232,7 +232,7 @@ test("public Android project detail keeps comments, follow and entry to the owne
   const recordCard = read("components/archive-detail/ArchiveRecordCard.tsx");
   assert.match(detail, /canFollow: Boolean\(currentUserId && currentUserId !== archive\.user_id && currentFollow\)/);
   assert.match(detail, /onToggleFollow=/);
-  assert.match(detail, /profileExtra=\{userSpaceLink\}/);
+  assert.match(detail, /profileExtra=\{mediaFailed \? <>\{userSpaceLink\}[\s\S]*?: userSpaceLink\}/);
   assert.match(detail, /href=\{`\/user\/\$\{archive\.user_id\}`\}/);
   assert.match(recordCard, /currentUserId=\{currentUserId\}/);
   assert.match(comments, /const canWrite = Boolean\(currentUserId\)/);

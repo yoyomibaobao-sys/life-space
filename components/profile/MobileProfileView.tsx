@@ -130,8 +130,8 @@ export default function MobileProfileView({
               <UiIcon name="arrow-left" size={20} strokeWidth={1.8} />
             </InternalLink>
           )}
-          <h1 style={{ minWidth: 0, margin: 0, lineHeight: "40px", textAlign: "center", fontSize: 17, color: "#293d2a", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7 }}>
-            {language === "zh" ? "账户信息" : "Account information"}
+          <h1 style={{ minWidth: 0, margin: 0, lineHeight: 1.25, textAlign: "center", fontSize: 17, color: "#293d2a", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7 }}>
+            {language === "zh" ? "账户信息" : "Account"}
             {offlineStatus ? <span style={offlineStatusTagStyle}>{language === "zh" ? "离线" : "Offline"}</span> : null}
           </h1>
           {onLogout ? <button type="button" onClick={() => setLogoutConfirmOpen(true)} style={profileHeaderLogoutButtonStyle}>{logoutLabel || t.nav.logout_full}</button> : <span aria-hidden="true" style={{ width: 72 }} />}

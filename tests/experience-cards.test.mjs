@@ -776,7 +776,7 @@ test("guidance favorites and discovery cards use the simplified hierarchy withou
   assert.doesNotMatch(plantHero, /disabled=\{interestAdded \|\|/);
   assert.ok(
     discoverCard.indexOf('className={styles.title}') <
-      discoverCard.indexOf('className={styles.body}')
+      discoverCard.indexOf('<FeedProjectContent')
   );
   assert.match(discoverStyles, /\.ownerRow/);
   assert.match(discoverStyles, /\.imageTitleArea/);
