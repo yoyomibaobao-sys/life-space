@@ -1181,7 +1181,7 @@ async function getSnapshotRows<T>(storeName: string): Promise<T[]> {
       const transaction = db.transaction(storeName, "readonly");
       const query = transaction.objectStore(storeName).getAll();
       let rows: T[] = [];
-      query.onsuccess = () => { rows = query.result as T[]; };
+      query.onsuccess = () => { rows = restoreIndexedDbImages(query.result as T[]); };
       transaction.oncomplete = () => { db.close(); resolve(rows); };
       transaction.onabort = transaction.onerror = () => {
         db.close(); reject(transaction.error || new Error("Local snapshot read failed."));
@@ -5091,6 +5091,11 @@ async function replaceCloudOfflineCacheUnlocked(input: {
     }
     return mergedArchive;
   }
+  // Android WebViews can abort the entire project transaction on native Blob
+  // writes. Encode before opening it, including retained pending photos.
+  const storedImages = await Promise.all([...cachedImages, ...pendingImages].map(async image => ({
+    ...image, blob: await localImageBlobForIndexedDb(image.blob),
+  })));
   const db = await openLocalDb();
   try {
     const transaction = db.transaction(
@@ -5121,13 +5126,10 @@ async function replaceCloudOfflineCacheUnlocked(input: {
     for (const record of cachedRecords) {
       await requestToPromise(recordStore.put(record));
     }
-    for (const image of cachedImages) {
-      await requestToPromise(imageStore.put(image));
-    }
     for (const record of pendingRecords) {
       await requestToPromise(recordStore.put(record));
     }
-    for (const image of pendingImages) {
+    for (const image of storedImages) {
       await requestToPromise(imageStore.put(image));
     }
     const pendingFieldsForCache = previous && isPendingCloudSyncStatus(previous.sync.status)

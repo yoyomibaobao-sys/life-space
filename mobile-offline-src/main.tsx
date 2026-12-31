@@ -1412,6 +1412,11 @@ function App() {
           getAndroidAuthSnapshot().status !== "signed-in" || getAndroidAuthSnapshot().verification !== "verified" ||
           getAndroidAuthSnapshot().explicitSignedOut || getAndroidAuthSnapshot().sessionUserId !== resolvedUserId) return false;
       rememberConfirmedCloudCatalog(resolvedUserId, data || [], count);
+      const stillOwner = () => {
+        const current = getAndroidAuthSnapshot();
+        return current.status === "signed-in" && current.verification === "verified" &&
+          !current.explicitSignedOut && current.sessionUserId === resolvedUserId;
+      };
       // Prepare missing copies as soon as the owner's catalog is verified.
       // Cover signing and leaving the list must not prevent offline access.
       if (options.readOnly && readOwnerRef.current?.userId === resolvedUserId) {
@@ -1420,7 +1425,7 @@ function App() {
           .map(row => row.source_cloud_archive_id));
         const missing = ((data || []) as CloudOfflineCacheArchiveSource[])
           .filter(row => !cached.has(row.id));
-        if (missing.length) void refreshCloudOfflineCaches(missing, { userId: resolvedUserId })
+        if (missing.length) void refreshCloudOfflineCaches(missing, { userId: resolvedUserId }, stillOwner)
           .then(() => {
             if (readOwnerRef.current?.userId === resolvedUserId) refreshListSafely();
           })
@@ -1481,6 +1486,7 @@ function App() {
         void refreshCloudOfflineCaches(
           (data || []) as CloudOfflineCacheArchiveSource[],
           { userId: resolvedUserId },
+          stillOwner,
         ).then(() => {
           if (requestId !== cloudListRequestRef.current) return;
           return loadList({ userId: resolvedUserId });

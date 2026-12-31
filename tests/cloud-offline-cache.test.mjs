@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
+import { localImageBlobForIndexedDb, normalizeLocalImageBlob } from "../lib/local-image-blob.ts";
 import ts from "typescript";
 
 const root = process.cwd();
@@ -289,7 +290,7 @@ test("successful cloud upload replaces synced originals with offline cache rows 
         id: "local-uploaded-image",
         archive_id: "cache-1",
         record_id: "local-uploaded-record",
-        blob: { size: 100, type: "image/jpeg" },
+        blob: new Blob([new Uint8Array(100)], { type: "image/jpeg" }),
         mime_type: "image/jpeg",
         name: "original-uploaded.jpg",
         sort_order: 0,
@@ -299,7 +300,7 @@ test("successful cloud upload replaces synced originals with offline cache rows 
         id: "local-failed-image",
         archive_id: "cache-1",
         record_id: "local-failed-record",
-        blob: { size: 120, type: "image/jpeg" },
+        blob: new Blob([new Uint8Array(120)], { type: "image/jpeg" }),
         mime_type: "image/jpeg",
         name: "original-failed.jpg",
         sort_order: 0,
@@ -328,7 +329,9 @@ test("successful cloud upload replaces synced originals with offline cache rows 
   const realm = {
     getOwnerUserId: (context) => context?.userId || null,
     ensureCloudSafReadable: async () => false,
-    getAllRows: async (name) => state[name].map((row) => ({ ...row })),
+    localImageBlobForIndexedDb,
+    getAllRows: async (name) => state[name].map((row) => name === "images"
+      ? { ...row, blob: normalizeLocalImageBlob(row.blob, "image/jpeg") } : { ...row }),
     normalizeLocalArchive: (archive) => archive,
     resolveLocalArchiveRole: (archive) => archive.local_role,
     isLocalArchiveVisibleToOwner: (archive, context) => archive.local_owner_user_id === context.userId,
@@ -381,7 +384,7 @@ test("successful cloud upload replaces synced originals with offline cache rows 
     images: [{
       id: "cloud-media-1",
       record_id: "cloud-record-1",
-      blob: { size: 12, type: "image/jpeg" },
+      blob: new Blob([new Uint8Array(12)], { type: "image/jpeg" }),
       mime_type: "image/jpeg",
       name: "cloud-thumb.jpg",
       sort_order: 0,
