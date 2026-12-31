@@ -114,6 +114,7 @@ export default function ArchiveProjectDetailView({
   headerBackLabel,
   onHeaderBack,
   headerRight,
+  pendingTitleLabel,
   desktopFollow,
   recordComposer,
   timelineBusy = false,
@@ -198,6 +199,7 @@ export default function ArchiveProjectDetailView({
   headerBackLabel: string;
   onHeaderBack?: () => void;
   headerRight?: ReactNode;
+  pendingTitleLabel?: string;
   desktopFollow?: ReactNode;
   recordComposer?: ReactNode;
   timelineBusy?: boolean;
@@ -261,7 +263,12 @@ export default function ArchiveProjectDetailView({
 
   const titleNode = (
     <span style={archiveProjectDetailHeaderTitleStyle}>
-      <span style={archiveProjectDetailHeaderProjectStyle}>{archive.title}</span>
+      {pendingTitleLabel ? (
+        <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+          <span style={{ ...archiveProjectDetailHeaderProjectStyle, width: "auto" }}>{archive.title}</span>
+          <small style={{ flexShrink: 0, fontSize: 12, color: "var(--muted)", fontWeight: 400 }}>{pendingTitleLabel}</small>
+        </span>
+      ) : <span style={archiveProjectDetailHeaderProjectStyle}>{archive.title}</span>}
       {endedInApp && (
         <span style={{ display: "block", color: "#697569", fontSize: 12, lineHeight: "16px", fontWeight: 500 }}>
           {language === "zh" ? "已结束" : "Ended"}

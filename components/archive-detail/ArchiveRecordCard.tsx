@@ -404,7 +404,6 @@ export default function ArchiveRecordCard({
               />
             ) : null}
 
-            {pendingUploadSlot}
             <div style={isLocalMode || webRecordLayout ? mobileRecordTextMenuRowStyle : { marginTop: 2 }}>
               <div style={mobileRecordTextWrapStyle}>
                 <EditRecord
@@ -429,6 +428,7 @@ export default function ArchiveRecordCard({
               </div>
               {isLocalMode || webRecordLayout ? recordMoreMenu : null}
             </div>
+            {pendingUploadSlot}
 
             {!androidAppMode && canEditRecord && cycleOptions.length > 0 && onCycleChange ? (
               <RecordCycleSelector

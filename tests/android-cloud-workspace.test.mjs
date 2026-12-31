@@ -134,14 +134,15 @@ test("pending project menu uploads project metadata separately from its records"
   assert.match(source, /syncAndroidPendingCloudProject/);
   assert.match(source, /async function uploadPendingProjectOnly[\s\S]*syncAndroidPendingCloudProject/);
   assert.match(source, /const projectPending = item\.creating \|\| item\.summaries\.some\(summary => summary\.archive_update_pending\)/);
-  assert.match(source, /item\.recordCount > 0 && projectPending/);
+  assert.match(source, /\.\.\.\(projectPending \?/);
   assert.match(source, /projectPending \? "项目待上传" : ""/);
   assert.match(source, /pendingLabel=\{pendingLabel\}/);
   assert.match(source, /label: language === "zh" \? "上传项目" : "Upload project"/);
   assert.match(wrapper, /export function syncAndroidPendingCloudProject[\s\S]*projectOnly: true/);
   assert.match(sync, /projectOnly\?: boolean/);
   assert.match(sync, /if \(!params\.projectOnly\) \{[\s\S]*preparePendingCloudSyncQueue/);
-  assert.match(sync, /if \(!params\.projectOnly\) \{\s*await preparePendingCloudSyncQueue/);  assert.ok(source.includes('项目中的待上传记录 ${workspace.pendingCounts.record} · 待上传项目 ${workspace.pendingCounts.archive}'));
+  assert.match(sync, /if \(!params\.projectOnly\) \{\s*await preparePendingCloudSyncQueue/);
+  assert.match(source, /pendingCounts.record > 0 && .*待上传记录 [\s\S]*pendingCounts.archive > 0 && .*待上传项目 [\s\S]*filter\(Boolean\).join/);
   assert.ok(source.includes('value: "pending", label: language === "zh" ? "待上传" : "Pending uploads"'));
   assert.ok(source.includes('placeholder={copy.title}'));
   assert.ok(source.includes('title: "项目名称"'));
@@ -159,4 +160,34 @@ test("pending project menu uploads project metadata separately from its records"
   assert.match(projectOnly, /syncArchiveUpdate/);
   assert.match(projectOnly, /recordCount: 0/);
   assert.match(projectOnly, /待上传记录仍保留在本机/);
+});
+
+test("offline pending project menu keeps ownership and upload state checks", async () => {
+  const source = shell();
+  const body = source.slice(source.indexOf("  function canDiscardProject("), source.indexOf("  const confirmedPendingProject"));
+  const { stripTypeScriptTypes } = await import("node:module");
+  const canDelete = new Function("readOwnerContext", "authenticatedOwnerContext", "item",
+    stripTypeScriptTypes(body) + "\nreturn canDiscardProject(item);");
+  const owner = { userId: "alice" };
+  const draft = {
+    creating: true, recordCount: 1, imageCount: 1, summaries: [{ local_archive_id: "draft" }],
+    local: { id: "draft", local_owner_user_id: "alice",
+      sync: { operation_kind: "create-archive", attempt_count: 0, status: "pending-cloud-sync" } },
+  };
+  assert.equal(canDelete(owner, null, draft), true);
+  assert.equal(canDelete(owner, owner, draft), true);
+  assert.equal(canDelete({ userId: "bob" }, null, draft), false);
+  assert.equal(canDelete(null, null, draft), false);
+  assert.equal(canDelete(owner, null, { ...draft, creating: false }), false);
+  draft.local.sync.attempt_count = 1;
+  assert.equal(canDelete(owner, owner, draft), false);
+});
+
+test("Android pending upload controls follow the note and project status stays scoped", () => {
+  const card = fs.readFileSync("components/archive-detail/ArchiveRecordCard.tsx", "utf8");
+  const detail = fs.readFileSync("components/archive-ui/DeviceOwnedProjectDetail.tsx", "utf8");
+  assert.match(card, /mobileRecordTextMenuRowStyle : [\s\S]*?initialText=\{item.note[\s\S]*?\{pendingUploadSlot\}/);
+  assert.match(detail, /pendingTitleLabel=\{androidCompactChrome && pendingCreate && isPendingCloudSyncStatus/);
+  assert.match(shell(), /修改离线记录.*新建离线记录/);
+  assert.match(shell(), /离线，暂存本机，联网后请手动上传/);
 });

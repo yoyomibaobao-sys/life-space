@@ -1915,8 +1915,9 @@ function App() {
       detail?.archive.id === expectedArchiveId &&
       detail.archive.local_owner_user_id === expectedOwnerId &&
       (detailStatus === "ready" || detailStatus === "loading");
-    setDetailStatus("loading");
-    if (!preserveEditor) setDetail(null);
+    const refreshing = screen.kind === "detail" && detailStatus === "ready" && detail?.archive.id === expectedArchiveId && detail.archive.local_owner_user_id === expectedOwnerId;
+    if (!refreshing) setDetailStatus("loading");
+    if (!preserveEditor && !refreshing) setDetail(null);
     const stillCurrent = () => !canceled &&
       requestId === detailLoadRequestRef.current &&
       readOwnerRef.current?.userId === expectedOwnerId &&
@@ -2359,6 +2360,13 @@ function App() {
   }
 
 
+  async function refreshAfterUpload(context: LocalArchiveOwnerContext, ownerId: string) {
+    // A refresh failure does not undo a committed upload.
+    window.dispatchEvent(new Event("lifespace-cloud-sync-complete"));
+    const results = await Promise.allSettled([loadList(context), loadCloudList(ownerId)]);
+    if (results[0].status === "rejected" && readOwnerRef.current?.userId === ownerId) refreshListSafely();
+  }
+
   async function uploadPending(localArchiveId: string) {
     if (!online) { showToast(language === "zh" ? "联网后可上传待同步内容" : "Connect to upload pending changes"); return; }
     if (!authenticatedOwnerContext || !cloudUserId) {
@@ -2377,9 +2385,7 @@ function App() {
         onProgress: progress => setUploadFeedback({ ...feedback, progress }),
       });
       if (result.success) { setUploadFeedback({ ...feedback, phase: "success" }); await new Promise(resolve => setTimeout(resolve, 700)); }
-      await loadList(authenticatedOwnerContext);
-      await loadCloudList(cloudUserId);
-      window.dispatchEvent(new Event("lifespace-cloud-sync-complete"));
+      await refreshAfterUpload(authenticatedOwnerContext, cloudUserId);
       showToast(
         result.success ? copy.uploadSuccess : copy.uploadFailed,
       );
@@ -2407,10 +2413,8 @@ function App() {
         onProgress: progress => setUploadFeedback({ ...feedback, progress }),
       });
       if (result.success) { setUploadFeedback({ ...feedback, phase: "success" }); await new Promise(resolve => setTimeout(resolve, 700)); }
-      await loadList(authenticatedOwnerContext);
-      await loadCloudList(cloudUserId);
+      await refreshAfterUpload(authenticatedOwnerContext, cloudUserId);
       if (!result.success) showToast(copy.uploadFailed);
-      window.dispatchEvent(new Event("lifespace-cloud-sync-complete"));
     } catch (error) {
       showToast(copy.uploadFailed);
     } finally { setUploadFeedback(undefined); setSyncingArchiveId(null); }
@@ -2426,9 +2430,7 @@ function App() {
     try {
       const results = await syncAndroidAllPendingCloudArchives({ ownerContext: authenticatedOwnerContext, onProgress: (archiveId, progress) => setUploadFeedback({ ...feedback, archiveId, progress }) });
       if (results.length && results.every(result => result.success)) { setUploadFeedback({ ...feedback, phase: "success" }); await new Promise(resolve => setTimeout(resolve, 700)); }
-      await loadList(authenticatedOwnerContext);
-      await loadCloudList(cloudUserId);
-      window.dispatchEvent(new Event("lifespace-cloud-sync-complete"));
+      await refreshAfterUpload(authenticatedOwnerContext, cloudUserId);
       showToast(results.every(result => result.success) ? copy.uploadSuccess : copy.uploadFailed);
     } catch (error) {
       showToast(copy.uploadFailed);
@@ -2454,9 +2456,7 @@ function App() {
         results.push(await syncAndroidPendingCloudArchive({ localArchiveId: summary.local_archive_id, ownerContext: authenticatedOwnerContext, onProgress: progress => setUploadFeedback({ ...feedback, archiveId: summary.local_archive_id, progress }) }));
       }
       if (results.length && results.every(result => result.success)) { setUploadFeedback({ ...feedback, phase: "success" }); await new Promise(resolve => setTimeout(resolve, 700)); }
-      await loadList(authenticatedOwnerContext);
-      await loadCloudList(cloudUserId);
-      window.dispatchEvent(new Event("lifespace-cloud-sync-complete"));
+      await refreshAfterUpload(authenticatedOwnerContext, cloudUserId);
       showToast(results.every((result) => result.success) ? copy.uploadSuccess : copy.uploadFailed);
     } catch (error) {
       showToast(copy.uploadFailed);
@@ -2487,9 +2487,7 @@ function App() {
         setUploadFeedback({ ...feedback, phase: "success" });
         await new Promise(resolve => setTimeout(resolve, 700));
       }
-      await loadList(authenticatedOwnerContext);
-      await loadCloudList(cloudUserId);
-      window.dispatchEvent(new Event("lifespace-cloud-sync-complete"));
+      await refreshAfterUpload(authenticatedOwnerContext, cloudUserId);
       const failed = results.find(result => !result.success);
       showToast(failed ? copy.uploadFailed : copy.uploadSuccess);
     } catch (error) {
@@ -2621,18 +2619,25 @@ function App() {
   function canDiscardProject(item: PendingCloudProject<LocalArchiveSummary, CloudArchiveSummary>) {
     const summary = item.summaries[0];
     const archive = item.local || item.cache;
+    if (item.creating && archive && archive.sync.attempt_count === 0) {
+      return item.summaries.length === 1 && archive.id === summary.local_archive_id &&
+        !!readOwnerContext?.userId && archive.local_owner_user_id === readOwnerContext.userId &&
+        !archive.source_cloud_archive_id && !archive.local_cloud_transfer &&
+        archive.sync.operation_kind === "create-archive" && archive.sync.status === "pending-cloud-sync";
+    }
     return !item.recordCount && !item.imageCount && item.summaries.length === 1 && archive?.id === summary.local_archive_id &&
       archive.local_owner_user_id === authenticatedOwnerContext?.userId && (archive.sync.attempt_count === 0 || (item.creating && archive.sync.status === "failed" && !item.recordCount && !item.imageCount)) &&
       (item.creating || (summary.archive_update_pending && !item.recordCount && !item.imageCount));
   }
-  const confirmedPendingProject = pendingCancelTarget && authenticatedOwnerContext?.userId &&
-    pendingCancelTarget.ownerId === authenticatedOwnerContext.userId &&
-    pendingCancelTarget.ownerId === cloudUserId && pendingCancelTarget.screen === screen && !syncingArchiveId
+  const confirmedPendingProject = pendingCancelTarget && readOwnerContext?.userId &&
+    pendingCancelTarget.ownerId === readOwnerContext.userId &&
+    (pendingCancelTarget.creating || (pendingCancelTarget.ownerId === authenticatedOwnerContext?.userId &&
+      pendingCancelTarget.ownerId === cloudUserId)) && pendingCancelTarget.screen === screen && !syncingArchiveId
     ? workspace.pending.find((item) => item.key === pendingCancelTarget.key && item.creating === pendingCancelTarget.creating && canDiscardProject(item) &&
         item.summaries.length === 1 && item.summaries[0].local_archive_id === pendingCancelTarget.archiveId &&
         (item.local || item.cache)?.local_owner_user_id === pendingCancelTarget.ownerId)
     : undefined;
-  useEffect(() => { setPendingCancelTarget(null); }, [screen, authenticatedOwnerContext?.userId, cloudUserId]);
+  useEffect(() => { setPendingCancelTarget(null); }, [screen, readOwnerContext?.userId, authenticatedOwnerContext?.userId, cloudUserId]);
   useEffect(() => {
     const sourceId = screen.kind === "cloud-detail" ? screen.archiveId
       : screen.kind === "detail" && detail?.archive.id === screen.archiveId
@@ -2965,15 +2970,16 @@ function App() {
     />;
   }
   async function cancelPendingCreatedProject(item: PendingCloudProject<LocalArchiveSummary, CloudArchiveSummary>) {
-    if (!authenticatedOwnerContext?.userId || syncingArchiveId || !canDiscardProject(item)) return;
-    if (confirmedPendingProject !== item || !pendingCancelTarget || authenticatedOwnerContext.userId !== pendingCancelTarget.ownerId) return;
+    const cancelOwner = item.creating ? readOwnerContext : authenticatedOwnerContext;
+    if (!cancelOwner?.userId || resolveAndroidReadOwner(getAndroidAuthSnapshot())?.userId !== cancelOwner.userId || syncingArchiveId || !canDiscardProject(item)) return;
+    if (confirmedPendingProject !== item || !pendingCancelTarget || cancelOwner.userId !== pendingCancelTarget.ownerId) return;
     setPendingCancelTarget(null);
     setSyncingArchiveId(item.key);
     try {
-      if (item.creating && (item.local || item.cache)?.sync.status === "failed") await cancelNeverUploadedCloudArchive(item.summaries[0].local_archive_id, authenticatedOwnerContext, true);
-      else if (item.creating) await cancelNeverUploadedCloudArchive(item.summaries[0].local_archive_id, authenticatedOwnerContext);
-      else await discardUnattemptedPendingArchiveEdit(item.summaries[0].local_archive_id, authenticatedOwnerContext);
-      await loadList(authenticatedOwnerContext);
+      if (item.creating && (item.local || item.cache)?.sync.status === "failed") await cancelNeverUploadedCloudArchive(item.summaries[0].local_archive_id, cancelOwner, true);
+      else if (item.creating) await cancelNeverUploadedCloudArchive(item.summaries[0].local_archive_id, cancelOwner);
+      else await discardUnattemptedPendingArchiveEdit(item.summaries[0].local_archive_id, cancelOwner);
+      await loadList(cancelOwner);
     } catch (error) {
       showToast((language === "zh" ? "安全条件未通过，已保留原件" : "Unsafe to cancel; local data preserved"));
     } finally { setSyncingArchiveId(null); }
@@ -3009,7 +3015,7 @@ function App() {
           subTags={[]} groupTags={[]} allowTaxonomyEdit={false}
           onChangeCategory={() => {}} onChangeGroup={() => {}}
           extraActions={[
-            ...(item.recordCount > 0 && projectPending ? [{
+            ...(projectPending ? [{
               label: language === "zh" ? "上传项目" : "Upload project",
               disabled: !online || !authenticatedOwnerContext || Boolean(syncingArchiveId),
               onClick: () => { if (!syncingArchiveId) void uploadPendingProjectOnly(item); },
@@ -3018,8 +3024,8 @@ function App() {
               label: item.creating ? (language === "zh" ? "删除" : "Delete") : (language === "zh" ? "放弃修改" : "Discard changes"),
               danger: true, disabled: !canDiscardProject(item) || Boolean(syncingArchiveId),
               onClick: () => {
-                if (authenticatedOwnerContext?.userId && !syncingArchiveId && canDiscardProject(item)) {
-                  setPendingCancelTarget({ key: item.key, creating: item.creating, archiveId: item.summaries[0].local_archive_id, ownerId: authenticatedOwnerContext.userId, screen });
+                if (readOwnerContext?.userId && !syncingArchiveId && canDiscardProject(item)) {
+                  setPendingCancelTarget({ key: item.key, creating: item.creating, archiveId: item.summaries[0].local_archive_id, ownerId: readOwnerContext.userId, screen });
                 }
               }
             }
@@ -3191,6 +3197,9 @@ function App() {
   const freeNotice = Boolean(verifiedUserId && membership?.user_id === verifiedUserId && !hasActivePlus(membership));
   const openingProject = destination.kind === "cloud-detail" && liveCloudWorkspace && loadedCloudOwner === verifiedUserId
     ? cloudArchives.find(row => row.id === destination.archiveId) : undefined;
+  const previewProject = openingProject || (destination.kind === "cloud-detail" && readOwnerContext?.userId
+    ? cloudCaches.find(row => row.local_owner_user_id === readOwnerContext.userId && row.source_cloud_archive_id === destination.archiveId)
+    : undefined);
   const openingCard = useMemo(() => {
     if (screen.kind !== "experience-detail") return;
     if (screen.returnTo !== "my-experience") return displayedExperience?.find(card => card.id === screen.id);
@@ -3218,7 +3227,7 @@ function App() {
           title={language === "zh" ? "无法打开云项目" : "Could not open cloud project"}
           message={language === "zh" ? "项目详情加载失败。" : "The project failed to render."}
           backLabel={copy.mySpace} onBack={() => goBackInShell({ kind: "list" })}>
-          <ShellPageOptions detailPreview={openingProject ? { title: openingProject.title || copy.project } : undefined}>
+          <ShellPageOptions detailPreview={previewProject ? { title: previewProject.title || copy.project } : undefined}>
           <CloudProjectRuntime
             key={screen.archiveId}
             archiveId={screen.archiveId}
@@ -3294,7 +3303,12 @@ function App() {
     return <main className="offline-shell loading" aria-busy="true"><img src="/brand/youshi-space-icon-192.png" alt="" width={54} height={54} /></main>;
   }
 
-  const pageStatus = !["activity", "experience", "following", "market"].includes(screen.kind)
+  const isOffline = serviceConnectivity.status === "offline" || serviceConnectivity.transportStatus === "disconnected";
+  const offlineRecord = isOffline && ["new-record", "edit-record", "quick-add-record"].includes(screen.kind);
+  const offlineProject = isOffline && screen.kind === "new-project" && newProjectDestination === "pending-cloud";
+  const pageStatus = offlineProject
+    ? (language === "zh" ? "离线，暂存本机，联网后请手动上传" : "Offline. Saved locally. Upload manually when online.")
+    : !offlineRecord && !["activity", "experience", "following", "market"].includes(screen.kind)
     && !(screen.kind === "profile" && offlineOwnerRead)
     && !(screen.kind === "list" && auth.status === "checking")
     && showShellConnection(screen.kind, hasAuthenticatedIdentity || (auth.status !== "checking" && auth.status !== "signed-out"))
@@ -3346,9 +3360,9 @@ function App() {
     >
       <KeyboardLayoutGuard />
       <AndroidUpdateNotice pathname={screen.kind === "app-update" ? "/app-update" : "/archive"} />
-    <main className="offline-shell" style={pageStatus ? { "--shell-status": JSON.stringify(pageStatus) } as React.CSSProperties : undefined}>
+    <main className="offline-shell" data-offline-project={offlineProject || undefined} style={pageStatus ? { "--shell-status": JSON.stringify(pageStatus) } as React.CSSProperties : undefined}>
       {pageStatus ? (
-        <div className="shell-connection" role="status" lang={language}><span>{connectionLabel}</span></div>
+        <div className="shell-connection" role="status" lang={language}><span>{pageStatus}</span></div>
       ) : null}
       <PullRefresh page={screen.kind} online={online} english={language === "en"} />
       {screen.kind === "welcome" || screen.kind === "about" ? <AndroidBrandIntroduction
@@ -3460,7 +3474,10 @@ function App() {
           ) : null}
         >
           {readOwnerContext && workspace.pending.length > 0 && (workspace.pendingCounts.record > 0 || workspace.pendingCounts.archive > 0 || workspace.pendingCounts.image > 0 || workspace.pending.some(p => p.summaries.some(s => s.archive_update_pending))) && <div className="pending-upload-summary">
-            <span style={{ fontSize: 12, fontWeight: 400 }}>{language === "zh" ? `项目中的待上传记录 ${workspace.pendingCounts.record} · 待上传项目 ${workspace.pendingCounts.archive}` : `Pending records in projects ${workspace.pendingCounts.record} · Pending projects ${workspace.pendingCounts.archive}`}</span>
+            <span style={{ fontSize: 12, fontWeight: 400 }}>{[
+              workspace.pendingCounts.record > 0 && (language === "zh" ? "待上传记录 " : "Pending records ") + workspace.pendingCounts.record,
+              workspace.pendingCounts.archive > 0 && (language === "zh" ? "待上传项目 " : "Pending projects ") + workspace.pendingCounts.archive,
+            ].filter(Boolean).join(" · ")}</span>
             {online && authenticatedOwnerContext && cloudUserId ? <PendingUploadRail language={language} label={language === "zh" ? "一键上传" : "Upload all"} pendingLabel="" busy={Boolean(syncingArchiveId)} onUpload={() => void uploadAllPending()} feedback={syncingArchiveId === "all" ? scopedUploadFeedback : undefined} /> : null}
           </div>}
           {readOwnerContext && cloudReadable && sourceFilter !== "local" ? (
@@ -3534,6 +3551,7 @@ function App() {
 
       {screen.kind === "quick-add-record" && quickAddDraft ? (
         <RecordForm
+          offline={offlineRecord}
           copy={copy}
           language={language}
           plusPhotos={membership?.user_id === readOwnerContext?.userId && hasActivePlus(membership)}
@@ -3643,7 +3661,7 @@ function App() {
           }}
         >
           {detailStatus === "loading" || detailStatus === "idle" ? (
-            <DetailFrame onBack={() => goBackInShell({ kind: "list" })} />
+            <DetailFrame onBack={() => goBackInShell({ kind: "list" })} title={archives.find(row => row.id === screen.archiveId && row.local_owner_user_id === readOwnerContext?.userId)?.title} />
           ) : detailStatus === "ready" && detail &&
             readOwnerContext?.userId === detail.archive.local_owner_user_id ? (
             <>
@@ -3731,6 +3749,7 @@ function App() {
 
       {screen.kind === "new-record" && detail?.archive.id === screen.archiveId ? (
         <RecordForm
+          offline={offlineRecord}
           copy={copy}
           archive={detail.archive}
           language={language}
@@ -3765,6 +3784,7 @@ function App() {
 
       {screen.kind === "edit-record" && detail?.archive.id === screen.archiveId && detail.records.some(record => record.id === screen.recordId) ? (
         <RecordForm
+          offline={offlineRecord}
           copy={copy}
           archive={detail.archive}
           language={language}
@@ -4795,7 +4815,8 @@ function CloudProjectRuntime({ archiveId, onReady, online, readOwnerContext, aut
     backLabel="返回我的空间" onBack={onBack} />;
   };
   // Stable first child: a soft outage only suspends the existing cloud tree.
-  return <>{controller}{!showVerifiedCloud && !(showLiveCloud && checking) ? renderOfflineDetail() : null}</>;
+  const offlineView = !showVerifiedCloud && !(showLiveCloud && checking);
+  return <><div style={{ display: offlineView ? "none" : "contents" }} hidden={offlineView}>{controller}</div>{offlineView ? renderOfflineDetail() : null}</>;
 }
 
 function CloudLogin({
@@ -5079,11 +5100,10 @@ function ProjectForm({
   const [guideEdited, setGuideEdited] = useState(Boolean(archive || guide));
   const [guideInputActive, setGuideInputActive] = useState(false);
   const guideKeyword = (guideEdited ? systemName : title).trim().toLowerCase();
-  const [customConfirmed, setCustomConfirmed] = useState(false);
   const best = archive ? null : guideEdited
     ? inferProjectGuide(directory, systemName, category)
     : inferProjectGuide(directory, title, category);
-  const customName = (guideEdited ? systemName : title).trim();
+  const customName = systemName.trim();
   const matches = guideKeyword
     ? directory.filter((candidate) => candidate.category === category && candidate.label.toLowerCase().includes(guideKeyword))
     : [];
@@ -5118,11 +5138,6 @@ function ProjectForm({
     event.preventDefault();
     if (!title.trim()) {
       setError(language === "zh" ? "请填写项目名称。" : "Project name is required.");
-      return;
-    }
-    if (!archive && !selectedGuide && !customConfirmed) {
-      setGuideInputActive(true);
-      setError(language === "zh" ? "请选择关联指引或备选名。" : "Select a guide or a custom name.");
       return;
     }
     if (!systemName.trim()) {
@@ -5237,7 +5252,7 @@ function ProjectForm({
             <select value={category} onChange={(event) => {
               setCategory(event.target.value as ArchiveCategory);
               setGuideEdited(false);
-              if (!archive) { setSystemName(""); setCustomConfirmed(false); }
+              if (!archive) { setSystemName(""); }
               setSelectedGuide(undefined);
               setGuideInputActive(false);
               if (!pendingCloudCreate) {
@@ -5254,7 +5269,6 @@ function ProjectForm({
             setTitle(event.target.value);
             if (!archive && !event.target.value.trim()) {
               setGuideEdited(false);
-              setCustomConfirmed(false);
               setSelectedGuide(undefined);
               setSystemName("");
               setGuideInputActive(false);
@@ -5262,13 +5276,12 @@ function ProjectForm({
           }} maxLength={120} placeholder={language === "zh" ? "输入项目名称" : "Enter project name"} /></div>
           <div className="field"><label>{copy.systemName} *</label><input value={systemName} onFocus={() => setGuideInputActive(true)} onBlur={() => setGuideInputActive(false)} onChange={(event) => {
             const value = event.target.value;
-            setCustomConfirmed(false);
             setGuideEdited(Boolean(archive || value.trim()));
             setGuideInputActive(true);
             setSystemName(value);
-            setSelectedGuide(archive ? resolveExactSystemNameCandidate(directory.filter((candidate) => candidate.category === category), value) || undefined : undefined);
+            setSelectedGuide(resolveExactSystemNameCandidate(directory.filter((candidate) => candidate.category === category), value) || undefined);
           }} maxLength={160} placeholder={copy.guideHint} />
-            {!customConfirmed && ((guideInputActive && systemName.trim() && !selectedGuide) || ((!guideEdited || !archive) && guideKeyword && !selectedGuide)) ? (
+            {((guideInputActive && systemName.trim() && !selectedGuide) || ((!guideEdited || !archive) && guideKeyword && !selectedGuide)) ? (
               <div className="guide-suggestions">
                 {guideOptions.map((candidate) => (
                   <button type="button" key={candidate.category + ":" + candidate.label}
@@ -5281,15 +5294,8 @@ function ProjectForm({
                     }}>{candidate.label}</button>
                 ))}
                 {!archive && !guideOptions.length && <span>{language === "zh" ? "未找到匹配指引" : "No matching guide"}</span>}
-                {!archive && (!guideOptions.length || (guideEdited && !resolveExactSystemNameCandidate(guideOptions, customName))) && (
-                  <button type="button" onPointerDown={(event) => event.preventDefault()}
-                    onClick={() => {
-                      setGuideEdited(true);
-                      setSystemName(customName);
-                      setSelectedGuide(undefined);
-                      setCustomConfirmed(true);
-                      setGuideInputActive(false);
-                    }}>{language === "zh" ? "使用「" + customName + "」作为备选名" : "Use “" + customName + "” as a custom name"}</button>
+                {!archive && customName && (
+                  <span>{language === "zh" ? "“" + customName + "”作为指引候选名" : "“" + customName + "” as a proposed guide name"}</span>
                 )}
               </div>
             ) : null}
@@ -5355,7 +5361,8 @@ function FilePreview({ file }: { file: File }) {
   return <img src={url} alt="" />;
 }
 
-function RecordForm({ copy, archive, language, record, allowOfflineAppend = false, plusPhotos = false, initialFiles = [], initialCapturedAt = [], initialNote = "", initialTimeMode, initialRecordTime, initialCustomTime, initialVisibility, initialSplitByDate = false, initialCycleId, initialQualities, draftOnly = false, draftSource = "camera", autoSubmit = false, enforcePrivateProject = false, hideCycleSelection = false, onNext, onCancel, onSaved }: {
+function RecordForm({ offline, copy, archive, language, record, allowOfflineAppend = false, plusPhotos = false, initialFiles = [], initialCapturedAt = [], initialNote = "", initialTimeMode, initialRecordTime, initialCustomTime, initialVisibility, initialSplitByDate = false, initialCycleId, initialQualities, draftOnly = false, draftSource = "camera", autoSubmit = false, enforcePrivateProject = false, hideCycleSelection = false, onNext, onCancel, onSaved }: {
+  offline: boolean;
   copy: OfflineCopy; archive?: LocalArchive; language: Language; record?: LocalRecordWithImages;
   initialFiles?: File[]; initialCapturedAt?: (string | null)[]; initialNote?: string;
   initialTimeMode?: "photo" | "custom"; initialRecordTime?: string; initialCustomTime?: string;
@@ -5370,7 +5377,12 @@ function RecordForm({ copy, archive, language, record, allowOfflineAppend = fals
   const [removedImages, setRemovedImages] = useState<string[]>([]);
   const keptImages = (record?.images || []).filter(image => !removedImages.includes(image.id));
   const [recordTime] = useState(initialRecordTime || toDateTimeLocal(record?.record_time || undefined));
-  const [timeMode, setTimeMode] = useState<"photo" | "custom">(initialTimeMode ?? (record ? "custom" : "photo"));
+  const sourcePhoto = record?.time_source !== "custom" && record?.images.find(image =>
+    image.captured_at && Date.parse(image.captured_at) === Date.parse(record.record_time));
+  const lockedTime = !!sourcePhoto && !removedImages.includes(sourcePhoto.id);
+  const [timeMode, setTimeMode] = useState<string>(record
+    ? (sourcePhoto || record.time_source === "photo" ? "keep" : "custom")
+    : initialTimeMode ?? "photo");
   const [customTime, setCustomTime] = useState(initialCustomTime || toDateTimeLocal(record?.record_time || undefined));
   const [splitByDate, setSplitByDate] = useState(initialSplitByDate);
   const [visibility, setVisibility] = useState<"public" | "private">(
@@ -5407,7 +5419,7 @@ function RecordForm({ copy, archive, language, record, allowOfflineAppend = fals
         const imageCapturedAt = await Promise.all(files.map(async (file) => initialFiles.includes(file)
           ? initialCapturedAt[initialFiles.indexOf(file)] || await readImageCapturedAt(file)
           : readImageCapturedAt(file)));
-        onNext?.({ files, capturedAt: imageCapturedAt, source: draftSource, note, timeMode, recordTime, customTime,
+        onNext?.({ files, capturedAt: imageCapturedAt, source: draftSource, note, timeMode: timeMode === "custom" ? "custom" : "photo", recordTime, customTime,
           visibility, splitByDate, qualities: new Map(qualities) });
       } catch (e) { setError(copy.readFailed); }
       finally { setBusy(false); }
@@ -5441,7 +5453,10 @@ function RecordForm({ copy, archive, language, record, allowOfflineAppend = fals
       if (record) {
         await updateLocalRecordFields(record.id, {
           note,
-          record_time: timeMode === "photo" && preparedPhotos[0] ? preparedPhotos[0].recordTimeISO : isoTime,
+          record_time: lockedTime || timeMode === "keep" ? record.record_time
+            : timeMode === "custom" ? isoTime
+            : keptImages.find(image => image.id === timeMode)?.captured_at || imageCapturedAt.find(Boolean) || record.record_time,
+          time_source: lockedTime || timeMode === "keep" ? record.time_source : timeMode === "custom" ? "custom" : "photo",
           visibility: finalVisibility,
           cycle_id: finalCycleId,
           image_files: files,
@@ -5457,6 +5472,7 @@ function RecordForm({ copy, archive, language, record, allowOfflineAppend = fals
               archive_id: archive.id,
               note: groupIndex === 0 ? note : "",
               record_time: group.recordTimeISO,
+              time_source: timeMode === "custom" ? "custom" : "photo",
               visibility: finalVisibility,
               cycle_id: finalCycleId,
               image_files: group.photos.map((photo) => photo.file),
@@ -5469,6 +5485,7 @@ function RecordForm({ copy, archive, language, record, allowOfflineAppend = fals
             archive_id: archive.id,
             note,
             record_time: isoTime,
+            time_source: "custom",
             visibility: finalVisibility,
             cycle_id: finalCycleId,
             image_files: [],
@@ -5486,29 +5503,33 @@ function RecordForm({ copy, archive, language, record, allowOfflineAppend = fals
     // The auto-submit is one-shot; form state is initialized from the selected project draft.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoSubmit]);
+  const action = offline
+    ? (language === "zh" ? (record ? "修改离线记录" : "新建离线记录") : (record ? "Edit offline record" : "New offline record"))
+    : copy.addRecord;
+  const headerTitle = record && !offline ? copy.edit : archive?.title || action;
   return <>
     <MobilePageHeaderView
-      title={record ? copy.edit : archive?.title || (language === "zh" ? "新建记录" : "New record")}
-      titleText={record ? copy.edit : archive?.title || (language === "zh" ? "新建记录" : "New record")}
-      right={record || !archive ? undefined : <small style={{color:"#64715f"}}>{copy.addRecord}</small>}
+      title={headerTitle}
+      titleText={headerTitle}
+      right={archive && (!record || offline) ? <small style={{color:"#64715f"}}>{action}</small> : undefined}
       showBack
       ariaLabel={copy.back}
       onBack={onCancel}
     />
     <section className="panel"><form className="form" onSubmit={submit}>
-      {record && archive && <div className="project-meta">{archive.title}</div>}
+      {record && archive && !offline && <div className="project-meta">{archive.title}</div>}
       <label className="field">{copy.recordNote}<textarea value={note} onChange={(e) => { setNote(e.target.value); if (error === copy.requiredRecord) setError(""); }} placeholder={language === "zh" ? "填写记录内容（照片选填）" : "Write a note (photos optional)"} maxLength={8000} disabled={busy} /></label>
       <div className="field"><div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, minWidth: 0 }}><label style={{ minWidth: 0 }} title={language === "zh" ? "照片（选填，最多 10 张）" : "Up to 10 photos"}>{language === "zh" ? "照片（选填）" : "Photos (optional)"}</label>{plusPhotos && <button type="button" aria-pressed={editQuality} disabled={busy} onClick={() => setEditQuality(!editQuality)} style={{ display: "inline-flex", alignItems: "center", gap: 5, flexShrink: 0, padding: "2px 0", border: 0, background: "transparent", color: "#405b3d", fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", cursor: "pointer" }}><span aria-hidden="true" style={{ width: 18, height: 18, flex: "0 0 18px", boxSizing: "border-box", border: `2px solid ${editQuality ? "#008577" : "#808080"}`, borderRadius: "50%", display: "inline-grid", placeItems: "center" }}>{editQuality ? <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#008577" }} /> : null}</span>{language === "zh" ? "修改清晰度" : "Adjust clarity"}</button>}</div>
         {keptImages.length + files.length > 0 ? <small>{keptImages.length + files.length} {copy.photos}</small> : null}
         {keptImages.length ? <div className="photo-grid">{keptImages.map(image => <div className="photo-preview" key={image.id}>
           <BlobImage image={image} alt={copy.photos} />
           {image.sync.status === "pending-cloud-sync" && !image.sync.attempt_count && !image.sync.cloud_media_id && !image.sync.cloud_media_url ?
-            <button type="button" disabled={busy} aria-label={copy.removePhoto} onClick={() => setRemovedImages(ids => [...ids, image.id])}>×</button> : null}
+            <button type="button" disabled={busy} aria-label={copy.removePhoto} onClick={() => { if (timeMode === image.id) setTimeMode("keep"); setRemovedImages(ids => [...ids, image.id]); }}>×</button> : null}
         </div>)}</div> : null}
         {files.length ? <div className="photo-grid">{files.map((file, index) => <div className="photo-preview" key={`${file.name}-${file.lastModified}-${index}`}><FilePreview file={file} />{plusPhotos && editQuality ? <select aria-label={language === "zh" ? "照片画质" : "Photo quality"} value={qualityFor(file)} disabled={busy}
           onChange={(event) => { const quality = event.target.value as PhotoQuality; setQualities(previous => new Map(previous).set(file, quality)); }}>
           {photoQualities.map(quality => <option key={quality} value={quality}>{shortPhotoQualityLabel(quality, language)}</option>)}
-        </select> : null}<button type="button" disabled={busy} aria-label={copy.removePhoto} onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))}>×</button></div>)}</div> : null}
+        </select> : null}<button type="button" disabled={busy} aria-label={copy.removePhoto} onClick={() => { if (record && timeMode === "photo" && files.length === 1) setTimeMode("keep"); setFiles((prev) => prev.filter((_, i) => i !== index)); }}>×</button></div>)}</div> : null}
         <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         <input ref={album} type="file" accept="image/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         <div className="submit-row"><button className="secondary-button" type="button" disabled={busy} onClick={() => camera.current?.click()}>{copy.camera}</button><button className="secondary-button" type="button" disabled={busy} onClick={() => {
@@ -5521,7 +5542,12 @@ function RecordForm({ copy, archive, language, record, allowOfflineAppend = fals
       </div>
       {!record && files.length > 1 ? <label style={{ display: "flex", alignItems: "center", gap: 8 }}><input type="checkbox" checked={splitByDate} onChange={(e) => setSplitByDate(e.target.checked)} disabled={busy} /><span>{language === "zh" ? "按日期分开生成多条记录" : "Create separate records by date"}</span></label> : null}
       <div className="record-option-grid" style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:8,alignItems:"center"}}>
-        <label className="field" style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}><span style={{ whiteSpace: "nowrap", flexShrink: 0, fontSize: 13, color: "var(--muted)" }}>{copy.recordTime}</span><select aria-label={copy.recordTime} value={timeMode} onChange={(e) => setTimeMode(e.target.value as "photo" | "custom")} disabled={busy} style={{ minWidth: 0, flex: 1 }}><option value="photo">{language === "zh" ? "照片拍摄时间" : "Photo capture time"}</option><option value="custom">{language === "zh" ? "自定义时间" : "Custom time"}</option></select></label>
+        <label className="field" style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}><span style={{ whiteSpace: "nowrap", flexShrink: 0, fontSize: 13, color: "var(--muted)" }}>{copy.recordTime}</span><select aria-label={copy.recordTime} value={timeMode} onChange={e => setTimeMode(e.target.value)} disabled={busy || lockedTime} style={{ minWidth: 0, flex: 1 }}>
+          {record && <option value="keep">{language === "zh" ? "保留原时间" : "Keep original time"}</option>}
+          {record && keptImages.map(image => image.captured_at ? <option key={image.id} value={image.id}>{toDateTimeLocal(image.captured_at).replace("T", " ")}</option> : null)}
+          {(!record || files.length > 0) && <option value="photo">{language === "zh" ? "照片拍摄时间" : "Photo capture time"}</option>}
+          <option value="custom">{language === "zh" ? "自定义时间" : "Custom time"}</option>
+        </select></label>
         <div className="field"><SegmentedChoice label={copy.visibility} value={visibility} options={[{ value: "private", label: language === "zh" ? "私密" : "Private" }, { value: "public", label: language === "zh" ? "公开" : "Public" }]} onChange={(value) => setVisibility(value as "public" | "private")} /></div>
       </div>
       {timeMode === "custom" ? <label className="field">{language === "zh" ? "自定义时间" : "Custom time"}<input type="datetime-local" value={customTime} onChange={(e) => setCustomTime(e.target.value)} required disabled={busy} /></label> : null}

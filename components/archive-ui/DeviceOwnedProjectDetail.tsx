@@ -1,7 +1,7 @@
 "use client";
 import { getDurationDays } from "@/lib/project-duration";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useLayoutEffect, useEffect, useState, type ReactNode } from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ArchiveCycleSettings from "@/components/archive-detail/ArchiveCycleSettings";
 import ArchiveOwnerSettingsFields from "@/components/archive-detail/ArchiveOwnerSettingsFields";
@@ -140,7 +140,7 @@ export default function DeviceOwnedProjectDetail({
       user_id: ownerContext?.userId || "", created_at: row.created_at }));
   const maxDepth = isCloudCache ? 3 : getLocalArchiveCategoryDepths(ownerContext?.userId)[archive.category];
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const urls: string[] = [];
     // The cloud cache and the upload queue can have different local IDs.
     // Join only for display. All edit/delete actions still use the original detail.
@@ -159,7 +159,7 @@ export default function DeviceOwnedProjectDetail({
             !isPendingCloudSyncStatus(photo.sync.status) ||
             (photo.sync.cloud_record_id && photo.sync.cloud_record_id !== cloudId)) continue;
         const existing = images.findIndex(i => i.id === photo.id ||
-          (photo.sync.cloud_media_id && i.sync.cloud_media_id === photo.sync.cloud_media_id));
+          (i.sync.cloud_media_id && i.sync.cloud_media_id === (photo.sync.cloud_media_id || photo.sync.client_operation_id)));
         if (existing < 0) images.push(photo);
         else if (!images[existing].blob?.size) images[existing] = photo;
       }
@@ -261,6 +261,7 @@ export default function DeviceOwnedProjectDetail({
       }}
       isMobileViewport
       stickyMobileChrome={androidCompactChrome}
+      pendingTitleLabel={androidCompactChrome && pendingCreate && isPendingCloudSyncStatus(archive.sync.status) ? projectBadge : undefined}
       language={language}
       copy={archiveCopy}
       username={ownerContext?.email || archiveCopy.default_user}
