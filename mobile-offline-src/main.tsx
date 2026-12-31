@@ -1372,13 +1372,10 @@ function App() {
     }
   }, [loadList, showToast, copy.safRegrantCanceled, copy.safRegrantWrong, copy.safRegrantFailed, copy.readFailed]);
 
-  const catalogTime = useRef<{ owner: string; time: number; sources: CloudOfflineCacheArchiveSource[] }>({
-    owner: "", time: 0, sources: [],
-  });
+  const catalogTime = useRef({ owner: "", time: 0 });
   useEffect(() => {
     if (catalogTime.current.owner !== cloudUserId) {
-      catalogTime.current = { owner: "", time: 0, sources: [] };
-      warmedCatalog.current = null;
+      catalogTime.current = { owner: "", time: 0 };
     }
   }, [cloudUserId]);
   const cachedRowsRef = useRef(cloudCaches);
@@ -1415,6 +1412,25 @@ function App() {
           getAndroidAuthSnapshot().status !== "signed-in" || getAndroidAuthSnapshot().verification !== "verified" ||
           getAndroidAuthSnapshot().explicitSignedOut || getAndroidAuthSnapshot().sessionUserId !== resolvedUserId) return false;
       rememberConfirmedCloudCatalog(resolvedUserId, data || [], count);
+      const stillOwner = () => {
+        const current = getAndroidAuthSnapshot();
+        return current.status === "signed-in" && current.verification === "verified" &&
+          !current.explicitSignedOut && current.sessionUserId === resolvedUserId;
+      };
+      // Prepare missing copies as soon as the owner's catalog is verified.
+      // Cover signing and leaving the list must not prevent offline access.
+      if (options.readOnly && readOwnerRef.current?.userId === resolvedUserId) {
+        const cached = new Set(cachedRowsRef.current
+          .filter(row => row.local_owner_user_id === resolvedUserId)
+          .map(row => row.source_cloud_archive_id));
+        const missing = ((data || []) as CloudOfflineCacheArchiveSource[])
+          .filter(row => !cached.has(row.id));
+        if (missing.length) void refreshCloudOfflineCaches(missing, { userId: resolvedUserId }, stillOwner)
+          .then(() => {
+            if (readOwnerRef.current?.userId === resolvedUserId) refreshListSafely();
+          })
+          .catch(error => console.warn("offline copy preparation", error));
+      }
       const cloudRows: CloudArchiveSummary[] = (data || []).map(({records, ...archive}) => {
         const latest = records?.[0];
         const photo = latest?.media?.[0];
@@ -1462,8 +1478,7 @@ function App() {
           getAndroidAuthSnapshot().status !== "signed-in" ||
           getAndroidAuthSnapshot().explicitSignedOut ||
           getAndroidAuthSnapshot().sessionUserId !== resolvedUserId) return false;
-      catalogTime.current = { owner: resolvedUserId, time: Date.now(),
-        sources: options.readOnly ? (data || []) as CloudOfflineCacheArchiveSource[] : [] };
+      catalogTime.current = { owner: resolvedUserId, time: Date.now() };
       setCloudArchives(displayRows);
       setLoadedCloudOwner(resolvedUserId);
       setCloudError("");
@@ -1471,6 +1486,7 @@ function App() {
         void refreshCloudOfflineCaches(
           (data || []) as CloudOfflineCacheArchiveSource[],
           { userId: resolvedUserId },
+          stillOwner,
         ).then(() => {
           if (requestId !== cloudListRequestRef.current) return;
           return loadList({ userId: resolvedUserId });
@@ -1488,7 +1504,7 @@ function App() {
     } finally {
       if (requestId === cloudListRequestRef.current) setCloudLoading(false);
     }
-  }, [copy.cloudLoadFailed, language, loadList]);
+  }, [copy.cloudLoadFailed, language, loadList, refreshListSafely]);
 
   const loadDetail = useCallback(async (
     archiveId: string,
@@ -1503,31 +1519,7 @@ function App() {
     return result.detail;
   }, [ownerContext]);
 
-  // A verified catalog can populate missing offline copies while the owner is
-  // browsing My Space. Reconnection alone must never start pending sync.
-  const warmedCatalog = useRef<CloudArchiveSummary[] | null>(null);
-  useEffect(() => {
-    if (screen.kind !== "list" || !online || !cloudUserId || loadedCloudOwner !== cloudUserId ||
-        !authenticatedOwnerContext || loading || cloudLoading || cloudError || !cloudArchives.length ||
-        warmedCatalog.current === cloudArchives) return;
-    const owner = cloudUserId;
-    const catalog = catalogTime.current;
-    if (catalog.owner !== owner || !catalog.sources.length) return;
-    const timer = window.setTimeout(() => {
-      if (catalogTime.current !== catalog) return;
-      const auth = getAndroidAuthSnapshot();
-      if (auth.status !== "signed-in" || auth.verification !== "verified" ||
-          auth.sessionUserId !== owner || auth.explicitSignedOut || !isAndroidOnline()) return;
-      warmedCatalog.current = cloudArchives;
-      const cached = new Set(cachedRowsRef.current.filter(row => row.local_owner_user_id === owner)
-        .map(row => row.source_cloud_archive_id));
-      const missing = catalog.sources.filter(row => !cached.has(row.id));
-      if (missing.length) void refreshCloudOfflineCaches(missing, { userId: owner }).then(() => {
-        if (readOwnerRef.current?.userId === owner) refreshListSafely({ userId: owner });
-      }).catch(error => console.warn("offline copy preparation", error));
-    }, 400);
-    return () => window.clearTimeout(timer);
-  }, [screen.kind, online, cloudUserId, loadedCloudOwner, authenticatedOwnerContext, loading, cloudLoading, cloudError, cloudArchives, refreshListSafely]);
+  // Reconnection never starts pending uploads.
 
   const previousListScreen = useRef(screen.kind);
   useEffect(() => {
@@ -1629,8 +1621,7 @@ function App() {
 
   useEffect(() => {
     if (online) return;
-    catalogTime.current = { owner: "", time: 0, sources: [] };
-    warmedCatalog.current = null;
+    catalogTime.current = { owner: "", time: 0 };
     connectivityEpoch.current += 1;
     lastRecoveryKey.current = "";
     cloudListRequestRef.current += 1;
@@ -2735,8 +2726,10 @@ function App() {
     (!subcategoryFilter || archive.subcategory === subcategoryLabel) &&
     (!groupFilter || archive.group_name === groupLabel));
   const filteredCloudCaches = workspace.normalCache.filter((archive) => matchesProject(archive) && filterCategory(archive) &&
-    (!subcategoryFilter || archive.subcategory === subcategoryLabel) &&
-    (!groupFilter || archive.group_name === groupLabel));
+    (!subcategoryFilter || (archive.source_cloud_sub_tag_id ? archive.source_cloud_sub_tag_id === subcategoryFilter
+      : Boolean(subcategoryLabel && archive.subcategory === subcategoryLabel))) &&
+    (!groupFilter || (archive.source_cloud_group_tag_id ? archive.source_cloud_group_tag_id === groupFilter
+      : Boolean(groupLabel && archive.group_name === groupLabel))));
   const filteredCloudArchives = workspace.normalLive.filter((archive) => matchesProject(archive) && filterCategory(archive) &&
     (!subcategoryFilter || archive.sub_tag_id === subcategoryFilter) &&
     (!groupFilter || archive.group_tag_id === groupFilter));
@@ -3484,7 +3477,10 @@ function App() {
                 ? cloudLoading ? <section className="app-list-frame" aria-busy="true" />
                   : loading || auth.status === "checking" || serviceConnectivity.status === "checking" ||
                     (online && authenticatedOwnerContext && !liveCloudWorkspace && !cloudError) ? null
-                  : !cloudError ? <section className="panel empty">{liveCloudWorkspace ? (language === "zh" ? "还没有云端项目" : "No cloud projects yet") : !online ? copy.cloudUnavailable : copy.noCachedProjects}</section> : null
+                  : !cloudError ? <section className="panel empty">{liveCloudWorkspace ? (language === "zh" ? "还没有云端项目" : "No cloud projects yet")
+                    : workspace.normalCache.length || workspace.pending.length
+                      ? (language === "zh" ? "当前筛选下没有已缓存的项目" : "No cached projects match these filters")
+                      : (language === "zh" ? "本机暂无项目缓存，请联网打开我的空间后再试" : "No projects cached yet. Open My Space online and try again.")}</section> : null
                 : null}
             </>
           ) : null}

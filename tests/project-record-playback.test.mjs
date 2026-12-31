@@ -82,7 +82,15 @@ test("project details share playback entry, keep admin moderation, and move the 
   assert.match(view, /playingRecords === playbackScope && hasPlaybackRecords/);
   assert.match(publicDetail, /playbackCycles=\{playbackCycles\} cloudPlayback/);
   assert.match(player, /imageWindow\.map\(image/);
-  assert.match(player, /objectFit: "contain"/);
+  const records = player.slice(player.indexOf("export function ProjectRecordPlayback"), player.indexOf("const playerShellStyle"));
+  assert.match(records, /\[fullscreen, setFullscreen\] = useState\(false\)/);
+  assert.match(records, /aspectRatio: "4 \/ 3", maxHeight: "54dvh"/);
+  assert.match(records, /!fullscreen && scene\?\.image && \(\s*<GuardedRecordImage[^]*?src=\{scene\.image\.thumb\}[^]*?filter: "blur\(/);
+  assert.match(records, /imageWindow\.map[^]*?fullscreen \? image\.full : image\.thumb/);
+  assert.match(records, /sceneImageStyle, \.\.\.\(fullscreen \? \{\} : \{ objectFit: "contain" \}\)/);
+  assert.match(player, /const sceneImageStyle:[^}]+objectFit: "cover"/);
+  assert.match(player, /!fullscreen && currentScene\.kind !== "outro" && <span[^]*?detail\.author/);
+  assert.match(player, /data-experience-image-count/);
   assert.match(player, /scene\.imageIndex\}\/\{scene\.imageCount/);
   assert.match(player, /index \+ 1\}\/\{scenes\.length/);
   assert.match(player, /usePlaybackTimer\(!waiting && !finished/);

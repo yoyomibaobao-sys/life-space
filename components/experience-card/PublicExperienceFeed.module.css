@@ -155,7 +155,7 @@
 
 .fullscreenClose {
   position: fixed;
-  top: calc(10px + var(--app-safe-area-top, 0px));
+  top: calc(4px + var(--app-safe-area-top, 0px));
   left: 10px;
   z-index: 2500;
   width: 38px;

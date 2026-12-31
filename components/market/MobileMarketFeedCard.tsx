@@ -40,7 +40,7 @@ export default function MobileMarketFeedCard({ item, profile, eager, compact, cu
   const cover = item.display_cover_thumb_url || item.display_cover_image_url;
   const own = currentUserId === item.user_id;
   return (
-    <article style={favoritesOnly && item.status === "ended" ? {...mobileMarketCardStyle,opacity:0.7,filter:"grayscale(1)"} : mobileMarketCardStyle}>
+    <article style={mobileMarketCardStyle}>
       <InternalLink href={`/market/${item.id}`} onClick={rememberMarketTitle ? () => rememberMarketTitle(item.id, item.title) : undefined} aria-label={`${t.market.view}：${item.title}`}
         style={{ position: "absolute", inset: 0, zIndex: 1, borderRadius: 14 }} />
       {app && cover ? <MarketCover key={item.id} src={cover} eager={eager}

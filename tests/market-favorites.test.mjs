@@ -4,6 +4,13 @@ import test from "node:test";
 import {PGlite} from "@electric-sql/pglite";
 
 const migration = readFileSync(new URL("../supabase/migrations/20261219092244_market_favorites.sql",import.meta.url),"utf8");
+test("ended favorites keep the same card colors and display a separate status", () => {
+  const view = readFileSync("components/market/MobileMarketFeedCard.tsx", "utf8");
+  assert.match(view, /<article style=\{mobileMarketCardStyle\}>/);
+  assert.doesNotMatch(view, /grayscale\(/);
+  assert.match(view, /item.status === "ended" \? t.market.ended : t.market.active/);
+});
+
 test("market favorites are private, unique, removable, and retain no deleted content", async () => {
   const db = new PGlite();
   const a = "00000000-0000-4000-8000-000000000001";

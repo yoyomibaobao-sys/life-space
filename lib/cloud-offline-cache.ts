@@ -17,6 +17,7 @@ import {
   type LocalArchiveOwnerContext,
 } from "@/lib/local-offline-db";
 import { logLifespaceStorageDiagnostic } from "@/lib/local-storage-diagnostic";
+import { readCloudTaxonomySnapshot } from "@/lib/cloud-taxonomy-snapshot";
 import { loadCloudProjectTaxonomy, type ProjectTaxonomyEntry } from "@/lib/android-project-taxonomy";
 
 const CLOUD_CACHE_PAGE_SIZE = 500;
@@ -177,7 +178,7 @@ async function refreshOneCloudOfflineCache(
   archive: CloudOfflineCacheArchiveSource,
   ownerContext: LocalArchiveOwnerContext,
   taxonomy: ProjectTaxonomyEntry[],
-  options: { force?: boolean; requireCompleteMedia?: boolean } = {}
+  options: { force?: boolean; requireCompleteMedia?: boolean; missingOnly?: boolean; stillOwner?: () => boolean } = {}
 ) {
   const revision = cacheRevision(archive, taxonomy);
 
@@ -185,6 +186,9 @@ async function refreshOneCloudOfflineCache(
     archive.id,
     ownerContext
   );
+  // A failed taxonomy read may populate new copies but must never replace
+  // a previously readable project with incomplete classification data.
+  if (existing && options.missingOnly) return;
   if (
     !options.force &&
     existing?.status === (archive.status === "ended" ? "ended" : "active") &&
@@ -263,6 +267,7 @@ async function refreshOneCloudOfflineCache(
     ? `${revision}|thumbs-incomplete:${images.length}/${media.length}`
     : revision;
 
+  if (options.stillOwner && !options.stillOwner()) return;
   await replaceCloudOfflineCache({
     cloud_archive_id: archive.id,
     owner_context: ownerContext,
@@ -293,7 +298,6 @@ async function refreshOneCloudOfflineCache(
 }
 
 const ownerRefreshQueues = new Map<string, Promise<void>>();
-const ownerFullRefreshes = new Map<string, Promise<void>>();
 
 function enqueueOwnerRefresh(ownerId: string, task: () => Promise<void>) {
   const prior = ownerRefreshQueues.get(ownerId) || Promise.resolve();
@@ -339,25 +343,22 @@ export function refreshCloudOfflineCacheForArchive(
 
 export function refreshCloudOfflineCaches(
   archives: CloudOfflineCacheArchiveSource[],
-  ownerContext: LocalArchiveOwnerContext | null
+  ownerContext: LocalArchiveOwnerContext | null,
+  stillOwner: () => boolean = () => true,
 ) {
   const ownerId = ownerContext?.userId;
   if (!ownerId) return Promise.resolve();
-  const active = ownerFullRefreshes.get(ownerId);
-  if (active) return active;
-  const refresh = enqueueOwnerRefresh(ownerId, () =>
-    refreshCloudOfflineCachesUnlocked(archives, ownerContext)
+  // Each batch can contain different projects. Serialize by owner and let
+  // the per-project revision check skip copies already completed in a prior batch.
+  return enqueueOwnerRefresh(ownerId, () =>
+    stillOwner() ? refreshCloudOfflineCachesUnlocked(archives, ownerContext, stillOwner) : Promise.resolve()
   );
-  ownerFullRefreshes.set(ownerId, refresh);
-  void refresh.finally(() => {
-    if (ownerFullRefreshes.get(ownerId) === refresh) ownerFullRefreshes.delete(ownerId);
-  }).catch(() => undefined);
-  return refresh;
 }
 
 async function refreshCloudOfflineCachesUnlocked(
   archives: CloudOfflineCacheArchiveSource[],
-  ownerContext: LocalArchiveOwnerContext
+  ownerContext: LocalArchiveOwnerContext,
+  stillOwner: () => boolean,
 ) {
   const endedArchives = archives.filter((archive) => archive.status === "ended").length;
   const activeArchives = archives.length - endedArchives;
@@ -374,13 +375,21 @@ async function refreshCloudOfflineCachesUnlocked(
 
   if (!ownerContext?.userId) return;
 
-  const taxonomy = await loadCloudProjectTaxonomy(ownerContext.userId);
+  let taxonomy: ProjectTaxonomyEntry[];
+  let missingOnly = false;
+  try {
+    taxonomy = await loadCloudProjectTaxonomy(ownerContext.userId);
+  } catch {
+    missingOnly = true;
+    taxonomy = typeof localStorage === "undefined" ? [] : readCloudTaxonomySnapshot(ownerContext.userId);
+  }
 
   let successCount = 0;
   let failedCount = 0;
   for (const archive of archives) {
     try {
-      await refreshOneCloudOfflineCache(archive, ownerContext, taxonomy);
+      if (!stillOwner()) return;
+      await refreshOneCloudOfflineCache(archive, ownerContext, taxonomy, { missingOnly, stillOwner });
       successCount += 1;
       console.info("[lifespace-cloud-cache]", "archive success", {
         id: archive.id,

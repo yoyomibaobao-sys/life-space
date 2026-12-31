@@ -233,11 +233,7 @@ export default function PublicExperiencePlayer({
 
         {(appFullscreen || currentScene.kind === "record" || (fullscreen && currentScene.kind === "intro")) ? (
           <span data-app-experience-heading={!fullscreen && !showMeta || undefined} style={fullscreen ? fullscreenHeadingStyle : { ...fullscreenHeadingStyle, left: 12, top: 12, right: showMeta ? 12 : 62 }}>
-            {currentScene.kind !== "outro" && <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...(captionBackground ? localCaptionStyle : {}) }}>{fullscreen ? (
-              <Link href={`/user/${detail.card.user_id}`} replace style={{ pointerEvents: "auto", color: "inherit", textDecoration: "none", paddingBlock: 8 }}>
-                {detail.author?.username || t.experience.default_user}
-              </Link>
-            ) : detail.author?.username || t.experience.default_user} · {detail.card.title}</span>}
+            {!fullscreen && currentScene.kind !== "outro" && <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...(captionBackground ? localCaptionStyle : {}) }}>{detail.author?.username || t.experience.default_user} · {detail.card.title}</span>}
             {appFullscreen ? imageLabel && (
               <span data-experience-image-count style={{ ...localCaptionStyle, marginLeft: "auto", flexShrink: 0, whiteSpace: "nowrap", fontSize: 14, fontVariantNumeric: "tabular-nums" }}>
                 {imageLabel}
@@ -350,7 +346,7 @@ export function ProjectRecordPlayback({ archive, records, cycles, cycleEnabled, 
       border: 0, padding: fullscreen ? 0 : 12,
       margin: fullscreen ? 0 : "auto", borderRadius: fullscreen ? 0 : 16, background: fullscreen ? "#101710" : "#fff", color: fullscreen ? "#fff" : "#273327", zIndex: 10000 }}>
     <div style={fullscreen ? fullscreenPlayerShellStyle : { display: "flex", flexDirection: "column", gap: 8 }}>
-      <header style={fullscreen ? { position: "absolute", top: "calc(10px + var(--app-safe-area-top, 0px))", left: 10, right: 108, zIndex: 5, display: "flex", alignItems: "center", gap: 8 } : { display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+      <header style={fullscreen ? { position: "absolute", top: "calc(4px + var(--app-safe-area-top, 0px))", left: 10, right: 108, zIndex: 5, display: "flex", alignItems: "center", gap: 8 } : { display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
         {fullscreen && <button type="button" aria-label={zh ? "关闭播放器" : "Close player"} onClick={onClose} className={styles.fullscreenClose} style={{position:"static",flexShrink:0}}><UiIcon name="close" size={20} /></button>}
         {!fullscreen && <strong style={{ flex: 1, minWidth: 0, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>{archive.title}</strong>}
         {cycleEnabled && <select aria-label={zh ? "期次" : "Cycle"} value={period?.id || ""} style={{ maxWidth: "46%", minWidth: 0, padding: 6, borderRadius: 8 }}
@@ -363,6 +359,10 @@ export function ProjectRecordPlayback({ archive, records, cycles, cycleEnabled, 
         <ExperienceStage style={{ ...stageButtonStyle, ...(fullscreen ? fullscreenStageButtonStyle : { aspectRatio: "4 / 3", maxHeight: "54dvh" }),
           background: scene?.image ? "#101710" : "#edf2e8", color: scene?.image ? "#fff" : "#304530", boxShadow: "none" }}
           toggle={togglePlay} label={paused || finished ? (zh ? "播放" : "Play") : (zh ? "暂停" : "Pause")}>
+          {!fullscreen && scene?.image && (
+            <GuardedRecordImage key={scene.image.id} src={scene.image.thumb} alt="" aria-hidden="true"
+              style={{ ...sceneImageStyle, filter: "blur(14px)", transform: "scale(1.2)", pointerEvents: "none" }} />
+          )}
           {imageWindow.map(image => {
             const visible = image.id === scene?.image?.id;
             const src = visible && fullscreen ? image.full : image.thumb;
@@ -387,7 +387,7 @@ export function ProjectRecordPlayback({ archive, records, cycles, cycleEnabled, 
             <UiIcon name="record" size={18} /> {zh ? "已暂停" : "Paused"}
           </span>}
         </ExperienceStage>
-        <div style={fullscreen ? { ...fullscreenHeadingStyle, justifyContent: "flex-end", alignItems: "center", top: "calc(10px + var(--app-safe-area-top, 0px))", right: 10, zIndex: 5 } : { position: "absolute", top: 8, right: 8, zIndex: 5, display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={fullscreen ? { ...fullscreenHeadingStyle, justifyContent: "flex-end", alignItems: "center", top: "calc(4px + var(--app-safe-area-top, 0px))", right: 10, zIndex: 5 } : { position: "absolute", top: 8, right: 8, zIndex: 5, display: "flex", alignItems: "center", gap: 8 }}>
           {scene && <span style={fullscreen ? localCaptionStyle : { ...localCaptionStyle, background: "rgba(25,35,25,.48)", color: "#fff", fontSize: 13 }} aria-label={zh ? "页数进度" : "Page progress"}>{index + 1}/{scenes.length}</span>}
           <button type="button" aria-label={fullscreen ? (zh ? "退出全屏" : "Exit fullscreen") : (zh ? "全屏" : "Fullscreen")}
             onClick={() => setFullscreen(value => !value)}
@@ -491,7 +491,7 @@ const recordCaptionStyle: CSSProperties = {
   overflowWrap: "anywhere",
 };
 const fullscreenHeadingStyle: CSSProperties = {
-  position: "absolute", top: "calc(16px + var(--app-safe-area-top, 0px))", left: 54, right: 16,
+  position: "absolute", top: "calc(10px + var(--app-safe-area-top, 0px))", left: 54, right: 16,
   display: "flex", justifyContent: "space-between", gap: 8,
   fontSize: 13, fontWeight: 400, lineHeight: 1.45,
   textShadow: "0 1px 2px rgba(0,0,0,.6)", color: "rgba(255,255,255,.89)", pointerEvents: "none",
