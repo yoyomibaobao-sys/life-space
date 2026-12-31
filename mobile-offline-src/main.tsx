@@ -4407,10 +4407,13 @@ function App() {
         open={Boolean(confirmedPendingProject)}
         title={language === "zh" ? "确认操作" : "Confirm"}
         message={confirmedPendingProject?.creating
-          ? (language === "zh" ? "移除此项目的本机待上传内容？云端已有项目会保留。" : "Remove this local draft and its pending contents? Existing cloud projects are retained.")
+          ? (confirmedPendingProject.recordCount > 0 || confirmedPendingProject.imageCount > 0 ||
+             (confirmedPendingProject.local?.record_count ?? 0) > 0)
+            ? (language === "zh" ? "确认删除该离线项目及其全部记录和照片？删除后无法恢复。" : "Delete this offline project and all its records and photos? This cannot be undone.")
+            : (language === "zh" ? "确认删除该离线项目？删除后无法恢复。" : "Delete this offline project? This cannot be undone.")
           : (language === "zh" ? "放弃此次待上传修改，恢复云端项目内容？" : "Discard pending changes and restore cloud project details?")}
-        cancelLabel={language === "zh" ? "返回" : "Back"}
-        confirmLabel={language === "zh" ? "确认" : "Confirm"}
+        cancelLabel={confirmedPendingProject?.creating ? (language === "zh" ? "取消" : "Cancel") : language === "zh" ? "返回" : "Back"}
+        confirmLabel={confirmedPendingProject?.creating ? (language === "zh" ? "删除" : "Delete") : language === "zh" ? "确认" : "Confirm"}
         destructive
         onCancel={() => setPendingCancelTarget(null)}
         onConfirm={() => { if (confirmedPendingProject) void cancelPendingCreatedProject(confirmedPendingProject); }}
