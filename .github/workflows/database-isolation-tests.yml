@@ -48,12 +48,17 @@ jobs:
           fi
 
       - name: Run static SQL regression checks
-        env:
-          # Offline rendering tests initialize the SDK but must not use production credentials.
-          NEXT_PUBLIC_SUPABASE_URL: https://example.invalid
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: test-only-placeholder
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: test-only-placeholder
-        run: node --test tests/*.test.mjs
+        shell: bash
+        run: |
+          # Keep dummy SDK credentials scoped to the two offline rendering suites.
+          for file in tests/*.test.mjs; do
+            case "$file" in
+              tests/android-project-detail-parity.test.mjs|tests/android-welcome-registration.test.mjs) ;;
+              *) files+=("$file") ;;
+            esac
+          done
+          node --test "${files[@]}"
+          NEXT_PUBLIC_SUPABASE_URL=https://example.invalid NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=test-only-placeholder NEXT_PUBLIC_SUPABASE_ANON_KEY=test-only-placeholder node --test tests/android-project-detail-parity.test.mjs tests/android-welcome-registration.test.mjs
 
       - name: Run isolated database tests
         run: bash scripts/run-isolated-database-tests.sh
