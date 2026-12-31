@@ -830,10 +830,14 @@ async function syncImage(params: {
   });
   const reservedBytes = uploadFile.size + (thumbFile?.size || 0);
 
-  let existing = await findCloudMediaById(mediaId);
-  if (!existing) existing = await findCloudMediaByPath(storagePath);
-  if (!existing && thumbPath) {
-    existing = await findCloudMediaByThumbPath(thumbPath);
+  const [byId, byPath, byThumb] = await Promise.all([
+    findCloudMediaById(mediaId),
+    findCloudMediaByPath(storagePath),
+    thumbPath ? findCloudMediaByThumbPath(thumbPath) : null,
+  ]);
+  let existing = byId || byPath || byThumb;
+  if ([byId, byPath, byThumb].some(row => row && row.id !== existing?.id)) {
+    throw new Error("图片与云端记录不一致，已保留本机照片。");
   }
   if (existing) {
     if (isFailedRetry) {
@@ -1382,7 +1386,9 @@ async function syncPendingCloudArchiveUnlocked(params: {
       cloudArchiveId = created.cloudArchiveId;
       taxonomyWarning = created.taxonomyWarning;
       archiveUpdated = true;
-      params.onProgress?.({ completed: 1, total: 1, label: "archive" });
+      const childSteps = params.projectOnly ? 0 : detail.records.reduce((sum, row) =>
+        sum + 1 + row.images.length, 0);
+      params.onProgress?.({ completed: 1, total: 1 + childSteps, label: "archive" });
       const mapped = await getLocalArchiveDetail(
         params.localArchiveId,
         params.ownerContext,
@@ -1521,11 +1527,11 @@ async function syncPendingCloudArchiveUnlocked(params: {
         ).length,
       0
     );
-    const total =
+    const total = Number(archiveUpdated) +
       (!params.targetRecordId && isPendingCloudSyncStatus(detail.archive.sync.status) ? 1 : 0) +
       pendingRecords.length +
       pendingImageCount;
-    let completed = 0;
+    let completed = Number(archiveUpdated);
 
     if (
       !params.targetRecordId &&

@@ -175,6 +175,7 @@ export type LocalRecord = {
   archive_id: string;
   cycle_id?: string | null;
   note: string;
+  time_source?: "photo" | "custom";
   record_time: string;
   created_at: string;
   updated_at: string;
@@ -3546,6 +3547,7 @@ export async function updateLocalRecordFields(recordId: string, updates: {
   note?: string | null; record_time?: string | null; cycle_id?: string | null;
   remove_image_ids?: string[];
   visibility?: "public" | "private" | null;
+  time_source?: "photo" | "custom";
   location?: RecordLocation | null; image_files?: File[]; image_qualities?: PhotoQuality[]; image_captured_at?: Array<string | null>;
 }, ownerContext?: LocalArchiveOwnerContext | null) {
   await ensureLocalSafReadable();
@@ -3594,6 +3596,7 @@ export async function updateLocalRecordFields(recordId: string, updates: {
         const nextRecord: LocalRecord = { ...record,
           location: updates.location === undefined ? record.location : normalizeRecordLocation(updates.location),
           note: updates.note === undefined ? record.note : normalizeOptionalText(updates.note) || "",
+          time_source: updates.time_source ?? record.time_source,
           record_time: updates.record_time === undefined ? record.record_time
             : normalizeOptionalText(updates.record_time) || record.record_time,
           source_cloud_visibility: updates.visibility === undefined ? record.source_cloud_visibility
@@ -3655,6 +3658,7 @@ export async function updateLocalRecordFields(recordId: string, updates: {
         ...record,
         location: updates.location === undefined ? record.location : normalizeRecordLocation(updates.location),
         note: updates.note === undefined ? record.note : normalizeOptionalText(updates.note) || "",
+        time_source: updates.time_source ?? record.time_source,
         record_time: updates.record_time === undefined ? record.record_time
           : normalizeOptionalText(updates.record_time) || record.record_time,
         source_cloud_visibility: updates.visibility === undefined ? record.source_cloud_visibility
@@ -3703,6 +3707,7 @@ export async function updateLocalRecordFields(recordId: string, updates: {
     const nextRecord: LocalRecord = {
       ...record, location: updates.location === undefined ? record.location : normalizeRecordLocation(updates.location),
       note: updates.note === undefined ? record.note : normalizeOptionalText(updates.note) || "",
+      time_source: updates.time_source ?? record.time_source,
       record_time: updates.record_time === undefined ? record.record_time : normalizeOptionalText(updates.record_time) || record.record_time,
       source_cloud_visibility: updates.visibility === undefined
         ? record.source_cloud_visibility
@@ -5978,6 +5983,7 @@ export async function purgeLocalArchiveCycleTrash(
 }
 
 export async function createLocalRecord(input: {
+  time_source?: "photo" | "custom";
   location?: RecordLocation | null;
   archive_id: string;
   cycle_id?: string | null;
@@ -6007,6 +6013,7 @@ export async function createLocalRecord(input: {
     location: input.location === undefined ? loadDefaultRecordLocation() : normalizeRecordLocation(input.location),
     cycle_id: normalizeOptionalText(input.cycle_id),
     note,
+    time_source: input.time_source,
     record_time: recordTime,
     source_cloud_visibility: input.visibility === "public" || input.visibility === "private" ? input.visibility : null,
     created_at: timestamp,

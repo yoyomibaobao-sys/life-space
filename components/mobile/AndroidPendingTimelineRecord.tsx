@@ -28,7 +28,7 @@ export default function AndroidPendingTimelineRecord({ archive, row, record, ind
     return ()=>{for(const url of next.values()) URL.revokeObjectURL(url);};
   },[record]);
   const local=localRecordToRecordItem(record,record.images.map(image=>urls.get(image.id)||""));
-  const receipts=new Set(record.images.filter(image=>urls.has(image.id)).map(image=>image.sync.cloud_media_id).filter(Boolean));
+  const receipts=new Set(record.images.filter(image=>urls.has(image.id)).map(image=>image.sync.cloud_media_id || image.sync.client_operation_id).filter(Boolean));
   const item={...row,media:[...(local.media||[]),...(row.media||[]).filter(media=>!receipts.has(media.id))]};
   const blocked=Boolean(busy||deleting);
   const cancelable=canCancelPendingTimelineRecord(record);
