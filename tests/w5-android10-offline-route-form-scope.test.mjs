@@ -53,7 +53,7 @@ test("offline cloud project route displays only the verified Owner cache and sus
   assert.match(main,/suspended=\{!showVerifiedCloud\}/);
   assert.match(main,/getCloudOfflineCacheByCloudSource\(archiveId, readOwnerContext\)/);
   assert.match(main,/resolveLocalArchiveDetail\(archive\.id, readOwnerContext\)/);
-  assert.match(main,/if \(status === "ready" && cached &&\s*cached\.archive\.local_owner_user_id === readOwnerContext\.userId\) return <DeviceOwnedProjectDetail/);
+  assert.match(main,/if \(status === "ready" && cached && cached\.archive\.source_cloud_archive_id === archiveId &&\s*cached\.archive\.local_owner_user_id === readOwnerContext\.userId\) return <DeviceOwnedProjectDetail/);
   assert.match(main,/onClick=\{\(\) => openDetail\(archive\.id\)\}/);
 });
 

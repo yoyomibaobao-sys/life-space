@@ -1534,7 +1534,7 @@ export default function AddRecord({
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={placeholder || (language === "zh" ? "填写记录内容（照片选填）" : "Write a note (photos optional)") }
+            placeholder={(!publicationAccess && placeholder) || (language === "zh" ? "填写记录内容（照片选填）" : "Write a note (photos optional)") }
             rows={5}
             style={mobileTextAreaStyle}
           />
@@ -1543,7 +1543,7 @@ export default function AddRecord({
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={placeholder || (language === "zh" ? "填写记录内容（照片选填）" : "Write a note (photos optional)") }
+          placeholder={(!publicationAccess && placeholder) || (language === "zh" ? "填写记录内容（照片选填）" : "Write a note (photos optional)") }
           style={{ padding: "10px", width: "100%", boxSizing: "border-box" }}
         />
       )}
@@ -1562,7 +1562,7 @@ export default function AddRecord({
                 {copy.take_photo}
               </button>
               <button type="button" onClick={() => { void chooseFromGallery(); }} disabled={loading || membershipLoading || contentBlocked} style={isWebComposer ? webMobilePhotoButtonStyle : mobilePhotoButtonStyle}>
-                {copy.choose_photos}
+                {publicationAccess && language === "zh" ? "从相册添加" : copy.choose_photos}
               </button>
             </div>
           </div>
@@ -1580,7 +1580,7 @@ export default function AddRecord({
                 cursor: loading || membershipLoading || contentBlocked ? "not-allowed" : "pointer",
               }}
             >
-              {copy.choose_photos}
+              {publicationAccess && language === "zh" ? "从相册添加" : copy.choose_photos}
             </button>
             <button
               type="button"
@@ -1722,15 +1722,16 @@ export default function AddRecord({
 
       {submissionNeedsReview && !loading ? <p role="alert">{language === "zh" ? "这条记录暂时无法再次提交。" : "This record cannot be submitted again right now."}</p> : null}
 
+      <div style={publicationAccess && onCancel ? { display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginTop:12 } : {display:"contents"}}>
       {onCancel && <button type="button" className="secondary-button" onClick={onCancel} disabled={loading}>{t.cancel}</button>}
       <button
         onClick={() => void handleAdd()}
         disabled={loading || membershipLoading || contentBlocked || uploadWouldExceedStorage || submissionNeedsReview}
         style={{
-          marginTop: isWebComposer ? "8px" : "12px",
+          marginTop: publicationAccess && onCancel ? 0 : isWebComposer ? "8px" : "12px",
           minHeight: isWebComposer ? 40 : 44,
           padding: isWebComposer ? "8px 14px" : "10px 16px",
-          borderRadius: isWebComposer ? 10 : 12,
+          borderRadius: publicationAccess && onCancel ? 999 : isWebComposer ? 10 : 12,
           border: "1px solid #4f7b45",
           background: "#4f7b45",
           color: "#fff",
@@ -1745,6 +1746,7 @@ export default function AddRecord({
       >
         {loading ? t.submitting : onCancel ? (language === "zh" ? "确认" : "Confirm") : t.submit}
       </button>
+      </div>
       <ConfirmDialog
         open={helpConfirmationCurrent}
         title={language === "zh" ? "公开求助" : "Publish help request"}

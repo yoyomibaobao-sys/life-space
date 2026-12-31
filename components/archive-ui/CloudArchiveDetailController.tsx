@@ -48,10 +48,11 @@ type Detail = NonNullable<Awaited<ReturnType<typeof loadCloudArchiveDetail>>>;
 
 // Android's live owner controller shares the website timeline loader and the
 // single detail presentation. Offline cache is rendered by DeviceOwnedProjectDetail.
-export default function CloudArchiveDetailController({ archiveId, userId, onReady, onBack, onCacheChanged, onStatusChanged, initialFiles, initialCapturedAt, initialNote, initialTimeMode, initialRecordTime, initialCustomTime, initialVisibility, initialSplitByDate, initialQualities, autoSubmit = false, hideCycleSelection = false, forceUnassignedCycle = false, onRecordCreated, onRecordCancelled, addRecordRequest = 0, showFloatingAdd = true, suspended = false, androidCompactChrome = false, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, onCancelPendingRecord }: {
+export default function CloudArchiveDetailController({ archiveId, userId, onReady, loadingPreview, onBack, onCacheChanged, onStatusChanged, initialFiles, initialCapturedAt, initialNote, initialTimeMode, initialRecordTime, initialCustomTime, initialVisibility, initialSplitByDate, initialQualities, autoSubmit = false, hideCycleSelection = false, forceUnassignedCycle = false, onRecordCreated, onRecordCancelled, addRecordRequest = 0, showFloatingAdd = true, suspended = false, androidCompactChrome = false, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, onCancelPendingRecord }: {
   archiveId: string;
   userId: string;
   onReady?: () => void;
+  loadingPreview?: React.ReactNode;
   onBack: () => void;
   onCacheChanged: () => Promise<void>;
   onStatusChanged: (help: string, isPublic: boolean) => void;
@@ -440,7 +441,9 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
   }
 
 
-  if (status === "loading" && androidCompactChrome) return <DetailFrame onBack={onBack} />;
+  if (status === "loading" && androidCompactChrome) return loadingPreview && !suspended && hasLiveAccess()
+    ? loadingPreview
+    : <div><DetailFrame onBack={onBack} /><p role="status" style={{textAlign:"center"}}>{copy.loading}</p></div>;
   if (status === "loading") return <ArchiveProjectDetailLoading>{copy.loading}</ArchiveProjectDetailLoading>;
   if (status !== "ready" || !detail) return <ArchiveProjectDetailStatus
     status={status === "not-found" ? "not-found" : "error"}
@@ -655,7 +658,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
         publicationAccess={{ ownerId: userId, scope: access.current, state: quarantined ? "checking" : membershipState,
           isCurrent: hasPublicationAccess, revalidate: revalidateRecordPublication }}
         onClose={requestEditorClose} onRecordCreated={async () => { if (!hasLiveAccess()) return; setAddOpen(false); onRecordCreated?.(); await Promise.allSettled([reload(), onCacheChanged()]); }} />}
-      onFloatingAdd={showFloatingAdd ? () => setAddOpen(true) : undefined} floatingAddLabel={language === "zh" ? "添加记录" : "Add record"}
+      onFloatingAdd={showFloatingAdd ? () => setAddOpen(true) : undefined} floatingAddLabel={language === "zh" ? "新建记录" : "New record"}
       emptyRecordsText={copy.no_records_owner}
       onStartCycle={(startedAt) => change(async () => {
         const result = await supabase.rpc("create_archive_cycle", { p_archive_id: archiveId, p_started_at: startedAt });

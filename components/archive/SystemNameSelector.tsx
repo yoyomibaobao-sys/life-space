@@ -293,7 +293,7 @@ export default function SystemNameSelector({
 
           {loading ? <div role="status" style={{ ...defaultEmptyStyle, ...emptyStyle }}>{t.archive.loading}</div> : null}
 
-          {!loading && !visibleCandidates.length && trimmedValue ? (
+          {!loading && !visibleCandidates.length && trimmedValue && resolvedEmptyText ? (
               <div style={{ ...defaultEmptyStyle, ...emptyStyle }}>{resolvedEmptyText}</div>
           ) : null}
 

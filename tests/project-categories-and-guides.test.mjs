@@ -372,10 +372,9 @@ test("new projects suggest without filling, reset after clearing, and offer an e
   assert.doesNotMatch(app, /setSelectedGuide\(inferred|setSystemName\(inferred/);
   assert.match(app, /if \(!archive && !event.target.value.trim\(\)\)[^}]*setGuideEdited\(false\)[^}]*setSelectedGuide\(undefined\)[^}]*setSystemName\(""\)/);
   assert.doesNotMatch(app, /customConfirmed|setCustomConfirmed/);
-  assert.match(app, /<span>.*作为指引候选名/);
-  assert.match(web, /作为备选名/);
   for (const form of [web, app]) {
-    assert.match(form, /未找到匹配指引/);
+    assert.doesNotMatch(form, /未找到匹配指引|作为备选名|作为指引候选名/);
+    assert.match(form, /无匹配，「.+」加入系统候选指引名。/);
     assert.match(form, /aliases\?\.some\(\(alias\) => alias.toLowerCase\(\).includes/);
   }
 });

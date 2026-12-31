@@ -2172,11 +2172,11 @@ function MobileRecordEditPanel({
       <section
         style={mobileEditPanelStyle}
         onClick={(event) => event.stopPropagation()}
-        aria-label={copy.edit_record}
+        aria-label={androidEditPanel && language === "zh" ? "修改记录" : copy.edit_record}
       >
         <div style={androidEditPanel ? { ...mobileEditHeaderStyle, marginBottom: 5 } : mobileEditHeaderStyle}>
           <div style={{ fontSize: 16, fontWeight: 800, color: "#233223" }}>
-            {copy.edit_record}
+            {androidEditPanel && language === "zh" ? "修改记录" : copy.edit_record}
           </div>
           {!androidEditPanel && cancelButton}
         </div>

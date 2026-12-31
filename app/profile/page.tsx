@@ -1,4 +1,5 @@
 "use client";
+import SiteNotices from "@/components/SiteNotices";
 import MyActivityPanel from "@/components/profile/MyActivityPanel";
 import ProfileAdoptionPreview from "@/components/profile/ProfileAdoptionPreview";
 import { rememberDefaultPlantingRegion } from "@/lib/planting-region";
@@ -1081,7 +1082,7 @@ export default function ProfilePage() {
           onLogout={() => void handleProfileLogout()}
           logoutLabel={t.nav.logout_full}
           showAndroidVersion={isNativeApp === true}
-          adminAlert={isAdmin && pendingPaymentCount + pendingRefundCount > 0 ? (
+          adminAlert={<>{isAdmin && <SiteNotices key={user.id} manage />}{isAdmin && pendingPaymentCount + pendingRefundCount > 0 ? (
             <Link
               href={pendingRefundCount > 0 ? "/admin/memberships#refund-review" : "/admin/memberships#payment-review"}
               style={adminPaymentAlertStyle}
@@ -1093,7 +1094,7 @@ export default function ProfilePage() {
               </span>
               <UiIcon name="arrow-right" size={18} />
             </Link>
-          ) : null}
+          ) : null}</>}
           identityAfterStats={(
             <div data-mobile-profile-inline-location="true" style={{ ...savedLocationStyle, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
               <span style={{ color: "#61745d", fontSize: 12 }}>{t.profile.location_summary}</span>
@@ -1217,6 +1218,7 @@ export default function ProfilePage() {
           </div>
         ) : null}
 
+        {isAdmin && <SiteNotices key={user.id} manage />}
         {isAdmin && pendingPaymentCount + pendingRefundCount > 0 ? (
           <Link
             href={pendingRefundCount > 0 ? "/admin/memberships#refund-review" : "/admin/memberships#payment-review"}

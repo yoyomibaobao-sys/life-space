@@ -114,6 +114,7 @@ export default function ArchiveProjectDetailView({
   headerBackLabel,
   onHeaderBack,
   headerRight,
+  loadingPreview,
   pendingTitleLabel,
   desktopFollow,
   recordComposer,
@@ -199,6 +200,7 @@ export default function ArchiveProjectDetailView({
   headerBackLabel: string;
   onHeaderBack?: () => void;
   headerRight?: ReactNode;
+  loadingPreview?: boolean;
   pendingTitleLabel?: string;
   desktopFollow?: ReactNode;
   recordComposer?: ReactNode;
@@ -300,6 +302,7 @@ export default function ArchiveProjectDetailView({
         />
       )}
       <main
+        inert={loadingPreview || undefined} aria-busy={loadingPreview || undefined}
         data-archive-project-detail-view="true"
         style={archiveProjectDetailMainStyle(isMobileViewport)}
       >

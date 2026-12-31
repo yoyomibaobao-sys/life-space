@@ -226,6 +226,7 @@ import { ExperienceCardContent } from "@/app/experience-cards/[id]/page";
 import ExperienceCardEditor from "@/components/experience-card/ExperienceCardEditor";
 import AndroidProfileController from "@/components/profile/AndroidProfileController";
 import AndroidProfileInfoPage, { type AndroidProfileInfoKind } from "@/components/profile/AndroidProfileInfoPage";
+import SpaceNotificationBell from "@/components/mobile/SpaceNotificationBell";
 import NotificationsContent from "@/components/NotificationsContent";
 import MembershipPage from "@/app/membership/page";
 import MembershipPaymentPage from "@/app/membership/payment/page";
@@ -463,7 +464,7 @@ const text = {
     localSpaceOff: "本地空间已关闭，请在用户信息中启用本地空间。",
     offlineCopies: "云端缓存副本",     cacheNotReady: "请联网查看此项目。", cloudCacheReadOnly: "云端已有记录离线只读；新增记录先保存本机，联网后手动上传。", noCachedProjects: "请联网查看项目。",
     pendingUpload: "本机有修改等待上传到原云端项目", uploadNow: "现在上传", later: "稍后",
-    uploading: "正在上传…", uploadSuccess: "本机修改已上传", uploadFailed: "还有内容未上传，请稍后重试",
+    uploading: "正在上传…", uploadFailed: "上传未完成，请重试",
     login: "登录", logout: "退出登录", email: "邮箱", password: "密码", loginFailed: "登录失败", captchaRequired: "请先完成人机验证",
     camera: "拍照", album: "从相册添加", chooseProject: "选择项目",
     guideSearch: "搜索指引名称", guideHint: "选择指引，也可以填写自定义名称", details: "详情", properties: "属性",
@@ -516,12 +517,11 @@ const text = {
     requiredProject: "请填写项目名称和对象名称。",
     requiredRecord: "请填写记录内容或添加照片。",
     createSuccess: "项目已创建",
-    createPendingCloudSuccess: "待同步云端项目已保存在本机",
+    pendingProjectTitle: "新建离线项目",
     destinationPendingCloud: "待同步云端项目",
     destinationLocalOnly: "本地免费使用",
     destinationHint: "待同步项目恢复网络后会自动创建云端项目；本地免费项目不会自动上传。",
     updateSuccess: "已保存",
-    recordSuccess: "记录已保存到本机",
     deleteProjectConfirm: "确定删除这个本地项目及其全部记录和照片吗？此操作无法撤销。",
     deleteRecordConfirm: "确定删除这条本地记录及其照片吗？此操作无法撤销。",
     deleted: "已删除",
@@ -540,7 +540,7 @@ const text = {
     localSpaceOff: "Local space is off. Enable local space in your profile.",
     offlineCopies: "Cached cloud copy", cacheNotReady: "Connect to view this project.", cloudCacheReadOnly: "Existing cloud records are read-only offline. New records stay on this device and you can upload them after reconnecting.", noCachedProjects: "Connect to view projects.",
     pendingUpload: "This device has changes waiting to upload to the original cloud project", uploadNow: "Upload now", later: "Later",
-    uploading: "Uploading…", uploadSuccess: "Device changes uploaded", uploadFailed: "Some changes are still pending",
+    uploading: "Uploading…", uploadFailed: "Some changes are still pending",
     login: "Sign in", logout: "Sign out", email: "Email", password: "Password", loginFailed: "Sign-in failed", captchaRequired: "Complete the verification first",
     camera: "Camera", album: "Gallery", chooseProject: "Choose project",
     guideSearch: "Search guides", guideHint: "Choose a guide or enter your own name", details: "Details", properties: "Properties",
@@ -593,12 +593,11 @@ const text = {
     requiredProject: "Enter a project name and subject name.",
     requiredRecord: "Enter notes or add photos.",
     createSuccess: "Project created",
-    createPendingCloudSuccess: "Pending cloud project saved on this device",
+    pendingProjectTitle: "New offline project",
     destinationPendingCloud: "Pending cloud project",
     destinationLocalOnly: "Local free use",
     destinationHint: "Pending cloud projects create a cloud archive after reconnect. Local-only projects are never uploaded automatically.",
     updateSuccess: "Saved",
-    recordSuccess: "Record saved on this device",
     deleteProjectConfirm: "Delete this local project and all of its records and photos? This cannot be undone.",
     deleteRecordConfirm: "Delete this local record and its photos? This cannot be undone.",
     deleted: "Deleted",
@@ -1118,6 +1117,7 @@ function App() {
   const [cloudError, setCloudError] = useState("");
   const [pendingSync, setPendingSync] = useState<PendingCloudSyncSummary[]>([]);
   const [syncingArchiveId, setSyncingArchiveId] = useState<string | null>(null);
+  const [syncRevision, setSyncRevision] = useState(0);
   const [uploadFeedback, setUploadFeedback] = useState<UploadFeedback>();
   const [transferVisibility, setTransferVisibility] = useState<LocalToCloudVisibility>("private");
   const [transferRunning, setTransferRunning] = useState(false);
@@ -1947,7 +1947,7 @@ function App() {
       showToast(copy.readFailed);
     });
     return () => { canceled = true; };
-  }, [screen, readOwnerContext, showToast, copy.readFailed, loading, retainCheckingEditor]);
+  }, [screen, readOwnerContext, showToast, copy.readFailed, loading, retainCheckingEditor, screen.kind === "detail" ? syncRevision : 0]);
 
   function goList() {
     setScreen({ kind: "list" });
@@ -2361,6 +2361,8 @@ function App() {
 
 
   async function refreshAfterUpload(context: LocalArchiveOwnerContext, ownerId: string) {
+    if (readOwnerRef.current?.userId !== ownerId) return;
+    setSyncRevision(value => value + 1);
     // A refresh failure does not undo a committed upload.
     window.dispatchEvent(new Event("lifespace-cloud-sync-complete"));
     const results = await Promise.allSettled([loadList(context), loadCloudList(ownerId)]);
@@ -2386,13 +2388,11 @@ function App() {
       });
       if (result.success) { setUploadFeedback({ ...feedback, phase: "success" }); await new Promise(resolve => setTimeout(resolve, 700)); }
       await refreshAfterUpload(authenticatedOwnerContext, cloudUserId);
-      showToast(
-        result.success ? copy.uploadSuccess : copy.uploadFailed,
-      );
+      if (!result.success) setUploadFeedback({ ...feedback, phase: "failed" });
     } catch (error) {
-      showToast(copy.uploadFailed);
+      setUploadFeedback({ ...feedback, phase: "failed" });
     } finally {
-      setUploadFeedback(undefined);
+      setUploadFeedback(current => current?.phase === "failed" ? current : undefined);
       setSyncingArchiveId(null);
     }
   }
@@ -2414,10 +2414,10 @@ function App() {
       });
       if (result.success) { setUploadFeedback({ ...feedback, phase: "success" }); await new Promise(resolve => setTimeout(resolve, 700)); }
       await refreshAfterUpload(authenticatedOwnerContext, cloudUserId);
-      if (!result.success) showToast(copy.uploadFailed);
+      if (!result.success) setUploadFeedback({ ...feedback, phase: "failed" });
     } catch (error) {
-      showToast(copy.uploadFailed);
-    } finally { setUploadFeedback(undefined); setSyncingArchiveId(null); }
+      setUploadFeedback({ ...feedback, phase: "failed" });
+    } finally { setUploadFeedback(current => current?.phase === "failed" ? current : undefined); setSyncingArchiveId(null); }
   }
 
   async function uploadAllPending() {
@@ -2431,11 +2431,11 @@ function App() {
       const results = await syncAndroidAllPendingCloudArchives({ ownerContext: authenticatedOwnerContext, onProgress: (archiveId, progress) => setUploadFeedback({ ...feedback, archiveId, progress }) });
       if (results.length && results.every(result => result.success)) { setUploadFeedback({ ...feedback, phase: "success" }); await new Promise(resolve => setTimeout(resolve, 700)); }
       await refreshAfterUpload(authenticatedOwnerContext, cloudUserId);
-      showToast(results.every(result => result.success) ? copy.uploadSuccess : copy.uploadFailed);
+      if (results.some(result => !result.success)) setUploadFeedback({ ...feedback, phase: "failed" });
     } catch (error) {
-      showToast(copy.uploadFailed);
+      setUploadFeedback({ ...feedback, phase: "failed" });
     } finally {
-      setUploadFeedback(undefined);
+      setUploadFeedback(current => current?.phase === "failed" ? current : undefined);
       setSyncingArchiveId(null);
     }
   }
@@ -2457,11 +2457,11 @@ function App() {
       }
       if (results.length && results.every(result => result.success)) { setUploadFeedback({ ...feedback, phase: "success" }); await new Promise(resolve => setTimeout(resolve, 700)); }
       await refreshAfterUpload(authenticatedOwnerContext, cloudUserId);
-      showToast(results.every((result) => result.success) ? copy.uploadSuccess : copy.uploadFailed);
+      if (results.some(result => !result.success)) setUploadFeedback({ ...feedback, phase: "failed" });
     } catch (error) {
-      showToast(copy.uploadFailed);
+      setUploadFeedback({ ...feedback, phase: "failed" });
     } finally {
-      setUploadFeedback(undefined);
+      setUploadFeedback(current => current?.phase === "failed" ? current : undefined);
       setSyncingArchiveId(null);
     }
   }
@@ -2489,11 +2489,11 @@ function App() {
       }
       await refreshAfterUpload(authenticatedOwnerContext, cloudUserId);
       const failed = results.find(result => !result.success);
-      showToast(failed ? copy.uploadFailed : copy.uploadSuccess);
+      if (failed) setUploadFeedback({ ...feedback, phase: "failed" });
     } catch (error) {
-      showToast(copy.uploadFailed);
+      setUploadFeedback({ ...feedback, phase: "failed" });
     } finally {
-      setUploadFeedback(undefined);
+      setUploadFeedback(current => current?.phase === "failed" ? current : undefined);
       setSyncingArchiveId(null);
     }
   }
@@ -2654,7 +2654,7 @@ function App() {
       .then((result) => { if (!cancelled) setCloudPendingDetail(result.detail); })
       .catch(() => { if (!cancelled) setCloudPendingDetail(null); });
     return () => { cancelled = true; };
-  }, [screen, pendingSync, readOwnerContext, detail?.archive.id, detail?.archive.source_cloud_archive_id]);
+  }, [screen, pendingSync, readOwnerContext, detail?.archive.id, detail?.archive.source_cloud_archive_id, syncRevision]);
   // W5 online Android never enables the S6 independent local-space UI.
   // Preserve the saved preference and all underlying local/SAF data untouched.
   const localSpaceEnabled = false;
@@ -3091,7 +3091,7 @@ function App() {
       ended={archive.status === "ended"}
       isPublic={source === "cloud" && Boolean((archive as CloudArchiveSummary).is_public)}
       allowTaxonomyEdit={source !== "cache"}
-      taxonomyUnavailableLabel={source === "cache" ? (language === "zh" ? "联网后修改分类/分组" : "Connect to edit categories") : undefined}
+      taxonomyUnavailableLabel={source === "cache" ? (language === "zh" ? "联网后可操作" : "Available when online") : undefined}
       onChangeCategory={(value) => {
         const sub = subTags.find((item) => item.id === value);
         const next = sub ? sub.category : value as ArchiveCategory;
@@ -3327,7 +3327,10 @@ function App() {
               language={language}
               profileHref="/profile"
               notificationSlot={hasAuthenticatedIdentity ? (
-                <button type="button" className="space-create" onClick={() => openNewProjectEntry()}>＋{copy.project}</button>
+                <>
+                  <SpaceNotificationBell ownerId={verifiedUserId} onOpen={() => setScreen({kind:"notifications"})} />
+                  <button type="button" className="space-create" onClick={() => openNewProjectEntry()}>＋{copy.project}</button>
+                </>
               ) : online ? (
                 <button type="button" className="secondary-button" onClick={() => openCloudLogin("profile")}>
                   {copy.login}
@@ -3478,7 +3481,7 @@ function App() {
               workspace.pendingCounts.record > 0 && (language === "zh" ? "待上传记录 " : "Pending records ") + workspace.pendingCounts.record,
               workspace.pendingCounts.archive > 0 && (language === "zh" ? "待上传项目 " : "Pending projects ") + workspace.pendingCounts.archive,
             ].filter(Boolean).join(" · ")}</span>
-            {online && authenticatedOwnerContext && cloudUserId ? <PendingUploadRail language={language} label={language === "zh" ? "一键上传" : "Upload all"} pendingLabel="" busy={Boolean(syncingArchiveId)} onUpload={() => void uploadAllPending()} feedback={syncingArchiveId === "all" ? scopedUploadFeedback : undefined} /> : null}
+            {online && authenticatedOwnerContext && cloudUserId ? <PendingUploadRail language={language} label={language === "zh" ? "一键上传" : "Upload all"} pendingLabel="" busy={Boolean(syncingArchiveId)} onUpload={() => void uploadAllPending()} feedback={syncingArchiveId === "all" || scopedUploadFeedback?.archiveId === "all" ? scopedUploadFeedback : undefined} /> : null}
           </div>}
           {readOwnerContext && cloudReadable && sourceFilter !== "local" ? (
             <>
@@ -3618,11 +3621,7 @@ function App() {
                 }
               } else { console.error("Project saved; list refresh failed.", error); }
             }
-            showToast(
-              archive.sync?.operation_kind === "create-archive"
-                ? copy.createPendingCloudSuccess
-                : copy.createSuccess,
-            );
+            if (archive.sync?.operation_kind !== "create-archive") showToast(copy.createSuccess);
             if (quickAddDraft) {
               finishCompletedFlow(COMPLETED_PROJECT_FLOW_KINDS, "new-record", () => {
                 setScreen({ kind: "new-record", archiveId: archive.id });
@@ -3741,7 +3740,6 @@ function App() {
           onSaved={async () => {
             await loadDetail(detail.archive.id);
             await loadList();
-            showToast(copy.updateSuccess);
             returnFromRecordEditor(detail.archive.id);
           }}
         />
@@ -3776,7 +3774,6 @@ function App() {
             setQuickAddDraft(null);
             await loadDetail(detail.archive.id);
             await loadList();
-            showToast(copy.recordSuccess);
             returnFromRecordEditor(detail.archive.id);
           }}
         />
@@ -4101,7 +4098,14 @@ function App() {
         </div>
       ) : null}
       {screen.kind === "notifications" ? <section data-android-shell-page="notifications">
-        {online ? <NotificationsContent /> : <MobileNetworkUnavailableState onReconnect={() => void reconnect()} />}
+        {online ? <NotificationsContent onBack={() => {
+          const prior = shellStackRef.current.at(-2);
+          if (prior && (prior.kind === "list" || prior.kind === "my-experience" || prior.kind === "video-cards")) {
+            goBackInShell(prior);
+          } else {
+            setScreen({ kind: "list" }, true);
+          }
+        }} /> : <MobileNetworkUnavailableState onReconnect={() => void reconnect()} />}
       </section> : null}
       {screen.kind === "profile-activity" ? <section data-android-shell-page="profile-activity"><MobilePageHeaderView title={language === "zh" ? "评论和留言" : "Comments & messages"} showBack ariaLabel={copy.back} onBack={returnToProfile} /><div style={{paddingBlock:10}}>{online && cloudUserId ? <MyActivityPanel key={cloudUserId} ownerId={cloudUserId} embedded /> : <p>{language === "zh" ? "请联网并登录后查看评论和留言。" : "Connect and sign in to view comments and messages."}</p>}</div></section> : null}
       {screen.kind === "recent" ? <AndroidRecentBrowse
@@ -4284,7 +4288,7 @@ function App() {
         return <div data-android-shell-page="choose-project">
           <MobilePageHeaderView title={<div className="capture-tabs">
               <button type="button" aria-current="page">{language === "zh" ? "选择已有项目" : "Existing projects"}</button>
-              {projectCreationDestinations(online, auth.status === "signed-in", localSpaceEnabled, offlineOwnerRead).filter((destination) => destination !== "local-only").map(destination => <button key={destination} title={destination === "pending-cloud" ? copy.createPendingCloudSuccess : copy.newProject} type="button" onClick={() => setScreen({kind:"new-project",destination}, true)}>{copy.newProject}</button>)}
+              {projectCreationDestinations(online, auth.status === "signed-in", localSpaceEnabled, offlineOwnerRead).filter((destination) => destination !== "local-only").map(destination => <button key={destination} title={destination === "pending-cloud" ? copy.pendingProjectTitle : copy.newProject} type="button" onClick={() => setScreen({kind:"new-project",destination}, true)}>{copy.newProject}</button>)}
             </div>} showBack ariaLabel={copy.back} onBack={quickAddDraft ? () => goBackInShell({ kind: "quick-add-record" }) : cancelNewProject} />
           <section className="panel choose-project-panel">
             <div className="capture-filters"><select aria-label={copy.category} value={chooseCategory} onChange={event=>setChooseCategory(event.target.value)}>
@@ -4729,7 +4733,8 @@ function CloudProjectRuntime({ archiveId, onReady, online, readOwnerContext, aut
   const [status, setStatus] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const lastAddRecordRequest = useRef(addRecordRequest);
   useEffect(() => {
-    if (showVerifiedCloud || confirmedRejection || !readOwnerContext) return;
+    if (confirmedRejection || !readOwnerContext ||
+        (showVerifiedCloud && verifiedOwnerId !== readOwnerContext.userId)) return;
     let active = true;
     void getCloudOfflineCacheByCloudSource(archiveId, readOwnerContext)
       .then((archive) => archive
@@ -4741,7 +4746,7 @@ function CloudProjectRuntime({ archiveId, onReady, online, readOwnerContext, aut
         setStatus(result?.status === "ready" ? "ready" : "missing");
       }).catch(() => { if (active) setStatus("error"); });
     return () => { active = false; };
-  }, [archiveId, showVerifiedCloud, confirmedRejection, readOwnerContext]);
+  }, [archiveId, showVerifiedCloud, verifiedOwnerId, confirmedRejection, readOwnerContext]);
 
   useEffect(() => {
     if (showVerifiedCloud || (showLiveCloud && checking)) {
@@ -4771,6 +4776,9 @@ function CloudProjectRuntime({ archiveId, onReady, online, readOwnerContext, aut
   }
   const controller = showLiveCloud && cloudControllerOwnerId ? <CloudArchiveDetailController
     key={`${archiveId}:${cloudControllerOwnerId}`}
+    loadingPreview={showVerifiedCloud && verifiedOwnerId === readOwnerContext?.userId && status === "ready" &&
+      cached?.archive.source_cloud_archive_id === archiveId && cached.archive.local_owner_user_id === verifiedOwnerId
+      ? renderOfflineDetail(true) : undefined}
     onReady={onReady} archiveId={archiveId} userId={cloudControllerOwnerId} suspended={!showVerifiedCloud} androidCompactChrome
     onBack={onBack} onCacheChanged={onCacheChanged} onStatusChanged={onStatusChanged}
     pendingDetail={pendingDetail} pendingBusy={pendingBusy}
@@ -4791,7 +4799,7 @@ function CloudProjectRuntime({ archiveId, onReady, online, readOwnerContext, aut
     addRecordRequest={addRecordRequest} showFloatingAdd={false}
     onRecordCreated={onQuickAddSaved} onRecordCancelled={onQuickAddSaved} /> : null;
 
-  const renderOfflineDetail = () => {
+  function renderOfflineDetail(loadingPreview = false) {
   if (confirmedRejection || !readOwnerContext?.userId) return <ArchiveProjectDetailStatus
     status="forbidden"
     title={language === "zh" ? "请登录后查看云端项目" : "Sign in to view this cloud project"}
@@ -4800,9 +4808,9 @@ function CloudProjectRuntime({ archiveId, onReady, online, readOwnerContext, aut
     onBack={onBack} />;
 
   if (status === "loading") return <DetailFrame onBack={onBack} />;
-  if (status === "ready" && cached &&
+  if (status === "ready" && cached && cached.archive.source_cloud_archive_id === archiveId &&
       cached.archive.local_owner_user_id === readOwnerContext.userId) return <DeviceOwnedProjectDetail
-    detail={cached} pendingPhotos={pendingDetail} ownerContext={readOwnerContext} onBack={onBack} showFloatingAdd={false} androidCompactChrome
+    detail={cached} loadingPreview={loadingPreview} pendingPhotos={pendingDetail} ownerContext={readOwnerContext} onBack={onBack} showFloatingAdd={false} androidCompactChrome
     onChanged={async () => {
       const result = await resolveLocalArchiveDetail(cached.archive.id, readOwnerContext);
       setCached(result.detail);
@@ -5296,9 +5304,8 @@ function ProjectForm({
                       setGuideInputActive(false);
                     }}>{candidate.label}</button>
                 ))}
-                {!archive && !guideOptions.length && <span>{language === "zh" ? "未找到匹配指引" : "No matching guide"}</span>}
                 {!archive && customName && (
-                  <span>{language === "zh" ? "“" + customName + "”作为指引候选名" : "“" + customName + "” as a proposed guide name"}</span>
+                  <span>{language === "zh" ? `无匹配，「${customName}」加入系统候选指引名。` : "“" + customName + "” as a proposed guide name"}</span>
                 )}
               </div>
             ) : null}
@@ -5509,19 +5516,18 @@ function RecordForm({ offline, copy, archive, language, record, allowOfflineAppe
   }, [autoSubmit]);
   const action = offline
     ? (language === "zh" ? (record ? "修改离线记录" : "新建离线记录") : (record ? "Edit offline record" : "New offline record"))
-    : copy.addRecord;
-  const headerTitle = record && !offline ? copy.edit : archive?.title || action;
+    : record ? (language === "zh" ? "修改记录" : "Edit record") : copy.addRecord;
+  const headerTitle = archive?.title || action;
   return <>
     <MobilePageHeaderView
       title={headerTitle}
       titleText={headerTitle}
-      right={archive && (!record || offline) ? <small style={{color:"#64715f"}}>{action}</small> : undefined}
+      right={archive ? <small style={{color:"#64715f",whiteSpace:"nowrap"}}>{action}</small> : undefined}
       showBack
       ariaLabel={copy.back}
       onBack={onCancel}
     />
     <section className="panel"><form className="form" onSubmit={submit}>
-      {record && archive && !offline && <div className="project-meta">{archive.title}</div>}
       <label className="field">{copy.recordNote}<textarea value={note} onChange={(e) => { setNote(e.target.value); if (error === copy.requiredRecord) setError(""); }} placeholder={language === "zh" ? "填写记录内容（照片选填）" : "Write a note (photos optional)"} maxLength={8000} disabled={busy} /></label>
       <div className="field"><div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, minWidth: 0 }}><label style={{ minWidth: 0 }} title={language === "zh" ? "照片（选填，最多 10 张）" : "Up to 10 photos"}>{language === "zh" ? "照片（选填）" : "Photos (optional)"}</label>{plusPhotos && <button type="button" aria-pressed={editQuality} disabled={busy} onClick={() => setEditQuality(!editQuality)} style={{ display: "inline-flex", alignItems: "center", gap: 5, flexShrink: 0, padding: "2px 0", border: 0, background: "transparent", color: "#405b3d", fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", cursor: "pointer" }}><span aria-hidden="true" style={{ width: 18, height: 18, flex: "0 0 18px", boxSizing: "border-box", border: `2px solid ${editQuality ? "#008577" : "#808080"}`, borderRadius: "50%", display: "inline-grid", placeItems: "center" }}>{editQuality ? <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#008577" }} /> : null}</span>{language === "zh" ? "修改清晰度" : "Adjust clarity"}</button>}</div>
         {keptImages.length + files.length > 0 ? <small>{keptImages.length + files.length} {copy.photos}</small> : null}
