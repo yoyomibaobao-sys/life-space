@@ -21,14 +21,17 @@ test("fullscreen shows playback time beside the slider and leaves image count in
   const src = readFileSync("components/experience-card/PublicExperiencePlayer.tsx", "utf8");
   const components = src.slice(src.indexOf("function ExperienceStage("), src.indexOf("export default function PublicExperiencePlayer"));
   const dialog = src.slice(src.indexOf("return <dialog ref={dialog}"), src.indexOf("</dialog>;") + "</dialog>;".length);
-  const scene = { date: "第4天 · 2026/11/13", text: "记录文字", image: { id: "i" }, imageIndex: 3, imageCount: 3 };
+  const scene = { date: "第4天 · 2026/11/13", text: "记录文字", image: { id: "i", thumb: "/thumb.jpg", full: "/full.jpg" }, imageIndex: 3, imageCount: 3 };
   const bindings = { React, dialog: null, zh: true, styles: {}, onClose() {}, UiIcon: () => null,
-    archive: { title: "项目标题" }, cycleEnabled: false, imageWindow: [], index: 4, scenes: Array(5), scene,
+    GuardedRecordImage: ({ src, style, alt }) => React.createElement("img", { src, style, alt }),
+    archive: { title: "项目标题" }, cycleEnabled: false, imageWindow: [scene.image], index: 4, scenes: Array(5), scene,
     togglePlay() {}, setPlayhead() {}, setSeeking() {}, subtitleShadow: "none", playhead: 39, duration: 40, finished: false, formatCompactPlaybackDuration: value => "0:" + value };
   for (const name of (components + dialog).match(/\b\w+Style\b/g) || []) bindings[name] = {};
   const js = transformSync(components + "function view(fullscreen, paused) {" + dialog + "}", { loader: "tsx", jsx: "transform" }).code;
   const view = new Function(...Object.keys(bindings), js + "\nreturn view;")(...Object.values(bindings));
   const full = renderToStaticMarkup(view(true, false));
+  assert.match(full, /<img[^>]*src="\/full\.jpg"/);
+  assert.doesNotMatch(full, /blur\(|\/thumb\.jpg/);
   assert.match(full, /5\/5/);
   assert.match(full, /第4天 · 2026\/11\/13/);
   assert.match(full, /记录文字/);
@@ -42,6 +45,9 @@ test("fullscreen shows playback time beside the slider and leaves image count in
   assert.doesNotMatch(full, /图片进度|3\/3|项目标题|▶|Ⅱ|已暂停/);
   assert.match(renderToStaticMarkup(view(true, true)), /已暂停/);
   const compact = renderToStaticMarkup(view(false, false));
+  assert.equal(compact.match(/<img[^>]*src="\/thumb\.jpg"/g)?.length, 2);
+  assert.equal(compact.match(/filter:blur\(/g)?.length, 1);
+  assert.match(compact, /object-fit:contain/);
   assert.match(compact, /0:39 \/ 0:40/);
   assert.match(compact, /图片 3\/3/);
   assert.match(compact, /全屏/);
