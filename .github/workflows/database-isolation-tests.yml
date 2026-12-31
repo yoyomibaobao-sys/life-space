@@ -48,6 +48,11 @@ jobs:
           fi
 
       - name: Run static SQL regression checks
+        env:
+          # Offline rendering tests initialize the SDK but must not use production credentials.
+          NEXT_PUBLIC_SUPABASE_URL: https://example.invalid
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: test-only-placeholder
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: test-only-placeholder
         run: node --test tests/*.test.mjs
 
       - name: Run isolated database tests
