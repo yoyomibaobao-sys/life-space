@@ -19,7 +19,7 @@
     "deploy:vinext": "vinext-cloudflare deploy --config dist/server/wrangler.json",
     "test:r2-canary": "node scripts/check-cloudflare-r2-canary.mjs",
     "test:w4-formal-config": "node --test tests/w4-formal-wrangler-config.test.mjs",
-    "test:android:acceptance": "bash -o pipefail -c 'node --test --test-reporter=tap --test-concurrency=1 tests/*.test.mjs 2>&1 | awk \"/^not ok / {print \\\"::error::\\\" substr(\\$0,1,210);n=10} n>0 {print substr(\\$0,1,200);n--} /^# (tests|pass|fail)/ {print}\"'"
+    "test:android:acceptance": "node --test --test-concurrency=1 tests/*.test.mjs"
   },
   "dependencies": {
     "@capacitor/app": "8.1.1",

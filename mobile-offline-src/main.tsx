@@ -5422,7 +5422,8 @@ function RecordForm({ offline, copy, archive, language, record, allowOfflineAppe
         const imageCapturedAt = await Promise.all(files.map(async (file) => initialFiles.includes(file)
           ? initialCapturedAt[initialFiles.indexOf(file)] || await readImageCapturedAt(file)
           : readImageCapturedAt(file)));
-        onNext?.({ files, capturedAt: imageCapturedAt, source: draftSource, note, timeMode: timeMode === "custom" ? "custom" : "photo", recordTime, customTime,
+        if (timeMode !== "photo" && timeMode !== "custom") throw new Error(copy.readFailed);
+        onNext?.({ files, capturedAt: imageCapturedAt, source: draftSource, note, timeMode, recordTime, customTime,
           visibility, splitByDate, qualities: new Map(qualities) });
       } catch (e) { setError(copy.readFailed); }
       finally { setBusy(false); }
