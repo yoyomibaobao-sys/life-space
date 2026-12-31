@@ -3,7 +3,7 @@ import test from "node:test";
 import { build } from "esbuild";
 import { IDBFactory } from "fake-indexeddb";
 
-async function moduleFrom(entry) {
+async function moduleFrom(entry, fragment = "") {
   const result = await build({
     entryPoints: [entry],
     bundle: true,
@@ -12,7 +12,7 @@ async function moduleFrom(entry) {
     format: "esm",
   });
   return import(
-    `data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`
+    `data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}${fragment}`
   );
 }
 
@@ -636,6 +636,54 @@ test("cloud cache retains source taxonomy IDs after IndexedDB reload", async () 
   assert.equal(restored.source_cloud_sub_tag_id, "cloud-sub-id");
   assert.equal(restored.source_cloud_group_tag_id, "cloud-group-id");
   assert.equal(restored.subcategory, "一级");
+});
+
+test("failed private record survives logout and reload with its time, photo bytes and retry identity", async () => {
+  await fixture();
+  await addCacheProject();
+  const archiveId = "cloud-cache-project";
+  const created = await dbModule.createLocalRecord({
+    archive_id: archiveId,
+    note: "离线观察",
+    record_time: timestamp,
+    visibility: "private",
+    image_files: [photo()],
+  });
+  const before = await dbModule.getLocalArchiveDetail(archiveId, owner);
+  const original = before.records.find(r => r.id === created.id);
+  const image = original.images[0];
+  assert.ok(image.sync.client_operation_id);
+  assert.ok(original.sync.client_operation_id);
+  await dbModule.updateLocalImageSyncMeta(image.id, {
+    status: "failed", attempt_count: 1, last_error: "offline",
+  });
+  await dbModule.clearCloudOfflineCachesForOwner(owner);
+
+  // Re-open the same IndexedDB with fresh module state.
+  const reopened = await moduleFrom("lib/local-offline-db.ts", "#reopen");
+  const other = { userId: "other", email: "other@example.test" };
+  for (const viewer of [null, other]) {
+    assert.equal(await reopened.getLocalArchiveDetail(archiveId, viewer), null);
+  }
+  assert.deepEqual(await reopened.listPendingCloudSyncSummaries(other), []);
+  const after = await reopened.getLocalArchiveDetail(archiveId, owner);
+  assert.deepEqual(after.records.map(r => r.id), [created.id]);
+  const [restored] = after.records;
+  assert.equal(restored.note, "离线观察");
+  assert.equal(restored.record_time, timestamp);
+  assert.equal(restored.source_cloud_visibility, "private");
+  assert.equal(restored.sync.client_operation_id, original.sync.client_operation_id);
+  assert.equal(restored.images.length, 1);
+  const [saved] = restored.images;
+  assert.equal(saved.id, image.id);
+  assert.equal(saved.sync.status, "failed");
+  assert.equal(saved.sync.client_operation_id, image.sync.client_operation_id);
+  assert.deepEqual(new Uint8Array(await saved.blob.arrayBuffer()), photoBytes);
+  const retry = await reopened.updateLocalImageSyncMeta(saved.id, {
+    status: "pending-cloud-sync", last_error: null,
+  });
+  assert.equal(retry.sync.client_operation_id, image.sync.client_operation_id);
+  assert.equal(retry.sync.attempt_count, 1);
 });
 
 test("logout keeps pending user-created work and hides it from another owner", async () => {
