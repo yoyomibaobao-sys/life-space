@@ -686,6 +686,19 @@ test("failed private record survives logout and reload with its time, photo byte
   assert.equal(retry.sync.attempt_count, 1);
 });
 
+test("My Space can reopen owner-only cloud snapshots without a network session", async () => {
+  await fixture();
+  await addCacheProject();
+  const offline = { ...owner, snapshotOnly: true };
+  const rows = await dbModule.listVisibleCloudOfflineArchiveSummaries(offline);
+  assert.deepEqual(rows.map(row => row.id), ["cloud-cache-project"]);
+  const detail = await dbModule.getLocalArchiveDetail(rows[0].id, offline);
+  assert.ok(detail.records.some(row => row.id === "cached-history-record"));
+  assert.deepEqual(await dbModule.listVisibleCloudOfflineArchiveSummaries({
+    userId: "different-account", snapshotOnly: true,
+  }), []);
+});
+
 test("logout keeps pending user-created work and hides it from another owner", async () => {
   await fixture();
   await addCacheProject();
