@@ -256,7 +256,8 @@ function NewArchiveContent() {
       return;
     }
 
-    const cleanSystemName = systemName.trim();
+    const cleanSystemName = systemName.trim() || (guideEdited && !candidatesLoading &&
+      !hasExactSystemNameCandidate(categoryCandidates, guideSearch) ? guideSearch.trim() : "");
 
     if (!cleanSystemName) {
       setPlantSuggestionsOpen(true);
@@ -475,8 +476,8 @@ function NewArchiveContent() {
               color: "#4CAF50",
             }}
             emptyStyle={{ color: "#999", fontSize: 13, padding: 8 }}
-            emptyText={language === "zh" ? "未找到匹配指引" : "No matching guide"}
-            customActionLabel={(value) => language === "zh" ? `使用「${value}」作为备选名` : `Use “${value}” as a custom name`}
+            emptyText=""
+            customActionLabel={(value) => language === "zh" ? `无匹配，「${value}」加入系统候选指引名。` : `Use “${value}” as a custom name`}
           />
         </>
       }

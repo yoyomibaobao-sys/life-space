@@ -1,4 +1,5 @@
 "use client";
+import SiteNotices from "@/components/SiteNotices";
 
 import Link, { useInternalNavigate } from "@/components/navigation/InternalLink";
 import { useEffect, useState, type CSSProperties } from "react";
@@ -20,7 +21,7 @@ type NotificationItem = {
   created_at: string;
 };
 
-export default function NotificationsContent({ router }: { router?: { push: (href: string) => void } }) {
+export default function NotificationsContent({ router, onBack }: { onBack?: () => void; router?: { push: (href: string) => void } }) {
   const navigate = useInternalNavigate();
   const { t } = useLanguage();
 
@@ -131,13 +132,15 @@ export default function NotificationsContent({ router }: { router?: { push: (hre
       <div style={shellStyle}>
         <div style={topBarStyle}>
           <div>
-            <Link href="/profile" style={backLinkStyle}>
+            {onBack ? (
+              <button type="button" onClick={onBack}
+                style={{ ...backLinkStyle, background:"transparent", border:0, padding:0 }}>
+                <UiIcon name="arrow-left" size={15} /> {t.nav.back}
+              </button>
+            ) : <Link href="/profile" style={backLinkStyle}>
               <UiIcon name="arrow-left" size={15} /> {t.notifications.back_to_profile}
-            </Link>
+            </Link>}
             <h1 style={titleStyle}>{t.notifications.title}</h1>
-            <div style={subtitleStyle}>
-              {t.notifications.subtitle}
-            </div>
           </div>
 
           {unreadCount > 0 && (
@@ -154,6 +157,7 @@ export default function NotificationsContent({ router }: { router?: { push: (hre
           )}
         </div>
 
+        <SiteNotices />
         {loading ? (
           <section style={emptyStyle}>{t.notifications.loading}</section>
         ) : items.length === 0 ? (
@@ -233,12 +237,6 @@ const titleStyle: CSSProperties = {
   margin: 0,
   fontSize: 26,
   color: "#1f2a1f",
-};
-
-const subtitleStyle: CSSProperties = {
-  marginTop: 6,
-  color: "#6f7b69",
-  fontSize: 14,
 };
 
 const markAllButtonStyle: CSSProperties = {

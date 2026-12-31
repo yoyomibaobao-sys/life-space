@@ -18,7 +18,7 @@ import { formatLocalCycleDate } from "@/lib/archive-cycle-dates";
 import { getArchiveCycleTerminology } from "@/lib/archive-cycle-terminology";
 import type { MediaItem } from "@/lib/domain-types";
 import { useLanguage } from "@/lib/i18n/useLanguage";
-import { normalizeLocalImageBlob } from "@/lib/local-image-blob";
+import { LocalPhotoUrls } from "@/lib/local-photo-urls";
 import {
   canAddLocalArchiveRecord,
   canEditLocalArchiveFields,
@@ -61,11 +61,13 @@ export default function DeviceOwnedProjectDetail({
   recordComposer,
   showFloatingAdd = true,
   androidCompactChrome = false,
+  loadingPreview,
   view: View = ArchiveProjectDetailView,
 }: {
   detail: LocalArchiveDetail;
   pendingPhotos?: LocalArchiveDetail | null;
   ownerContext: LocalArchiveOwnerContext | null;
+  loadingPreview?: boolean;
   onBack: () => void;
   onChanged: () => Promise<void>;
   onAddRecord: () => void;
@@ -96,7 +98,7 @@ export default function DeviceOwnedProjectDetail({
       : relatedPlant ? `/plant/${encodeURIComponent(relatedPlant.plantId || relatedPlant.plantSlug || relatedPlant.label)}` : null;
   const isCloudCache = isCloudOfflineCacheArchive(archive);
   const pendingCreate = archive.sync?.operation_kind === "create-archive" && !archive.source_cloud_archive_id;
-  const projectBadge = pendingCreate ? (language === "zh" ? "待上传" : "Pending upload")
+  const projectBadge = pendingCreate ? (language === "zh" ? "项目待上传" : "Project pending upload")
     : isCloudCache ? workspaceCopy.cloud_cache_copy : archiveCopy.local_project;
   const canEditArchive = canEditLocalArchiveFields(archive, ownerContext) && (!pendingCreate || (
     canEditPendingCloudCreateArchive(archive) && !archive.local_cloud_transfer &&
@@ -140,8 +142,10 @@ export default function DeviceOwnedProjectDetail({
       user_id: ownerContext?.userId || "", created_at: row.created_at }));
   const maxDepth = isCloudCache ? 3 : getLocalArchiveCategoryDepths(ownerContext?.userId)[archive.category];
 
+  const [photos] = useState(() => new LocalPhotoUrls());
+  useLayoutEffect(() => () => photos.releaseExcept(), [photos]);
   useLayoutEffect(() => {
-    const urls: string[] = [];
+    const urls = photos.begin(currentOwnerId || "", archive.id);
     // The cloud cache and the upload queue can have different local IDs.
     // Join only for display. All edit/delete actions still use the original detail.
     const queue = androidCompactChrome && isCloudCache && ownerContext?.userId &&
@@ -164,24 +168,12 @@ export default function DeviceOwnedProjectDetail({
         else if (!images[existing].blob?.size) images[existing] = photo;
       }
       images.sort((a,b) => a.sort_order - b.sort_order);
-      const imageUrls = images.map((image) => {
-        const blob = normalizeLocalImageBlob(image.blob, image.mime_type);
-        if (!blob) return "";
-        try {
-          const url = URL.createObjectURL(blob);
-          urls.push(url);
-          return url;
-        } catch {
-          return "";
-        }
-      });
+      const imageUrls = images.map(urls.read);
       return localRecordToRecordItem({ ...record, images }, imageUrls);
     });
     setRecordItems(items);
-    return () => {
-      urls.forEach((url) => URL.revokeObjectURL(url));
-    };
-  }, [detail, pendingPhotos, ownerContext?.userId, androidCompactChrome, isCloudCache, archive]);
+    urls.finish();
+  }, [photos, currentOwnerId, detail, pendingPhotos, ownerContext?.userId, androidCompactChrome, isCloudCache, archive]);
 
   const cycleTerminology = getArchiveCycleTerminology(archive.category, language);
   const startTime = detail.records.length
@@ -247,6 +239,7 @@ export default function DeviceOwnedProjectDetail({
   return (
     <View
       archive={localArchiveRecordShell}
+      loadingPreview={loadingPreview}
       records={recordItems}
       cycles={cycleEnabled ? ((archive.cycles || []) as never) : []}
       cycleEnabled={cycleEnabled}

@@ -892,7 +892,7 @@ body [data-app-actions] > :is(a,button):active { background: #edf6e9 !important;
   color: var(--notice-color, var(--green-dark));
 }
 .offline-shell[data-offline-project="true"] > header[data-mobile-page-header] {
-  --notice-size: 11px;
+  --notice-size: 12px;
   --notice-height: 15px;
   --notice-color: var(--muted);
 }

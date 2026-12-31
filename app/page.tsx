@@ -1,4 +1,5 @@
 "use client";
+import SiteNotices from "@/components/SiteNotices";
 
 import { Capacitor } from "@capacitor/core";
 import Link from "next/link";
@@ -85,6 +86,7 @@ export default function Home() {
       `}</style>
 
       <div className="home-content" style={contentStyle}>
+        <SiteNotices welcome />
         <section className="home-hero" style={heroStyle}>
           <h1 className="home-brand" style={brandStyle}>
             <BrandMark size={40} tone="quiet" />

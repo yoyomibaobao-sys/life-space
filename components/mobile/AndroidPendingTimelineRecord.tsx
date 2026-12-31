@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import ArchiveRecordCard from "@/components/archive-detail/ArchiveRecordCard";
 import ArchiveLightbox from "@/components/archive-detail/ArchiveLightbox";
 import AppConfirmDialog from "@/components/mobile/AppConfirmDialog";
 import PendingUploadRail, { type UploadFeedback } from "@/components/mobile/PendingUploadRail";
-import { normalizeLocalImageBlob } from "@/lib/local-image-blob";
+import { LocalPhotoUrls } from "@/lib/local-photo-urls";
 import { localRecordToRecordItem } from "@/lib/local-archive-detail-adapters";
 import { canCancelPendingTimelineRecord } from "@/lib/android-pending-timeline";
 import type { ArchiveDetailArchive, LightboxImage, RecordItem } from "@/lib/archive-detail-types";
@@ -18,15 +18,18 @@ export default function AndroidPendingTimelineRecord({ archive, row, record, ind
   const [deleting,setDeleting]=useState(false);
   const [lightbox,setLightbox]=useState<{images:LightboxImage[];index:number;note:string}|null>(null);
   const zh=language==="zh";
-  useEffect(()=>{
-    const next=new Map<string,string>();
-    for(const image of record.images){
-      const blob=normalizeLocalImageBlob(image.blob,image.mime_type);
-      if(blob) next.set(image.id,URL.createObjectURL(blob));
+  const [photos] = useState(() => new LocalPhotoUrls());
+  useLayoutEffect(() => () => photos.releaseExcept(), [photos]);
+  useLayoutEffect(()=>{
+    const batch = photos.begin(archive.user_id || "", archive.id);
+    const next = new Map<string,string>();
+    for (const image of record.images) {
+      const url = batch.read(image);
+      if (url) next.set(image.id, url);
     }
     setUrls(next);
-    return ()=>{for(const url of next.values()) URL.revokeObjectURL(url);};
-  },[record]);
+    batch.finish();
+  },[photos, archive.id, archive.user_id, record]);
   const local=localRecordToRecordItem(record,record.images.map(image=>urls.get(image.id)||""));
   const receipts=new Set(record.images.filter(image=>urls.has(image.id)).map(image=>image.sync.cloud_media_id || image.sync.client_operation_id).filter(Boolean));
   const item={...row,media:[...(local.media||[]),...(row.media||[]).filter(media=>!receipts.has(media.id))]};

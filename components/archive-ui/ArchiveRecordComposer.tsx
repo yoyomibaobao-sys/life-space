@@ -19,7 +19,7 @@ export default function ArchiveRecordComposer({
   onClose,
   children,
 }: Props) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const resolvedTitle = title || t.record.add_record;
 
   if (mobileMode && !open) return null;
@@ -34,7 +34,7 @@ export default function ArchiveRecordComposer({
             </button>
           ) : <span />}
           <div style={mobileTitleStyle}>{resolvedTitle}</div>
-          {title ? <small style={{ textAlign: "right", color: "#657263", fontSize: 11 }}>{t.record.add_record}</small> : <span />}
+          {title ? <small style={{ textAlign: "right", color: "#657263", fontSize: 11, whiteSpace: "nowrap" }}>{language === "zh" ? "新建记录" : "New record"}</small> : <span />}
         </header>
         <section id="add-record" style={mobileContentStyle} aria-label={resolvedTitle}>
           {children}
@@ -83,7 +83,7 @@ const mobileHeaderStyle: CSSProperties = {
   minHeight: "calc(50px + var(--app-safe-area-top, env(safe-area-inset-top, 0px)))",
   padding: "calc(4px + var(--app-safe-area-top, env(safe-area-inset-top, 0px))) 10px 4px",
   display: "grid",
-  gridTemplateColumns: "48px minmax(0, 1fr) 48px",
+  gridTemplateColumns: "64px minmax(0, 1fr) 64px",
   alignItems: "center",
   background: "rgba(255,255,255,.98)",
   borderBottom: "1px solid #e4e9e0",

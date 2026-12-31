@@ -1,4 +1,5 @@
 "use client";
+import SiteNotices from "@/components/SiteNotices";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import MobileProfileView from "@/components/profile/MobileProfileView";
@@ -305,6 +306,7 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
     androidIdentityLayout
     storageText={storageLimit != null ? `${formatStorage(storageUsed)} / ${formatStorage(storageLimit)}` : "—"}
     offlineStatus={offlineStatus}
+    adminAlert={online && signedIn && live?.isAdmin ? <SiteNotices key={snapshot.userId} manage /> : undefined}
 
     identityTop={<>
       <label

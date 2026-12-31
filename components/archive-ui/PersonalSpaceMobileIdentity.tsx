@@ -218,6 +218,7 @@ const identityTextStyle: CSSProperties = {
   minWidth: 0,
   flex: 1,
   display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
   gap: 2,
 };
 
@@ -229,6 +230,8 @@ const nameRowStyle: CSSProperties = {
 };
 
 const usernameStyle: CSSProperties = {
+  flexShrink: 1,
+  maxWidth: "100%",
   display: "block",
   minWidth: 0,
   overflow: "hidden",
