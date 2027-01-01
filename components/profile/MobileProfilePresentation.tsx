@@ -5,7 +5,7 @@ import { useLanguage } from "@/lib/i18n/useLanguage";
 import InternalLink from "@/components/navigation/InternalLink";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 
-export type MobileProfileModule = "membership" | "payment" | "backup" | "account";
+export type MobileProfileModule = "notices" | "membership" | "payment" | "backup" | "account";
 export type MobileProfileNavSection = "membership" | "data" | "account" | "support" | "admin";
 
 export type MobileProfileNavItem = {
@@ -47,6 +47,7 @@ export function mobileProfileNavigation(input: {
     ...(input.admin ? [
       { href: "/admin/memberships", label: en ? "User management" : "用户管理", section: "admin" as const },
       { href: "/admin/guides", label: en ? "Linked guide review" : "关联指引审核", section: "admin" as const },
+      { value: "notices" as const, label: en ? "Announcements" : "公告管理", section: "admin" as const },
       { href: "/admin/support", label: input.adminSupportLabel, section: "admin" as const },
     ] : []),
   ] as MobileProfileNavItem[];

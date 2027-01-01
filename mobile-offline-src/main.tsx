@@ -30,8 +30,7 @@ import {
   deleteLocalRecord,
   resolveLocalArchiveDetail,
   listVisibleLocalArchiveSummaries,
-  listVisibleCloudOfflineArchiveSummaries,
-  listPendingCloudSyncSummaries,
+  createSpaceReader,
   listLocalArchiveCycleTrash,
   listLocalProjectTrash,
   setLocalProjectTrashed,
@@ -1047,6 +1046,7 @@ function App() {
   const [detail, setDetail] = useState<LocalArchiveDetail | null>(null);
   const [cloudPendingDetail, setCloudPendingDetail] = useState<LocalArchiveDetail | null>(null);
   const detailLoadRequestRef = useRef(0);
+  const resolvedDetailScreen = useRef<Screen | null>(null);
   const [detailStatus, setDetailStatus] = useState<"idle" | "loading" | "ready" | "not-found" | "forbidden" | "error">("idle");
   const [loading, setLoading] = useState(true);
   const [localStartupFailure, setLocalStartupFailure] = useState<"error" | "timeout" | null>(null);
@@ -1290,16 +1290,11 @@ function App() {
       setArchives([]); setCloudCaches([]); setPendingSync([]); setUnownedCount(0);
       return;
     }
+    const reader = createSpaceReader(privateContext);
     const [result, cachedCloud, pending] = await Promise.all([
-      listVisibleLocalArchiveSummaries(privateContext, {
-        includePendingCloud: Boolean(privateContext),
-      }),
-      privateContext
-        ? listVisibleCloudOfflineArchiveSummaries(privateContext)
-        : Promise.resolve([]),
-      privateContext
-        ? listPendingCloudSyncSummaries(privateContext)
-        : Promise.resolve([]),
+      reader.listVisibleLocalArchiveSummaries(privateContext),
+      reader.listVisibleCloudOfflineArchiveSummaries(privateContext),
+      reader.listPendingCloudSyncSummaries(privateContext),
     ]);
     if (requestId !== listRequestRef.current) return;
     const currentAuthenticated = readOwnerRef.current;
@@ -1450,15 +1445,24 @@ function App() {
         })
         .catch((error) => console.warn("cloud taxonomy", error));
       // Show the first verified catalog without waiting for image signing.
-      if (loadedOwnerRef.current !== resolvedUserId && cloudRows.length &&
-          !cachedRowsRef.current.some(row => row.local_owner_user_id === resolvedUserId)) {
-        setCloudArchives(cloudRows.map(row => ({
-          ...row, cover_image_url: null,
-          coverPending: Boolean(row.cover_image_url || row.cover_image_path || row.cover_thumb_path),
-        })));
-        setLoadedCloudOwner(resolvedUserId);
-        setCloudError("");
-      }
+      const sameOwner = loadedOwnerRef.current === resolvedUserId;
+      setCloudArchives(previous => {
+        const byId = new Map(sameOwner ? previous.map(row => [row.id, row] as const) : []);
+        return cloudRows.map(row => {
+          const old = byId.get(row.id);
+          const retain = old && row.coverMediaId && row.coverMediaId === old.coverMediaId &&
+            row.cover_image_path === old.cover_image_path && row.cover_thumb_path === old.cover_thumb_path &&
+            row.cover_image_url === old.cover_image_url && row.updated_at === old.updated_at;
+          return {
+            ...row, cover_image_url: null,
+            display_cover_image_url: retain ? old.display_cover_image_url : null,
+            display_cover_thumb_url: retain ? old.display_cover_thumb_url : null,
+            coverPending: Boolean(row.cover_image_url || row.cover_image_path || row.cover_thumb_path),
+          };
+        });
+      });
+      setLoadedCloudOwner(resolvedUserId);
+      setCloudError("");
       let displayRows = cloudRows;
       try {
         const covers = await resolveMediaDisplayPairs(supabase, cloudRows.map((archive) => ({
@@ -1895,6 +1899,7 @@ function App() {
   }, []);
 
   useEffect(() => {
+    if (screen.kind !== "detail") resolvedDetailScreen.current = null;
     if (screen.kind !== "detail" && screen.kind !== "edit-project" &&
         screen.kind !== "new-record" && screen.kind !== "edit-record") return;
     if (loading) return;
@@ -1915,7 +1920,7 @@ function App() {
       detail?.archive.id === expectedArchiveId &&
       detail.archive.local_owner_user_id === expectedOwnerId &&
       (detailStatus === "ready" || detailStatus === "loading");
-    const refreshing = screen.kind === "detail" && detailStatus === "ready" && detail?.archive.id === expectedArchiveId && detail.archive.local_owner_user_id === expectedOwnerId;
+    const refreshing = screen.kind === "detail" && resolvedDetailScreen.current === screen && detailStatus === "ready" && detail?.archive.id === expectedArchiveId && detail.archive.local_owner_user_id === expectedOwnerId;
     if (!refreshing) setDetailStatus("loading");
     if (!preserveEditor && !refreshing) setDetail(null);
     const stillCurrent = () => !canceled &&
@@ -1936,6 +1941,7 @@ function App() {
         setDetail(null);
         return;
       }
+      if (screen.kind === "detail") resolvedDetailScreen.current = screen;
       setDetailStatus("ready");
       setDetail(next);
     }).catch(() => {
@@ -1993,6 +1999,12 @@ function App() {
     }
     if (item?.sync.operation_kind === "create-archive" && !pendingCreateOwned) {
       showToast(language === "zh" ? "登录项目所属账号后查看待上传资料。" : "Sign in as this pending project's owner.");
+      return;
+    }
+    if (item?.source_cloud_archive_id && !pendingCreateOwned && online &&
+        authenticatedOwnerContext?.userId && authenticatedOwnerContext.userId === item.local_owner_user_id &&
+        item.local_role === "cloud-offline-cache") {
+      setScreen({ kind: "cloud-detail", archiveId: item.source_cloud_archive_id });
       return;
     }
     if (item) saveRecentArchiveBrowse({ id: item.id, title: item.title,
@@ -2588,7 +2600,7 @@ function App() {
   const activeGuide = screen.kind === "guide-detail"
     ? findOfflineGuideEntry(directory, screen.guideKey)
     : undefined;
-  const cachedTaxonomy: ProjectTaxonomyEntry[] = readOwnerContext
+  const cachedTaxonomy: ProjectTaxonomyEntry[] = !(online && authenticatedOwnerContext) && readOwnerContext
     ? readCloudTaxonomySnapshot(readOwnerContext.userId || null) : [];
   const currentCloudTaxonomy = online && authenticatedOwnerContext
     ? cloudTaxonomy
@@ -2604,18 +2616,19 @@ function App() {
   const filterCategory = (archive: { category?: string | null }) => categoryFilter === "all" || archive.category === categoryFilter;
   const scopedUploadFeedback = uploadFeedback?.ownerId === readOwnerContext?.userId ? uploadFeedback : undefined;
   const liveCloudWorkspace = online && Boolean(authenticatedOwnerContext) && loadedCloudOwner === authenticatedOwnerContext?.userId;
-  const workspace = buildAndroidCloudWorkspace({
-    local: readOwnerContext ? archives.filter((row) =>
-      row.local_owner_user_id === readOwnerContext.userId) : [],
-    caches: readOwnerContext ? cloudCaches.filter((row) =>
-      row.local_owner_user_id === readOwnerContext.userId) : [],
-    live: authenticatedOwnerContext ? cloudArchives : [],
-    pending: readOwnerContext ? pendingSync.filter((summary) =>
-      [...archives, ...cloudCaches].some((row) => row.id === summary.local_archive_id &&
-        row.local_owner_user_id === readOwnerContext.userId)) : [],
-    preferLive: liveCloudWorkspace,
-    confirmedCloudIds: readConfirmedCloudArchiveIds(readOwnerContext?.userId),
-  });
+  const workspace = useMemo(() => {
+    const owned = new Set([...archives, ...cloudCaches].filter(row => row.local_owner_user_id === readOwnerContext?.userId).map(row => row.id));
+    return buildAndroidCloudWorkspace({
+      local: readOwnerContext ? archives.filter((row) =>
+        row.local_owner_user_id === readOwnerContext.userId) : [],
+      caches: readOwnerContext ? cloudCaches.filter((row) =>
+        row.local_owner_user_id === readOwnerContext.userId) : [],
+      live: authenticatedOwnerContext ? cloudArchives : [],
+      pending: readOwnerContext ? pendingSync.filter(summary => owned.has(summary.local_archive_id)) : [],
+      preferLive: liveCloudWorkspace,
+      confirmedCloudIds: readConfirmedCloudArchiveIds(readOwnerContext?.userId),
+    });
+  }, [archives, cloudCaches, pendingSync, cloudArchives, liveCloudWorkspace, readOwnerContext?.userId, authenticatedOwnerContext?.userId, cloudLoading]);
   function canDiscardProject(item: PendingCloudProject<LocalArchiveSummary, CloudArchiveSummary>) {
     const summary = item.summaries[0];
     const archive = item.local || item.cache;
@@ -2714,9 +2727,9 @@ function App() {
   const matchesProject = (row: SortableProject) => (projectSort !== "pending" || pendingFor(row)) &&
     (row.title || "").toLocaleLowerCase().includes(projectQuery.trim().toLocaleLowerCase());
   function compareProjects(a: SortableProject, b: SortableProject, sortKey = projectSort) {
-    const byName = (a.title || "").localeCompare(b.title || "", language);
-    const byId = (a.source_cloud_archive_id || a.id || "").localeCompare(b.source_cloud_archive_id || b.id || "");
-    if (sortKey === "name") return byName || byId;
+    const byName = () => (a.title || "").localeCompare(b.title || "", language) ||
+      (a.source_cloud_archive_id || a.id || "").localeCompare(b.source_cloud_archive_id || b.id || "");
+    if (sortKey === "name") return byName();
     const time = (row: SortableProject) => {
       if (sortKey === "created") return Date.parse(row.created_at || "") || 0;
       if (sortKey === "pending") return pendingTime(row);
@@ -2725,7 +2738,7 @@ function App() {
       ));
       return Math.max(pendingTime(row), latestRecordTime);
     };
-    return time(b) - time(a) || byName || byId;
+    return time(b) - time(a) || byName();
   }
   const filteredLocalArchives = workspace.localOnly.filter((archive) => matchesProject(archive) && filterCategory(archive) &&
     (!subcategoryFilter || archive.subcategory === subcategoryLabel) &&
@@ -2815,8 +2828,10 @@ function App() {
           if (kind === "subcategory" && subcategoryFilter === entry.id) { setSubcategoryFilter(null); setGroupFilter(null); }
           if (kind === "group" && groupFilter === entry.id) setGroupFilter(null);
         }
-        setCloudTaxonomy(await loadCloudProjectTaxonomy(userId));
-        await loadCloudList(userId);
+        const updated = await loadCloudProjectTaxonomy(userId);
+        if (getAndroidAuthSnapshot().sessionUserId !== userId) return false;
+        setCloudTaxonomy(updated);
+        void loadCloudList(userId);
       } else {
         return false;
       }
@@ -3031,13 +3046,18 @@ function App() {
             }
           ]} /></div>} />;
   }
-  function renderProjectActions(archive: CloudArchiveSummary | LocalArchiveSummary, source: "cloud" | "local" | "cache") {
-    const category = archive.category as ArchiveCategory;
-    const taxonomy = source === "local" ? localTaxonomy : cloudTaxonomy;
+  function actionOptions(taxonomy: ProjectTaxonomyEntry[]) {
     const subTags = taxonomy.filter((item) => item.kind === "subcategory")
       .map((item) => ({ id: item.id, name: item.label, category: item.category }));
     const groupTags = taxonomy.filter((item) => item.kind === "group" && item.parentId)
       .map((item) => ({ id: item.id, name: item.label, sub_tag_id: item.parentId! }));
+    return { subTags, groupTags };
+  }
+  const localOptions = useMemo(() => actionOptions(localTaxonomy), [localTaxonomy]);
+  const cloudOptions = useMemo(() => actionOptions(cloudTaxonomy), [cloudTaxonomy]);
+  function renderProjectActions(archive: CloudArchiveSummary | LocalArchiveSummary, source: "cloud" | "local" | "cache") {
+    const category = archive.category as ArchiveCategory;
+    const { subTags, groupTags } = source === "local" ? localOptions : cloudOptions;
     const local = source === "cloud" ? null : archive as LocalArchiveSummary;
     const subId = source === "cloud" ? (archive as CloudArchiveSummary).sub_tag_id
       : subTags.find((item) => item.category === category && item.name === local?.subcategory)?.id;
@@ -3197,7 +3217,7 @@ function App() {
   const freeNotice = Boolean(verifiedUserId && membership?.user_id === verifiedUserId && !hasActivePlus(membership));
   const openingProject = destination.kind === "cloud-detail" && liveCloudWorkspace && loadedCloudOwner === verifiedUserId
     ? cloudArchives.find(row => row.id === destination.archiveId) : undefined;
-  const previewProject = openingProject || (destination.kind === "cloud-detail" && readOwnerContext?.userId
+  const previewProject = openingProject || (!online && destination.kind === "cloud-detail" && readOwnerContext?.userId
     ? cloudCaches.find(row => row.local_owner_user_id === readOwnerContext.userId && row.source_cloud_archive_id === destination.archiveId)
     : undefined);
   const openingCard = useMemo(() => {
@@ -3659,7 +3679,7 @@ function App() {
             if ("archiveId" in screen) openDetail(screen.archiveId);
           }}
         >
-          {detailStatus === "loading" || detailStatus === "idle" ? (
+          {detailStatus === "loading" || detailStatus === "idle" || (detailStatus === "ready" && (resolvedDetailScreen.current !== screen || detail?.archive.id !== screen.archiveId)) ? (
             <DetailFrame onBack={() => goBackInShell({ kind: "list" })} title={archives.find(row => row.id === screen.archiveId && row.local_owner_user_id === readOwnerContext?.userId)?.title} />
           ) : detailStatus === "ready" && detail &&
             readOwnerContext?.userId === detail.archive.local_owner_user_id ? (
@@ -4733,8 +4753,7 @@ function CloudProjectRuntime({ archiveId, onReady, online, readOwnerContext, aut
   const [status, setStatus] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const lastAddRecordRequest = useRef(addRecordRequest);
   useEffect(() => {
-    if (confirmedRejection || !readOwnerContext ||
-        (showVerifiedCloud && verifiedOwnerId !== readOwnerContext.userId)) return;
+    if (confirmedRejection || !readOwnerContext || showVerifiedCloud) { setCached(null); setStatus("loading"); return; }
     let active = true;
     void getCloudOfflineCacheByCloudSource(archiveId, readOwnerContext)
       .then((archive) => archive
@@ -4776,9 +4795,6 @@ function CloudProjectRuntime({ archiveId, onReady, online, readOwnerContext, aut
   }
   const controller = showLiveCloud && cloudControllerOwnerId ? <CloudArchiveDetailController
     key={`${archiveId}:${cloudControllerOwnerId}`}
-    loadingPreview={showVerifiedCloud && verifiedOwnerId === readOwnerContext?.userId && status === "ready" &&
-      cached?.archive.source_cloud_archive_id === archiveId && cached.archive.local_owner_user_id === verifiedOwnerId
-      ? renderOfflineDetail(true) : undefined}
     onReady={onReady} archiveId={archiveId} userId={cloudControllerOwnerId} suspended={!showVerifiedCloud} androidCompactChrome
     onBack={onBack} onCacheChanged={onCacheChanged} onStatusChanged={onStatusChanged}
     pendingDetail={pendingDetail} pendingBusy={pendingBusy}

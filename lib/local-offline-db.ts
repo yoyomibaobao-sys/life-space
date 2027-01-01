@@ -1981,17 +1981,52 @@ function isOwnerCloudSnapshot(row: LocalArchive, owner?: LocalArchiveOwnerContex
     classifyLegacySafArchive(row) !== "local-project");
 }
 
-export async function listVisibleLocalArchiveSummaries(
-  ownerContext?: LocalArchiveOwnerContext | null,
-  options: { includePendingCloud?: boolean } = {},
-): Promise<LocalArchiveVisibilityResult> {
-  if (!ownerContext?.snapshotOnly && options.includePendingCloud !== false) ownerContext?.snapshotOnly ? false : await ensureCloudSafReadable(ownerContext);
-  const safConnected = ownerContext?.snapshotOnly ? false : await ensureLocalSafReadable();
+// One refresh shares its reads only within the same owner and access mode.
+async function readSpaceRows(ownerContext: LocalArchiveOwnerContext | null | undefined, includeCloud: boolean, includeLocal: boolean) {
+  const cloud = includeCloud && !ownerContext?.snapshotOnly ? await ensureCloudSafReadable(ownerContext) : false;
+  const local = includeLocal && !ownerContext?.snapshotOnly ? await ensureLocalSafReadable() : false;
   const [archives, records, images] = await Promise.all([
     getAllRows<LocalArchive>(ARCHIVE_STORE, ownerContext?.snapshotOnly),
     getAllRows<LocalRecord>(RECORD_STORE, ownerContext?.snapshotOnly),
     getAllRows<LocalImage>(IMAGE_STORE, ownerContext?.snapshotOnly),
   ]);
+  function byArchive<T extends { archive_id: string }>(rows: T[]) {
+    const groups = new Map<string, T[]>();
+    for (const row of rows) {
+      const list = groups.get(row.archive_id);
+      if (list) list.push(row);
+      else groups.set(row.archive_id, [row]);
+    }
+    return (id: string) => groups.get(id) ?? [];
+  }
+  return { local, cloud, archives, recordsFor: byArchive(records), imagesFor: byArchive(images) };
+}
+
+type SpaceRead = ReturnType<typeof readSpaceRows>;
+
+export function createSpaceReader(owner: LocalArchiveOwnerContext) {
+  const batch = readSpaceRows(owner, true, true);
+  // A read cannot be reused for a different owner or a later refresh.
+  function scoped(context: LocalArchiveOwnerContext) {
+    if (context !== owner) throw new Error("Workspace owner changed");
+    return batch;
+  }
+  return {
+    listVisibleLocalArchiveSummaries: (context: LocalArchiveOwnerContext) =>
+      listVisibleLocalArchiveSummaries(context, { includePendingCloud: true }, scoped(context)),
+    listVisibleCloudOfflineArchiveSummaries: (context: LocalArchiveOwnerContext) =>
+      listVisibleCloudOfflineArchiveSummaries(context, scoped(context)),
+    listPendingCloudSyncSummaries: (context: LocalArchiveOwnerContext) =>
+      listPendingCloudSyncSummaries(context, scoped(context)),
+  };
+}
+
+export async function listVisibleLocalArchiveSummaries(
+  ownerContext?: LocalArchiveOwnerContext | null,
+  options: { includePendingCloud?: boolean } = {},
+  batch?: SpaceRead,
+): Promise<LocalArchiveVisibilityResult> {
+  const { local: safConnected, archives, recordsFor, imagesFor } = await (batch ?? readSpaceRows(ownerContext, options.includePendingCloud !== false, true));
   const currentUserId = getOwnerUserId(ownerContext);
 
   const normalizedArchives = archives.filter((row) => (safConnected || !row.saf_local_space_id || isOwnerCloudSnapshot(row, ownerContext)) &&
@@ -2005,7 +2040,7 @@ export async function listVisibleLocalArchiveSummaries(
     normalizedArchives.length,
     normalizedArchives.reduce(
       (total, archive) =>
-        total + getVisibleLocalRecordsForArchive(archive, records).length,
+        total + getVisibleLocalRecordsForArchive(archive, recordsFor(archive.id)).length,
       0
     )
   );
@@ -2017,9 +2052,9 @@ export async function listVisibleLocalArchiveSummaries(
     .filter(
       (archive) =>
         options.includePendingCloud !== false ||
-        !localArchiveHasPendingCloudWork(archive, records, images),
+        !localArchiveHasPendingCloudWork(archive, recordsFor(archive.id), imagesFor(archive.id)),
     )
-    .map((archive) => buildSummary(archive, records, images));
+    .map((archive) => buildSummary(archive, recordsFor(archive.id), imagesFor(archive.id)));
   const visible = summaries.filter((archive) =>
     isLocalArchiveVisibleToOwner(archive, ownerContext)
   );
@@ -2044,14 +2079,10 @@ export async function listVisibleLocalArchiveSummaries(
 }
 
 export async function listPendingCloudSyncSummaries(
-  ownerContext?: LocalArchiveOwnerContext | null
+  ownerContext?: LocalArchiveOwnerContext | null,
+  batch?: SpaceRead,
 ): Promise<PendingCloudSyncSummary[]> {
-  const safConnected = ownerContext?.snapshotOnly ? false : await ensureCloudSafReadable(ownerContext);
-  const [archives, records, images] = await Promise.all([
-    getAllRows<LocalArchive>(ARCHIVE_STORE, ownerContext?.snapshotOnly),
-    getAllRows<LocalRecord>(RECORD_STORE, ownerContext?.snapshotOnly),
-    getAllRows<LocalImage>(IMAGE_STORE, ownerContext?.snapshotOnly),
-  ]);
+  const { cloud: safConnected, archives, recordsFor, imagesFor } = await (batch ?? readSpaceRows(ownerContext, true, false));
 
   if (!ownerContext?.snapshotOnly && !safConnected && archives.some((archive) => archive.saf_local_space_id &&
       archive.local_owner_user_id === getOwnerUserId(ownerContext) &&
@@ -2067,15 +2098,13 @@ export async function listPendingCloudSyncSummaries(
         isLocalArchiveVisibleToOwner(archive, ownerContext)
     )
     .map((archive): PendingCloudSyncSummary | null => {
-      const pendingRecords = records
-        .filter((record) => record.archive_id === archive.id)
+      const pendingRecords = recordsFor(archive.id)
         .map((record) => ({
           ...record,
           sync: normalizeLocalSyncMeta(record.sync),
         }))
         .filter((record) => isPendingCloudSyncStatus(record.sync.status));
-      const pendingImages = images
-        .filter((image) => image.archive_id === archive.id)
+      const pendingImages = imagesFor(archive.id)
         .map((image) => ({
           ...image,
           sync: normalizeLocalSyncMeta(image.sync),
@@ -2433,14 +2462,10 @@ function localTaxonomyKey(item: Pick<LocalTaxonomyItem, "kind" | "label"> & {
 }
 
 export async function listVisibleCloudOfflineArchiveSummaries(
-  ownerContext?: LocalArchiveOwnerContext | null
+  ownerContext?: LocalArchiveOwnerContext | null,
+  batch?: SpaceRead,
 ): Promise<LocalArchiveSummary[]> {
-  const safConnected = ownerContext?.snapshotOnly ? false : await ensureCloudSafReadable(ownerContext);
-  const [archives, records, images] = await Promise.all([
-    getAllRows<LocalArchive>(ARCHIVE_STORE, ownerContext?.snapshotOnly),
-    getAllRows<LocalRecord>(RECORD_STORE, ownerContext?.snapshotOnly),
-    getAllRows<LocalImage>(IMAGE_STORE, ownerContext?.snapshotOnly),
-  ]);
+  const { cloud: safConnected, archives, recordsFor, imagesFor } = await (batch ?? readSpaceRows(ownerContext, true, false));
 
   if (!ownerContext?.snapshotOnly && !safConnected && archives.some((archive) => archive.saf_local_space_id &&
       archive.local_owner_user_id === getOwnerUserId(ownerContext) &&
@@ -2456,7 +2481,7 @@ export async function listVisibleCloudOfflineArchiveSummaries(
         !archive.trashed_at &&
         isLocalArchiveVisibleToOwner(archive, ownerContext)
     )
-    .map((archive) => buildSummary(archive, records, images))
+    .map((archive) => buildSummary(archive, recordsFor(archive.id), imagesFor(archive.id)))
     .sort(
       (a, b) =>
         new Date(b.updated_at || b.created_at).getTime() -

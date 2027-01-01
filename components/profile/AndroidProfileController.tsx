@@ -306,7 +306,6 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
     androidIdentityLayout
     storageText={storageLimit != null ? `${formatStorage(storageUsed)} / ${formatStorage(storageLimit)}` : "—"}
     offlineStatus={offlineStatus}
-    adminAlert={online && signedIn && live?.isAdmin ? <SiteNotices key={snapshot.userId} manage /> : undefined}
 
     identityTop={<>
       <label
@@ -435,6 +434,7 @@ export default function AndroidProfileController({ snapshot, online, signedIn, o
     onBack={onBack} onLogout={snapshot.userId ? onLogout : undefined}
     onLogin={!snapshot.userId && online ? onLogin : undefined}
   >
+    {module === "notices" && online && signedIn && live?.isAdmin && <SiteNotices key={snapshot.userId} manage />}
     {module === "payment" ? (
       online && live ? <div data-android-profile-payments="true"><PaymentOrderHistory rows={live.payments} ownerId={snapshot.userId || ""}/></div> : <p>{needNetwork}</p>
     ) : null}

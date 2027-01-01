@@ -106,6 +106,7 @@ export default function ArchiveDetailHeaderView({
   const [selectedSystemCandidate, setSelectedSystemCandidate] =
     useState<ArchiveSystemNameCandidate | null>(null);
   const [fieldError, setFieldError] = useState("");
+  const [guideOpen, setGuideOpen] = useState(false);
   const [savingField, setSavingField] = useState<ArchiveProfileEditableField | null>(null);
   const [compactProfile, setCompactProfile] = useState(false);
   const cancelEditRef = useRef(false);
@@ -132,14 +133,16 @@ export default function ArchiveDetailHeaderView({
   const systemNameMode = profileEditor?.systemNameMode || "candidate";
   const systemCandidates = useMemo(() => profileEditor?.systemNameCandidates || [], [profileEditor?.systemNameCandidates]);
   const filteredSystemCandidates = useMemo(() =>
-    filterSystemNameCandidates(systemCandidates, textDraft, project.category),
-  [systemCandidates, textDraft, project.category]);
-  const hasExactSystemCandidate = systemCandidates.some(
+    editingField === "systemName" && guideOpen && !profileEditor?.systemNameCandidatesLoading
+      ? filterSystemNameCandidates(systemCandidates, textDraft, project.category) : [],
+  [editingField, guideOpen, profileEditor?.systemNameCandidatesLoading, systemCandidates, textDraft, project.category]);
+  const hasExactSystemCandidate = editingField === "systemName" && systemCandidates.some(
     (candidate) => candidate.label.trim().toLowerCase() === textDraft.trim().toLowerCase()
   );
 
   function beginFieldEdit(field: ArchiveProfileEditableField) {
-    if (!profileEditor) return;
+    if (!profileEditor || editingField || profileRows.some(row => row.expandedContent)) return;
+    setGuideOpen(field === "systemName");
 
     cancelEditRef.current = false;
     setFieldError("");
@@ -170,12 +173,9 @@ export default function ArchiveDetailHeaderView({
     cancelFieldEdit();
   }
 
-  async function saveField(
-    override?:
-      | { field: "category"; value: ArchiveCategory }
-      | { field: "systemName"; candidate: ArchiveSystemNameCandidate | null; value?: string }
-  ) {
-    const activeField = override?.field || editingField;
+  async function saveField() {
+    const activeField = editingField;
+    if (activeField === "systemName" && profileEditor?.systemNameCandidatesLoading) return;
     if (!profileEditor || !activeField || savingField || cancelEditRef.current) return;
 
     setFieldError("");
@@ -190,15 +190,11 @@ export default function ArchiveDetailHeaderView({
         }
         await profileEditor.onSaveField({ field: "title", value });
       } else if (activeField === "category") {
-        const value = override?.field === "category" ? override.value : categoryDraft;
+        const value = categoryDraft;
         await profileEditor.onSaveField({ field: "category", value });
       } else if (activeField === "systemName") {
-        const overrideCandidate = override?.field === "systemName" ? override.candidate : undefined;
-        const overrideValue = override?.field === "systemName" ? override.value : undefined;
-        const nextCandidate =
-          (overrideCandidate !== undefined ? overrideCandidate : selectedSystemCandidate) ||
-          resolveExactSystemNameCandidate(systemCandidates, overrideValue ?? textDraft);
-        const value = (nextCandidate?.label || overrideValue || textDraft).trim();
+        const nextCandidate = selectedSystemCandidate || resolveExactSystemNameCandidate(systemCandidates, textDraft);
+        const value = (nextCandidate?.label || textDraft).trim();
         if (!value) {
           setFieldError(copy.system_name_empty);
           return;
@@ -229,26 +225,26 @@ export default function ArchiveDetailHeaderView({
   }
 
   function handleTextKeyDown(event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) {
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && !savingField) {
       event.preventDefault();
       cancelFieldEditFromInput();
       return;
     }
 
-    if (event.key === "Enter" && event.currentTarget instanceof HTMLInputElement) {
+    if (!event.nativeEvent.isComposing && event.key === "Enter" && event.currentTarget instanceof HTMLInputElement) {
       event.preventDefault();
       void saveField();
     }
   }
 
   function handleNoteKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && !savingField) {
       event.preventDefault();
       cancelFieldEditFromInput();
       return;
     }
 
-    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+    if (!event.nativeEvent.isComposing && event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
       void saveField();
     }
@@ -265,10 +261,10 @@ export default function ArchiveDetailHeaderView({
             onChange={(event) => {
               const nextCategory = event.target.value as ArchiveCategory;
               setCategoryDraft(nextCategory);
-              void saveField({ field: "category", value: nextCategory });
+
             }}
             onKeyDown={(event) => {
-              if (event.key === "Escape") {
+              if (event.key === "Escape" && !savingField) {
                 event.preventDefault();
                 cancelFieldEditFromInput();
               }
@@ -299,23 +295,17 @@ export default function ArchiveDetailHeaderView({
               setSelectedSystemCandidate(null);
             }}
             candidates={systemNameMode === "candidate" ? filteredSystemCandidates : []}
-            suggestionsOpen={systemNameMode === "candidate"}
+            suggestionsOpen={systemNameMode === "candidate" && guideOpen && (filteredSystemCandidates.length > 0 || !!profileEditor?.systemNameCandidatesLoading)}
             selectedValue={selectedSystemCandidate?.label || ""}
             hasExactMatch={hasExactSystemCandidate}
             onSelect={(candidate) => {
               const nextCandidate = { ...candidate };
               setSelectedSystemCandidate(nextCandidate);
               setTextDraft(candidate.label);
-              void saveField({ field: "systemName", candidate: nextCandidate });
             }}
-            onUseCustom={(value) => {
-              setSelectedSystemCandidate(null);
-              setTextDraft(value);
-              void saveField({ field: "systemName", candidate: null, value });
-            }}
-            onBlur={() => {
-              if (!cancelEditRef.current) void saveField();
-            }}
+            onSuggestionsOpenChange={setGuideOpen}
+            allowCustom={false}
+            inlineSuggestions
             onKeyDown={handleTextKeyDown}
             autoFocus
             required
@@ -325,12 +315,16 @@ export default function ArchiveDetailHeaderView({
             inputStyle={profileInputStyle}
             panelStyle={candidatePanelStyle}
             optionStyle={(candidate, selected) => candidateButtonStyle(selected)}
-            customOptionStyle={candidateNewButtonStyle}
             emptyStyle={candidateEmptyStyle}
             idleText={copy.candidate_idle}
-            emptyText={copy.candidate_empty}
-            customActionLabel={(inputValue) => `${copy.use_as_system_name}: ${inputValue}`}
+            emptyText=""
           />
+          {systemNameMode === "candidate" && !profileEditor?.systemNameCandidatesLoading &&
+            textDraft.trim() && !selectedSystemCandidate && !hasExactSystemCandidate &&
+            !resolveExactSystemNameCandidate(systemCandidates, textDraft) &&
+            <span role="status" style={{fontSize:13,color:"#45663f",overflowWrap:"anywhere"}}>
+              {language === "zh" ? "无匹配，「" + textDraft.trim() + "」加入系统候选指引名。" : "No match. “" + textDraft.trim() + "” will be added as a guide candidate."}
+            </span>}
           {systemNameMode === "text" && profileEditor?.systemNameHint ? (
             <span style={profileFloatingHintStyle}>{profileEditor.systemNameHint}</span>
           ) : null}
@@ -345,9 +339,6 @@ export default function ArchiveDetailHeaderView({
           <textarea
             value={textDraft}
             onChange={(event) => setTextDraft(event.target.value)}
-            onBlur={() => {
-              if (!cancelEditRef.current) void saveField();
-            }}
             onKeyDown={handleNoteKeyDown}
             autoFocus
             rows={1}
@@ -362,9 +353,6 @@ export default function ArchiveDetailHeaderView({
         <input
           value={textDraft}
           onChange={(event) => setTextDraft(event.target.value)}
-          onBlur={() => {
-            if (!cancelEditRef.current) void saveField();
-          }}
           onKeyDown={handleTextKeyDown}
           autoFocus
           style={profileInputStyle}
@@ -468,15 +456,18 @@ export default function ArchiveDetailHeaderView({
             ...(compactProfile ? compactProfilePanelStyle : {}),
           }}>
             {profileRows.map((row) => {
-              const editable = Boolean(profileEditor && row.field);
+              const locked = editingField ? editingField !== row.field : !row.expandedContent && profileRows.some(item => item.expandedContent);
+              const editable = Boolean(profileEditor && row.field && !locked);
               const editing = editingField === row.field;
               const meta = !row.field && !row.content;
               return (
                 <div
                   key={row.label}
+                  inert={locked || undefined}
+                  onClickCapture={locked ? event => { event.preventDefault(); event.stopPropagation(); } : undefined}
                   data-attribute-row={row.expandedContent ? "expanded" : "normal"}
-                  role={editable ? "button" : undefined}
-                  tabIndex={editable ? 0 : undefined}
+                  role={editable && !editing ? "button" : undefined}
+                  tabIndex={editable && !editing ? 0 : undefined}
                   onClick={() => {
                     if (editable && row.field && !editing) beginFieldEdit(row.field);
                   }}
@@ -500,7 +491,13 @@ export default function ArchiveDetailHeaderView({
                   {row.content ? (
                     row.content
                   ) : editing && row.field ? (
-                    renderFieldEditor(row.field)
+                    <div style={{minWidth:0}}>
+                      <div inert={!!savingField || undefined}>{renderFieldEditor(row.field)}</div>
+                      <div style={{display:"flex",justifyContent:"flex-end",gap:8,marginTop:8}}>
+                        <button type="button" disabled={!!savingField} style={editButton} onClick={cancelFieldEditFromInput}>{t.cancel}</button>
+                        <button type="button" disabled={!!savingField || (row.field === "systemName" && profileEditor?.systemNameCandidatesLoading)} style={{...editButton,background:"#527c46",color:"#fff"}} onClick={()=>void saveField()}>{language === "zh" ? "确认" : "Confirm"}</button>
+                      </div>
+                    </div>
                   ) : (
                     <span
                       style={{
@@ -812,6 +809,8 @@ const profileActionsStyle: CSSProperties = {
   justifyContent: "flex-end",
 };
 
+const editButton: CSSProperties = { minHeight:36, padding:"6px 14px", borderRadius:20, border:"1px solid #dce4d6", background:"#f8faf5", color:"#42663b", fontSize:14 };
+
 const cellEditorStyle: CSSProperties = {
   display: "grid",
   gap: 4,
@@ -860,8 +859,8 @@ const profileFloatingHintStyle: CSSProperties = {
 };
 
 const candidatePanelStyle: CSSProperties = {
-  position: "absolute",
-  top: "calc(100% + 4px)",
+  position: "static",
+  marginTop: 4,
   left: 0,
   right: 0,
   zIndex: 30,
@@ -895,18 +894,6 @@ const candidateDescriptionStyle: CSSProperties = {
   color: "#7d8a76",
   fontSize: 11,
   lineHeight: 1.35,
-};
-
-const candidateNewButtonStyle: CSSProperties = {
-  textAlign: "left",
-  padding: "7px 9px",
-  borderRadius: 8,
-  border: "1px dashed #4CAF50",
-  background: "#fff",
-  color: "#3f7d3d",
-  cursor: "pointer",
-  fontSize: 12,
-  fontWeight: 650,
 };
 
 const candidateEmptyStyle: CSSProperties = {

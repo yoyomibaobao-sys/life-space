@@ -873,6 +873,7 @@ export default function ProfilePage() {
 
   const profileModulePanels = (
     <>
+      {mobileProfileModule === "notices" && user && isAdmin && <div id="profile-module-notices"><SiteNotices key={user.id} manage /></div>}
       {showMembershipModule ? (
       <>
       <section id="profile-module-membership" style={isMobileViewport ? { ...membershipSectionStyle, ...sectionCompactStyle } : membershipSectionStyle}>
@@ -1082,7 +1083,7 @@ export default function ProfilePage() {
           onLogout={() => void handleProfileLogout()}
           logoutLabel={t.nav.logout_full}
           showAndroidVersion={isNativeApp === true}
-          adminAlert={<>{isAdmin && <SiteNotices key={user.id} manage />}{isAdmin && pendingPaymentCount + pendingRefundCount > 0 ? (
+          adminAlert={<>{isAdmin && pendingPaymentCount + pendingRefundCount > 0 ? (
             <Link
               href={pendingRefundCount > 0 ? "/admin/memberships#refund-review" : "/admin/memberships#payment-review"}
               style={adminPaymentAlertStyle}
@@ -1218,7 +1219,7 @@ export default function ProfilePage() {
           </div>
         ) : null}
 
-        {isAdmin && <SiteNotices key={user.id} manage />}
+
         {isAdmin && pendingPaymentCount + pendingRefundCount > 0 ? (
           <Link
             href={pendingRefundCount > 0 ? "/admin/memberships#refund-review" : "/admin/memberships#payment-review"}
