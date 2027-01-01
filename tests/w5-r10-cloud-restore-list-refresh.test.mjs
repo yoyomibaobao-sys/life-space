@@ -99,5 +99,5 @@ test("parent delegates to existing owner-scoped loadCloudList without new state,
   assert.match(loader,/getAndroidAuthSnapshot\(\)\.sessionUserId !== resolvedUserId/);
   assert.match(loader,/!isAndroidOnline\(\)/);
   assert.match(loader,/requestId !== cloudListRequestRef\.current/);
-  assert.match(loader,/setCloudArchives\(displayRows\)/);
+  assert.match(loader,/setCloudArchives\(displayRows\.map\(row => newerFields\.has\(row\.id\) \? \{ \.\.\.row, \.\.\.newerFields\.get\(row\.id\) \} : row\)\)/);
 });
