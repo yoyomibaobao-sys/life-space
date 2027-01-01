@@ -54,7 +54,7 @@ test("website and Android controllers share a live timeline loader with media an
   };
   const db = { from(table) {
     const query = {
-      select() { calls.push(table); return this; }, eq() { return this; }, in() { return this; },
+      select() { calls.push(table); return this; }, eq() { return this; }, is() { return this; }, in() { return this; },
       order() { return this; }, maybeSingle() { return Promise.resolve({ data: rows[table]?.[0] || null, error: null }); },
       then(resolve, reject) { return Promise.resolve({ data: rows[table] || [], error: null }).then(resolve, reject); },
     };
@@ -375,4 +375,55 @@ test("Android route and shared presentation contract avoids Next navigation and 
   assert.doesNotMatch(read("app/archive/[id]/AddRecord.tsx"), /next\/navigation/);
   assert.doesNotMatch(read("components/EditRecord.tsx"), /next\/navigation/);
   assert.doesNotMatch(read("app/archive/[id]/DeleteRecordButton.tsx"), /next\/navigation/);
+});
+
+test("owner detail starts fresh reads together and never resolves media for an unavailable project", async () => {
+  const { createClient } = await import("@supabase/supabase-js");
+  const module = await loadModule("lib/cloud-archive-detail.ts", {
+    "@/lib/supabase": "export const supabase = {};",
+    "@/lib/media-urls": "export const attachMediaDisplayUrls = async (_, items) => items.map(item => { if (item.blocked) throw Error('unexpected media'); return item; }); export const resolveMediaDisplayPairs = async () => [];",
+    "@/lib/archive-category-settings": "export const getCloudArchiveCategoryDepths = async () => ({ plant:3 });",
+  });
+  const calls = [];
+  const gate = Promise.withResolvers();
+  const archive = {
+    id: "abc", user_id: "owner", trashed_at: null,
+    records: [{ id: "one", archive_id: "abc", note: "fresh", media: [{ record_id: "one", id: "photo" }] }],
+    archive_cycles: [{ id: "cycle", archive_id: "abc" }],
+  };
+  let current = archive;
+  const client = createClient("https://test.invalid", "test-only", {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { fetch: async input => {
+      const url = new URL(input);
+      const table = url.pathname.split("/").at(-1);
+      calls.push({ table, params: url.searchParams });
+      await gate.promise;
+      const rows = table === "archives" ? (current ? [current] : []) :
+        table === "public_profiles" ? [{ username: "Test" }] : [];
+      return Response.json(rows);
+    } },
+  });
+  const opening = module.loadCloudArchiveDetail("abc", "owner", client);
+  await new Promise(resolve => setImmediate(resolve));
+  const initial = calls.map(call => call.table).sort();
+  gate.resolve();
+  const detail = await opening;
+  assert.deepEqual(initial, ["archives", "group_tags", "public_profiles", "sub_tags"]);
+  assert.equal(calls.length, 4);
+  const params = calls.find(call => call.table === "archives").params;
+  assert.equal(params.get("user_id"), "eq.owner");
+  assert.equal(params.get("id"), "eq.abc");
+  assert.equal(params.get("trashed_at"), "is.null");
+  assert.equal(params.get("records.order"), "record_time.desc");
+  assert.equal(params.get("archive_cycles.order"), "cycle_no.desc");
+  assert.match(params.get("select"), /records!records_archive_id_fkey.*media!media_record_id_fkey/);
+  assert.equal(detail.records[0].note, "fresh");
+  assert.equal(detail.records[0].media[0].id, "photo");
+  assert.equal(detail.cycles[0].id, "cycle");
+  archive.records[0].media[0].blocked = true;
+  for (const override of [{ id: "other" }, { user_id: "other" }, { trashed_at: "deleted" }, null]) {
+    current = override && { ...archive, ...override };
+    assert.equal(await module.loadCloudArchiveDetail("abc", "owner", client), null);
+  }
 });

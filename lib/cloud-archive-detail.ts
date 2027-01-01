@@ -87,7 +87,12 @@ export async function loadCloudArchiveTimeline(
   const [recordResult, cycleResult] = await Promise.all([query, cycleQuery]);
   if (cycleResult.error) throw cycleResult.error;
   if (recordResult.error) throw recordResult.error;
-  const rows = (recordResult.data || []) as (RecordQueryRow & { media?: MediaItem[] })[];
+  return formatTimeline(client, recordResult.data || [], cycleResult.data || []);
+}
+
+type TimelineRow = RecordQueryRow & { media?: MediaItem[] };
+
+async function formatTimeline(client: typeof supabase, rows: TimelineRow[], cycles: ArchiveCycle[]) {
   const mediaMap = new Map<string, MediaItem[]>();
   if (rows.length) {
     let sources = rows.flatMap(row => row.media ?? []);
@@ -115,7 +120,29 @@ export async function loadCloudArchiveTimeline(
       user_behavior_tags: Array.from(new Set(active.filter((tag) => tag.source === "user").map((tag) => tag.tag))),
     };
   });
-  return { records, cycles: (cycleResult.data || []) as ArchiveCycle[] };
+  return { records, cycles };
+}
+
+// Read children through their owner-scoped parent, under the same RLS snapshot.
+async function readOwnerTimeline(client: typeof supabase, archiveId: string, userId: string) {
+  const result = await client.from("archives")
+    .select(`*,
+      records!records_archive_id_fkey(*, record_tags(tag, tag_type, source, is_active), media!media_record_id_fkey(*)),
+      archive_cycles!archive_cycles_archive_id_fkey(id, archive_id, cycle_no, display_name, status, started_at, ended_at, created_at, updated_at)`)
+    .eq("id", archiveId).eq("user_id", userId).is("trashed_at", null)
+    .order("record_time", { referencedTable: "records", ascending: false })
+    .order("cycle_no", { referencedTable: "archive_cycles", ascending: false })
+    .maybeSingle();
+  if (result.error) throw result.error;
+  const data = result.data as (ArchiveDetailArchive & {
+    records?: TimelineRow[]; archive_cycles?: ArchiveCycle[];
+  }) | null;
+  if (!data || data.id !== archiveId || data.user_id !== userId || data.trashed_at) return null;
+  const { records, archive_cycles: cycles, ...archive } = data;
+  const timeline = Array.isArray(records) && Array.isArray(cycles)
+    ? await formatTimeline(client, records, cycles)
+    : await loadCloudArchiveTimeline(archiveId, true, client);
+  return { archive, ...timeline };
 }
 
 export async function loadCloudArchiveDetail(
@@ -123,24 +150,19 @@ export async function loadCloudArchiveDetail(
   userId: string,
   client: typeof supabase = supabase,
 ) {
-  const result = await client.from("archives").select("*").eq("id", archiveId).maybeSingle();
-  if (result.error) throw result.error;
-  const archive = result.data as ArchiveDetailArchive | null;
-  if (!archive || archive.user_id !== userId || archive.trashed_at) return null;
-
-  const [timeline, profileResult, subTags, groupTags, depths] = await Promise.all([
-    loadCloudArchiveTimeline(archiveId, true, client),
+  const [detail, profileResult, subTags, groupTags, depths] = await Promise.all([
+    readOwnerTimeline(client, archiveId, userId),
     client.from("public_profiles").select("username").eq("id", userId).maybeSingle(),
     client.from("sub_tags").select("id, user_id, name, category").eq("user_id", userId).order("created_at", { ascending: true }),
     client.from("group_tags").select("id, user_id, name, sub_tag_id").eq("user_id", userId).order("created_at", { ascending: true }),
     getCloudArchiveCategoryDepths(userId),
   ]);
+  if (!detail) return null;
   if (profileResult.error) throw profileResult.error;
   if (subTags.error) throw subTags.error;
   if (groupTags.error) throw groupTags.error;
   return {
-    archive,
-    ...timeline,
+    ...detail,
     username: profileResult.data?.username || "",
     subTags: subTags.data || [],
     groupTags: groupTags.data || [],
