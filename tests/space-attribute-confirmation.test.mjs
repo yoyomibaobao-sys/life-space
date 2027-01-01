@@ -46,7 +46,7 @@ test("editing requires confirmation, does not save on blur or switch rows and st
   const hooks={useState(initial){const i=index++;if(!(i in states)) states[i]=initial;return [states[i],value=>states[i]=value]},
     useEffect(){},useMemo:fn=>fn(),useRef:value=>({current:value})};
   const Selector=()=>null;
-  const InlineEditor=compile(read("components/archive/InlineAttributeEditor.tsx"),{"react/jsx-runtime":jsx}).default;
+  const InlineEditor=compile(read("components/archive/InlineAttributeEditor.tsx"),{"react/jsx-runtime":jsx,"@/components/ui/UiIcon":{default:()=>null}}).default;
   const Header=compile(read("components/archive-ui/ArchiveDetailHeaderView.tsx"),{
     "@/components/archive/InlineAttributeEditor":{default:InlineEditor},
     react:hooks,"react/jsx-runtime":jsx,
