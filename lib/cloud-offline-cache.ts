@@ -124,6 +124,12 @@ async function readCloudMedia(recordIds: string[]) {
   return (await attachMediaDisplayUrls(supabase, rows)) as CloudCacheMediaRow[];
 }
 
+// Only app-created thumbnails with the same immutable storage objects qualify.
+function thumbnailSource(media: CloudCacheMediaRow) {
+  if (!media.storage_path || (!media.thumb_path && media.thumb_url)) return undefined;
+  return JSON.stringify([media.record_id, media.id, media.storage_path, media.thumb_path || "", media.created_at]);
+}
+
 async function downloadThumbnail(
   media: CloudCacheMediaRow
 ): Promise<CloudOfflineCacheImageInput | null> {
@@ -161,6 +167,7 @@ async function downloadThumbnail(
       id: media.id,
       record_id: media.record_id,
       blob: cachedBlob,
+      thumbnailSource: thumbnailSource(media),
       mime_type: mimeType,
       name: "cloud-thumb-" + media.id + ".jpg",
       captured_at: media.captured_at || null,
@@ -228,10 +235,33 @@ async function refreshOneCloudOfflineCache(
 
   const media = (await readCloudMedia(records.map((record) => record.id)))
     .filter((item) => !item.type || item.type === "image");
+  const reusable = new Map<string, Blob>();
+  if (existing && media.length && options.force) {
+    const detail = await getLocalArchiveDetail(existing.id, ownerContext, true);
+    for (const row of detail?.records || []) {
+      for (const image of row.images) {
+        if (image.thumbnailSource && image.sync.status === "synced" &&
+            image.id === "cloud_cache_media_" + image.sync.cloud_media_id &&
+            image.sync.cloud_archive_id === archive.id && image.blob instanceof Blob && image.blob.size) {
+          reusable.set(image.thumbnailSource, image.blob);
+        }
+      }
+    }
+  }
   const images: CloudOfflineCacheImageInput[] = [];
   for (let offset = 0; offset < media.length; offset += 6) {
     const batch = await Promise.all(
-      media.slice(offset, offset + 6).map(downloadThumbnail)
+      media.slice(offset, offset + 6).map(async (item): Promise<CloudOfflineCacheImageInput | null> => {
+        if (!reusable.size) return downloadThumbnail(item);
+        const source = thumbnailSource(item);
+        const blob = source && reusable.get(source);
+        if (!blob) return downloadThumbnail(item);
+        return {
+          id: item.id, record_id: item.record_id, blob, thumbnailSource: source,
+          mime_type: blob.type || "image/jpeg", sort_order: item.sort_order,
+          created_at: item.created_at, captured_at: item.captured_at,
+        };
+      })
     );
     images.push(
       ...batch.filter(
@@ -311,7 +341,8 @@ function enqueueOwnerRefresh(ownerId: string, task: () => Promise<void>) {
 
 export function refreshCloudOfflineCacheForArchive(
   cloudArchiveId: string,
-  ownerContext: LocalArchiveOwnerContext
+  ownerContext: LocalArchiveOwnerContext,
+  stillOwner: () => boolean = () => true,
 ) {
   const ownerId = ownerContext?.userId?.trim();
   const archiveId = cloudArchiveId?.trim();
@@ -320,6 +351,7 @@ export function refreshCloudOfflineCacheForArchive(
   }
 
   return enqueueOwnerRefresh(ownerId, async () => {
+    if (!stillOwner()) return;
     const { data, error } = await supabase
       .from("archives")
       .select("*")
@@ -336,7 +368,7 @@ export function refreshCloudOfflineCacheForArchive(
       data as CloudOfflineCacheArchiveSource,
       ownerContext,
       taxonomy,
-      { force: true, requireCompleteMedia: true }
+      { force: true, requireCompleteMedia: true, stillOwner }
     );
   });
 }

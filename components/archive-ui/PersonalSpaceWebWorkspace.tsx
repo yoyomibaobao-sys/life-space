@@ -8,7 +8,7 @@ import PersonalSpaceSearchInput from "@/components/archive-ui/PersonalSpaceSearc
 import MobileNotificationLink from "@/components/mobile/MobileNotificationLink";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { supabase } from "@/lib/supabase";
-import { canCreateMembershipContent, getUserTypeLabel, normalizeMembershipRpcResult, type MyMembership } from "@/lib/membership";
+import { hasActivePlus, canCreateMembershipContent, getUserTypeLabel, normalizeMembershipRpcResult, type MyMembership } from "@/lib/membership";
 import { formatStorage } from "@/lib/user-profile-shared";
 import { buildLoginHref } from "@/lib/auth-return";
 
@@ -22,14 +22,18 @@ type Snapshot = {
   videoCount: number;
 };
 
+// Layout only. Never retain card data or grant actions from the previous visit.
+let lastMediaLayout: { owner: string; slots: number; until: number } | null = null;
+
 export default function PersonalSpaceWebWorkspace({active, children}: {
   active: "experience" | "videos";
-  children: (controls: ReactNode, query: string) => ReactNode;
+  children: (controls: ReactNode, query: string, mediaSlots: number | null) => ReactNode;
 }) {
   const { language, t } = useLanguage();
   const [mobile, setMobile] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [mediaSlots, setMediaSlots] = useState<number | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 759px)");
@@ -45,7 +49,8 @@ export default function PersonalSpaceWebWorkspace({active, children}: {
       const { data, error } = await supabase.auth.getUser();
       const owner = !error && data.user?.id;
       if (!alive || request !== epoch) return;
-      if (!owner) { setSnapshot(null); return; }
+      if (!owner) { lastMediaLayout = null; setMediaSlots(null); setSnapshot(null); return; }
+      setMediaSlots(lastMediaLayout?.owner === owner && lastMediaLayout.until > Date.now() ? lastMediaLayout.slots : null);
       const [profile, membership, projects, experience, videos] = await Promise.all([
         supabase.from("profiles").select("username, avatar_url, storage_used, storage_limit").eq("id", owner).maybeSingle(),
         supabase.rpc("get_my_membership"),
@@ -54,9 +59,13 @@ export default function PersonalSpaceWebWorkspace({active, children}: {
         supabase.from("video_cards").select("id", { count: "exact", head: true }).eq("user_id", owner),
       ]);
       if (!alive || request !== epoch) return;
+      const plan = membership.error ? null : normalizeMembershipRpcResult(membership.data);
+      lastMediaLayout = plan?.user_id === owner && hasActivePlus(plan) && videos.count !== null && videos.count <= 48
+        ? { owner, slots: videos.count, until: Math.min(Date.now() + 300000, Date.parse(plan.paid_until!)) } : null;
+      setMediaSlots(lastMediaLayout?.slots ?? null);
       setSnapshot({
         ownerId: owner, profile: profile.error ? null : profile.data,
-        membership: membership.error ? null : normalizeMembershipRpcResult(membership.data),
+        membership: plan,
         membershipFailed: Boolean(membership.error),
         projectCount: projects.count || 0, experienceCount: experience.count || 0, videoCount: videos.count || 0,
       });
@@ -65,6 +74,7 @@ export default function PersonalSpaceWebWorkspace({active, children}: {
     refresh();
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       epoch++;
+      if (session?.user.id !== lastMediaLayout?.owner) { lastMediaLayout = null; setMediaSlots(null); }
       setSnapshot(current => current?.ownerId === session?.user.id ? current : null);
       window.setTimeout(refresh, 0);
     });
@@ -91,6 +101,6 @@ export default function PersonalSpaceWebWorkspace({active, children}: {
     createProjectSlot={!mobile ? <Link href={createProjectHref} style={personalSpaceDesktopCreateProjectStyle}>{language === "zh" ? "新建项目" : "New project"}</Link> : undefined}
     />{searchOpen && <PersonalSpaceSearchInput isWeb section={active} language={language} value={query} onChange={setQuery} />}</>;
   return <main data-desktop-collection="" style={{padding: mobile ? "8px 8px 24px" : "10px 16px 32px", maxWidth:1240, margin:"0 auto"}}>
-    {children(controls, query)}
+    {children(controls, query, mediaSlots)}
   </main>;
 }

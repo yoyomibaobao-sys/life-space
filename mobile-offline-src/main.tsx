@@ -98,6 +98,8 @@ import PlantingTiming from "@/components/plant/PlantingTiming";
 import GuideDetailView from "@/components/plant-detail/GuideDetailView";
 import ArchiveWorkspaceTemplate from "@/components/archive-ui/ArchiveWorkspaceTemplate";
 import DeviceOwnedProjectDetail from "@/components/archive-ui/DeviceOwnedProjectDetail";
+import { watchOwnerTimelines } from "@/lib/android-owner-preload";
+import { clearOwnerTimelineCache, prepareOwnerTimeline } from "@/lib/cloud-archive-detail";
 import CloudArchiveDetailController from "@/components/archive-ui/CloudArchiveDetailController";
 import PublicCloudArchiveRouteController from "@/components/archive-ui/PublicCloudArchiveRouteController";
 import ArchiveProjectDetailView from "@/components/archive-ui/ArchiveProjectDetailView";
@@ -167,7 +169,7 @@ import {
 } from "@/lib/android-project-taxonomy";
 import { resolveMediaDisplayPairs } from "@/lib/media-urls";
 import { readCompleteOwnerCloudCatalog, rememberConfirmedCloudCatalog, readConfirmedCloudArchiveIds } from "@/lib/confirmed-cloud-catalog";
-import { refreshCloudOfflineCaches, type CloudOfflineCacheArchiveSource } from "@/lib/cloud-offline-cache";
+import { refreshCloudOfflineCacheForArchive, refreshCloudOfflineCaches, type CloudOfflineCacheArchiveSource } from "@/lib/cloud-offline-cache";
 import {
   syncAndroidAllPendingCloudArchives,
   syncAndroidPendingCloudArchive,
@@ -1062,6 +1064,7 @@ function App() {
   const serviceConnectivity = useAndroidConnectivityStatus();
   const online = serviceConnectivity.status === "online";
   const auth = useAndroidAuthState();
+  useEffect(() => clearOwnerTimelineCache, [auth.sessionUserId, auth.explicitSignedOut]);
   const prepareLogin = AUTH_CAPTCHA_ENABLED && online && auth.status === "signed-out" &&
     ["welcome", "list", "profile", "about"].includes(screen.kind);
   const cloudUserId = auth.status === "signed-in" ? auth.sessionUserId : null;
@@ -1276,6 +1279,38 @@ function App() {
   const listRequestRef = useRef(0);
   const listReadWarningRef = useRef(false);
   const cloudListRequestRef = useRef(0);
+  const cacheTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const cardWrites = useRef(new Set<string>());
+  const catalogChanges = useRef(new Map<string, Record<string, unknown>>());
+  useEffect(() => () => {
+    cacheTimers.current.forEach(clearTimeout);
+    cacheTimers.current.clear();
+    catalogChanges.current.clear();
+  }, [cloudUserId]);
+
+  function updateOwnerCard(owner: string, id: string, fields: Record<string, unknown>) {
+    const current = () => {
+      const session = getAndroidAuthSnapshot();
+      return session.status === "signed-in" && session.verification === "verified" &&
+        session.sessionUserId === owner && !session.explicitSignedOut;
+    };
+    if (!current()) return;
+    if (loadedOwnerRef.current === owner) {
+      const updates = catalogChanges.current;
+      updates.set(id, { ...updates.get(id), ...fields });
+      setCloudArchives(rows => rows.map(row => row.id === id ? { ...row, ...fields } : row));
+    }
+    // Coalesce consecutive edits without holding the editor open.
+    const key = owner + ":" + id;
+    clearTimeout(cacheTimers.current.get(key));
+    cacheTimers.current.set(key, setTimeout(() => {
+      cacheTimers.current.delete(key);
+      if (!current()) return;
+      void refreshCloudOfflineCacheForArchive(id, { userId: owner }, current)
+        .then(() => { if (current()) refreshListSafely({ userId: owner }); })
+        .catch(error => console.warn("Owner archive cache refresh failed", error));
+    }, 450));
+  }
   readOwnerRef.current = readOwnerContext;
 
   const loadList = useCallback(async (context?: LocalArchiveOwnerContext | null) => {
@@ -1385,6 +1420,9 @@ function App() {
         authority.sessionUserId !== resolvedUserId) return false;
     // Invalid/stale callers cannot supersede or clear a newer Owner's list.
     const requestId = ++cloudListRequestRef.current;
+    // Only overlay edits committed after this read started.
+    const newerFields = new Map<string, Record<string, unknown>>();
+    catalogChanges.current = newerFields;
     setCloudLoading(true);
     try {
       const { data, error, count } = await readCompleteOwnerCloudCatalog(resolvedUserId, (from, to) => supabase
@@ -1446,6 +1484,7 @@ function App() {
         .catch((error) => console.warn("cloud taxonomy", error));
       // Show the first verified catalog without waiting for image signing.
       const sameOwner = loadedOwnerRef.current === resolvedUserId;
+      const beforeCovers = new Map(newerFields);
       setCloudArchives(previous => {
         const byId = new Map(sameOwner ? previous.map(row => [row.id, row] as const) : []);
         return cloudRows.map(row => {
@@ -1458,6 +1497,7 @@ function App() {
             display_cover_image_url: retain ? old.display_cover_image_url : null,
             display_cover_thumb_url: retain ? old.display_cover_thumb_url : null,
             coverPending: Boolean(row.cover_image_url || row.cover_image_path || row.cover_thumb_path),
+            ...beforeCovers.get(row.id),
           };
         });
       });
@@ -1483,7 +1523,7 @@ function App() {
           getAndroidAuthSnapshot().explicitSignedOut ||
           getAndroidAuthSnapshot().sessionUserId !== resolvedUserId) return false;
       catalogTime.current = { owner: resolvedUserId, time: Date.now() };
-      setCloudArchives(displayRows);
+      setCloudArchives(displayRows.map(row => newerFields.has(row.id) ? { ...row, ...newerFields.get(row.id) } : row));
       setLoadedCloudOwner(resolvedUserId);
       setCloudError("");
       if (!options.readOnly) {
@@ -2769,6 +2809,15 @@ function App() {
   const endedFilteredLocalArchives = filteredLocalArchives.filter((archive) => archive.status === "ended");
   const activeFilteredCloudCaches = filteredCloudCaches.filter((archive) => archive.status !== "ended");
   const endedFilteredCloudCaches = filteredCloudCaches.filter((archive) => archive.status === "ended");
+  const warmOwner = screen.kind === "list" && liveCloudWorkspace && !cloudLoading &&
+    sourceFilter !== "local" && !syncingArchiveId && serviceConnectivity.status === "online" &&
+    auth.verification === "verified" && !auth.explicitSignedOut && cloudUserId === readOwnerContext?.userId
+    ? cloudUserId : null;
+  const warmList = warmOwner ? filteredCloudArchives.map(row => row.id).join(",") : "";
+  useEffect(() => {
+    if (!warmOwner || !warmList) return;
+    return watchOwnerTimelines(warmOwner, prepareOwnerTimeline);
+  }, [warmOwner, warmList, sourceFilter]);
   const activeFilteredCloudArchives = filteredCloudArchives.filter((archive) => archive.status !== "ended");
   const endedFilteredCloudArchives = filteredCloudArchives.filter((archive) => archive.status === "ended");
   const orderedFilteredLocalArchives = [...activeFilteredLocalArchives, ...endedFilteredLocalArchives];
@@ -2931,7 +2980,8 @@ function App() {
         mobileMode
         compactOwnerHeader
         mobileShowCategoryBadge={false}
-        androidOwner={{ privateLabel: archive.is_public ? null : copy.private, help: archive.help_status }}
+        androidOwner={{ privateLabel: archive.is_public ? null : copy.private, help: archive.help_status,
+          warmArchiveId: warmOwner && !pendingByProject.has(archive.id) && (archive.record_count ?? 0) <= 50 ? archive.id : undefined }}
         actionSlot={renderProjectActions(archive, "cloud")}
         onClick={() => {
           saveRecentArchiveBrowse({ id: archive.id, title: archive.title,
@@ -3071,9 +3121,16 @@ function App() {
     const mutate = async (fields: Record<string, string | null | boolean>) => {
       try {
         if (source === "cloud" && cloudUserId && online) {
-          const result = await supabase.from("archives").update(fields)
-            .eq("id", archive.id).eq("user_id", cloudUserId);
-          if (result.error) throw result.error;
+          const key = cloudUserId + ":" + archive.id;
+          if (cardWrites.current.has(key)) return;
+          cardWrites.current.add(key);
+          try {
+            const result = await supabase.from("archives").update(fields)
+              .eq("id", archive.id).eq("user_id", cloudUserId).is("trashed_at", null).select("id").single();
+            if (result.error || !result.data) throw result.error || new Error("archive_unavailable");
+            updateOwnerCard(cloudUserId, archive.id, fields);
+          } finally { cardWrites.current.delete(key); }
+          return;
         } else if (source === "local") {
           await updateLocalArchiveFields(archive.id, fields, ownerContext);
         } else return;
@@ -3260,7 +3317,11 @@ function App() {
               setCloudArchives(rows => rows.map(row => row.id === screen.archiveId
                 ? { ...row, help_status: help, is_public: isPublic } : row));
             }}
-            onCacheChanged={async () => {
+            onCacheChanged={async fields => {
+              if (fields && authenticatedOwnerContext?.userId) {
+                updateOwnerCard(authenticatedOwnerContext.userId, screen.archiveId, fields);
+                return;
+              }
               if (!readOwnerContext) return;
               await Promise.all([
                 loadList(readOwnerContext),
@@ -3765,6 +3826,17 @@ function App() {
         />
       ) : null}
 
+      {(screen.kind === "new-record" || screen.kind === "edit-record") && detail?.archive.id !== screen.archiveId && (
+        <>
+          <MobilePageHeaderView title={recordEditorLabel(language, offlineRecord, screen.kind === "edit-record", copy.addRecord)}
+            showBack ariaLabel={copy.back} onBack={() => returnFromRecordEditor(screen.archiveId)} />
+          <section className="panel" aria-busy={detailStatus === "loading"}>
+            {detailStatus === "error" || detailStatus === "forbidden" || detailStatus === "not-found"
+              ? <p role="alert">{copy.readFailed}</p> : <span className="field">{copy.recordNote}</span>}
+          </section>
+        </>
+      )}
+
       {screen.kind === "new-record" && detail?.archive.id === screen.archiveId ? (
         <RecordForm
           offline={offlineRecord}
@@ -3792,8 +3864,7 @@ function App() {
           }}
           onSaved={async () => {
             setQuickAddDraft(null);
-            await loadDetail(detail.archive.id);
-            await loadList();
+            await Promise.all([loadDetail(detail.archive.id), loadList()]);
             returnFromRecordEditor(detail.archive.id);
           }}
         />
@@ -3809,8 +3880,7 @@ function App() {
           record={detail.records.find((item) => item.id === screen.recordId)}
           onCancel={() => returnFromRecordEditor(detail.archive.id)}
           onSaved={async () => {
-            await loadDetail(detail.archive.id);
-            await loadList();
+            await Promise.all([loadDetail(detail.archive.id), loadList()]);
             showToast(copy.updateSuccess);
             returnFromRecordEditor(detail.archive.id);
           }}
@@ -4009,7 +4079,7 @@ function App() {
       ) : null}
 
       {!online && (screen.kind === "my-experience" || screen.kind === "video-cards") ? <>{sharedSpaceControls}<MobileNetworkUnavailableState onReconnect={reconnect} /></> : null}
-      {online && (screen.kind === "video-cards" || (online && auth.status === "signed-in" && cloudUserId && screen.kind === "my-experience")) ? <div key={"video-cards-" + cloudUserId + "-" + auth.status + "-" + online} style={{ display: screen.kind === "video-cards" ? "contents" : "none" }}><MyVideoCardsContent mobileMode visible={screen.kind === "video-cards"} key={JSON.stringify([previewOwner,language])} cacheOwner={previewOwner} freeNotice={freeNotice} embeddedSpace spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={requireVideoLogin} /></div> : null}
+      {online && (screen.kind === "video-cards" || (online && auth.status === "signed-in" && cloudUserId && screen.kind === "my-experience")) ? <div key={"video-cards-" + cloudUserId + "-" + auth.status + "-" + online} style={{ display: screen.kind === "video-cards" ? "contents" : "none" }}><MyVideoCardsContent mobileMode plusPreview={!!verifiedUserId && membership?.user_id === verifiedUserId && hasActivePlus(membership)} visible={screen.kind === "video-cards"} key={JSON.stringify([previewOwner,language])} cacheOwner={previewOwner} freeNotice={freeNotice} embeddedSpace spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={requireVideoLogin} /></div> : null}
       {screen.kind === "video-editor" ? <VideoCardEditorContent key={screen.id || "new"} cardId={screen.id}
         onRequireLogin={requireVideoLogin} onSaved={() => { if (cloudUserId && online) void loadShellIdentity(cloudUserId); setScreen({ kind: "video-cards" }); }} /> : null}
       {online && (screen.kind === "my-experience" || keepExperience || (online && auth.status === "signed-in" && cloudUserId && screen.kind === "video-cards")) ? <div key={"my-experience-" + cloudUserId + "-" + auth.status + "-" + online} style={{ display: screen.kind === "my-experience" ? "contents" : "none" }}><MyExperienceCardsContent visible={screen.kind === "my-experience"} key={JSON.stringify([previewOwner,language])} cacheOwner={previewOwner} freeNotice={freeNotice} mineOnly embeddedSpace androidPortraitCards spaceControls={sharedSpaceControls} searchQuery={projectQuery} onRequireLogin={() => openCloudLogin("profile", undefined, "/experience-cards")} /></div> : null}
@@ -4711,7 +4781,7 @@ function CloudProjectRuntime({ archiveId, onReady, online, readOwnerContext, aut
   authenticatedOwnerContext: LocalArchiveOwnerContext | null;
   readOwnerContext: LocalArchiveOwnerContext | null;
   onBack: () => void;
-  onCacheChanged: () => Promise<void>;
+  onCacheChanged: (fields?: Record<string, unknown>) => Promise<void>;
   onStatusChanged: (help: string, isPublic: boolean) => void;
   onAddRecord: (localId: string) => void;
   onDeleteArchive: (localId: string) => void;
@@ -5387,6 +5457,11 @@ function FilePreview({ file }: { file: File }) {
   return <img src={url} alt="" />;
 }
 
+function recordEditorLabel(language: string, offline: boolean, editing: boolean, create: string) {
+  if (offline) return language === "zh" ? (editing ? "修改离线记录" : "新建离线记录") : (editing ? "Edit offline record" : "New offline record");
+  return editing ? (language === "zh" ? "修改记录" : "Edit record") : create;
+}
+
 function RecordForm({ offline, copy, archive, language, record, allowOfflineAppend = false, plusPhotos = false, initialFiles = [], initialCapturedAt = [], initialNote = "", initialTimeMode, initialRecordTime, initialCustomTime, initialVisibility, initialSplitByDate = false, initialCycleId, initialQualities, draftOnly = false, draftSource = "camera", autoSubmit = false, enforcePrivateProject = false, hideCycleSelection = false, onNext, onCancel, onSaved }: {
   offline: boolean;
   copy: OfflineCopy; archive?: LocalArchive; language: Language; record?: LocalRecordWithImages;
@@ -5530,9 +5605,7 @@ function RecordForm({ offline, copy, archive, language, record, allowOfflineAppe
     // The auto-submit is one-shot; form state is initialized from the selected project draft.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoSubmit]);
-  const action = offline
-    ? (language === "zh" ? (record ? "修改离线记录" : "新建离线记录") : (record ? "Edit offline record" : "New offline record"))
-    : record ? (language === "zh" ? "修改记录" : "Edit record") : copy.addRecord;
+  const action = recordEditorLabel(language, offline, Boolean(record), copy.addRecord);
   const headerTitle = archive?.title || action;
   return <>
     <MobilePageHeaderView
@@ -5567,8 +5640,8 @@ function RecordForm({ offline, copy, archive, language, record, allowOfflineAppe
         }}>{copy.album}</button></div>
       </div>
       {!record && files.length > 1 ? <label style={{ display: "flex", alignItems: "center", gap: 8 }}><input type="checkbox" checked={splitByDate} onChange={(e) => setSplitByDate(e.target.checked)} disabled={busy} /><span>{language === "zh" ? "按日期分开生成多条记录" : "Create separate records by date"}</span></label> : null}
-      <div className="record-option-grid" style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:8,alignItems:"center"}}>
-        <label className="field" style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}><span style={{ whiteSpace: "nowrap", flexShrink: 0, fontSize: 13, color: "var(--muted)" }}>{copy.recordTime}</span><select aria-label={copy.recordTime} value={timeMode} onChange={e => setTimeMode(e.target.value)} disabled={busy || lockedTime} style={{ minWidth: 0, flex: 1 }}>
+      <div className="record-option-grid" style={{display:"flex",flexWrap:"wrap",gap:6,alignItems:"center"}}>
+        <label className="field" style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flex: language === "zh" ? "1 1 181px" : "1 1 252px" }}><span style={{ whiteSpace: "nowrap", flexShrink: 0, fontSize: 13, color: "var(--muted)" }}>{copy.recordTime}</span><select aria-label={copy.recordTime} value={timeMode} onChange={e => setTimeMode(e.target.value)} disabled={busy || lockedTime} style={{ minWidth: 0, flex: 1, paddingInline: 4, fontSize: 14 }}>
           {record && <option value="keep">{language === "zh" ? "保留原时间" : "Keep original time"}</option>}
           {record && keptImages.map(image => image.captured_at ? <option key={image.id} value={image.id}>{toDateTimeLocal(image.captured_at).replace("T", " ")}</option> : null)}
           {(!record || files.length > 0) && <option value="photo">{language === "zh" ? "照片拍摄时间" : "Photo capture time"}</option>}

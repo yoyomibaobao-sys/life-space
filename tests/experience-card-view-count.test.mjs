@@ -50,9 +50,9 @@ test("Only other public cards expose one Helpful action in the web title or Andr
   const code = readFileSync("components/experience-card/ExperienceCardInteractions.tsx", "utf8");
   const [metrics, actions] = code.split("<div className={styles.actionRow}>");
   assert.match(metrics, /styles.metrics[^]*?summary.helpfulCount/);
-  assert.doesNotMatch(metrics.split("className={styles.metrics}")[1], /<button/);
+  assert.doesNotMatch(metrics.split("className={styles.metrics}")[1].split("</div>")[0], /<button/);
   assert.match(metrics, /const helpfulButton = isPublic && !isOwner[^]*?aria-pressed=\{summary.helpfulByMe\}[^]*?toggleHelpful\(\)[^]*?"helpful-filled" : "helpful"[^]*?t.experience.helpful/);
-  assert.match(metrics, /bookmarkTarget && !isOwner && isPublic && createPortal[^]*?toggleBookmark\(\)[^]*?webStats && helpfulButton[^]*?summary.helpfulCount[^]*?appMetrics && helpfulButton/);
+  assert.match(metrics, /bookmarkTarget && !isOwner && isPublic && createPortal[^]*?toggleBookmark\(\)[^]*?webStats && helpfulButton[^]*?<CardMetrics[^]*?summary=[^]*?appMetrics && helpfulButton/);
   assert.doesNotMatch(actions, /summary.helpfulCount|toggleHelpful/);
   assert.match(actions, /name="comment"/);
 });

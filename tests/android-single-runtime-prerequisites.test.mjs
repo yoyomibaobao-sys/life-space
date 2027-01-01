@@ -54,7 +54,7 @@ test("website and Android controllers share a live timeline loader with media an
   };
   const db = { from(table) {
     const query = {
-      select() { calls.push(table); return this; }, eq() { return this; }, in() { return this; },
+      select() { calls.push(table); return this; }, eq() { return this; }, is() { return this; }, in() { return this; },
       order() { return this; }, maybeSingle() { return Promise.resolve({ data: rows[table]?.[0] || null, error: null }); },
       then(resolve, reject) { return Promise.resolve({ data: rows[table] || [], error: null }).then(resolve, reject); },
     };
@@ -375,4 +375,172 @@ test("Android route and shared presentation contract avoids Next navigation and 
   assert.doesNotMatch(read("app/archive/[id]/AddRecord.tsx"), /next\/navigation/);
   assert.doesNotMatch(read("components/EditRecord.tsx"), /next\/navigation/);
   assert.doesNotMatch(read("app/archive/[id]/DeleteRecordButton.tsx"), /next\/navigation/);
+});
+
+test("owner detail starts fresh reads together and never resolves media for an unavailable project", async () => {
+  const { createClient } = await import("@supabase/supabase-js");
+  const module = await loadModule("lib/cloud-archive-detail.ts", {
+    "@/lib/supabase": "export const supabase = {};",
+    "@/lib/media-urls": "export const attachMediaDisplayUrls = async (_, items) => items.map(item => { if (item.blocked) throw Error('unexpected media'); return item; }); export const resolveMediaDisplayPairs = async () => [];",
+    "@/lib/archive-category-settings": "export const getCloudArchiveCategoryDepths = async () => ({ plant:3 });",
+  });
+  const calls = [];
+  const gate = Promise.withResolvers();
+  const archive = {
+    id: "abc", user_id: "owner", trashed_at: null,
+    records: [{ id: "one", archive_id: "abc", note: "fresh", media: [{ record_id: "one", id: "photo" }] }],
+    archive_cycles: [{ id: "cycle", archive_id: "abc" }],
+  };
+  let current = archive;
+  const client = createClient("https://test.invalid", "test-only", {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { fetch: async input => {
+      const url = new URL(input);
+      const table = url.pathname.split("/").at(-1);
+      calls.push({ table, params: url.searchParams });
+      await gate.promise;
+      if (table === "owner_record_delta") return Response.json({code:"PGRST202"}, {status:404});
+      const rows = table === "archives" ? (current ? [current] : []) :
+        table === "public_profiles" ? [{ username: "Test" }] : [];
+      return Response.json(rows);
+    } },
+  });
+  const opening = module.loadCloudArchiveDetail("abc", "owner", client);
+  await new Promise(resolve => setImmediate(resolve));
+  const initial = calls.map(call => call.table).sort();
+  gate.resolve();
+  const detail = await opening;
+  assert.deepEqual(initial, ["group_tags", "owner_record_delta", "public_profiles", "sub_tags"]);
+  assert.equal(calls.length, 5);
+  const params = calls.find(call => call.table === "archives").params;
+  assert.equal(params.get("user_id"), "eq.owner");
+  assert.equal(params.get("id"), "eq.abc");
+  assert.equal(params.get("trashed_at"), "is.null");
+  assert.equal(params.get("records.order"), "record_time.desc");
+  assert.equal(params.get("archive_cycles.order"), "cycle_no.desc");
+  assert.match(params.get("select"), /records!records_archive_id_fkey.*media!media_record_id_fkey/);
+  assert.equal(detail.records[0].note, "fresh");
+  assert.equal(detail.records[0].media[0].id, "photo");
+  assert.equal(detail.cycles[0].id, "cycle");
+  archive.records[0].media[0].blocked = true;
+  for (const override of [{ id: "other" }, { user_id: "other" }, { trashed_at: "deleted" }, null]) {
+    current = override && { ...archive, ...override };
+    assert.equal(await module.loadCloudArchiveDetail("abc", "owner", client), null);
+  }
+});
+
+test("owner delta reconciles edits, missing IDs and media under the current owner", async () => {
+  const { PGlite } = await import("@electric-sql/pglite");
+  const db = new PGlite();
+  try {
+    const id = "10000000-0000-4000-8000-000000000001";
+    const owner = "20000000-0000-4000-8000-000000000002";
+    await db.exec(`
+      create role anon; create role authenticated;
+      create schema auth;
+      create function auth.uid() returns uuid language sql as $$select '${owner}'::uuid$$;
+      create table archives(id uuid primary key,user_id uuid,trashed_at timestamp);
+      create table archive_cycles(archive_id uuid,cycle_no int);
+      create table records(id int primary key,archive_id uuid,record_time timestamp,note text);
+      create table record_tags(record_id int,tag text,tag_type text,source text,is_active boolean);
+      create table media(record_id int,id int,path text,sort_order int,created_at timestamp);
+      insert into archives values ('${id}','${owner}',null);
+      insert into records values (1,'${id}',now(),'old'), (2,'${id}',now(),'old');
+      insert into media(record_id,id,path) values(1,1,'first');
+      grant usage on schema auth to authenticated;
+      grant select on all tables in schema public to authenticated;
+      ${read("supabase/migrations/20270101093000_owner_record_delta.sql")}
+    `);
+    const module = await loadModule("lib/cloud-archive-detail.ts", {
+      "@/lib/supabase": "export const supabase = {};",
+      "@/lib/media-urls": "export const attachMediaDisplayUrls = async (_, items) => items.map(item => ({...item, display_url:item.path + ++calls})); let calls=0; export const resolveMediaDisplayPairs = async () => [];",
+      "@/lib/archive-category-settings": "export const getCloudArchiveCategoryDepths = async () => ({});",
+    });
+    let sent;
+    const client = {
+      from: () => ({select(){return this},eq(){return this},order(){return {data:[]}},maybeSingle(){return {data:null}}}),
+      rpc(name, args) {
+        const response = this.query(args);
+        return Object.assign(response, { abortSignal() { return response; } });
+      },
+      async query(args) {
+        await db.exec("set role authenticated");
+        const {rows} = await db.query("select public.owner_record_delta($1,$2) as data", [args.p_archive, JSON.stringify(args.p_known)]);
+        await db.exec("reset role");
+        sent = rows[0].data?.entries.filter(entry=>entry[2]).map(entry=>entry[0]);
+        return rows[0];
+      },
+    };
+    const open = () => module.loadCloudArchiveDetail(id,owner,client);
+    const warm = () => module.prepareOwnerTimeline(id,owner,new AbortController().signal,client);
+    await warm();
+    assert.equal(sent.length,2);
+    const first = await open();
+    assert.equal(first.records.length,2);
+    assert.deepEqual(sent,[]);
+    assert.equal(first.records.find(row=>row.id===1).media[0].display_url,"first1");
+    await open();
+    assert.deepEqual(sent,[]);
+    await db.exec("update records set note='edited' where id=1");
+    assert.equal((await open()).records.find(row=>row.id===1).note,"edited");
+    assert.deepEqual(sent,[1]);
+    await warm();
+    await db.exec("update media set path='replacement'");
+    const replaced = (await open()).records.find(row=>row.id===1).media[0];
+    assert.equal(replaced.path,"replacement");
+    assert.match(replaced.display_url,/^replacement/);
+    await warm();
+    await db.exec(`delete from records where id=2; insert into records values (3,'${id}',now(),'new'); insert into record_tags values(1,'tag','behavior','user',true)`);
+    const next = await open();
+    assert.deepEqual(next.records.map(row=>row.id).sort(),[1,3]);
+    assert.deepEqual(next.records.find(row=>row.id===1).display_tags,["tag"]);
+    module.clearOwnerTimelineCache();
+    await open();
+    assert.equal(sent.length,2);
+    await db.exec("update archives set user_id=gen_random_uuid()");
+    assert.equal(await open(),null);
+    await db.exec(`update archives set user_id='${owner}',trashed_at=now()`);
+    assert.equal(await open(),null);
+  } finally { await db.close(); }
+});
+
+test("visible owner preloads defer during scroll, cap work and cancel on exit", async t => {
+  const { watchOwnerTimelines } = await import("../lib/android-owner-preload.ts");
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const cards = ["a","b","c","d","e"].map(id=>({isConnected:true,getAttribute:()=>id}));
+  const win = new EventTarget();
+  const doc = Object.assign(new EventTarget(), {hidden:false,querySelectorAll:()=>cards});
+  let notify;
+  const globals = {
+    window:win,document:doc,
+    IntersectionObserver:class {
+      constructor(fn){notify=fn;}
+      observe(){}
+      disconnect(){}
+    },
+  };
+  for (const [key,value] of Object.entries(globals)) {
+    const old = Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{value,configurable:true});
+    t.after(()=>{ if (old) Object.defineProperty(globalThis,key,old); else delete globalThis[key]; });
+  }
+  const seen = [];
+  let current;
+  const stop = watchOwnerTimelines("owner", async (id,owner,signal) => {
+    seen.push([id,owner]);
+    current=signal;
+    if(id==="d") await new Promise(resolve=>signal.addEventListener("abort",resolve));
+  });
+  notify(cards.map((target,i)=>({target,isIntersecting:i>0,intersectionRatio:i?1:0})));
+  t.mock.timers.tick(350);
+  win.dispatchEvent(new Event("scroll"));
+  t.mock.timers.tick(350);
+  assert.equal(seen.length,0);
+  for(let i=0;i<5;i++){ t.mock.timers.tick(400); await Promise.resolve(); }
+  assert.deepEqual(seen,[["b","owner"],["c","owner"],["d","owner"]]);
+  stop();
+  assert.ok(current.aborted);
+  await Promise.resolve();
+  t.mock.timers.tick(1000);
+  assert.equal(seen.length,3);
 });

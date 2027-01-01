@@ -9,5 +9,5 @@ import { buildLoginHref } from "@/lib/auth-return";
 export default function MyVideoCardsPage() {
   const router = useRouter();
   const onRequireLogin = useCallback(() => router.replace(buildLoginHref("/video-cards")), [router]);
-  return <PersonalSpaceWebWorkspace active="videos">{(controls, query) => <MyVideoCardsContent embeddedSpace spaceControls={controls} searchQuery={query} onRequireLogin={onRequireLogin} />}</PersonalSpaceWebWorkspace>;
+  return <PersonalSpaceWebWorkspace active="videos">{(controls, query, mediaSlots) => <MyVideoCardsContent mediaSlots={mediaSlots} embeddedSpace spaceControls={controls} searchQuery={query} onRequireLogin={onRequireLogin} />}</PersonalSpaceWebWorkspace>;
 }

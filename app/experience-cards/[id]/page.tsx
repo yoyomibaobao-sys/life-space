@@ -22,7 +22,7 @@ import ExperienceCardVideoPanel, {
   type ExperienceCardVideoPanelStatus,
 } from "@/components/experience-card/ExperienceCardVideoPanel";
 import ExperienceCardTimeline from "@/components/experience-card/ExperienceCardTimeline";
-import ExperienceCardInteractions from "@/components/experience-card/ExperienceCardInteractions";
+import ExperienceCardInteractions, { CardMetrics } from "@/components/experience-card/ExperienceCardInteractions";
 import AndroidAppDownloadPrompt from "@/components/AndroidAppDownloadPrompt";
 import MobilePageHeader from "@/components/mobile/MobilePageHeader";
 import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
@@ -443,9 +443,9 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
     if (routerless && onBack) {
       const item = initialCard?.id === id ? initialCard : undefined;
       return <>
-        <MobilePageHeaderView className="mobile-app-grid-only" title={item?.title || ""} wrapTitle showBack onBack={onBack} ariaLabel={t.nav.back} />
+        <MobilePageHeaderView className="mobile-app-grid-only" title={item?.title || (language === "zh" ? "经验卡详情" : "Experience details")} wrapTitle showBack onBack={onBack} ariaLabel={t.nav.back} />
         <main aria-busy="true" aria-label={t.experience.reading_card} style={{ ...pageStyle, paddingTop: 2 }}>
-          <div data-app-card-metrics />
+          <div data-app-card-metrics><CardMetrics /></div>
           <section style={heroStyle}>
             <div style={videoColumnStyle} data-app-owner-preview>
               <ExperiencePreviewMedia cover={item?.thumbnailUrl || item?.coverUrl} />
@@ -524,7 +524,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
         </WebReturnLink>
       </header>
 
-      {routerless && <div ref={setStatsTarget} data-app-card-metrics />}
+      {routerless && <div ref={setStatsTarget} data-app-card-metrics>{!statsTarget && <CardMetrics />}</div>}
       <section style={heroStyle} aria-label={t.experience.finished_aria}>
         <div style={videoColumnStyle}>
           {isOwner ? (
