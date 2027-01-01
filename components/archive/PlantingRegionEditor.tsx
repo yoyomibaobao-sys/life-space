@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Language } from "@/lib/i18n";
 import { formatPlantingRegion, normalizePlantingRegionForWrite, type PlantingRegion } from "@/lib/planting-region";
+import InlineAttributeEditor from "./InlineAttributeEditor";
 import PlantingRegionField from "./PlantingRegionField";
 
 export default function PlantingRegionEditor({
@@ -54,10 +55,24 @@ export default function PlantingRegionEditor({
     setEditing(true);
   }
 
+  if (layout === "attribute" && editing && canEdit) {
+    return (
+      <InlineAttributeEditor
+        original={<span style={attributeValueStyle}>{display}</span>}
+        busy={busy} saving={en ? "Saving…" : "保存中…"} error={error}
+        confirm={en ? "Confirm" : "确认"} cancel={en ? "Cancel" : "取消"}
+        onConfirm={() => void save()} onCancel={() => { setEditing(false); setError(""); }}
+      >
+        <PlantingRegionField value={draft} onChange={next => { setDraft(next); setError(""); }}
+          language={language} disabled={busy} required={required} hideLegend inline />
+      </InlineAttributeEditor>
+    );
+  }
+
   const editor = editing && canEdit ? (
     <>
-      <PlantingRegionField value={draft} onChange={setDraft} language={language} disabled={busy} required={required} hideLegend={layout === "attribute"} />
-      <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: layout === "attribute" ? 8 : 12 }}>
+      <PlantingRegionField value={draft} onChange={setDraft} language={language} disabled={busy} required={required} />
+      <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 12 }}>
         <button type="button" disabled={busy} onClick={() => { setEditing(false); setError(""); }} style={buttonStyle}>{en ? "Cancel" : "取消"}</button>
         <button type="button" disabled={busy} onClick={() => void save()} style={{ ...buttonStyle, background: "#527c46", color: "#fff" }}>{busy ? (en ? "Saving…" : "保存中…") : (en ? "Save" : "保存")}</button>
       </div>

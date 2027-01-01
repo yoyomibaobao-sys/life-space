@@ -922,8 +922,7 @@ test("My Space taxonomy editing follows local, authenticated cloud, and All capa
   assert.match(shell, /sourceFilter === "local"[\s\S]*createLocalTaxonomyItem[\s\S]*renameLocalTaxonomyItem[\s\S]*deleteLocalTaxonomyItem/);
   assert.match(shell, /screen\.kind === "list" && auth\.status === "signed-out" && !hasAuthenticatedIdentity \? \(\s*<AndroidBrandIntroduction/);
   assert.match(shell, /sourceFilter === "cloud" && online && authenticatedOwnerContext\?\.userId[\s\S]*createCloudProjectTaxonomy[\s\S]*renameCloudProjectTaxonomy[\s\S]*deleteCloudProjectTaxonomy/);
-  assert.match(shell, /setCloudTaxonomy\(await loadCloudProjectTaxonomy\(userId\)\)/);
-  assert.match(shell, /await loadCloudList\(userId\)/);
+  assert.match(shell, /const updated = await loadCloudProjectTaxonomy\(userId\);\s*if \(getAndroidAuthSnapshot\(\)\.sessionUserId !== userId\) return false;\s*setCloudTaxonomy\(updated\);\s*void loadCloudList\(userId\);/);
   assert.match(shell, /await loadList\(ownerContext\)/);
   assert.match(shell, /showConnectivityNotice=\{false\}/);
   assert.match(shell, /showSubcategoryRow=\{sourceFilter !== "all" && categoryFilter !== "all"/);

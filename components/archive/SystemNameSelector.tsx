@@ -52,6 +52,7 @@ type Props = {
   maxCandidates?: number;
   idleText?: ReactNode;
   emptyText?: ReactNode;
+  suggestionHint?: ReactNode;
   customActionLabel?: (value: string) => ReactNode;
   containerStyle?: CSSProperties;
   inputStyle?: CSSProperties;
@@ -162,6 +163,7 @@ export default function SystemNameSelector({
   maxCandidates,
   idleText,
   emptyText,
+  suggestionHint,
   customActionLabel,
   containerStyle,
   inputStyle,
@@ -255,6 +257,7 @@ export default function SystemNameSelector({
           onMouseDown={(event) => event.preventDefault()}
           style={{ ...defaultPanelStyle, ...panelStyle }}
         >
+          {suggestionHint}
           {visibleCandidates.map((candidate, index) => {
             const selected = selectedValue === candidate.label;
             return (

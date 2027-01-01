@@ -46,7 +46,7 @@ test("upload refreshes the guarded detail and pending queue without success or f
   assert.match(read("components/archive-ui/ArchiveProjectDetailView.tsx"),/inert=\{loadingPreview/);
 });
 
-test("published notices are public, management is admin-only and replacement and withdrawal leave no archive",async () => {
+test("published notices are public, management is admin-only and only administrators can read or delete replaced and withdrawn notices",async () => {
   const db = new PGlite();
   try {
     await db.exec(`create role anon; create role authenticated;
@@ -57,6 +57,9 @@ test("published notices are public, management is admin-only and replacement and
       grant execute on function public.is_app_admin(uuid) to authenticated;
       grant usage on schema auth to anon,authenticated;`);
     await db.exec(read("supabase/migrations/20261231190000_site_notices.sql"));
+    await db.exec(read("supabase/migrations/20270101060000_site_notice_history.sql"));
+    const history = async () => (await db.query("select title from public.site_notice_history order by title")).rows.map(r=>r.title);
+    const clear = "delete from public.site_notice_history returning id";
     const insert = "insert into public.site_notices(title,body) values ('A','B') returning id";
     const list = async () => (await db.query("select title from public.site_notices")).rows.map(r=>r.title);
     await db.exec("set role authenticated; set test.uid='00000000-0000-0000-0000-000000000001'");
@@ -65,18 +68,28 @@ test("published notices are public, management is admin-only and replacement and
     await assert.rejects(db.query("insert into public.site_notices values(2,'old','old')"));
     const replace = "insert into public.site_notices values (1,'C','new') on conflict (id) do update set id=excluded.id,title=excluded.title,body=excluded.body returning id";
     await db.query(replace);
+    await db.query(replace);
+    assert.deepEqual(await history(),["A"]);
+    await assert.rejects(db.query("insert into public.site_notice_history(title,body) values('x','x')"));
     assert.deepEqual((await db.query("select * from public.site_notices")).rows,[{id:1,title:"C",body:"new"}]);
     await db.exec("set role anon");
+    await assert.rejects(history());
+    await assert.rejects(db.query(clear));
     assert.deepEqual(await list(),["C"]);
     await assert.rejects(db.query(insert));
     await assert.rejects(db.query("update public.site_notices set title='D'"));
     await db.exec("set role authenticated; set test.uid='00000000-0000-0000-0000-000000000002'");
     await assert.rejects(db.query(insert));
     await assert.rejects(db.query(replace));
+    assert.deepEqual(await history(),[]);
+    assert.equal((await db.query(clear)).rows.length,0);
     assert.equal((await db.query("delete from public.site_notices returning id")).rows.length,0);
     assert.deepEqual(await list(),["C"]);
     await db.exec("set test.uid='00000000-0000-0000-0000-000000000001'");
     assert.equal((await db.query("delete from public.site_notices returning id")).rows.length,1);
+    assert.deepEqual(await history(),["A","C"]);
+    await db.query("delete from public.site_notice_history where title='A'");
+    assert.deepEqual(await history(),["C"]);
     await db.exec("reset role");
     assert.deepEqual(await list(),[]);
     await db.exec("set role anon");

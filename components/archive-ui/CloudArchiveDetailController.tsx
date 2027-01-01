@@ -93,6 +93,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
   const [canWrite, setCanWrite] = useState(false);
   const [canCreateExperience, setCanCreateExperience] = useState(false);
   const [canEditExistingRecord, setCanEditExistingRecord] = useState(false);
+  const [loadingGuides, setLoadingGuides] = useState(true);
   const [candidates, setCandidates] = useState<Awaited<ReturnType<typeof getSystemNameCandidates>>>([]);
   const [lightbox, setLightbox] = useState<{ images: LightboxImage[]; index: number; record: RecordItem } | null>(null);
   const [experienceCardCount, setExperienceCardCount] = useState(0);
@@ -259,12 +260,13 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
         }
       }
       if (!accept()) return;
+      setLoadingGuides(true);
       void getSystemNameCandidates({
         category: next.archive.category || "plant",
         currentValue: next.archive.system_name || next.archive.species_name_snapshot || "",
         mode: "cloud", supabase, userId,
         includeUserArchives: true, includeOtherCategories: true, limit: null,
-      }).then(list => { if (accept()) setCandidates(list); }).catch(() => undefined);
+      }).then(list => { if (accept()) setCandidates(list); }).catch(() => undefined).finally(() => { if (accept()) setLoadingGuides(false); });
     } catch (cause) {
       if (!accept()) return;
       const failure = cause as { status?: unknown; code?: unknown } | null;
@@ -604,7 +606,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
       archiveSubcategoryLabel={depths[category] >= 2 ? subTag?.name : null}
       archiveGroupLabel={depths[category] >= 3 ? groupTag?.name : null}
       encyclopediaHref={encyclopediaHref}
-      systemNameCandidates={candidates} systemNameMode="candidate" latestUpdate={archive.last_record_time || records[0]?.record_time || null}
+      systemNameCandidates={candidates} systemNameCandidatesLoading={loadingGuides} systemNameMode="candidate" latestUpdate={archive.last_record_time || records[0]?.record_time || null}
       recordCount={timeline.records.length} durationDays={getDurationDays(archive.created_at || null, archive.ended_at, archive.status)}
       viewCount={Number(archive.view_count || 0)}
       activeTab={tab} onTabChange={setTab} experienceTabLabel={

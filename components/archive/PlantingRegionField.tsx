@@ -27,12 +27,13 @@ function matchChoice(value: string, choices: string[], china: boolean): string {
   const matches = choices.filter(option => option.startsWith(value) && /^(?:省|市|自治区|壮族自治区|回族自治区|维吾尔自治区|特别行政区)$/.test(option.slice(value.length)));
   return matches.length === 1 ? matches[0] : "";
 }
-export default function PlantingRegionField({ value, onChange, language, required = false, disabled = false, hideLegend = false }: {
+export default function PlantingRegionField({ value, onChange, language, required = false, disabled = false, inline = false, hideLegend = false }: {
   value: PlantingRegion | null;
   onChange: (value: PlantingRegion) => void;
   language: Language;
   required?: boolean;
   disabled?: boolean;
+  inline?: boolean;
   hideLegend?: boolean;
 }) {
   const en = language === "en", draft = value || EMPTY_PLANTING_REGION;
@@ -62,9 +63,12 @@ export default function PlantingRegionField({ value, onChange, language, require
   }, [catalog, failed, region, city, draft, onChange, china, districts]);
   const blank = en ? "Select" : "请选择", unavailable = Boolean(code && (!catalog || failed));
   const choose = (key: "region_name" | "city_name" | "district_name", next: string) => onChange({...draft,[key]:next,...(key === "region_name" ? {city_name:"",district_name:""} : key === "city_name" ? {district_name:""} : {})});
+  const labelStyle = inline ? { flex: "0 0 96px", fontSize: 0, lineHeight: 0 } : defaultLabelStyle;
+  const inputStyle = inline ? { ...defaultInputStyle, minHeight: 28, height: 28, padding: "0 3px", fontSize: 13, lineHeight: "normal" } : defaultInputStyle;
+  const hintStyle = inline ? { ...defaultHintStyle, position: "absolute" as const, background: "#fff", padding: 4 } : defaultHintStyle;
   return <fieldset disabled={disabled} style={{border:0,padding:0,margin:0,minWidth:0}}>
     {hideLegend ? <legend style={{position:"absolute",width:1,height:1,overflow:"hidden",clip:"rect(0 0 0 0)"}}>{en?"Planting region":"种植地区"}{required?" *":""}</legend> : <legend style={{fontSize:14,fontWeight:600,marginBottom:5}}>{en?"Planting region":"种植地区"}{required?" *":""}</legend>}
-    <div style={{display:"grid",gridTemplateColumns:"repeat(2, minmax(0, 1fr))",gap:8}}>
+    <div style={inline ? { display: "flex", overflowX: "auto", gap: 4, scrollbarWidth: "none" } : {display:"grid",gridTemplateColumns:"repeat(2, minmax(0, 1fr))",gap:8}}>
       <label style={labelStyle}>{en?"Country / region":"国家／地区"}{required?" *":""}
         <select required={required} aria-label={en?"Country / region":"国家／地区"} value={code} onChange={e=>{const next=e.target.value;setResult(null);onChange({...draft,country_code:next,country_name:getCountryName(next,names.find(n=>n.code===next)?.label||"",language),region_name:"",city_name:"",district_name:""})}} style={inputStyle}>
           <option value="">{blank}</option>{code&&!countryNames[code]&&<option value={code} disabled>{draft.country_name||code}</option>}{names.map(n=><option key={n.code} value={n.code}>{n.label}</option>)}
@@ -83,6 +87,6 @@ export default function PlantingRegionField({ value, onChange, language, require
     {failed ? <p role="alert" style={hintStyle}>{en?"Location list unavailable. ":"地区列表读取失败。"}<button type="button" onClick={()=>{setResult(null);setRetry(n=>n+1)}}>{en?"Retry":"重试"}</button></p> : code&&!catalog&&countryNames[code] ? <p role="status" style={hintStyle}>{en?"Loading locations…":"正在读取地区…"}</p> : code&&catalog&&!regions.length ? <p role="status" style={hintStyle}>{en?"No supported city data for this region yet.":"该地区暂未收录城市数据。"}</p> : null}
   </fieldset>;
 }
-const labelStyle={display:"grid",gridTemplateRows:"1fr auto",gap:4,minWidth:0,fontSize:13,color:"#60735c"};
-const inputStyle={boxSizing:"border-box" as const,width:"100%",minWidth:0,minHeight:44,padding:"8px 10px",border:"1px solid #d9e2d4",borderRadius:10,background:"#fff",color:"#263a28",fontSize:15};
-const hintStyle={fontSize:12,color:"#60735c",margin:"6px 0 0"};
+const defaultLabelStyle={display:"grid",gridTemplateRows:"1fr auto",gap:4,minWidth:0,fontSize:13,color:"#60735c"};
+const defaultInputStyle={boxSizing:"border-box" as const,width:"100%",minWidth:0,minHeight:44,padding:"8px 10px",border:"1px solid #d9e2d4",borderRadius:10,background:"#fff",color:"#263a28",fontSize:15};
+const defaultHintStyle={fontSize:12,color:"#60735c",margin:"6px 0 0"};

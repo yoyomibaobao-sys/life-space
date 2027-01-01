@@ -17,13 +17,14 @@ test("planting region remains mandatory in creation and is visibly required in p
   assert.match(editor, /<PlantingRegionField[^>]*required/);
 });
 
-test("editing the planting region gives the two-column form the full attribute row only while editing", () => {
+test("editing the planting region keeps the attribute row in place while editing", () => {
   const header = read("components/archive-detail/ArchiveDetailHeader.tsx");
   const view = read("components/archive-ui/ArchiveDetailHeaderView.tsx");
   const editor = read("components/archive/PlantingRegionEditor.tsx");
   assert.match(header, /expandedContent: plantingRegionEditing/);
   assert.match(header, /onEditingChange=\{setPlantingRegionEditing\}/);
-  assert.match(view, /row\.expandedContent \? \{ gridColumn: "1 \/ -1", gridTemplateColumns: "minmax\(0, 1fr\)"/);
+  assert.match(editor, /hideLegend inline/);
+  assert.doesNotMatch(view, /row\.expandedContent \? \{ gridColumn: "1 \/ -1", gridTemplateColumns: "minmax\(0, 1fr\)"/);
   assert.match(editor, /onEditingChange\?\.\(editing && canEdit\)/);
 });
 
