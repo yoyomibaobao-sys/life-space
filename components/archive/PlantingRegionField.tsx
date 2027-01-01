@@ -39,6 +39,7 @@ export default function PlantingRegionField({ value, onChange, language, require
   const en = language === "en", draft = value || EMPTY_PLANTING_REGION;
   const code = draft.country_code, china = code === "CN";
   const [result, setResult] = useState<{code: string; catalog: RegionCatalog; failed?: boolean} | null>(null);
+  const [level, setLevel] = useState(0);
   const [retry, setRetry] = useState(0);
   const catalog = result?.code === code ? result.catalog : null;
   const failed = result?.code === code && result.failed;
@@ -63,24 +64,33 @@ export default function PlantingRegionField({ value, onChange, language, require
   }, [catalog, failed, region, city, draft, onChange, china, districts]);
   const blank = en ? "Select" : "请选择", unavailable = Boolean(code && (!catalog || failed));
   const choose = (key: "region_name" | "city_name" | "district_name", next: string) => onChange({...draft,[key]:next,...(key === "region_name" ? {city_name:"",district_name:""} : key === "city_name" ? {district_name:""} : {})});
-  const labelStyle = inline ? { flex: "0 0 96px", fontSize: 0, lineHeight: 0 } : defaultLabelStyle;
+  const labelStyle = inline ? { minWidth: 0, fontSize: 0, lineHeight: 0 } : defaultLabelStyle;
   const inputStyle = inline ? { ...defaultInputStyle, minHeight: 28, height: 28, padding: "0 3px", fontSize: 13, lineHeight: "normal" } : defaultInputStyle;
   const hintStyle = inline ? { ...defaultHintStyle, position: "absolute" as const, background: "#fff", padding: 4 } : defaultHintStyle;
   return <fieldset disabled={disabled} style={{border:0,padding:0,margin:0,minWidth:0}}>
     {hideLegend ? <legend style={{position:"absolute",width:1,height:1,overflow:"hidden",clip:"rect(0 0 0 0)"}}>{en?"Planting region":"种植地区"}{required?" *":""}</legend> : <legend style={{fontSize:14,fontWeight:600,marginBottom:5}}>{en?"Planting region":"种植地区"}{required?" *":""}</legend>}
-    <div style={inline ? { display: "flex", overflowX: "auto", gap: 4, scrollbarWidth: "none" } : {display:"grid",gridTemplateColumns:"repeat(2, minmax(0, 1fr))",gap:8}}>
-      <label style={labelStyle}>{en?"Country / region":"国家／地区"}{required?" *":""}
-        <select required={required} aria-label={en?"Country / region":"国家／地区"} value={code} onChange={e=>{const next=e.target.value;setResult(null);onChange({...draft,country_code:next,country_name:getCountryName(next,names.find(n=>n.code===next)?.label||"",language),region_name:"",city_name:"",district_name:""})}} style={inputStyle}>
+    <div style={inline ? { display: "grid", gridTemplateColumns: "minmax(0, 36%) minmax(0, 1fr)", gap: 6 } : {display:"grid",gridTemplateColumns:"repeat(2, minmax(0, 1fr))",gap:8}}>
+      {inline && (
+        <select aria-label={en ? "Location level" : "种植地区层级"} value={level}
+          onChange={event => setLevel(Number(event.target.value))} style={inputStyle}>
+          <option value={0}>{en ? "Country" : "国家"}</option>
+          <option value={1} disabled={!code}>{en ? "State" : "省／州"}</option>
+          <option value={2} disabled={!region}>{en ? "City" : "城市"}</option>
+          <option value={3} disabled={!city}>{en ? "District" : "区县"}</option>
+        </select>
+      )}
+      <label hidden={inline && level !== 0} style={labelStyle}>{en?"Country / region":"国家／地区"}{required?" *":""}
+        <select required={required} aria-label={en?"Country / region":"国家／地区"} value={code} onChange={e=>{const next=e.target.value;if(inline && next) setLevel(1);setResult(null);onChange({...draft,country_code:next,country_name:getCountryName(next,names.find(n=>n.code===next)?.label||"",language),region_name:"",city_name:"",district_name:""})}} style={inputStyle}>
           <option value="">{blank}</option>{code&&!countryNames[code]&&<option value={code} disabled>{draft.country_name||code}</option>}{names.map(n=><option key={n.code} value={n.code}>{n.label}</option>)}
         </select>
       </label>
-      <label style={labelStyle}>{en?"State / province":"省／州"}{required?" *":""}
-        <select required={required} aria-label={en?"State / province":"省／州"} value={region} disabled={!code||unavailable} onChange={e=>choose("region_name",e.target.value)} style={inputStyle}><option value="">{blank}</option>{regions.map(n=><option key={n} value={n}>{n}</option>)}</select>
+      <label hidden={inline && level !== 1} style={labelStyle}>{en?"State / province":"省／州"}{required?" *":""}
+        <select required={required} aria-label={en?"State / province":"省／州"} value={region} disabled={!code||unavailable} onChange={e=>{choose("region_name",e.target.value); if(inline && e.target.value) setLevel(2);}} style={inputStyle}><option value="">{blank}</option>{regions.map(n=><option key={n} value={n}>{n}</option>)}</select>
       </label>
-      <label style={labelStyle}>{en?"City / municipality":"城市"}{required?" *":""}
+      <label hidden={inline && level !== 2} style={labelStyle}>{en?"City / municipality":"城市"}{required?" *":""}
         <select required={required} aria-label={en?"City / municipality":"城市"} value={city} disabled={!region||unavailable} onChange={e=>choose("city_name",e.target.value)} style={inputStyle}><option value="">{blank}</option>{cities.map(n=><option key={n} value={n}>{n}</option>)}</select>
       </label>
-      <label style={labelStyle}>{en?"District (optional)":"区县（选填）"}
+      <label hidden={inline && level !== 3} style={labelStyle}>{en?"District (optional)":"区县（选填）"}
         {china ? <select aria-label={en?"District":"区县"} value={draft.district_name||""} disabled={!city||unavailable||!districts.length} onChange={e=>choose("district_name",e.target.value)} style={inputStyle}><option value="">{en?"Optional":"选填"}</option>{districts.map(n=><option key={n} value={n}>{n}</option>)}</select> : <input aria-label={en?"District":"区县"} value={draft.district_name||""} disabled={!city||unavailable} maxLength={80} onChange={e=>choose("district_name",e.target.value)} placeholder={en?"Optional":"选填"} style={inputStyle}/>}
       </label>
     </div>

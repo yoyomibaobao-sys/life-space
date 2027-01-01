@@ -123,6 +123,57 @@ async function formatTimeline(client: typeof supabase, rows: TimelineRow[], cycl
   return { records, cycles };
 }
 
+type Entry = [string, string, TimelineRow | null];
+type Snapshot = { archive: ArchiveDetailArchive; cycles: ArchiveCycle[]; entries: Entry[] };
+type CachedRow = { version: string; row: TimelineRow };
+const unavailable = new WeakSet<typeof supabase>();
+let sessions = new WeakMap<typeof supabase, Map<string, Map<string, CachedRow>>>();
+
+export function clearOwnerTimelineCache() {
+  sessions = new WeakMap();
+}
+
+// Only reuse raw data explicitly confirmed by this response. Never cache signed URLs.
+async function readDelta(client: typeof supabase, archiveId: string, userId: string) {
+  if (unavailable.has(client) || typeof client.rpc !== "function") return undefined;
+  let cache = sessions.get(client);
+  if (!cache) {
+    cache = new Map();
+    sessions.set(client, cache);
+  }
+  const key = userId + ":" + archiveId;
+  const previous = cache.get(key);
+  const known = Object.fromEntries(Array.from(previous || [], ([id, item]) => [id, item.version]));
+  const result = await client.rpc("owner_record_delta", { p_archive: archiveId, p_known: known });
+  if (result.error) {
+    if (["PGRST202", "42883"].includes(result.error.code)) {
+      unavailable.add(client);
+      return undefined;
+    }
+    throw result.error;
+  }
+  const snapshot = result.data as Snapshot | null;
+  if (!snapshot || snapshot.archive?.id !== archiveId || snapshot.archive.user_id !== userId || snapshot.archive.trashed_at) {
+    cache.delete(key);
+    return null;
+  }
+  if (!Array.isArray(snapshot.entries) || !Array.isArray(snapshot.cycles)) return undefined;
+  const current = new Map<string, CachedRow>();
+  const rows: TimelineRow[] = [];
+  for (const [id, version, changed] of snapshot.entries) {
+    const old = previous?.get(id);
+    const row = changed ?? (old?.version === version ? old?.row : undefined);
+    if (!row || row.id !== id || row.archive_id !== archiveId || current.has(id) ||
+        !Array.isArray(row.media) || !Array.isArray(row.record_tags)) return undefined;
+    current.set(id, { version, row });
+    rows.push(row);
+  }
+  cache.delete(key);
+  if (current.size <= 1000) cache.set(key, current);
+  if (cache.size > 5) cache.delete(cache.keys().next().value!);
+  return { archive: snapshot.archive, ...await formatTimeline(client, rows, snapshot.cycles) };
+}
+
 // Read children through their owner-scoped parent, under the same RLS snapshot.
 async function readOwnerTimeline(client: typeof supabase, archiveId: string, userId: string) {
   const result = await client.from("archives")
@@ -151,7 +202,7 @@ export async function loadCloudArchiveDetail(
   client: typeof supabase = supabase,
 ) {
   const [detail, profileResult, subTags, groupTags, depths] = await Promise.all([
-    readOwnerTimeline(client, archiveId, userId),
+    readDelta(client, archiveId, userId).then(value => value === undefined ? readOwnerTimeline(client, archiveId, userId) : value),
     client.from("public_profiles").select("username").eq("id", userId).maybeSingle(),
     client.from("sub_tags").select("id, user_id, name, category").eq("user_id", userId).order("created_at", { ascending: true }),
     client.from("group_tags").select("id, user_id, name, sub_tag_id").eq("user_id", userId).order("created_at", { ascending: true }),

@@ -98,6 +98,7 @@ import PlantingTiming from "@/components/plant/PlantingTiming";
 import GuideDetailView from "@/components/plant-detail/GuideDetailView";
 import ArchiveWorkspaceTemplate from "@/components/archive-ui/ArchiveWorkspaceTemplate";
 import DeviceOwnedProjectDetail from "@/components/archive-ui/DeviceOwnedProjectDetail";
+import { clearOwnerTimelineCache } from "@/lib/cloud-archive-detail";
 import CloudArchiveDetailController from "@/components/archive-ui/CloudArchiveDetailController";
 import PublicCloudArchiveRouteController from "@/components/archive-ui/PublicCloudArchiveRouteController";
 import ArchiveProjectDetailView from "@/components/archive-ui/ArchiveProjectDetailView";
@@ -1062,6 +1063,7 @@ function App() {
   const serviceConnectivity = useAndroidConnectivityStatus();
   const online = serviceConnectivity.status === "online";
   const auth = useAndroidAuthState();
+  useEffect(() => clearOwnerTimelineCache, [auth.sessionUserId, auth.explicitSignedOut]);
   const prepareLogin = AUTH_CAPTCHA_ENABLED && online && auth.status === "signed-out" &&
     ["welcome", "list", "profile", "about"].includes(screen.kind);
   const cloudUserId = auth.status === "signed-in" ? auth.sessionUserId : null;
@@ -5567,8 +5569,8 @@ function RecordForm({ offline, copy, archive, language, record, allowOfflineAppe
         }}>{copy.album}</button></div>
       </div>
       {!record && files.length > 1 ? <label style={{ display: "flex", alignItems: "center", gap: 8 }}><input type="checkbox" checked={splitByDate} onChange={(e) => setSplitByDate(e.target.checked)} disabled={busy} /><span>{language === "zh" ? "按日期分开生成多条记录" : "Create separate records by date"}</span></label> : null}
-      <div className="record-option-grid" style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:8,alignItems:"center"}}>
-        <label className="field" style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}><span style={{ whiteSpace: "nowrap", flexShrink: 0, fontSize: 13, color: "var(--muted)" }}>{copy.recordTime}</span><select aria-label={copy.recordTime} value={timeMode} onChange={e => setTimeMode(e.target.value)} disabled={busy || lockedTime} style={{ minWidth: 0, flex: 1 }}>
+      <div className="record-option-grid" style={{display:"flex",flexWrap:"wrap",gap:6,alignItems:"center"}}>
+        <label className="field" style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flex: language === "zh" ? "1 1 181px" : "1 1 252px" }}><span style={{ whiteSpace: "nowrap", flexShrink: 0, fontSize: 13, color: "var(--muted)" }}>{copy.recordTime}</span><select aria-label={copy.recordTime} value={timeMode} onChange={e => setTimeMode(e.target.value)} disabled={busy || lockedTime} style={{ minWidth: 0, flex: 1, paddingInline: 4, fontSize: 14 }}>
           {record && <option value="keep">{language === "zh" ? "保留原时间" : "Keep original time"}</option>}
           {record && keptImages.map(image => image.captured_at ? <option key={image.id} value={image.id}>{toDateTimeLocal(image.captured_at).replace("T", " ")}</option> : null)}
           {(!record || files.length > 0) && <option value="photo">{language === "zh" ? "照片拍摄时间" : "Photo capture time"}</option>}

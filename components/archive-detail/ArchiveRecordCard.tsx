@@ -2078,6 +2078,8 @@ function MobileRecordEditPanel({
   const copy = t.record;
   const [note, setNote] = useState(item.note || "");
   const [timeValue, setTimeValue] = useState(toDateTimeLocalValue(item.record_time));
+  const [adjustQuality, setAdjustQuality] = useState(false);
+  const initialQuality = useRef(quality);
   const [saving, setSaving] = useState(false);
 
   async function save() {
@@ -2183,29 +2185,47 @@ function MobileRecordEditPanel({
 
         {androidEditPanel && contentField}
         {onCamera || onAlbum ? (
-          <div style={androidEditPanel ? { ...mobileEditMediaActionsStyle, marginBottom: 6 } : mobileEditMediaActionsStyle}>
-            {androidEditPanel && quality ? (
+          <>
+            {androidEditPanel && quality && (
+              <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", marginBottom:6 }}>
+                <strong style={{fontSize:14}}>{language === "zh" ? "照片（选填）" : "Photos (optional)"}</strong>
+                <button type="button" aria-pressed={adjustQuality} disabled={addingMedia}
+                  onClick={() => {
+                    if (adjustQuality && initialQuality.current) onQualityChange(initialQuality.current);
+                    setAdjustQuality(!adjustQuality);
+                  }}
+                  style={{display:"inline-flex",alignItems:"center",gap:5,padding:"2px 0",border:0,background:"transparent",color:"#40583d",fontSize:13,fontWeight:600}}>
+                  <span aria-hidden="true" style={{width:18,height:18,boxSizing:"border-box",border:"2px solid " + (adjustQuality ? "#008577" : "#808080"),borderRadius:"50%",display:"inline-grid",placeItems:"center"}}>
+                    {adjustQuality && <span style={{width:10,height:10,borderRadius:"50%",background:"#008577"}}/>}
+                  </span>
+                  {language === "zh" ? "修改清晰度" : "Adjust clarity"}
+                </button>
+              </div>
+            )}
+            {androidEditPanel && quality && adjustQuality ? (
               <select
                 aria-label={language === "zh" ? "照片画质" : "Photo quality"}
                 value={quality}
                 onChange={event => onQualityChange(event.target.value as PhotoQuality)}
                 disabled={addingMedia}
-                style={mobileEditMediaButtonStyle}
+                style={{...mobileEditMediaButtonStyle, width:"100%", marginBottom:6}}
               >
                 {photoQualities.map(q => <option key={q} value={q}>{shortPhotoQualityLabel(q, language)}</option>)}
               </select>
             ) : null}
+            <div style={androidEditPanel ? {display:"grid", gridTemplateColumns:"repeat(2,minmax(0,1fr))", gap:8, marginBottom:6} : mobileEditMediaActionsStyle}>
             {onCamera ? (
-              <button type="button" onClick={onCamera} disabled={addingMedia} style={mobileEditMediaButtonStyle}>
+              <button type="button" onClick={onCamera} disabled={addingMedia} style={androidEditPanel ? {...mobileEditMediaButtonStyle, minHeight:44} : mobileEditMediaButtonStyle}>
                 {copy.take_photo}
               </button>
             ) : null}
             {onAlbum ? (
-              <button type="button" onClick={onAlbum} disabled={addingMedia} style={mobileEditMediaButtonStyle}>
+              <button type="button" onClick={onAlbum} disabled={addingMedia} style={androidEditPanel ? {...mobileEditMediaButtonStyle, minHeight:44} : mobileEditMediaButtonStyle}>
                 {copy.add_from_album}
               </button>
             ) : null}
           </div>
+          </>
         ) : null}
 
         {androidEditPanel ? (

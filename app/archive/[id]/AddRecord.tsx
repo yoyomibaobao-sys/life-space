@@ -1449,7 +1449,7 @@ export default function AddRecord({
   const recordOptions = <>
       {!publicationAccess && !hideCycleSelection && cycleOptions}
       <div style={isWebComposer ? webRecordOptionsRowStyle : mobileMode ? mobileOptionGridStyle : undefined}>
-        <label style={isWebComposer ? webRecordTimeFieldStyle : mobileMode ? mobileTimeFieldStyle : undefined}>
+        <label style={isWebComposer ? webRecordTimeFieldStyle : mobileMode ? { ...mobileTimeFieldStyle, flexBasis: language === "zh" ? 181 : 214 } : undefined}>
           {isWebComposer ? <span style={webRecordTimeLabelStyle}>{language === "zh" ? "记录时间：" : "Record time:"}</span> : mobileMode ? <span style={mobileTimeLabelStyle}>{language === "zh" ? "记录时间" : "Record time"}</span> : null}
           <select
             value={timeMode}
@@ -1460,7 +1460,7 @@ export default function AddRecord({
                 setCustomTime(getCurrentLocalDateTimeInputValue());
               }
             }}
-            style={isWebComposer ? webRecordTimeSelectStyle : mobileMode ? { ...mobileControlStyle, width: "auto", minWidth: 0, flex: 1 } : { marginTop: "10px", padding: "6px" }}
+            style={isWebComposer ? webRecordTimeSelectStyle : mobileMode ? { ...mobileControlStyle, width: "auto", minWidth: 0, flex: 1, paddingInline: 4 } : { marginTop: "10px", padding: "6px" }}
           >
             <option value="exif">{language === "zh" ? "照片拍摄时间" : "Photo time"}</option>
             <option value="custom">{language === "zh" ? "自定义时间" : "Custom time"}</option>
@@ -1771,6 +1771,7 @@ const mobileFieldLabelStyle: CSSProperties = {
 };
 
 const mobileTimeFieldStyle: CSSProperties = {
+  flexGrow: 1,
   display: "flex",
   alignItems: "center",
   gap: 8,
@@ -1801,9 +1802,10 @@ const mobileTextAreaStyle: CSSProperties = {
 };
 
 const mobileOptionGridStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-  gap: 10,
+  display: "flex",
+  flexWrap: "wrap",
+  columnGap: 6,
+  alignItems: "center",
 };
 
 const mobileControlStyle: CSSProperties = {

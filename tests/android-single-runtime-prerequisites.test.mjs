@@ -399,6 +399,7 @@ test("owner detail starts fresh reads together and never resolves media for an u
       const table = url.pathname.split("/").at(-1);
       calls.push({ table, params: url.searchParams });
       await gate.promise;
+      if (table === "owner_record_delta") return Response.json({code:"PGRST202"}, {status:404});
       const rows = table === "archives" ? (current ? [current] : []) :
         table === "public_profiles" ? [{ username: "Test" }] : [];
       return Response.json(rows);
@@ -409,8 +410,8 @@ test("owner detail starts fresh reads together and never resolves media for an u
   const initial = calls.map(call => call.table).sort();
   gate.resolve();
   const detail = await opening;
-  assert.deepEqual(initial, ["archives", "group_tags", "public_profiles", "sub_tags"]);
-  assert.equal(calls.length, 4);
+  assert.deepEqual(initial, ["group_tags", "owner_record_delta", "public_profiles", "sub_tags"]);
+  assert.equal(calls.length, 5);
   const params = calls.find(call => call.table === "archives").params;
   assert.equal(params.get("user_id"), "eq.owner");
   assert.equal(params.get("id"), "eq.abc");
@@ -426,4 +427,65 @@ test("owner detail starts fresh reads together and never resolves media for an u
     current = override && { ...archive, ...override };
     assert.equal(await module.loadCloudArchiveDetail("abc", "owner", client), null);
   }
+});
+
+test("owner delta reconciles edits, missing IDs and media under the current owner", async () => {
+  const { PGlite } = await import("@electric-sql/pglite");
+  const db = new PGlite();
+  try {
+    const id = "10000000-0000-4000-8000-000000000001";
+    const owner = "20000000-0000-4000-8000-000000000002";
+    await db.exec(`
+      create role anon; create role authenticated;
+      create schema auth;
+      create function auth.uid() returns uuid language sql as $$select '${owner}'::uuid$$;
+      create table archives(id uuid primary key,user_id uuid,trashed_at timestamp);
+      create table archive_cycles(archive_id uuid,cycle_no int);
+      create table records(id int primary key,archive_id uuid,record_time timestamp,note text);
+      create table record_tags(record_id int,tag text,tag_type text,source text,is_active boolean);
+      create table media(record_id int,id int,path text,sort_order int,created_at timestamp);
+      insert into archives values ('${id}','${owner}',null);
+      insert into records values (1,'${id}',now(),'old'), (2,'${id}',now(),'old');
+      insert into media(record_id,id,path) values(1,1,'first');
+      grant usage on schema auth to authenticated;
+      grant select on all tables in schema public to authenticated;
+      ${read("supabase/migrations/20270101093000_owner_record_delta.sql")}
+    `);
+    const module = await loadModule("lib/cloud-archive-detail.ts", {
+      "@/lib/supabase": "export const supabase = {};",
+      "@/lib/media-urls": "export const attachMediaDisplayUrls = async (_, items) => items; export const resolveMediaDisplayPairs = async () => [];",
+      "@/lib/archive-category-settings": "export const getCloudArchiveCategoryDepths = async () => ({});",
+    });
+    let sent;
+    const client = {
+      from: () => ({select(){return this},eq(){return this},order(){return {data:[]}},maybeSingle(){return {data:null}}}),
+      async rpc(name, args) {
+        await db.exec("set role authenticated");
+        const {rows} = await db.query("select public.owner_record_delta($1,$2) as data", [args.p_archive, JSON.stringify(args.p_known)]);
+        await db.exec("reset role");
+        sent = rows[0].data?.entries.filter(entry=>entry[2]).map(entry=>entry[0]);
+        return rows[0];
+      },
+    };
+    const open = () => module.loadCloudArchiveDetail(id,owner,client);
+    assert.equal((await open()).records.length,2);
+    await open();
+    assert.deepEqual(sent,[]);
+    await db.exec("update records set note='edited' where id=1");
+    assert.equal((await open()).records.find(row=>row.id===1).note,"edited");
+    assert.deepEqual(sent,[1]);
+    await db.exec("update media set path='replacement'");
+    assert.equal((await open()).records.find(row=>row.id===1).media[0].path,"replacement");
+    await db.exec(`delete from records where id=2; insert into records values (3,'${id}',now(),'new'); insert into record_tags values(1,'tag','behavior','user',true)`);
+    const next = await open();
+    assert.deepEqual(next.records.map(row=>row.id).sort(),[1,3]);
+    assert.deepEqual(next.records.find(row=>row.id===1).display_tags,["tag"]);
+    module.clearOwnerTimelineCache();
+    await open();
+    assert.equal(sent.length,2);
+    await db.exec("update archives set user_id=gen_random_uuid()");
+    assert.equal(await open(),null);
+    await db.exec(`update archives set user_id='${owner}',trashed_at=now()`);
+    assert.equal(await open(),null);
+  } finally { await db.close(); }
 });
