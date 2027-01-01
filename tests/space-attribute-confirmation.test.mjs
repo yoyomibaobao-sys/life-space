@@ -46,7 +46,9 @@ test("editing requires confirmation, does not save on blur or switch rows and st
   const hooks={useState(initial){const i=index++;if(!(i in states)) states[i]=initial;return [states[i],value=>states[i]=value]},
     useEffect(){},useMemo:fn=>fn(),useRef:value=>({current:value})};
   const Selector=()=>null;
+  const InlineEditor=compile(read("components/archive/InlineAttributeEditor.tsx"),{"react/jsx-runtime":jsx}).default;
   const Header=compile(read("components/archive-ui/ArchiveDetailHeaderView.tsx"),{
+    "@/components/archive/InlineAttributeEditor":{default:InlineEditor},
     react:hooks,"react/jsx-runtime":jsx,
     "@/lib/i18n/useLanguage":{useLanguage:()=>({language:"zh",t:{archive:{},cancel:"取消"}})},
     "@/lib/archive-categories":{archiveCategoryOptions:[]},
@@ -58,13 +60,14 @@ test("editing requires confirmation, does not save on blur or switch rows and st
     const nodes=[];
     function visit(node){
       if(Array.isArray(node))node.forEach(visit);
+      else if(node?.type===InlineEditor)visit(InlineEditor(node.props));
       else if(node?.props){nodes.push(node);visit(node.props.children)}
     }
     visit(Header({project:{category:"plant"},profileAlwaysOpen:true,showPageChrome:false,
       profileRows:[{label:"项目",field:"title"},{label:"指引",field:"systemName"}],
       profileEditor:{values:{title:"A",systemName:"樱桃"},onSaveField:async change=>saves.push(change)}}));
-    return {hint:nodes.find(n=>n.props.role==="status")?.props.children,rows:nodes.filter(n=>n.props["data-attribute-row"]),get:type=>nodes.find(n=>n.type===type)?.props,
-      click:label=>nodes.find(n=>n.type==="button"&&n.props.children===label).props.onClick()};
+    return {hint:nodes.find(n=>n.type===Selector)?.props.suggestionHint?.props.children,rows:nodes.filter(n=>n.props["data-attribute-row"]),get:type=>nodes.find(n=>n.type===type)?.props,
+      click:label=>nodes.find(n=>n.type==="button"&&n.props["aria-label"]===label).props.onClick()};
   }
   render().rows[0].props.onClick();
   const input=render().get("input");
@@ -75,6 +78,7 @@ test("editing requires confirmation, does not save on blur or switch rows and st
   render().click("取消");
   render().rows[1].props.onClick();
   const selector=render().get(Selector);
+  assert.equal(selector.panelStyle.position,"absolute");
   assert.equal(selector.allowCustom,false);
   assert.equal(selector.onBlur,undefined);
   selector.onSuggestionsOpenChange(true);

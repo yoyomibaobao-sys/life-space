@@ -1,5 +1,6 @@
 "use client";
 
+import InlineAttributeEditor from "@/components/archive/InlineAttributeEditor";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import {
@@ -293,16 +294,24 @@ export default function ArchiveDetailHeaderView({
     }
 
     if (field === "systemName") {
+      const guideHint = guideChanged && systemNameMode === "candidate" && !profileEditor?.systemNameCandidatesLoading &&
+            textDraft.trim() && !selectedSystemCandidate && !hasExactSystemCandidate &&
+            !resolveExactSystemNameCandidate(systemCandidates, textDraft) &&
+            <span role="status" style={{fontSize:13,color:"#45663f",overflowWrap:"anywhere"}}>
+              {language === "zh" ? "无匹配，「" + textDraft.trim() + "」加入系统候选指引名。" : "No match. “" + textDraft.trim() + "” will be added as a guide candidate."}
+            </span>;
       return (
         <div style={cellEditorStyle}>
           <SystemNameSelector
             value={textDraft}
             onChange={(event) => {
+              setFieldError("");
               setTextDraft(event);
               setSelectedSystemCandidate(null);
             }}
             candidates={systemNameMode === "candidate" ? filteredSystemCandidates : []}
-            suggestionsOpen={showGuideSuggestions && (filteredSystemCandidates.length > 0 || !!profileEditor?.systemNameCandidatesLoading)}
+            suggestionHint={guideHint || undefined}
+            suggestionsOpen={showGuideSuggestions && !fieldError && (!!guideHint || filteredSystemCandidates.length > 0 || !!profileEditor?.systemNameCandidatesLoading)}
             selectedValue={selectedSystemCandidate?.label || ""}
             hasExactMatch={hasExactSystemCandidate}
             onSelect={(candidate) => {
@@ -326,12 +335,7 @@ export default function ArchiveDetailHeaderView({
             idleText={copy.candidate_idle}
             emptyText=""
           />
-          {guideChanged && systemNameMode === "candidate" && !profileEditor?.systemNameCandidatesLoading &&
-            textDraft.trim() && !selectedSystemCandidate && !hasExactSystemCandidate &&
-            !resolveExactSystemNameCandidate(systemCandidates, textDraft) &&
-            <span role="status" style={{fontSize:13,color:"#45663f",overflowWrap:"anywhere"}}>
-              {language === "zh" ? "无匹配，「" + textDraft.trim() + "」加入系统候选指引名。" : "No match. “" + textDraft.trim() + "” will be added as a guide candidate."}
-            </span>}
+
           {guideChanged && systemNameMode === "text" && profileEditor?.systemNameHint ? (
             <span style={profileFloatingHintStyle}>{profileEditor.systemNameHint}</span>
           ) : null}
@@ -472,7 +476,7 @@ export default function ArchiveDetailHeaderView({
                   key={row.label}
                   inert={locked || undefined}
                   onClickCapture={locked ? event => { event.preventDefault(); event.stopPropagation(); } : undefined}
-                  data-attribute-row={row.expandedContent ? "expanded" : "normal"}
+                  data-attribute-row="normal"
                   role={editable && !editing ? "button" : undefined}
                   tabIndex={editable && !editing ? 0 : undefined}
                   onClick={() => {
@@ -490,21 +494,22 @@ export default function ArchiveDetailHeaderView({
                     ...profileRowPrimaryStyle,
                     ...(compactProfile ? compactProfileRowStyle : {}),
                     ...(editable ? profileRowEditableStyle : {}),
-                    ...(editing ? profileRowEditingStyle : {}),
-                    ...(row.expandedContent ? { gridColumn: "1 / -1", gridTemplateColumns: "minmax(0, 1fr)", width: "100%" } : {}),
+                    ...(editing || row.expandedContent ? profileRowEditingStyle : {}),
                   }}
                 >
                   <span style={profileLabelStyle}>{profileEditor ? row.label : row.label.replace(/\s*\*\s*$/, "")}</span>
                   {row.content ? (
                     row.content
                   ) : editing && row.field ? (
-                    <div style={{minWidth:0}}>
-                      <div inert={!!savingField || undefined}>{renderFieldEditor(row.field)}</div>
-                      <div style={{display:"flex",justifyContent:"flex-end",gap:8,marginTop:8}}>
-                        <button type="button" disabled={!!savingField} style={editButton} onClick={cancelFieldEditFromInput}>{t.cancel}</button>
-                        <button type="button" disabled={!!savingField || (guideChanged && profileEditor?.systemNameCandidatesLoading)} style={{...editButton,background:"#527c46",color:"#fff"}} onClick={()=>void saveField()}>{language === "zh" ? "确认" : "Confirm"}</button>
-                      </div>
-                    </div>
+                    <InlineAttributeEditor
+                      original={<span data-attribute-original style={profileValueStyle}>{row.value || copy.not_filled}</span>}
+                      busy={!!savingField} saving={copy.saving} error={fieldError}
+                      disabled={guideChanged && profileEditor?.systemNameCandidatesLoading}
+                      onConfirm={() => void saveField()} onCancel={cancelFieldEditFromInput}
+                      confirm={language === "zh" ? "确认" : "Confirm"} cancel={t.cancel}
+                    >
+                      {renderFieldEditor(row.field)}
+                    </InlineAttributeEditor>
                   ) : (
                     <span
                       style={{
@@ -517,10 +522,7 @@ export default function ArchiveDetailHeaderView({
                       ) : row.value || copy.not_filled}
                     </span>
                   )}
-                  {editing && fieldError ? <span style={profileErrorStyle}>{fieldError}</span> : null}
-                  {editing && savingField === row.field ? (
-                    <span style={profileSavingStyle}>{copy.saving}</span>
-                  ) : null}
+
                 </div>
               );
             })}
@@ -781,6 +783,8 @@ const profileRowEditableStyle: CSSProperties = {
 
 const profileRowEditingStyle: CSSProperties = {
   cursor: "text",
+  position: "relative",
+  zIndex: 2,
 };
 
 const profileLabelStyle: CSSProperties = {
@@ -816,9 +820,8 @@ const profileActionsStyle: CSSProperties = {
   justifyContent: "flex-end",
 };
 
-const editButton: CSSProperties = { minHeight:36, padding:"6px 14px", borderRadius:20, border:"1px solid #dce4d6", background:"#f8faf5", color:"#42663b", fontSize:14 };
-
 const cellEditorStyle: CSSProperties = {
+  gridTemplateColumns: "minmax(0, 1fr)",
   display: "grid",
   gap: 4,
   alignContent: "start",
@@ -828,6 +831,7 @@ const cellEditorStyle: CSSProperties = {
 };
 
 const profileInputStyle: CSSProperties = {
+  minWidth: 0,
   width: "100%",
   height: 23,
   border: "1px solid #cfdcc8",
@@ -845,7 +849,7 @@ const profileInlineTextareaStyle: CSSProperties = {
   height: 23,
   padding: "2px 7px",
   resize: "none",
-  overflow: "hidden",
+  overflow: "auto",
   lineHeight: 1.4,
 };
 
@@ -866,8 +870,10 @@ const profileFloatingHintStyle: CSSProperties = {
 };
 
 const candidatePanelStyle: CSSProperties = {
-  position: "static",
-  marginTop: 4,
+  position: "absolute",
+  top: "calc(100% + 7px)",
+  width: "calc(100% + 68px)",
+  boxSizing: "border-box",
   left: 0,
   right: 0,
   zIndex: 30,
@@ -907,16 +913,4 @@ const candidateEmptyStyle: CSSProperties = {
   color: "#8a9584",
   fontSize: 12,
   padding: "4px 2px",
-};
-
-const profileErrorStyle: CSSProperties = {
-  gridColumn: "2 / -1",
-  color: "#b4544d",
-  fontSize: 12,
-};
-
-const profileSavingStyle: CSSProperties = {
-  gridColumn: "2 / -1",
-  color: "#7d8a76",
-  fontSize: 12,
 };
