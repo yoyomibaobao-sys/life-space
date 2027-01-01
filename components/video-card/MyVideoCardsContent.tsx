@@ -35,7 +35,7 @@ type ConfirmTarget =
   | { kind: "category"; id: string; label: string }
   | null;
 
-export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigation = false, embeddedSpace = false, mobileMode = false, spaceControls, searchQuery = "", cacheOwner, freeNotice = false, visible = true }: { onRequireLogin: () => void; showSpaceNavigation?: boolean; embeddedSpace?: boolean; mobileMode?: boolean; spaceControls?: ReactNode; visible?: boolean; freeNotice?: boolean; cacheOwner?: string | null; searchQuery?: string }) {
+export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigation = false, embeddedSpace = false, mobileMode = false, spaceControls, searchQuery = "", cacheOwner, freeNotice = false, plusPreview = false, mediaSlots = null, visible = true }: { onRequireLogin: () => void; showSpaceNavigation?: boolean; embeddedSpace?: boolean; mobileMode?: boolean; spaceControls?: ReactNode; visible?: boolean; freeNotice?: boolean; plusPreview?: boolean; mediaSlots?: number | null; cacheOwner?: string | null; searchQuery?: string }) {
   const [nativeApp, setNativeApp] = useState(false);
   useEffect(() => { setNativeApp(Capacitor.isNativePlatform()); }, []);
   const { language } = useLanguage();
@@ -285,6 +285,12 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
     deleteCategoryMessage: english ? "The cards will remain and become unclassified." : "删除分类不会删除媒体条目；媒体条目将保留在“全部”中。",
   };
 
+  // A hint can reserve the button but never grants navigation or editing.
+  const previewCreate = mobileMode && !membershipReady && plusPreview && !!cacheOwner && (!userId || userId === cacheOwner);
+  const createCardContent = <>
+              <UiIcon name="plus" size={30} strokeWidth={1.6} />
+              <span style={{ fontSize: 15, lineHeight: 1.3, fontWeight: 650 }}>{copy.createMediaCard}</span>
+  </>;
   const ContentRoot = embeddedSpace ? "div" : "main";
   return (
     <ContentRoot style={embeddedSpace ? {width: "100%"} : pageStyle}>
@@ -300,13 +306,13 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
         } : undefined} />
 
       </div>
-      <header style={embeddedSpace && !isPlus ? {display:"none"} : headerStyle}>
+      <header style={embeddedSpace && (!mobileMode || (!previewCreate && !(membershipReady && isPlus))) ? {display:"none"} : headerStyle}>
         {!embeddedSpace && <div>
           <p style={{ margin: "0 0 6px" }}><Link href="/archive">{copy.back}</Link></p>
           <h1 style={titleStyle}>{copy.title}</h1>
         </div>}
-        {membershipReady && isPlus && (
-          mobileMode ? <Link href="/video-cards/new" style={{ ...openLinkStyle, padding: "8px 12px", border: "1px solid #b8cbb7", borderRadius: 18, background: "#f4f8f1", marginRight: "auto" }}>{copy.create}</Link> : null
+        {previewCreate ? <span aria-disabled="true" role="link" style={createLinkStyle}>{copy.create}</span> : membershipReady && isPlus && (
+          mobileMode ? <Link href="/video-cards/new" style={createLinkStyle}>{copy.create}</Link> : null
         )}
       </header>
       {(membershipReady ? !isPlus : freeNotice) && <ResourceAccessNotice media />}
@@ -314,7 +320,12 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
 
       {errorText ? <p role="alert" style={errorStyle}>{errorText}</p> : null}
 
-      {loading ? (mobileMode ? <section aria-busy="true" className="app-list-frame" /> : <p role="status">{english ? "Loading…" : "加载中…"}</p>) : (
+      {loading && !mobileMode && mediaSlots !== null && !query && categoryFilter === "all" ? (
+        <section aria-busy="true" className="ls-owner-grid">
+          {Array.from({ length: mediaSlots }, (_, index) => <div aria-hidden="true" key={index} style={{ minHeight: 130 }} />)}
+          <div aria-disabled="true" role="link" style={newCardStyle}>{createCardContent}</div>
+        </section>
+      ) : loading ? (mobileMode ? <section aria-busy="true" className="app-list-frame" /> : <p role="status">{english ? "Loading…" : "加载中…"}</p>) : (
         <>
         {filteredCards.length === 0 ? <ResourceEmptyState>{query ? (english ? "No matching media items." : "没有匹配的媒体条目。") : cards.length === 0 ? copy.empty : copy.emptyFilter}</ResourceEmptyState> : null}
         {(filteredCards.length > 0 || (!mobileMode && membershipReady && isPlus)) ? (
@@ -380,9 +391,8 @@ export default function MyVideoCardsContent({ onRequireLogin, showSpaceNavigatio
           })}
           {!mobileMode && membershipReady && isPlus ? (
             <Link href="/video-cards/new" data-create-media-card="true" aria-label={copy.createMediaCard}
-              style={{ ...cardStyle, boxSizing: "border-box", minWidth: 0, minHeight: 130, alignContent: "center", justifyItems: "center", gap: 6, borderStyle: "dashed", borderColor: "#c8d9c3", background: "#fbfdf8", color: "#557451", textDecoration: "none" }}>
-              <UiIcon name="plus" size={30} strokeWidth={1.6} />
-              <span style={{ fontSize: 15, lineHeight: 1.3, fontWeight: 650 }}>{copy.createMediaCard}</span>
+              style={newCardStyle}>
+              {createCardContent}
             </Link>
           ) : null}
         </section>
@@ -429,7 +439,9 @@ const cardTitleStyle = { ...clamp, margin: 0, fontSize: 14, fontWeight: 600, lin
 const cardDescriptionStyle = { ...clamp, margin: 0, color: "#485546", fontSize: 13, lineHeight: 1.65, whiteSpace: "pre-wrap" as const } as const;
 const creditStyle = { margin: 0, color: "#485546", fontSize: 12 } as const;
 const cardFooterStyle = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 } as const;
+const newCardStyle = { ...cardStyle, boxSizing: "border-box", minWidth: 0, minHeight: 130, alignContent: "center", justifyItems: "center", gap: 6, borderStyle: "dashed", borderColor: "#c8d9c3", background: "#fbfdf8", color: "#557451", textDecoration: "none" } as const;
 const openLinkStyle = { color: "var(--accent-strong)", fontSize: 13, fontWeight: 700, textDecoration: "none" } as const;
+const createLinkStyle = { ...openLinkStyle, padding: "8px 12px", border: "1px solid #b8cbb7", borderRadius: 18, background: "#f4f8f1", marginRight: "auto" } as const;
 const mobileMenuStyle = { position: "absolute" as const, top: "calc(100% + 4px)", right: 0, zIndex: 30, width: "min(190px, calc(100vw - 48px))", display: "grid", gap: 2, padding: 8, border: "1px solid var(--border)", borderRadius: 12, background: "#fff", color:"#253725", boxSizing:"border-box", boxShadow: "0 8px 22px #0002" } as const;
 
 const menuItemStyle = { padding: "8px", border: 0, borderRadius: 7, background: "transparent", color: "var(--foreground)", textAlign: "left" as const, fontSize: 13 } as const;

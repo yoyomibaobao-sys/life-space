@@ -136,3 +136,47 @@ test("an overlapping refresh cannot silently drop newly listed projects", async 
   await Promise.all([app.refreshCloudOfflineCaches([a], owner), app.refreshCloudOfflineCaches([b], owner)]);
   assert.deepEqual((await cards(app)).normalCache.map(row => row.title).sort(), ["A", "B"]);
 });
+
+test("confirmed text edits survive restart, reuse only matching thumbnails and drop removed images", async t => {
+  setup();
+  const app = await openApp();
+  const row = project("edits");
+  const original = globalThis.testCloud;
+  let note = "原正文", path = "one", downloads = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    downloads++;
+    return new Response(new Blob([path], { type: "image/jpeg" }));
+  });
+  globalThis.testCloud = table => {
+    if (table === "archives") return {
+      select(){return this}, eq(){return this}, is(){return this},
+      maybeSingle:async()=>({data:row,error:null}),
+    };
+    if (table !== "media" && table !== "records") return original(table);
+    const query = original(table);
+    query.then = (ok, fail) => Promise.resolve({
+      data:table==="records" ? [{id:"entry", archive_id:row.id, record_time:when, note}]
+        : path ? [{id:"photo", record_id:"entry", storage_path:path, thumb_path:"thumb-"+path,
+                    display_thumb_url:"https://test.invalid/"+path}] : [],
+      error:null,
+    }).then(ok,fail);
+    return query;
+  };
+  const sync = () => app.refreshCloudOfflineCacheForArchive(row.id,owner);
+  await sync();
+  note = "新正文";
+  await sync();
+  const reader = await openApp();
+  const copy = await reader.getCloudOfflineCacheByCloudSource(row.id,snapshot);
+  const read = async () => (await reader.getLocalArchiveDetail(copy.id,snapshot)).records[0];
+  assert.equal((await read()).note,note);
+  assert.equal(downloads,1);
+  path = "two";
+  await sync();
+  assert.equal(downloads,2);
+  assert.equal(await (await read()).images[0].blob.text(),"two");
+  path = "";
+  await sync();
+  assert.equal((await read()).images.length,0);
+  assert.equal(downloads,2);
+});

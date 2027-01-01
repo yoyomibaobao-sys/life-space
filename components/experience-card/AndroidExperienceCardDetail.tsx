@@ -10,7 +10,7 @@ import MobilePageHeaderView from "@/components/mobile/MobilePageHeaderView";
 import PublicExperiencePlayer, { getPublicPlaybackSelection } from "@/components/experience-card/PublicExperiencePlayer";
 import { ExperienceFullscreenDetail } from "@/components/experience-card/PublicExperienceGallery";
 import ExperienceCardTimeline from "@/components/experience-card/ExperienceCardTimeline";
-import ExperienceCardInteractions from "@/components/experience-card/ExperienceCardInteractions";
+import ExperienceCardInteractions, { CardMetrics } from "@/components/experience-card/ExperienceCardInteractions";
 import { buildExperienceCardVideoScenes, getExperienceCardVideoDuration } from "@/lib/experience-card-video";
 import { formatCompactPlaybackDuration } from "@/lib/experience-card-playback";
 import { incrementExperienceCardViewCount, loadExperienceCard } from "@/lib/experience-cards";
@@ -75,7 +75,7 @@ export default function AndroidExperienceCardDetail({
 
   const preview = useMemo(() => getExperienceCardPreview(cardId), [cardId]);
   const item = initialCard?.id === cardId ? initialCard : undefined;
-  const title = detail?.card.title || item?.title || preview?.title || (loading ? "" : language === "zh" ? "经验卡详情" : "Experience details");
+  const title = detail?.card.title || item?.title || preview?.title || (language === "zh" ? "经验卡详情" : "Experience details");
   const scenes = useMemo(() => detail ? buildExperienceCardVideoScenes(detail, getPublicPlaybackSelection(detail), undefined, "life-space.uk", language) : [], [detail, language]);
   const days = detail?.records.map(r => Date.parse(r.record_time)).filter(Number.isFinite) ?? [];
   const span = days.length ? 1 + Math.floor((Math.max(...days)-Math.min(...days))/86400000) : 0;
@@ -93,7 +93,7 @@ export default function AndroidExperienceCardDetail({
       />
       {loading ? (
         <main style={pageStyle} aria-busy="true">
-          <div role="status" aria-label={t.experience.reading_card} data-app-card-metrics />
+          <div role="status" aria-label={t.experience.reading_card} data-app-card-metrics><CardMetrics androidDetail /></div>
           <ExperiencePreviewMedia cover={item?.thumbnailUrl || item?.coverUrl || preview?.coverUrl} />
           <section style={{...heroStyle, display: "grid", gap: 5, marginTop: 12}} data-app-overview>
             <ExperiencePreviewFields item={item} />
@@ -104,7 +104,7 @@ export default function AndroidExperienceCardDetail({
         <ExperienceDetailRetry onRetry={() => setLoadAttempt(attempt => attempt + 1)} />
       ) : (
         <main style={pageStyle}>
-          <div ref={setStatsTarget} data-app-card-metrics />
+          <div ref={setStatsTarget} data-app-card-metrics>{!statsTarget && <CardMetrics androidDetail />}</div>
 
           <div
             style={playerWrapStyle}

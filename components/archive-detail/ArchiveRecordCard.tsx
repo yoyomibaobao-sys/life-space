@@ -73,6 +73,7 @@ type ArchiveRecordCardProps = {
   onRemoveTag: (recordId: string, tag: string) => void;
   onAddTag: (recordId: string, tag: string) => Promise<void>;
   onAddMedia?: (recordId: string, files: File[], options?: {
+    progress?: (completed: number) => void;
     successMessage?: string | null;
     emptyMessage?: string | null;
     quality?: PhotoQuality;
@@ -149,6 +150,30 @@ export default function ArchiveRecordCard({
   const [editQuality, setEditQuality] = useState<PhotoQuality>(() =>
     web && plusPhotos && currentUserId ? defaultPhotoQuality(currentUserId) : "standard");
   const [addingMedia, setAddingMedia] = useState(false);
+  const [previewFiles, setPreviewFiles] = useState<File[]>([]);
+  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
+  const [completed, setCompleted] = useState(0);
+  const [failedUpload, setFailedUpload] = useState(false);
+  useEffect(() => {
+    const urls = previewFiles.map(file => URL.createObjectURL(file));
+    setPreviewUrls(urls);
+    return () => urls.forEach(url => URL.revokeObjectURL(url));
+  }, [previewFiles]);
+  const progressSlot = previewFiles.length ? (
+    <div role="status" style={{marginBlock:6, fontSize:13, color:failedUpload ? "#a33622" : "#40583d"}}>
+      <div style={{display:"flex",gap:6,overflowX:"auto"}}>
+        {previewUrls.map(url => <img key={url} src={url} alt="" width={56} height={56}
+          style={{objectFit:"cover",borderRadius:8}} />)}
+      </div>
+      {failedUpload ? <>
+        {language === "zh" ? "上传未完成，请核对已上传照片" : "Check uploaded photos before retrying"}
+        <button type="button" onClick={() => setPreviewFiles([])}>{language === "zh" ? "关闭" : "Close"}</button>
+      </> : <>
+        {language === "zh" ? "上传中" : "Uploading"} {completed} / {previewFiles.length}
+        <progress max={previewFiles.length} value={completed || undefined} style={{width:"100%"}} />
+      </>}
+    </div>
+  ) : null;
   const [addPhotosOpen, setAddPhotosOpen] = useState(false);
   const [replacingMedia, setReplacingMedia] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -180,7 +205,18 @@ export default function ArchiveRecordCard({
 
     setAddingMedia(true);
     try {
-      if (plusPhotos && (web || (androidEditPanel && editPanelOpen))) {
+      if (androidAppMode && !web) {
+        setCompleted(0);
+        setFailedUpload(false);
+        setPreviewFiles(nextFiles.slice(0, 10));
+        try {
+          await onAddMedia(item.id, nextFiles, {
+            quality: plusPhotos && editPanelOpen ? editQuality : undefined,
+            progress: setCompleted,
+          });
+          setPreviewFiles([]);
+        } catch { setFailedUpload(true); }
+      } else if (plusPhotos && (web || (androidEditPanel && editPanelOpen))) {
         await onAddMedia(item.id, nextFiles, { quality: editQuality });
       } else {
         await onAddMedia(item.id, nextFiles);
@@ -202,7 +238,7 @@ export default function ArchiveRecordCard({
       return;
     }
 
-    if (typeof patch.note === "string") {
+    if (typeof patch.note === "string" && !(androidAppMode && onRecordUpdated)) {
       onNoteSaved?.(item.id, patch.note);
     }
     onRecordUpdated?.(item.id, patch);
@@ -428,6 +464,7 @@ export default function ArchiveRecordCard({
               </div>
               {isLocalMode || webRecordLayout ? recordMoreMenu : null}
             </div>
+            {!editPanelOpen && progressSlot}
             {pendingUploadSlot}
 
             {!androidAppMode && canEditRecord && cycleOptions.length > 0 && onCycleChange ? (
@@ -528,6 +565,7 @@ export default function ArchiveRecordCard({
                 item={item}
                 onCamera={androidAppMode && !isLocalMode || web && canUploadOrHelp ? () => cameraInputRef.current?.click() : undefined}
                 onAlbum={androidAppMode && !isLocalMode || web && canUploadOrHelp ? () => chooseInputRef.current?.click() : undefined}
+                progressSlot={progressSlot}
                 addingMedia={addingMedia}
                 onClose={() => setEditPanelOpen(false)}
                 onSaved={(patch) => {
@@ -2058,6 +2096,7 @@ function MobileRecordEditPanel({
   onDeleteRequest,
   onCamera,
   onAlbum,
+  progressSlot,
   addingMedia = false,
 }: {
   androidEditPanel: boolean;
@@ -2071,13 +2110,17 @@ function MobileRecordEditPanel({
   onDeleteRequest?: () => void;
   onCamera?: () => void;
   onAlbum?: () => void;
+  progressSlot?: React.ReactNode;
   addingMedia?: boolean;
 }) {
   const { t, language } = useLanguage();
   const web = useWeb();
   const copy = t.record;
   const [note, setNote] = useState(item.note || "");
+  const [saveFailure, setSaveFailure] = useState(false);
   const [timeValue, setTimeValue] = useState(toDateTimeLocalValue(item.record_time));
+  const [adjustQuality, setAdjustQuality] = useState(false);
+  const initialQuality = useRef(quality);
   const [saving, setSaving] = useState(false);
 
   async function save() {
@@ -2113,7 +2156,8 @@ function MobileRecordEditPanel({
     setSaving(false);
 
     if (error) {
-      showToast(copy.save_failed);
+      if (androidEditPanel) setSaveFailure(true);
+      else showToast(copy.save_failed);
       return;
     }
 
@@ -2182,30 +2226,50 @@ function MobileRecordEditPanel({
         </div>
 
         {androidEditPanel && contentField}
+        {androidEditPanel && saveFailure && <div role="alert">{copy.save_failed}</div>}
+        {androidEditPanel && progressSlot}
         {onCamera || onAlbum ? (
-          <div style={androidEditPanel ? { ...mobileEditMediaActionsStyle, marginBottom: 6 } : mobileEditMediaActionsStyle}>
-            {androidEditPanel && quality ? (
+          <>
+            {androidEditPanel && quality && (
+              <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", flexWrap:"wrap", marginBottom:6 }}>
+                <strong style={{fontSize:14}}>{language === "zh" ? "照片（选填）" : "Photos (optional)"}</strong>
+                <button type="button" aria-pressed={adjustQuality} disabled={addingMedia}
+                  onClick={() => {
+                    if (adjustQuality && initialQuality.current) onQualityChange(initialQuality.current);
+                    setAdjustQuality(!adjustQuality);
+                  }}
+                  style={{display:"inline-flex",alignItems:"center",gap:5,padding:"2px 0",border:0,background:"transparent",color:"#40583d",fontSize:13,fontWeight:600}}>
+                  <span aria-hidden="true" style={{width:18,height:18,boxSizing:"border-box",border:"2px solid " + (adjustQuality ? "#008577" : "#808080"),borderRadius:"50%",display:"inline-grid",placeItems:"center"}}>
+                    {adjustQuality && <span style={{width:10,height:10,borderRadius:"50%",background:"#008577"}}/>}
+                  </span>
+                  {language === "zh" ? "修改清晰度" : "Adjust clarity"}
+                </button>
+              </div>
+            )}
+            {androidEditPanel && quality && adjustQuality ? (
               <select
                 aria-label={language === "zh" ? "照片画质" : "Photo quality"}
                 value={quality}
                 onChange={event => onQualityChange(event.target.value as PhotoQuality)}
                 disabled={addingMedia}
-                style={mobileEditMediaButtonStyle}
+                style={{...mobileEditMediaButtonStyle, width:"100%", marginBottom:6}}
               >
                 {photoQualities.map(q => <option key={q} value={q}>{shortPhotoQualityLabel(q, language)}</option>)}
               </select>
             ) : null}
+            <div style={androidEditPanel ? {display:"grid", gridTemplateColumns:"repeat(2,minmax(0,1fr))", gap:8, marginBottom:6} : mobileEditMediaActionsStyle}>
             {onCamera ? (
-              <button type="button" onClick={onCamera} disabled={addingMedia} style={mobileEditMediaButtonStyle}>
+              <button type="button" onClick={onCamera} disabled={addingMedia} style={androidEditPanel ? {...mobileEditMediaButtonStyle, minHeight:44} : mobileEditMediaButtonStyle}>
                 {copy.take_photo}
               </button>
             ) : null}
             {onAlbum ? (
-              <button type="button" onClick={onAlbum} disabled={addingMedia} style={mobileEditMediaButtonStyle}>
+              <button type="button" onClick={onAlbum} disabled={addingMedia} style={androidEditPanel ? {...mobileEditMediaButtonStyle, minHeight:44} : mobileEditMediaButtonStyle}>
                 {copy.add_from_album}
               </button>
             ) : null}
           </div>
+          </>
         ) : null}
 
         {androidEditPanel ? (

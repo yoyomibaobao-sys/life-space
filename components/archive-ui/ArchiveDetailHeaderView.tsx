@@ -497,9 +497,9 @@ export default function ArchiveDetailHeaderView({
                     ...(editing || row.expandedContent ? profileRowEditingStyle : {}),
                   }}
                 >
-                  <span style={profileLabelStyle}>{profileEditor ? row.label : row.label.replace(/\s*\*\s*$/, "")}</span>
+                  <span style={row.expandedContent ? { display: "none" } : profileLabelStyle}>{profileEditor ? row.label : row.label.replace(/\s*\*\s*$/, "")}</span>
                   {row.content ? (
-                    row.content
+                    <div style={row.expandedContent ? { gridColumn: "1 / -1", minWidth: 0, minHeight: 23 } : { minWidth: 0 }}>{row.content}</div>
                   ) : editing && row.field ? (
                     <InlineAttributeEditor
                       original={<span data-attribute-original style={profileValueStyle}>{row.value || copy.not_filled}</span>}

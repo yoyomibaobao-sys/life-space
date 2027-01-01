@@ -87,19 +87,43 @@ export async function loadCloudArchiveTimeline(
   const [recordResult, cycleResult] = await Promise.all([query, cycleQuery]);
   if (cycleResult.error) throw cycleResult.error;
   if (recordResult.error) throw recordResult.error;
-  const rows = (recordResult.data || []) as (RecordQueryRow & { media?: MediaItem[] })[];
+  return formatTimeline(client, recordResult.data || [], cycleResult.data || []);
+}
+
+type TimelineRow = RecordQueryRow & { media?: MediaItem[] };
+
+// Ephemeral only. A row object is reused only after the owner RPC confirms its
+// full version (including all media). Changed rows always get a new object.
+let prepared = new WeakMap<TimelineRow, { until: number; media: MediaItem[] }>();
+
+async function formatTimeline(client: typeof supabase, rows: TimelineRow[], cycles: ArchiveCycle[], warm = false) {
   const mediaMap = new Map<string, MediaItem[]>();
   if (rows.length) {
-    let sources = rows.flatMap(row => row.media ?? []);
+    const now = Date.now();
+    const missing = rows.filter(row => {
+      const ready = prepared.get(row);
+      if (!ready || ready.until <= now) return true;
+      mediaMap.set(row.id, ready.media);
+      return false;
+    });
+    let sources = missing.flatMap(row => row.media ?? []);
     if (rows.some(row => !Array.isArray(row.media))) {
       const fallback = await client.from("media").select("*").in("record_id", rows.map(row => row.id));
       if (fallback.error) throw fallback.error;
       sources = (fallback.data || []) as MediaItem[];
     }
-    const media = await attachMediaDisplayUrls(client, sources);
+    const media = sources.length ? await attachMediaDisplayUrls(client, sources) : [];
     for (const item of media) {
       if (!item.record_id) continue;
       mediaMap.set(item.record_id, [...(mediaMap.get(item.record_id) || []), item]);
+    }
+    if (warm) {
+      for (const row of missing) {
+        const items = mediaMap.get(row.id);
+        if (items?.length && items.length === row.media?.length && items.every(item => item.display_url)) {
+          prepared.set(row, { until: Date.now() + 30000, media: items });
+        }
+      }
     }
   }
   const records: RecordItem[] = rows.map((row) => {
@@ -115,7 +139,87 @@ export async function loadCloudArchiveTimeline(
       user_behavior_tags: Array.from(new Set(active.filter((tag) => tag.source === "user").map((tag) => tag.tag))),
     };
   });
-  return { records, cycles: (cycleResult.data || []) as ArchiveCycle[] };
+  return { records, cycles };
+}
+
+type Entry = [string, string, TimelineRow | null];
+type Snapshot = { archive: ArchiveDetailArchive; cycles: ArchiveCycle[]; entries: Entry[] };
+type CachedRow = { version: string; row: TimelineRow };
+const unavailable = new WeakSet<typeof supabase>();
+let sessions = new WeakMap<typeof supabase, Map<string, Map<string, CachedRow>>>();
+
+export function clearOwnerTimelineCache() {
+  sessions = new WeakMap();
+  prepared = new WeakMap();
+}
+
+export async function prepareOwnerTimeline(archiveId: string, userId: string, signal: AbortSignal, client: typeof supabase = supabase) {
+  if (signal.aborted) return;
+  await readDelta(client, archiveId, userId, signal);
+}
+
+async function readDelta(client: typeof supabase, archiveId: string, userId: string, signal?: AbortSignal) {
+  if (unavailable.has(client) || typeof client.rpc !== "function") return undefined;
+  let cache = sessions.get(client);
+  if (!cache) {
+    cache = new Map();
+    sessions.set(client, cache);
+  }
+  const key = userId + ":" + archiveId;
+  const previous = cache.get(key);
+  const known = Object.fromEntries(Array.from(previous || [], ([id, item]) => [id, item.version]));
+  const query = client.rpc("owner_record_delta", { p_archive: archiveId, p_known: known });
+  const result = await (signal ? query.abortSignal(signal) : query);
+  if (signal && (signal.aborted || sessions.get(client) !== cache || cache.get(key) !== previous)) return undefined;
+  if (result.error) {
+    if (["PGRST202", "42883"].includes(result.error.code)) {
+      unavailable.add(client);
+      return undefined;
+    }
+    throw result.error;
+  }
+  const snapshot = result.data as Snapshot | null;
+  if (!snapshot || snapshot.archive?.id !== archiveId || snapshot.archive.user_id !== userId || snapshot.archive.trashed_at) {
+    cache.delete(key);
+    return null;
+  }
+  if (!Array.isArray(snapshot.entries) || !Array.isArray(snapshot.cycles)) return undefined;
+  const current = new Map<string, CachedRow>();
+  const rows: TimelineRow[] = [];
+  for (const [id, version, changed] of snapshot.entries) {
+    const old = previous?.get(id);
+    const row = changed ?? (old?.version === version ? old?.row : undefined);
+    if (!row || row.id !== id || row.archive_id !== archiveId || current.has(id) ||
+        !Array.isArray(row.media) || !Array.isArray(row.record_tags)) return undefined;
+    current.set(id, { version, row });
+    rows.push(row);
+  }
+  cache.delete(key);
+  if (current.size <= 1000) cache.set(key, current);
+  if (cache.size > 5) cache.delete(cache.keys().next().value!);
+  return { archive: snapshot.archive, ...await formatTimeline(client, rows, snapshot.cycles, Boolean(signal)) };
+}
+
+// Read children through their owner-scoped parent, under the same RLS snapshot.
+async function readOwnerTimeline(client: typeof supabase, archiveId: string, userId: string) {
+  const result = await client.from("archives")
+    .select(`*,
+      records!records_archive_id_fkey(*, record_tags(tag, tag_type, source, is_active), media!media_record_id_fkey(*)),
+      archive_cycles!archive_cycles_archive_id_fkey(id, archive_id, cycle_no, display_name, status, started_at, ended_at, created_at, updated_at)`)
+    .eq("id", archiveId).eq("user_id", userId).is("trashed_at", null)
+    .order("record_time", { referencedTable: "records", ascending: false })
+    .order("cycle_no", { referencedTable: "archive_cycles", ascending: false })
+    .maybeSingle();
+  if (result.error) throw result.error;
+  const data = result.data as (ArchiveDetailArchive & {
+    records?: TimelineRow[]; archive_cycles?: ArchiveCycle[];
+  }) | null;
+  if (!data || data.id !== archiveId || data.user_id !== userId || data.trashed_at) return null;
+  const { records, archive_cycles: cycles, ...archive } = data;
+  const timeline = Array.isArray(records) && Array.isArray(cycles)
+    ? await formatTimeline(client, records, cycles)
+    : await loadCloudArchiveTimeline(archiveId, true, client);
+  return { archive, ...timeline };
 }
 
 export async function loadCloudArchiveDetail(
@@ -123,24 +227,19 @@ export async function loadCloudArchiveDetail(
   userId: string,
   client: typeof supabase = supabase,
 ) {
-  const result = await client.from("archives").select("*").eq("id", archiveId).maybeSingle();
-  if (result.error) throw result.error;
-  const archive = result.data as ArchiveDetailArchive | null;
-  if (!archive || archive.user_id !== userId || archive.trashed_at) return null;
-
-  const [timeline, profileResult, subTags, groupTags, depths] = await Promise.all([
-    loadCloudArchiveTimeline(archiveId, true, client),
+  const [detail, profileResult, subTags, groupTags, depths] = await Promise.all([
+    readDelta(client, archiveId, userId).then(value => value === undefined ? readOwnerTimeline(client, archiveId, userId) : value),
     client.from("public_profiles").select("username").eq("id", userId).maybeSingle(),
     client.from("sub_tags").select("id, user_id, name, category").eq("user_id", userId).order("created_at", { ascending: true }),
     client.from("group_tags").select("id, user_id, name, sub_tag_id").eq("user_id", userId).order("created_at", { ascending: true }),
     getCloudArchiveCategoryDepths(userId),
   ]);
+  if (!detail) return null;
   if (profileResult.error) throw profileResult.error;
   if (subTags.error) throw subTags.error;
   if (groupTags.error) throw groupTags.error;
   return {
-    archive,
-    ...timeline,
+    ...detail,
     username: profileResult.data?.username || "",
     subTags: subTags.data || [],
     groupTags: groupTags.data || [],

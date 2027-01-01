@@ -36,6 +36,24 @@ const emptySummary: Summary = {
   helpfulByMe: false,
 };
 
+export function CardMetrics({ androidDetail = false, appMetrics = true, viewCount, summary, children }: {
+  androidDetail?: boolean;
+  appMetrics?: boolean;
+  viewCount?: number;
+  summary?: Pick<Summary, "bookmarkCount" | "helpfulCount">;
+  children?: React.ReactNode;
+}) {
+  const { t } = useLanguage();
+  return (
+    <div className={styles.metrics} data-app-metrics={appMetrics || undefined}>
+      <span>{t.meta.views} {viewCount ?? "—"}</span>
+      <span><UiIcon name={androidDetail ? "user" : "follow"} size={15} />{!androidDetail && t.experience.bookmarked_metric} {summary ? summary.bookmarkCount : "—"}</span>
+      <span><UiIcon name="helpful" size={15} />{!androidDetail && t.experience.helpful} {summary ? summary.helpfulCount : "—"}</span>
+      {children}
+    </div>
+  );
+}
+
 export default function ExperienceCardInteractions({
   cardId,
   cardOwnerId,
@@ -63,6 +81,7 @@ export default function ExperienceCardInteractions({
   const compactDetail = webDetail || androidDetail;
   const appMetrics = androidDetail || (webDetail && !webStats);
   const [marking, setMarking] = useState(false);
+  const [summaryCard, setSummaryCard] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary>(emptySummary);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -87,6 +106,7 @@ export default function ExperienceCardInteractions({
       return;
     }
     const row = ((data || [])[0] || null) as ExperienceCardInteractionSummary | null;
+    setSummaryCard(cardId);
     setSummary({
       commentCount: Number(row?.comment_count || 0),
       bookmarkCount: Number(row?.bookmark_count || 0),
@@ -278,12 +298,10 @@ export default function ExperienceCardInteractions({
           {webStats && helpfulButton}
         </span>, bookmarkTarget)}
       {statsTarget && createPortal(
-        <div className={styles.metrics} data-app-metrics={appMetrics || undefined}>
-          <span>{t.meta.views} {viewCount ?? "—"}</span>
-          <span><UiIcon name={androidDetail ? "user" : "follow"} size={15} />{!androidDetail && t.experience.bookmarked_metric} {summary.bookmarkCount}</span>
-          <span><UiIcon name="helpful" size={15} />{!androidDetail && t.experience.helpful} {summary.helpfulCount}</span>
+        <CardMetrics androidDetail={androidDetail} appMetrics={appMetrics} viewCount={viewCount}
+          summary={summaryCard === cardId || !appMetrics ? summary : undefined}>
           {appMetrics && helpfulButton}
-        </div>, statsTarget)}
+        </CardMetrics>, statsTarget)}
       <div className={styles.actionRow}>
         {isPublic ? (
           <button type="button" className={styles.action} aria-expanded={commentsOpen} onClick={toggleComments}>
