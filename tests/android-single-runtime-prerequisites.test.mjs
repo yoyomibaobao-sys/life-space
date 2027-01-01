@@ -453,13 +453,17 @@ test("owner delta reconciles edits, missing IDs and media under the current owne
     `);
     const module = await loadModule("lib/cloud-archive-detail.ts", {
       "@/lib/supabase": "export const supabase = {};",
-      "@/lib/media-urls": "export const attachMediaDisplayUrls = async (_, items) => items; export const resolveMediaDisplayPairs = async () => [];",
+      "@/lib/media-urls": "export const attachMediaDisplayUrls = async (_, items) => items.map(item => ({...item, display_url:item.path + ++calls})); let calls=0; export const resolveMediaDisplayPairs = async () => [];",
       "@/lib/archive-category-settings": "export const getCloudArchiveCategoryDepths = async () => ({});",
     });
     let sent;
     const client = {
       from: () => ({select(){return this},eq(){return this},order(){return {data:[]}},maybeSingle(){return {data:null}}}),
-      async rpc(name, args) {
+      rpc(name, args) {
+        const response = this.query(args);
+        return Object.assign(response, { abortSignal() { return response; } });
+      },
+      async query(args) {
         await db.exec("set role authenticated");
         const {rows} = await db.query("select public.owner_record_delta($1,$2) as data", [args.p_archive, JSON.stringify(args.p_known)]);
         await db.exec("reset role");
@@ -468,14 +472,24 @@ test("owner delta reconciles edits, missing IDs and media under the current owne
       },
     };
     const open = () => module.loadCloudArchiveDetail(id,owner,client);
-    assert.equal((await open()).records.length,2);
+    const warm = () => module.prepareOwnerTimeline(id,owner,new AbortController().signal,client);
+    await warm();
+    assert.equal(sent.length,2);
+    const first = await open();
+    assert.equal(first.records.length,2);
+    assert.deepEqual(sent,[]);
+    assert.equal(first.records.find(row=>row.id===1).media[0].display_url,"first1");
     await open();
     assert.deepEqual(sent,[]);
     await db.exec("update records set note='edited' where id=1");
     assert.equal((await open()).records.find(row=>row.id===1).note,"edited");
     assert.deepEqual(sent,[1]);
+    await warm();
     await db.exec("update media set path='replacement'");
-    assert.equal((await open()).records.find(row=>row.id===1).media[0].path,"replacement");
+    const replaced = (await open()).records.find(row=>row.id===1).media[0];
+    assert.equal(replaced.path,"replacement");
+    assert.match(replaced.display_url,/^replacement/);
+    await warm();
     await db.exec(`delete from records where id=2; insert into records values (3,'${id}',now(),'new'); insert into record_tags values(1,'tag','behavior','user',true)`);
     const next = await open();
     assert.deepEqual(next.records.map(row=>row.id).sort(),[1,3]);
@@ -488,4 +502,45 @@ test("owner delta reconciles edits, missing IDs and media under the current owne
     await db.exec(`update archives set user_id='${owner}',trashed_at=now()`);
     assert.equal(await open(),null);
   } finally { await db.close(); }
+});
+
+test("visible owner preloads defer during scroll, cap work and cancel on exit", async t => {
+  const { watchOwnerTimelines } = await import("../lib/android-owner-preload.ts");
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const cards = ["a","b","c","d","e"].map(id=>({isConnected:true,getAttribute:()=>id}));
+  const win = new EventTarget();
+  const doc = Object.assign(new EventTarget(), {hidden:false,querySelectorAll:()=>cards});
+  let notify;
+  const globals = {
+    window:win,document:doc,
+    IntersectionObserver:class {
+      constructor(fn){notify=fn;}
+      observe(){}
+      disconnect(){}
+    },
+  };
+  for (const [key,value] of Object.entries(globals)) {
+    const old = Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{value,configurable:true});
+    t.after(()=>{ if (old) Object.defineProperty(globalThis,key,old); else delete globalThis[key]; });
+  }
+  const seen = [];
+  let current;
+  const stop = watchOwnerTimelines("owner", async (id,owner,signal) => {
+    seen.push([id,owner]);
+    current=signal;
+    if(id==="d") await new Promise(resolve=>signal.addEventListener("abort",resolve));
+  });
+  notify(cards.map((target,i)=>({target,isIntersecting:i>0,intersectionRatio:i?1:0})));
+  t.mock.timers.tick(350);
+  win.dispatchEvent(new Event("scroll"));
+  t.mock.timers.tick(350);
+  assert.equal(seen.length,0);
+  for(let i=0;i<5;i++){ t.mock.timers.tick(400); await Promise.resolve(); }
+  assert.deepEqual(seen,[["b","owner"],["c","owner"],["d","owner"]]);
+  stop();
+  assert.ok(current.aborted);
+  await Promise.resolve();
+  t.mock.timers.tick(1000);
+  assert.equal(seen.length,3);
 });

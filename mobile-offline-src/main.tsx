@@ -98,7 +98,8 @@ import PlantingTiming from "@/components/plant/PlantingTiming";
 import GuideDetailView from "@/components/plant-detail/GuideDetailView";
 import ArchiveWorkspaceTemplate from "@/components/archive-ui/ArchiveWorkspaceTemplate";
 import DeviceOwnedProjectDetail from "@/components/archive-ui/DeviceOwnedProjectDetail";
-import { clearOwnerTimelineCache } from "@/lib/cloud-archive-detail";
+import { watchOwnerTimelines } from "@/lib/android-owner-preload";
+import { clearOwnerTimelineCache, prepareOwnerTimeline } from "@/lib/cloud-archive-detail";
 import CloudArchiveDetailController from "@/components/archive-ui/CloudArchiveDetailController";
 import PublicCloudArchiveRouteController from "@/components/archive-ui/PublicCloudArchiveRouteController";
 import ArchiveProjectDetailView from "@/components/archive-ui/ArchiveProjectDetailView";
@@ -2771,6 +2772,15 @@ function App() {
   const endedFilteredLocalArchives = filteredLocalArchives.filter((archive) => archive.status === "ended");
   const activeFilteredCloudCaches = filteredCloudCaches.filter((archive) => archive.status !== "ended");
   const endedFilteredCloudCaches = filteredCloudCaches.filter((archive) => archive.status === "ended");
+  const warmOwner = screen.kind === "list" && liveCloudWorkspace && !cloudLoading &&
+    sourceFilter !== "local" && !syncingArchiveId && serviceConnectivity.status === "online" &&
+    auth.verification === "verified" && !auth.explicitSignedOut && cloudUserId === readOwnerContext?.userId
+    ? cloudUserId : null;
+  const warmList = warmOwner ? filteredCloudArchives.map(row => row.id).join(",") : "";
+  useEffect(() => {
+    if (!warmOwner || !warmList) return;
+    return watchOwnerTimelines(warmOwner, prepareOwnerTimeline);
+  }, [warmOwner, warmList, sourceFilter]);
   const activeFilteredCloudArchives = filteredCloudArchives.filter((archive) => archive.status !== "ended");
   const endedFilteredCloudArchives = filteredCloudArchives.filter((archive) => archive.status === "ended");
   const orderedFilteredLocalArchives = [...activeFilteredLocalArchives, ...endedFilteredLocalArchives];
@@ -2933,7 +2943,8 @@ function App() {
         mobileMode
         compactOwnerHeader
         mobileShowCategoryBadge={false}
-        androidOwner={{ privateLabel: archive.is_public ? null : copy.private, help: archive.help_status }}
+        androidOwner={{ privateLabel: archive.is_public ? null : copy.private, help: archive.help_status,
+          warmArchiveId: warmOwner && !pendingByProject.has(archive.id) && (archive.record_count ?? 0) <= 50 ? archive.id : undefined }}
         actionSlot={renderProjectActions(archive, "cloud")}
         onClick={() => {
           saveRecentArchiveBrowse({ id: archive.id, title: archive.title,

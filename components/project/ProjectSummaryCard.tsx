@@ -44,6 +44,7 @@ type InlineTaxonomyActionProps = {
 };
 
 export type AndroidOwnerPresentation = {
+  warmArchiveId?: string;
   privateLabel: string | null;
   help?: string | null;
 };
@@ -297,6 +298,7 @@ export default function ProjectSummaryCard(props: Props) {
 
   return (
     <article
+      data-owner-timeline={props.androidOwner?.warmArchiveId}
       role={props.onOpen ? "link" : undefined}
       tabIndex={props.onOpen ? 0 : undefined}
       aria-label={props.ariaLabel}

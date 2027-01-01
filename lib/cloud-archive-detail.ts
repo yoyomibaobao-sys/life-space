@@ -92,19 +92,38 @@ export async function loadCloudArchiveTimeline(
 
 type TimelineRow = RecordQueryRow & { media?: MediaItem[] };
 
-async function formatTimeline(client: typeof supabase, rows: TimelineRow[], cycles: ArchiveCycle[]) {
+// Ephemeral only. A row object is reused only after the owner RPC confirms its
+// full version (including all media). Changed rows always get a new object.
+let prepared = new WeakMap<TimelineRow, { until: number; media: MediaItem[] }>();
+
+async function formatTimeline(client: typeof supabase, rows: TimelineRow[], cycles: ArchiveCycle[], warm = false) {
   const mediaMap = new Map<string, MediaItem[]>();
   if (rows.length) {
-    let sources = rows.flatMap(row => row.media ?? []);
+    const now = Date.now();
+    const missing = rows.filter(row => {
+      const ready = prepared.get(row);
+      if (!ready || ready.until <= now) return true;
+      mediaMap.set(row.id, ready.media);
+      return false;
+    });
+    let sources = missing.flatMap(row => row.media ?? []);
     if (rows.some(row => !Array.isArray(row.media))) {
       const fallback = await client.from("media").select("*").in("record_id", rows.map(row => row.id));
       if (fallback.error) throw fallback.error;
       sources = (fallback.data || []) as MediaItem[];
     }
-    const media = await attachMediaDisplayUrls(client, sources);
+    const media = sources.length ? await attachMediaDisplayUrls(client, sources) : [];
     for (const item of media) {
       if (!item.record_id) continue;
       mediaMap.set(item.record_id, [...(mediaMap.get(item.record_id) || []), item]);
+    }
+    if (warm) {
+      for (const row of missing) {
+        const items = mediaMap.get(row.id);
+        if (items?.length && items.length === row.media?.length && items.every(item => item.display_url)) {
+          prepared.set(row, { until: Date.now() + 30000, media: items });
+        }
+      }
     }
   }
   const records: RecordItem[] = rows.map((row) => {
@@ -131,10 +150,15 @@ let sessions = new WeakMap<typeof supabase, Map<string, Map<string, CachedRow>>>
 
 export function clearOwnerTimelineCache() {
   sessions = new WeakMap();
+  prepared = new WeakMap();
 }
 
-// Only reuse raw data explicitly confirmed by this response. Never cache signed URLs.
-async function readDelta(client: typeof supabase, archiveId: string, userId: string) {
+export async function prepareOwnerTimeline(archiveId: string, userId: string, signal: AbortSignal, client: typeof supabase = supabase) {
+  if (signal.aborted) return;
+  await readDelta(client, archiveId, userId, signal);
+}
+
+async function readDelta(client: typeof supabase, archiveId: string, userId: string, signal?: AbortSignal) {
   if (unavailable.has(client) || typeof client.rpc !== "function") return undefined;
   let cache = sessions.get(client);
   if (!cache) {
@@ -144,7 +168,9 @@ async function readDelta(client: typeof supabase, archiveId: string, userId: str
   const key = userId + ":" + archiveId;
   const previous = cache.get(key);
   const known = Object.fromEntries(Array.from(previous || [], ([id, item]) => [id, item.version]));
-  const result = await client.rpc("owner_record_delta", { p_archive: archiveId, p_known: known });
+  const query = client.rpc("owner_record_delta", { p_archive: archiveId, p_known: known });
+  const result = await (signal ? query.abortSignal(signal) : query);
+  if (signal && (signal.aborted || sessions.get(client) !== cache || cache.get(key) !== previous)) return undefined;
   if (result.error) {
     if (["PGRST202", "42883"].includes(result.error.code)) {
       unavailable.add(client);
@@ -171,7 +197,7 @@ async function readDelta(client: typeof supabase, archiveId: string, userId: str
   cache.delete(key);
   if (current.size <= 1000) cache.set(key, current);
   if (cache.size > 5) cache.delete(cache.keys().next().value!);
-  return { archive: snapshot.archive, ...await formatTimeline(client, rows, snapshot.cycles) };
+  return { archive: snapshot.archive, ...await formatTimeline(client, rows, snapshot.cycles, Boolean(signal)) };
 }
 
 // Read children through their owner-scoped parent, under the same RLS snapshot.
