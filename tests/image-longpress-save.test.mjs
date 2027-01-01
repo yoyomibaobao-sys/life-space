@@ -26,7 +26,8 @@ test("record forwarding defaults every available image selected, while single-im
   assert.match(market, /setDescription\(sourceRecord\.note\)/);
   assert.match(source("components/archive-detail/ArchiveRecordCard.tsx"), /recordId=\$\{item\.id\}/);
   assert.match(cloud, /dayText:.*getDayNumber\(/);
-  assert.match(cloud, /requestCloudTrash\("media", image\.id\)/);
+  assert.match(cloud, /removeImage\(lightbox\.record\.id, image\.id\)/);
+  assert.match(cloud, /async function removeImage\(recordId: string, mediaId: string\)[^]*?requestCloudTrash\("media", mediaId\)/);
   assert.match(source("lib/i18n/zh.ts"), /delete_current_image: "移入回收站"/);
 });
 
