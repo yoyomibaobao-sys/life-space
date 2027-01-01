@@ -50,7 +50,7 @@ test("editing requires confirmation, does not save on blur or switch rows and st
     react:hooks,"react/jsx-runtime":jsx,
     "@/lib/i18n/useLanguage":{useLanguage:()=>({language:"zh",t:{archive:{},cancel:"取消"}})},
     "@/lib/archive-categories":{archiveCategoryOptions:[]},
-    "@/lib/system-name-candidates":{filterSystemNameCandidates:()=>[],resolveExactSystemNameCandidate:()=>null},
+    "@/lib/system-name-candidates":{filterSystemNameCandidates:(_,q)=>q==="茶花王"?[]:[{label:"茶花"}],resolveExactSystemNameCandidate:()=>null},
     "@/components/archive/SystemNameSelector":{default:Selector},
   }).default;
   function render(){
@@ -63,7 +63,7 @@ test("editing requires confirmation, does not save on blur or switch rows and st
     visit(Header({project:{category:"plant"},profileAlwaysOpen:true,showPageChrome:false,
       profileRows:[{label:"项目",field:"title"},{label:"指引",field:"systemName"}],
       profileEditor:{values:{title:"A",systemName:"樱桃"},onSaveField:async change=>saves.push(change)}}));
-    return {rows:nodes.filter(n=>n.props["data-attribute-row"]),get:type=>nodes.find(n=>n.type===type)?.props,
+    return {hint:nodes.find(n=>n.props.role==="status")?.props.children,rows:nodes.filter(n=>n.props["data-attribute-row"]),get:type=>nodes.find(n=>n.type===type)?.props,
       click:label=>nodes.find(n=>n.type==="button"&&n.props.children===label).props.onClick()};
   }
   render().rows[0].props.onClick();
@@ -77,7 +77,21 @@ test("editing requires confirmation, does not save on blur or switch rows and st
   const selector=render().get(Selector);
   assert.equal(selector.allowCustom,false);
   assert.equal(selector.onBlur,undefined);
-  selector.onSelect({label:"茶花",id:"tea",category:"plant"});
+  selector.onSuggestionsOpenChange(true);
+  assert.equal(render().get(Selector).value,"樱桃");
+  assert.equal(render().get(Selector).suggestionsOpen,false);
+  assert.equal(render().hint,undefined);
+  selector.onChange("茶花王");
+  assert.match(render().hint,/无匹配/);
+  selector.onChange("樱桃");
+  assert.equal(render().hint,undefined);
+  assert.equal(render().get(Selector).suggestionsOpen,false);
+  render().click("确认");
+  assert.equal(saves.length,0);
+  render().rows[1].props.onClick();
+  render().get(Selector).onChange("茶");
+  assert.equal(render().get(Selector).suggestionsOpen,true);
+  render().get(Selector).onSelect({label:"茶花",id:"tea",category:"plant"});
   assert.equal(saves.length,0);
   render().click("确认");
   await Promise.resolve();

@@ -132,11 +132,14 @@ export default function ArchiveDetailHeaderView({
 
   const systemNameMode = profileEditor?.systemNameMode || "candidate";
   const systemCandidates = useMemo(() => profileEditor?.systemNameCandidates || [], [profileEditor?.systemNameCandidates]);
+  const guideChanged = editingField === "systemName" &&
+    textDraft.trim() !== (profileEditor?.values.systemName ?? "").trim();
+  const showGuideSuggestions = guideChanged && guideOpen && systemNameMode === "candidate";
   const filteredSystemCandidates = useMemo(() =>
-    editingField === "systemName" && guideOpen && !profileEditor?.systemNameCandidatesLoading
+    showGuideSuggestions && !profileEditor?.systemNameCandidatesLoading
       ? filterSystemNameCandidates(systemCandidates, textDraft, project.category) : [],
-  [editingField, guideOpen, profileEditor?.systemNameCandidatesLoading, systemCandidates, textDraft, project.category]);
-  const hasExactSystemCandidate = editingField === "systemName" && systemCandidates.some(
+  [showGuideSuggestions, profileEditor?.systemNameCandidatesLoading, systemCandidates, textDraft, project.category]);
+  const hasExactSystemCandidate = guideChanged && systemCandidates.some(
     (candidate) => candidate.label.trim().toLowerCase() === textDraft.trim().toLowerCase()
   );
 
@@ -175,6 +178,10 @@ export default function ArchiveDetailHeaderView({
 
   async function saveField() {
     const activeField = editingField;
+    if (activeField === "systemName" && !guideChanged && !selectedSystemCandidate && textDraft.trim()) {
+      cancelFieldEdit();
+      return;
+    }
     if (activeField === "systemName" && profileEditor?.systemNameCandidatesLoading) return;
     if (!profileEditor || !activeField || savingField || cancelEditRef.current) return;
 
@@ -295,7 +302,7 @@ export default function ArchiveDetailHeaderView({
               setSelectedSystemCandidate(null);
             }}
             candidates={systemNameMode === "candidate" ? filteredSystemCandidates : []}
-            suggestionsOpen={systemNameMode === "candidate" && guideOpen && (filteredSystemCandidates.length > 0 || !!profileEditor?.systemNameCandidatesLoading)}
+            suggestionsOpen={showGuideSuggestions && (filteredSystemCandidates.length > 0 || !!profileEditor?.systemNameCandidatesLoading)}
             selectedValue={selectedSystemCandidate?.label || ""}
             hasExactMatch={hasExactSystemCandidate}
             onSelect={(candidate) => {
@@ -319,13 +326,13 @@ export default function ArchiveDetailHeaderView({
             idleText={copy.candidate_idle}
             emptyText=""
           />
-          {systemNameMode === "candidate" && !profileEditor?.systemNameCandidatesLoading &&
+          {guideChanged && systemNameMode === "candidate" && !profileEditor?.systemNameCandidatesLoading &&
             textDraft.trim() && !selectedSystemCandidate && !hasExactSystemCandidate &&
             !resolveExactSystemNameCandidate(systemCandidates, textDraft) &&
             <span role="status" style={{fontSize:13,color:"#45663f",overflowWrap:"anywhere"}}>
               {language === "zh" ? "无匹配，「" + textDraft.trim() + "」加入系统候选指引名。" : "No match. “" + textDraft.trim() + "” will be added as a guide candidate."}
             </span>}
-          {systemNameMode === "text" && profileEditor?.systemNameHint ? (
+          {guideChanged && systemNameMode === "text" && profileEditor?.systemNameHint ? (
             <span style={profileFloatingHintStyle}>{profileEditor.systemNameHint}</span>
           ) : null}
 
@@ -495,7 +502,7 @@ export default function ArchiveDetailHeaderView({
                       <div inert={!!savingField || undefined}>{renderFieldEditor(row.field)}</div>
                       <div style={{display:"flex",justifyContent:"flex-end",gap:8,marginTop:8}}>
                         <button type="button" disabled={!!savingField} style={editButton} onClick={cancelFieldEditFromInput}>{t.cancel}</button>
-                        <button type="button" disabled={!!savingField || (row.field === "systemName" && profileEditor?.systemNameCandidatesLoading)} style={{...editButton,background:"#527c46",color:"#fff"}} onClick={()=>void saveField()}>{language === "zh" ? "确认" : "Confirm"}</button>
+                        <button type="button" disabled={!!savingField || (guideChanged && profileEditor?.systemNameCandidatesLoading)} style={{...editButton,background:"#527c46",color:"#fff"}} onClick={()=>void saveField()}>{language === "zh" ? "确认" : "Confirm"}</button>
                       </div>
                     </div>
                   ) : (
