@@ -30,7 +30,8 @@ test("website record composer keeps its collapsible dropdown and compacts record
 test("Free has no quality controls; Plus quality is an opt-in toggle with per-photo and batch choices", async () => {
   const addRecord = await read("app/archive/[id]/AddRecord.tsx");
 
-  assert.ok(addRecord.includes('{hasActivePlus(membership) ? <button type="button" aria-pressed={editQuality}'));
+  assert.ok(addRecord.includes("hasActivePlus(membership) || (membershipLoading && publicationAccess?.plusPreview === true)"));
+  assert.ok(addRecord.includes('{showQualityToggle ? <button type="button" aria-pressed={editQuality} disabled={loading || membershipLoading || !hasActivePlus(membership) || contentBlocked}'));
   assert.ok(addRecord.includes('isWebComposer ? (language === "zh" ? "调整照片画质" : "Adjust photo quality")'));
   assert.ok(addRecord.includes("isWebComposer && hasActivePlus(membership) && editQuality && files.length > 1"));
   assert.ok(addRecord.includes("hasActivePlus(membership) && editQuality && ("));

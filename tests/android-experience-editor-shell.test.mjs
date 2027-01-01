@@ -340,7 +340,7 @@ test("the Android author detail expands its editor without a Next router", async
       platform: "node",
       format: "esm",
       jsx: "automatic",
-      external: ["react", "react/jsx-runtime", "react/jsx-dev-runtime"],
+      external: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
       plugins: [{
         name: "author-editor-stubs",
         setup(ctx) {
@@ -355,7 +355,6 @@ test("the Android author detail expands its editor without a Next router", async
           ctx.onResolve({ filter: /^next\/link$/ }, () => ({ path: "next-link", namespace: "author-stub" }));
           ctx.onResolve({ filter: /^@\/lib\/supabase$/ }, () => ({ path: "supabase", namespace: "author-stub" }));
           ctx.onResolve({ filter: /^@\/components\/experience-card\/ExperienceCardVideoPanel$/ }, () => ({ path: "video", namespace: "author-stub" }));
-          ctx.onResolve({ filter: /^@\/components\/experience-card\/ExperienceCardInteractions$/ }, () => ({ path: "interactions", namespace: "author-stub" }));
           ctx.onResolve({ filter: /^@\/components\/experience-card\/ExperienceCardTimeline$/ }, () => ({ path: "timeline", namespace: "author-stub" }));
           ctx.onResolve({ filter: /^@\/components\/AndroidAppDownloadPrompt$/ }, () => ({ path: "download", namespace: "author-stub" }));
           ctx.onResolve({ filter: /\.css$/ }, () => ({ path: "css", namespace: "author-stub" }));
@@ -402,6 +401,11 @@ test("the Android author detail expands its editor without a Next router", async
       }],
     });
     const page = await import(`${pathToFileURL(path.resolve(outfile)).href}?author=1`);
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const firstPaint = renderToStaticMarkup(React.createElement(page.ExperienceCardContent, {
+      id:"card-1", routerless:true, onBack(){}, onMissingUser(){}, onOpenHref(){}
+    }));
+    assert.match(firstPaint, /data-app-card-metrics[^]*?浏览\s*—/);
     const { InternalNavigationProvider } = page;
     const container = dom.document.createElement("div");
     dom.document.body.appendChild(container);
@@ -428,6 +432,7 @@ test("the Android author detail expands its editor without a Next router", async
       if (!editButton) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     }
     assert.ok(editButton, container.textContent);
+    assert.match(container.textContent, /浏览/);
     await act(async () => { editButton.click(); });
     let opened = false;
     for (let attempt = 0; attempt < 20 && !opened; attempt += 1) {

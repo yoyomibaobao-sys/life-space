@@ -78,9 +78,13 @@ test("a failed probe keeps the open image readable and refuses cloud trash until
   assert.match(guarded, /!hasLiveAccess\(\)/);
   assert.match(controller, /const hasLiveAccess = useCallback\(\(\) => hasVerifiedOwner\(\) && isAndroidOnline\(\)/);
   const deleteMedia = controller.slice(controller.indexOf("onDeleteMedia="), controller.indexOf("onAddMedia="));
-  assert.match(deleteMedia, /if \(!hasLiveAccess\(\) \|\| !await requestCloudTrash\("media", mediaId\)\) throw new Error\(recordCopy\.delete_failed\)/);
+  assert.match(deleteMedia, /await removeImage\(recordId, mediaId\)/);
+  const removal = controller.slice(controller.indexOf("async function removeImage("), controller.indexOf("async function addImages("));
+  assert.match(removal, /if \(!hasLiveAccess\(\)[\s\S]*?throw new Error\(recordCopy\.delete_failed\)[\s\S]*?if \(!await requestCloudTrash\("media", mediaId\)\)/);
+  assert.doesNotMatch(removal, /await reload\(/);
   const deleteImage = controller.slice(controller.indexOf("onDeleteCurrentImage:"), controller.indexOf("onChange:"));
-  assert.match(deleteImage, /if \(!hasLiveAccess\(\) \|\| !image\.id \|\| !await requestCloudTrash\("media", image\.id\)\) throw new Error\(recordCopy\.delete_failed\)/);
+  assert.match(deleteImage, /if \(!hasLiveAccess\(\) \|\| !image\.id[\s\S]*?throw new Error\(recordCopy\.delete_failed\)[\s\S]*?removeImage\(lightbox.record.id, image.id\)/);
+  assert.match(deleteImage, /await deletion/);
   assert.match(deleteImage, /setLightbox/);
   const archiveTrash = controller.slice(controller.indexOf("open={trashConfirmOpen}"), controller.indexOf("</>;"));
   assert.match(archiveTrash, /requestCloudTrash\("archives", archiveId\)/);
@@ -202,7 +206,7 @@ test("a saved cloud record refreshes the project list without letting an older s
   assert.match(list, /cloudListRequestRef/);
   assert.match(list, /if \(requestId !== cloudListRequestRef\.current\) return/);
   assert.match(list, /if \(requestId === cloudListRequestRef\.current\) setCloudLoading\(false\)/);
-  const detail = shell.slice(shell.indexOf("onCacheChanged={async () => {"), shell.indexOf("onAddRecord={(id) =>"));
+  const detail = shell.slice(shell.indexOf("onCacheChanged={async fields => {"), shell.indexOf("onAddRecord={(id) =>"));
   assert.match(detail, /if \(!readOwnerContext\) return;[\s\S]*await Promise\.all\(\[\s*loadList\(readOwnerContext\)/);
   assert.match(detail, /online && authenticatedOwnerContext \? loadCloudList\(authenticatedOwnerContext\.userId\) : undefined/);
   const controller = readFileSync(new URL("../components/archive-ui/CloudArchiveDetailController.tsx", import.meta.url), "utf8");

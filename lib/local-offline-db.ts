@@ -187,6 +187,7 @@ export type LocalRecord = {
 };
 
 export type LocalImage = {
+  thumbnailSource?: string;
   id: string;
   archive_id: string;
   record_id: string;
@@ -263,6 +264,7 @@ export type CloudOfflineCacheRecordInput = {
 };
 
 export type CloudOfflineCacheImageInput = {
+  thumbnailSource?: string;
   id: string;
   record_id: string;
   blob: Blob;
@@ -4925,6 +4927,7 @@ async function replaceCloudOfflineCacheUnlocked(input: {
     if (!localRecordId || !image.blob || image.blob.size <= 0) continue;
     cachedImages.push({
       id: "cloud_cache_media_" + image.id,
+      thumbnailSource: image.thumbnailSource,
       archive_id: archiveId,
       record_id: localRecordId,
       blob: image.blob,

@@ -39,6 +39,7 @@ import type { PlantingRegion } from "@/lib/planting-region";
 import { getArchiveCycleTerminology } from "@/lib/archive-cycle-terminology";
 import { getSystemNameCandidates } from "@/lib/system-name-candidates";
 import { resolveSystemNameSelection } from "@/lib/system-name-candidates";
+import { attachMediaDisplayUrls } from "@/lib/media-urls";
 import { uploadCloudRecordImages } from "@/lib/cloud-record-media";
 import { isAndroidOnline } from "@/lib/android-connectivity";
 import { getAndroidAuthSnapshot, revalidateAndroidAuthSession, useAndroidAuthState } from "@/lib/android-auth-state";
@@ -54,7 +55,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
   onReady?: () => void;
   loadingPreview?: React.ReactNode;
   onBack: () => void;
-  onCacheChanged: () => Promise<void>;
+  onCacheChanged: (fields?: Record<string, unknown>) => Promise<void>;
   onStatusChanged: (help: string, isPublic: boolean) => void;
   initialFiles?: File[];
   initialCapturedAt?: (string | null)[];
@@ -194,6 +195,82 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
       proof.authority === getAndroidAuthSnapshot();
   }, [hasLiveAccess]);
 
+  // Keep writes scoped to this owner and project. The server still decides permissions.
+  const mutationId = useRef(0);
+  const attributeLock = useRef(false);
+  const mediaLocks = useRef(new Set<string>());
+  const [attributeDraft, setAttributeDraft] = useState<Record<string, unknown> | null>(null);
+  const [hiddenImages, setHiddenImages] = useState<string[]>([]);
+  function changed(fields: Record<string, unknown>) {
+    mutationId.current++;
+    void onCacheChanged(fields).catch(cause => console.warn("Owner card update", cause));
+  }
+  function patchRecord(id: string, patch: Partial<RecordItem>) {
+    if (!hasVerifiedOwner()) { changed({}); return; }
+    setDetail(current => current && ({
+      ...current, records: current.records.map(row => row.id === id ? { ...row, ...patch } : row),
+    }));
+    const latest = detail?.records[0]?.id === id;
+    const photo = patch.media?.[0];
+    changed({
+      ...(latest && patch.note !== undefined ? { latest_record_note: patch.note } : {}),
+      ...(latest && patch.media ? {
+        coverMediaId: photo?.id ?? null, cover_image_url: null, coverPending: false,
+        cover_image_path: photo?.storage_path ?? null, cover_thumb_path: photo?.thumb_path ?? null,
+        display_cover_image_url: photo?.display_url ?? null,
+        display_cover_thumb_url: photo?.display_thumb_url ?? null,
+      } : {}),
+    });
+  }
+
+  async function removeImage(recordId: string, mediaId: string) {
+    const record = detail?.records.find(row => row.id === recordId);
+    if (!hasLiveAccess() || mediaLocks.current.has(recordId) || !record?.media?.some(image => image.id === mediaId))
+      throw new Error(recordCopy.delete_failed);
+    setError("");
+    mediaLocks.current.add(recordId);
+    setHiddenImages(ids => [...ids, mediaId]);
+    try {
+      if (!await requestCloudTrash("media", mediaId)) throw new Error(recordCopy.delete_failed);
+      if (hasVerifiedOwner()) patchRecord(recordId, { media: record.media.filter(image => image.id !== mediaId) });
+      else changed({});
+    } catch (cause) {
+      if (hasVerifiedOwner()) setError(recordCopy.delete_failed);
+      throw cause;
+    } finally {
+      mediaLocks.current.delete(recordId);
+      setHiddenImages(ids => ids.filter(id => id !== mediaId));
+    }
+  }
+
+  async function addImages(recordId: string, files: File[], options?: Pick<Parameters<typeof uploadCloudRecordImages>[0], "quality" | "qualities" | "progress">, replaceId?: string) {
+    const record = detail?.records.find(row => row.id === recordId);
+    if (!record || !hasPublicationAccess() || mediaLocks.current.has(recordId)) throw new Error(recordCopy.save_failed);
+    setError("");
+    mediaLocks.current.add(recordId);
+    try {
+      const uploaded = await uploadCloudRecordImages({ recordId, files, userId, quality: options?.quality, qualities: options?.qualities, progress: options?.progress });
+      if (!hasVerifiedOwner()) { changed({}); return; }
+      const media = await attachMediaDisplayUrls(supabase, uploaded);
+      if (!hasVerifiedOwner()) { changed({}); return; }
+      if (!media.length) throw new Error(recordCopy.save_failed);
+      if (replaceId && media.length && (!hasPublicationAccess() || !await requestCloudTrash("media", replaceId))) {
+        throw new Error(recordCopy.delete_failed);
+      }
+      const ids = new Set(uploaded.map(image => image.id));
+      patchRecord(recordId, { media: [...(record.media || []).filter(image =>
+        !ids.has(image.id) && (!media.length || image.id !== replaceId)), ...media] });
+    } catch (cause) {
+      // A batch may have committed only some images. Never replay it automatically.
+      changed({});
+      if (hasVerifiedOwner()) {
+        setError(language === "zh" ? "照片更新未完成，请核对已上传的照片。" : "Check which photos were uploaded.");
+        refreshRecords();
+      }
+      throw cause;
+    } finally { mediaLocks.current.delete(recordId); }
+  }
+
   const reload = useCallback(async () => {
     if (!hasLiveAccess()) return;
     const authority = getAndroidAuthSnapshot();
@@ -213,7 +290,12 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
         Promise.resolve(supabase.rpc("get_my_membership")).catch(() => ({ data: null, error: true })),
         Promise.resolve(supabase.rpc("can_edit_own_cloud_record")).catch(() => ({ data: null, error: true })),
       ]);
-      const next = await loadCloudArchiveDetail(archiveId, userId);
+      let revision = mutationId.current;
+      let next = await loadCloudArchiveDetail(archiveId, userId);
+      while (accept() && next && revision !== mutationId.current) {
+        revision = mutationId.current;
+        next = await loadCloudArchiveDetail(archiveId, userId);
+      }
       if (!accept()) return;
       if (!next || next.archive.id !== archiveId ||
           next.archive.user_id !== userId || next.archive.trashed_at) {
@@ -373,7 +455,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
     publish?: boolean;
   };
 
-  async function change(work: (() => Promise<unknown>) | RecordStatusChange, requiresCloudWrite: boolean | "record-edit" = true, reportToEditor = false) {
+  async function change(work: (() => Promise<unknown>) | RecordStatusChange, requiresCloudWrite: boolean | "record-edit" = true, reportToEditor = false, applyLocal?: () => void) {
     const failure = language === "zh" ? "未能保存，请确认网络与账号状态后重试。" : "Could not save. Check your network and account, then retry.";
     if (!hasLiveAccess() || busy || (requiresCloudWrite === true && !hasPublicationAccess()) || (requiresCloudWrite === "record-edit" && !hasRecordEditAccess())) {
       if (typeof work !== "function") showToast(failure);
@@ -386,6 +468,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
     try {
       await work();
       if (!hasLiveAccess()) return;
+      if (applyLocal) { applyLocal(); return; }
       await Promise.all([reload(), onCacheChanged()]);
     }
     catch (cause) {
@@ -399,10 +482,33 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
   }
 
   async function patchArchive(patch: Record<string, unknown>, reportToEditor = false) {
-    await change(async () => {
-      const result = await supabase.from("archives").update(patch).eq("id", archiveId).eq("user_id", userId).select("id").single();
-      if (result.error) throw result.error;
-    }, true, reportToEditor);
+    const failure = language === "zh" ? "未能保存，请检查网络和权限。" : "Could not save. Check your connection and permissions.";
+    if (!hasPublicationAccess() || busy || attributeLock.current) {
+      if (reportToEditor) throw new Error(failure);
+      setError(failure);
+      return;
+    }
+    attributeLock.current = true;
+    setAttributeDraft(patch);
+    setError("");
+    try {
+      const result = await supabase.from("archives").update(patch).eq("id", archiveId)
+        .eq("user_id", userId).is("trashed_at", null).select("*").single();
+      if (result.error || !result.data || result.data.id !== archiveId || result.data.user_id !== userId)
+        throw result.error || new Error(failure);
+      const confirmed = Object.fromEntries(Object.keys(patch).map(key => [key, result.data[key]]));
+      if (hasVerifiedOwner()) setDetail(current => current && ({
+        ...current, archive: { ...current.archive, ...confirmed },
+      }));
+      changed(confirmed);
+    } catch (cause) {
+      const message = getBehaviorRestrictionErrorText(cause, language) || failure;
+      if (reportToEditor) throw new Error(message);
+      setError(message);
+    } finally {
+      attributeLock.current = false;
+      setAttributeDraft(null);
+    }
   }
 
   async function updateCycle(cycle: ArchiveCycle, patch: Record<string, unknown>) {
@@ -455,7 +561,11 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
     onBack={onBack} onRetry={() => void reload().catch((cause) => setError(language === "zh" ? "项目暂时无法读取，请稍后重试。" : "Could not load this project. Try again later."))}
   />;
 
-  const { archive, records, cycles, subTags, groupTags, depths } = detail;
+  const { cycles, subTags, groupTags, depths } = detail;
+  const archive = attributeDraft ? { ...detail.archive, ...attributeDraft } : detail.archive;
+  const records = hiddenImages.length ? detail.records.map(row => ({
+    ...row, media: row.media?.filter(image => !hiddenImages.includes(image.id)),
+  })) : detail.records;
   const timeline = mergeAndroidPendingTimeline(records, pendingDetail, userId, archiveId);
   const category = (archive.category || "other") as ArchiveCategory;
   const subTag = subTags.find((item) => item.id === archive.sub_tag_id);
@@ -539,7 +649,8 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
         : updated.some(row => row.status_tag === "resolved") ? "resolved" : "none";
       const isPublic = publish || Boolean(archive.is_public);
       setDetail(previous => previous && ({
-        ...previous, records: updated, archive: { ...previous.archive, is_public: isPublic, help_status: aggregate,
+        ...previous, records: (projectPublished ? publicRows(previous.records) : previous.records)
+          .map(row => row.id === recordId ? { ...row, ...patch } : row), archive: { ...previous.archive, is_public: isPublic, help_status: aggregate,
           ...(projectPublished ? { default_record_visibility: "public" } : {}) },
       }));
       onStatusChanged(aggregate, isPublic);
@@ -640,7 +751,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
         <ArchiveOwnerSettingsFields category={category} subTagId={typeof archive.sub_tag_id === "string" ? archive.sub_tag_id : null}
           groupTagId={typeof archive.group_tag_id === "string" ? archive.group_tag_id : null}
           subTags={subTags} groupTags={groupTags} maxDepth={depths[category]}
-          ended={archive.status === "ended"} isPublic={archive.is_public} canWrite={canWrite} canToggleVisibility busy={busy}
+          ended={archive.status === "ended"} isPublic={archive.is_public} canWrite={canWrite} canToggleVisibility busy={busy || !!attributeDraft}
           onChangeSubcategory={(id) => void patchArchive({ sub_tag_id: id || null, group_tag_id: null })}
           onChangeGroup={(id) => void patchArchive({ group_tag_id: id || null })}
           onToggleEnded={requestArchiveStatusChange}
@@ -657,7 +768,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
         initialTimeMode={initialTimeMode} initialRecordTime={initialRecordTime} initialCustomTime={initialCustomTime} initialVisibility={initialVisibility}
         initialSplitByDate={initialSplitByDate} initialQualities={initialQualities}
         autoSubmit={autoSubmit} hideCycleSelection={hideCycleSelection} forceUnassignedCycle={forceUnassignedCycle}
-        publicationAccess={{ ownerId: userId, scope: access.current, state: quarantined ? "checking" : membershipState,
+        publicationAccess={{ ownerId: userId, plusPreview: canCreateExperience, scope: access.current, state: quarantined ? "checking" : membershipState,
           isCurrent: hasPublicationAccess, revalidate: revalidateRecordPublication }}
         onClose={requestEditorClose} onRecordCreated={async () => { if (!hasLiveAccess()) return; setAddOpen(false); onRecordCreated?.(); await Promise.allSettled([reload(), onCacheChanged()]); }} />}
       onFloatingAdd={showFloatingAdd ? () => setAddOpen(true) : undefined} floatingAddLabel={language === "zh" ? "新建记录" : "New record"}
@@ -698,18 +809,15 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
           const images = media.map((m) => ({ id: m.id, recordId: record.id, url: m.display_url || m.url || "", alt: m.original_filename || "" })).filter((m) => m.url);
           if (images.length) setLightbox({ images, index: imageIndex, record });
         }}
-        onDeleteMedia={async (_recordId, mediaId) => {
-          if (!hasLiveAccess() || !await requestCloudTrash("media", mediaId)) throw new Error(recordCopy.delete_failed);
-          await reload();
+        onDeleteMedia={async (recordId, mediaId) => {
+          try { await removeImage(recordId, mediaId); } catch { setError(recordCopy.delete_failed); }
         }}
         plusPhotos={canCreateExperience && canWrite}
-        onAddMedia={(recordId, files, options) => change(async () => {
-          await uploadCloudRecordImages({ recordId, files, userId, quality: options?.quality, qualities: options?.qualities });
-        })}
-        onReplaceMedia={(recordId, mediaId, files) => change(async () => {
-          const uploaded = await uploadCloudRecordImages({ recordId, files: files.slice(0, 1), userId });
-          if (uploaded.length && !await requestCloudTrash("media", mediaId)) throw new Error(recordCopy.delete_failed);
-        })}
+        onAddMedia={addImages}
+        onReplaceMedia={async (recordId, mediaId, files) => {
+          try { await addImages(recordId, files.slice(0, 1), undefined, mediaId); }
+          catch { setError(recordCopy.save_failed); }
+        }}
         onVisibilityChange={(recordId, visibility) => change({
           recordId, patch: { visibility: visibility === "public" ? "public" : "private" },
         }, false)}
@@ -718,7 +826,11 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
           const result = await supabase.from("record_tags").update({ is_active: false })
             .eq("record_id", recordId).eq("tag", tag).eq("tag_type", "behavior");
           if (result.error) throw result.error;
-        }, "record-edit")}
+        }, "record-edit", false, () => {
+          const without = (tags?: string[]) => (tags || []).filter(item => item !== tag);
+          patchRecord(recordId, { display_tags: without(item.display_tags),
+            parsed_actions: without(item.parsed_actions), user_behavior_tags: without(item.user_behavior_tags) });
+        })}
         onAddTag={async (recordId, tag) => {
           const target = records.find(record => record.id === recordId);
           if (!target || target.display_tags?.includes(tag)) return;
@@ -726,13 +838,17 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
             await change(async () => {
               const result = await supabase.from("record_tags").upsert([{ record_id: recordId, tag, tag_type: "behavior", source: "user", is_active: true }], { onConflict: "record_id,tag,tag_type" });
               if (result.error) throw result.error;
-            }, "record-edit", true);
+            }, "record-edit", true, () => {
+              const append = (tags?: string[]) => Array.from(new Set([...(tags || []), tag]));
+              patchRecord(recordId, { display_tags: append(target.display_tags),
+                parsed_actions: append(target.parsed_actions), user_behavior_tags: append(target.user_behavior_tags) });
+            });
             showToast(recordCopy.tag_added);
           } catch (cause) {
             showToast(getBehaviorRestrictionErrorText(cause, language) || recordCopy.add_tag_failed);
           }
         }}
-        onRecordUpdated={refreshRecords} onNoteSaved={refreshRecords}
+        onRecordUpdated={patchRecord} onNoteSaved={(id, note) => patchRecord(id, { note })}
         onRecordDeleted={recordId => {
           if (!hasLiveAccess()) return;
           setDetail(current => current && current.archive.id === archiveId && current.archive.user_id === userId
@@ -742,20 +858,25 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
         onCycleChange={(recordId, cycleId) => change(async () => {
           const result = await supabase.from("records").update({ cycle_id: cycleId }).eq("id", recordId).eq("archive_id", archiveId);
           if (result.error) throw result.error;
-        }, "record-edit")}
+        }, "record-edit", false, () => patchRecord(recordId, { cycle_id: cycleId }))}
       />; }}
       lightbox={lightbox ? { ...lightbox, metaText: formatDateTime(lightbox.record.record_time),
         dayText: `${recordCopy.day_prefix} ${getDayNumber(records.at(-1)?.record_time || archive.created_at || lightbox.record.record_time, lightbox.record.record_time)}${recordCopy.day_suffix ? ` ${recordCopy.day_suffix}` : ""}`,
         note: lightbox.record.note || "",
         onDeleteCurrentImage: async (image) => {
-          if (!hasLiveAccess() || !image.id || !await requestCloudTrash("media", image.id)) throw new Error(recordCopy.delete_failed);
+          if (!hasLiveAccess() || !image.id || mediaLocks.current.has(lightbox.record.id)) throw new Error(recordCopy.delete_failed);
+          const deletion = removeImage(lightbox.record.id, image.id);
           const remaining = lightbox.images.filter((item) => item.id !== image.id);
-          setLightbox((current) => current ? {
+          setLightbox((current) => current && remaining.length ? {
             ...current,
             images: remaining,
             index: Math.min(current.index, Math.max(0, remaining.length - 1)),
           } : null);
-          await reload();
+          try { await deletion; }
+          catch (cause) {
+            if (hasVerifiedOwner()) setLightbox(current => !current || current.record.id === lightbox.record.id ? lightbox : current);
+            throw cause;
+          }
           return remaining.length;
         },
         onChange: (index) => setLightbox((current) => current ? { ...current, index } : null),

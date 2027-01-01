@@ -73,6 +73,7 @@ type ArchiveRecordCardProps = {
   onRemoveTag: (recordId: string, tag: string) => void;
   onAddTag: (recordId: string, tag: string) => Promise<void>;
   onAddMedia?: (recordId: string, files: File[], options?: {
+    progress?: (completed: number) => void;
     successMessage?: string | null;
     emptyMessage?: string | null;
     quality?: PhotoQuality;
@@ -149,6 +150,30 @@ export default function ArchiveRecordCard({
   const [editQuality, setEditQuality] = useState<PhotoQuality>(() =>
     web && plusPhotos && currentUserId ? defaultPhotoQuality(currentUserId) : "standard");
   const [addingMedia, setAddingMedia] = useState(false);
+  const [previewFiles, setPreviewFiles] = useState<File[]>([]);
+  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
+  const [completed, setCompleted] = useState(0);
+  const [failedUpload, setFailedUpload] = useState(false);
+  useEffect(() => {
+    const urls = previewFiles.map(file => URL.createObjectURL(file));
+    setPreviewUrls(urls);
+    return () => urls.forEach(url => URL.revokeObjectURL(url));
+  }, [previewFiles]);
+  const progressSlot = previewFiles.length ? (
+    <div role="status" style={{marginBlock:6, fontSize:13, color:failedUpload ? "#a33622" : "#40583d"}}>
+      <div style={{display:"flex",gap:6,overflowX:"auto"}}>
+        {previewUrls.map(url => <img key={url} src={url} alt="" width={56} height={56}
+          style={{objectFit:"cover",borderRadius:8}} />)}
+      </div>
+      {failedUpload ? <>
+        {language === "zh" ? "上传未完成，请核对已上传照片" : "Check uploaded photos before retrying"}
+        <button type="button" onClick={() => setPreviewFiles([])}>{language === "zh" ? "关闭" : "Close"}</button>
+      </> : <>
+        {language === "zh" ? "上传中" : "Uploading"} {completed} / {previewFiles.length}
+        <progress max={previewFiles.length} value={completed || undefined} style={{width:"100%"}} />
+      </>}
+    </div>
+  ) : null;
   const [addPhotosOpen, setAddPhotosOpen] = useState(false);
   const [replacingMedia, setReplacingMedia] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -180,7 +205,18 @@ export default function ArchiveRecordCard({
 
     setAddingMedia(true);
     try {
-      if (plusPhotos && (web || (androidEditPanel && editPanelOpen))) {
+      if (androidAppMode && !web) {
+        setCompleted(0);
+        setFailedUpload(false);
+        setPreviewFiles(nextFiles.slice(0, 10));
+        try {
+          await onAddMedia(item.id, nextFiles, {
+            quality: plusPhotos && editPanelOpen ? editQuality : undefined,
+            progress: setCompleted,
+          });
+          setPreviewFiles([]);
+        } catch { setFailedUpload(true); }
+      } else if (plusPhotos && (web || (androidEditPanel && editPanelOpen))) {
         await onAddMedia(item.id, nextFiles, { quality: editQuality });
       } else {
         await onAddMedia(item.id, nextFiles);
@@ -202,7 +238,7 @@ export default function ArchiveRecordCard({
       return;
     }
 
-    if (typeof patch.note === "string") {
+    if (typeof patch.note === "string" && !(androidAppMode && onRecordUpdated)) {
       onNoteSaved?.(item.id, patch.note);
     }
     onRecordUpdated?.(item.id, patch);
@@ -428,6 +464,7 @@ export default function ArchiveRecordCard({
               </div>
               {isLocalMode || webRecordLayout ? recordMoreMenu : null}
             </div>
+            {!editPanelOpen && progressSlot}
             {pendingUploadSlot}
 
             {!androidAppMode && canEditRecord && cycleOptions.length > 0 && onCycleChange ? (
@@ -528,6 +565,7 @@ export default function ArchiveRecordCard({
                 item={item}
                 onCamera={androidAppMode && !isLocalMode || web && canUploadOrHelp ? () => cameraInputRef.current?.click() : undefined}
                 onAlbum={androidAppMode && !isLocalMode || web && canUploadOrHelp ? () => chooseInputRef.current?.click() : undefined}
+                progressSlot={progressSlot}
                 addingMedia={addingMedia}
                 onClose={() => setEditPanelOpen(false)}
                 onSaved={(patch) => {
@@ -2058,6 +2096,7 @@ function MobileRecordEditPanel({
   onDeleteRequest,
   onCamera,
   onAlbum,
+  progressSlot,
   addingMedia = false,
 }: {
   androidEditPanel: boolean;
@@ -2071,12 +2110,14 @@ function MobileRecordEditPanel({
   onDeleteRequest?: () => void;
   onCamera?: () => void;
   onAlbum?: () => void;
+  progressSlot?: React.ReactNode;
   addingMedia?: boolean;
 }) {
   const { t, language } = useLanguage();
   const web = useWeb();
   const copy = t.record;
   const [note, setNote] = useState(item.note || "");
+  const [saveFailure, setSaveFailure] = useState(false);
   const [timeValue, setTimeValue] = useState(toDateTimeLocalValue(item.record_time));
   const [adjustQuality, setAdjustQuality] = useState(false);
   const initialQuality = useRef(quality);
@@ -2115,7 +2156,8 @@ function MobileRecordEditPanel({
     setSaving(false);
 
     if (error) {
-      showToast(copy.save_failed);
+      if (androidEditPanel) setSaveFailure(true);
+      else showToast(copy.save_failed);
       return;
     }
 
@@ -2184,6 +2226,8 @@ function MobileRecordEditPanel({
         </div>
 
         {androidEditPanel && contentField}
+        {androidEditPanel && saveFailure && <div role="alert">{copy.save_failed}</div>}
+        {androidEditPanel && progressSlot}
         {onCamera || onAlbum ? (
           <>
             {androidEditPanel && quality && (

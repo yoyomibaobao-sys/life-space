@@ -80,6 +80,7 @@ type Props = {
   cycleEnabled?: boolean;
   onCancel?: () => void;
   publicationAccess?: {
+    plusPreview?: boolean;
     ownerId: string;
     scope?: object;
     state: "checking" | "allowed" | "unknown" | "denied";
@@ -366,6 +367,7 @@ export default function AddRecord({
   const editorPaused = authPaused || membershipScope.current.paused ||
     Boolean(publicationAccess && !publicationAccess.isCurrent());
 
+  const showQualityToggle = hasActivePlus(membership) || (membershipLoading && publicationAccess?.plusPreview === true);
   const membershipUnknown = !membershipLoading && (!membership || typeof membership.can_create_content !== "boolean");
   function assertPublicationCurrent() {
     const scope = membershipScope.current, attempt = writeAttempt.current;
@@ -1552,8 +1554,8 @@ export default function AddRecord({
       <div style={{ marginTop: isWebComposer ? "8px" : "10px" }}>
             <div style={isWebComposer ? webPhotoHeadingStyle : mobilePhotoHeadingStyle}>
               <strong style={{ minWidth: 0 }} title={isWebComposer ? (language === "zh" ? "照片（选填）" : "Photos (optional)") : language === "zh" ? `照片（选填，最多 ${MAX_RECORD_PHOTOS_PER_ADD} 张）` : `Up to ${MAX_RECORD_PHOTOS_PER_ADD} photos`}>{language === "zh" ? "照片（选填）" : "Photos (optional)"}</strong>
-              {hasActivePlus(membership) ? <button type="button" aria-pressed={editQuality} disabled={loading || membershipLoading || contentBlocked} onClick={() => setEditQuality(!editQuality)} style={qualityToggleStyle}><span aria-hidden="true" style={{ width: 18, height: 18, flex: "0 0 18px", boxSizing: "border-box", border: `2px solid ${editQuality ? "#008577" : "#808080"}`, borderRadius: "50%", display: "inline-grid", placeItems: "center" }}>{editQuality ? <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#008577" }} /> : null}</span><span>{isWebComposer ? (language === "zh" ? "调整照片画质" : "Adjust photo quality") : (language === "zh" ? "修改清晰度" : "Adjust clarity")}</span></button> : null}
-              {!(publicationAccess && hasActivePlus(membership)) && files.length > 0 ? <span style={isWebComposer ? webPhotoCountStyle : undefined}>{files.length} {language === "zh" ? "张照片" : "photos"}</span> : null}
+              {showQualityToggle ? <button type="button" aria-pressed={editQuality} disabled={loading || membershipLoading || !hasActivePlus(membership) || contentBlocked} onClick={() => setEditQuality(!editQuality)} style={qualityToggleStyle}><span aria-hidden="true" style={{ width: 18, height: 18, flex: "0 0 18px", boxSizing: "border-box", border: `2px solid ${editQuality ? "#008577" : "#808080"}`, borderRadius: "50%", display: "inline-grid", placeItems: "center" }}>{editQuality ? <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#008577" }} /> : null}</span><span>{isWebComposer ? (language === "zh" ? "调整照片画质" : "Adjust photo quality") : (language === "zh" ? "修改清晰度" : "Adjust clarity")}</span></button> : null}
+              {!(publicationAccess && showQualityToggle) && files.length > 0 ? <span style={isWebComposer ? webPhotoCountStyle : undefined}>{files.length} {language === "zh" ? "张照片" : "photos"}</span> : null}
             </div>
         {mobileMode ? (
           <div style={isWebComposer ? webMobilePhotoSectionStyle : mobilePhotoSectionStyle}>

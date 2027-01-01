@@ -13,7 +13,8 @@ import type { MediaItem } from "@/lib/domain-types";
 
 // Existing-record uploads use the same reservation and reconciliation sequence
 // as the website controller. Fail closed: never remove an uncertain upload.
-export async function uploadCloudRecordImages({ recordId, files, userId, quality, qualities }: {
+export async function uploadCloudRecordImages({ recordId, files, userId, quality, qualities, progress }: {
+  progress?: (completed: number) => void;
   quality?: PhotoQuality;
   qualities?: PhotoQuality[];
   recordId: string;
@@ -23,29 +24,33 @@ export async function uploadCloudRecordImages({ recordId, files, userId, quality
   if (!navigator.onLine) throw new Error("network_required");
   const { data: auth, error: authError } = await supabase.auth.getUser();
   if (authError || auth.user?.id !== userId) throw new Error("not_authenticated");
-  const { data: record, error: recordError } = await supabase.from("records")
-    .select("id, archive_id").eq("id", recordId).maybeSingle();
+  const [{ data: record, error: recordError }, membership, maintenance] = await Promise.all([
+    supabase.from("records").select("id, archive_id").eq("id", recordId).maybeSingle(),
+    supabase.rpc("get_my_membership"),
+    isStorageUploadMaintenance(),
+  ]);
   const ownership = record?.archive_id ? await supabase.from("archives")
     .select("id").eq("id", record.archive_id).eq("user_id", userId).maybeSingle() : null;
   if (recordError || !record || ownership?.error || !ownership?.data) {
     throw new Error("not_record_owner");
   }
-  const membership = await supabase.rpc("get_my_membership");
   const entitlement = membership.error ? null : normalizeMembershipRpcResult(membership.data);
   if (membership.error || !canCreateMembershipContent(entitlement)) {
     throw new Error("cloud_membership_read_only");
   }
-  if (await isStorageUploadMaintenance()) throw new Error("upload_maintenance");
+  if (maintenance) throw new Error("upload_maintenance");
   const { accepted, rejectedCount } = limitRecordPhotoBatch(files);
   if (rejectedCount) throw new Error("photo_batch_limit");
 
   const uploaded: MediaItem[] = [];
   for (const [index, original] of accepted.entries()) {
-    const capturedAt = await readImageCapturedAt(original);
     const selectedQuality = qualities?.[index] ?? quality ?? "standard";
-    const standardized = await standardizeRecordPhotoFile(original, {
-      requireSanitized: true, quality: hasActivePlus(entitlement) ? selectedQuality : "standard",
-    });
+    const [capturedAt, standardized] = await Promise.all([
+      readImageCapturedAt(original),
+      standardizeRecordPhotoFile(original, {
+        requireSanitized: true, quality: hasActivePlus(entitlement) ? selectedQuality : "standard",
+      }),
+    ]);
     const file = standardized.file;
     const thumbnail = await createImageThumbnailFile(file);
     const thumb = thumbnail.wasGenerated ? thumbnail.file : null;
@@ -112,6 +117,7 @@ export async function uploadCloudRecordImages({ recordId, files, userId, quality
       if (mirror.endsWith("_pending")) console.warn("R2 existing-record mirror pending:", mirror);
     }
     uploaded.push(row);
+    progress?.(uploaded.length);
   }
   return uploaded;
 }
