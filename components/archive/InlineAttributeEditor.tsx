@@ -1,10 +1,19 @@
 import type { CSSProperties, ReactNode } from "react";
 
 const action: CSSProperties = {
-  width: 32, height: 32, padding: 0, borderRadius: "50%",
-  background: "#f8faf5", color: "#42663b", fontSize: 18,
+  width: 32, height: 32, padding: 0, borderRadius: 6,
+  background: "#fff", color: "#42663b", display: "grid", placeItems: "center",
   border: "1px solid #dce4d6", cursor: "pointer", lineHeight: 1,
 };
+
+function ActionIcon({ confirm = false }: { confirm?: boolean }) {
+  return (
+    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none"
+      stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d={confirm ? "M4 10l4 4 8-9" : "M5 5l10 10M15 5L5 15"} />
+    </svg>
+  );
+}
 
 export default function InlineAttributeEditor({
   original, children, busy, disabled, onConfirm, onCancel, confirm, cancel, error, saving,
@@ -21,8 +30,8 @@ export default function InlineAttributeEditor({
         gridTemplateRows: "minmax(0, 1fr)", gridTemplateColumns: "minmax(0, 1fr) 32px 32px", gap: 2 }}>
         <div inert={busy || undefined} style={{ minWidth: 0 }}>{children}</div>
         <button type="button" aria-label={confirm} disabled={busy || disabled}
-          style={{ ...action, background: "#527c46", color: "#fff" }} onClick={onConfirm}>{busy ? "…" : "✓"}</button>
-        <button type="button" aria-label={cancel} disabled={busy} style={action} onClick={onCancel}>×</button>
+          style={action} onClick={onConfirm}>{busy ? "…" : <ActionIcon confirm />}</button>
+        <button type="button" aria-label={cancel} disabled={busy} style={{ ...action, color: "#757d74" }} onClick={onCancel}><ActionIcon /></button>
       </div>
       {(error || busy) && (
         <span role={error ? "alert" : "status"} style={{ position: "absolute", top: "calc(100% + 6px)",
