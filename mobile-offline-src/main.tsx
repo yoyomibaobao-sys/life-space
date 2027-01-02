@@ -1,5 +1,6 @@
 import { getDurationDays } from "@/lib/project-duration";
 import { authNotice, connectionNotice } from "@/lib/user-notice";
+import { clearCounts, mergeCounts, readCounts, ProjectCountsContext, type OwnerCounts } from "@/lib/owner-project-counts";
 import { AppCardContext } from "@/components/ui/AppCardContext";
 import { installAppDropdowns } from "./app-dropdowns";
 import PlantingRegionField from "@/components/archive/PlantingRegionField";
@@ -349,6 +350,7 @@ function writeShellIdentityCache(userId: string, value: ShellIdentityCache) {
 function clearShellIdentityCache(userId?: string | null) {
   if (!userId) return;
   try {
+    clearCounts(userId);
     window.localStorage.removeItem(`${SHELL_IDENTITY_CACHE_PREFIX}${userId}`);
   } catch {
     // Explicit sign-out still clears in-memory identity even if storage is unavailable.
@@ -1095,10 +1097,17 @@ function App() {
   const loadedOwnerRef = useRef(loadedCloudOwner);
   loadedOwnerRef.current = loadedCloudOwner;
   const [cloudArchives, setCloudArchives] = useState<CloudArchiveSummary[]>([]);
-  const [ownerStats,setOwnerStats] = useState<{owner:string; followers:Map<string,number>}>();
+  const [ownerStats,setOwnerStats] = useState<{owner:string; counts:OwnerCounts}>();
   useEffect(() => {
     if (!online || !cloudUserId || loadedCloudOwner !== cloudUserId || !cloudArchives.length) return;
     let active = true;
+    const validOwner = () => {
+      const current = getAndroidAuthSnapshot();
+      return active && current.status === "signed-in" && !current.explicitSignedOut &&
+        current.verification === "verified" && current.sessionUserId === cloudUserId;
+    };
+    if (!validOwner()) return;
+    setOwnerStats({owner:cloudUserId,counts:mergeCounts(cloudUserId, cloudArchives)});
     const ids = cloudArchives.map(row => row.id);
     const batches = [];
     for (let offset=0; offset<ids.length; offset+=100) {
@@ -1106,13 +1115,13 @@ function App() {
         .eq("owner_id",cloudUserId).in("archive_id",ids.slice(offset,offset+100)));
     }
     void Promise.all(batches).then(results => {
-      if (!active || results.some(result=>result.error)) return;
+      if (!validOwner() || results.some(result=>result.error)) return;
       const followers = new Map<string,number>();
       for (const result of results) for (const row of result.data || []) followers.set(row.archive_id,Number(row.follower_count));
-      setOwnerStats({owner:cloudUserId,followers});
+      setOwnerStats({owner:cloudUserId,counts:mergeCounts(cloudUserId, cloudArchives, followers)});
     }).catch(()=>{ /* Preserve the last known totals on a transient failure. */ });
     return () => { active=false; };
-  }, [online,cloudUserId,loadedCloudOwner,cloudArchives]);
+  }, [online,cloudUserId,loadedCloudOwner,cloudArchives,auth.verification]);
   const [cloudTaxonomy, setCloudTaxonomy] = useState<ProjectTaxonomyEntry[]>([]);
   const [localTaxonomy, setLocalTaxonomy] = useState<ProjectTaxonomyEntry[]>([]);
   const [cloudDepths, setCloudDepths] = useState<ArchiveCategoryDepths>({ ...DEFAULT_ARCHIVE_CATEGORY_DEPTHS });
@@ -1180,6 +1189,9 @@ function App() {
     const trusted = resolveAndroidReadOwner(auth);
     return trusted ? { ...trusted, snapshotOnly: true } : null;
   }, [auth]);
+  const statsOwner = readOwnerContext?.userId;
+  const scopedCounts = useMemo(() => !statsOwner ? null : ownerStats?.owner === statsOwner
+    ? ownerStats : {owner:statsOwner,counts:readCounts(statsOwner)}, [statsOwner,ownerStats]);
   const offlineOwnerRead = !auth.explicitSignedOut && auth.status !== "signed-in" && Boolean(readOwnerContext?.userId) && (auth.status === "offline-owner-read" || auth.status === "checking");
   // A checking transition may keep an already mounted editor in quarantine.
   // This memory-only marker grants NO Owner, DB access or online permission.
@@ -1671,7 +1683,7 @@ function App() {
     lastRecoveryKey.current = "";
     cloudListRequestRef.current += 1;
     setCloudLoading(false);
-    setCloudArchives([]); setLoadedCloudOwner(null);
+    setCloudArchives([]); setLoadedCloudOwner(null); setOwnerStats(undefined);
     setCloudTaxonomy([]);
     experienceRequest.current++;
     experienceTime.current = { scope: "", time: 0 };
@@ -1715,7 +1727,7 @@ function App() {
     if (auth.status === "signed-in" && auth.sessionUserId) {
       if (owner?.userId !== auth.sessionUserId) {
         clearShellIdentityCache(owner?.userId);
-        setCloudArchives([]); setLoadedCloudOwner(null);
+        setCloudArchives([]); setLoadedCloudOwner(null); setOwnerStats(undefined);
         setCloudTaxonomy([]);
         setCloudCaches([]);
         setPendingSync([]);
@@ -1735,7 +1747,7 @@ function App() {
     }
 
     clearShellIdentityCache(owner?.userId);
-    setCloudArchives([]); setLoadedCloudOwner(null);
+    setCloudArchives([]); setLoadedCloudOwner(null); setOwnerStats(undefined);
     setCloudTaxonomy([]);
     setCloudCaches([]);
     setPendingSync([]);
@@ -2978,7 +2990,7 @@ function App() {
       <ArchiveProjectCard
         key={`cloud:${readOwnerContext?.userId}:${archive.id}`}
         stableCover={archive.coverPending && !view.cover ? "pending" : true}
-        project={{ ...view, recordCount: Number(view.recordCount || 0) + (pendingByProject.get(archive.id)?.summaries.reduce((n,s) => n + (s.new_record_count || 0), 0) || 0), followerCount: ownerStats && ownerStats.owner === cloudUserId ? ownerStats.followers.get(archive.id) ?? 0 : undefined, storageLabel: pendingRecordLabel(archive.id) }}
+        project={{ ...view, recordCount: Number(view.recordCount || 0) + (pendingByProject.get(archive.id)?.summaries.reduce((n,s) => n + (s.new_record_count || 0), 0) || 0), followerCount: scopedCounts?.counts.get(archive.id)?.followers, storageLabel: pendingRecordLabel(archive.id) }}
         mobileMode
         compactOwnerHeader
         mobileShowCategoryBadge={false}
@@ -3008,7 +3020,7 @@ function App() {
         latestText: archive.latest_record_note || "",
         latestTime: archive.latest_record_time || archive.created_at,
         storageLabel: pendingRecordLabel(archive.source_cloud_archive_id),
-        followerCount: ownerStats && ownerStats.owner === readOwnerContext?.userId ? ownerStats.followers.get(archive.source_cloud_archive_id || archive.id) ?? 0 : undefined,
+        followerCount: scopedCounts?.counts.get(archive.source_cloud_archive_id || archive.id)?.followers,
         href: undefined,
       }}
       onClick={() => openDetail(archive.id)}
@@ -3432,6 +3444,7 @@ function App() {
   const spaceSearch = projectSearchOpen && <PersonalSpaceSearchInput section={screen.kind === "my-experience" ? "experience" : screen.kind === "video-cards" ? "videos" : "projects"} language={language} value={projectQuery} onChange={setProjectQuery} />;
   const sharedSpaceControls = <><div className="ls-sticky-workspace-header">{spaceIdentity}</div>{spaceNavigation}{spaceSearch}</>;
   return (
+    <ProjectCountsContext.Provider value={scopedCounts}>
     <InternalNavigationProvider
       onNavigate={(href) => {
         try {
@@ -4518,6 +4531,7 @@ function App() {
       <Toast />
     </main>
     </InternalNavigationProvider>
+    </ProjectCountsContext.Provider>
   );
 }
 
