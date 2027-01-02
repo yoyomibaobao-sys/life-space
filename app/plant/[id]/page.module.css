@@ -295,6 +295,7 @@
   }
 
   .mobileHeroTitleRow {
+    min-height: 36px;
     margin-top: 13px;
     display: flex;
     align-items: flex-start;
@@ -314,6 +315,10 @@
   }
 
   .mobileSaveButton {
+    min-width: 84px;
+    justify-content: center;
+    text-align:center;
+    box-sizing: border-box;
     flex-shrink: 0;
     min-height: 36px;
     padding: 6px 12px;

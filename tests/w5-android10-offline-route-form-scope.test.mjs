@@ -42,7 +42,7 @@ test("planting form requires city, has optional district, and displays direct er
   assert.match(form,/category === "plant" \? normalizePlantingRegionForWrite\(plantingRegion\) : normalizePlantingRegion\(plantingRegion\)/);
   assert.match(form,/请选择国家／地区、省／州和城市/);
   assert.match(form,/请填写项目名称/);
-  assert.match(form,/请选择或填写关联指引/);
+  assert.match(form,/请选择指引或点击使用/);
   assert.match(form,/onSubmit=\{submit\} noValidate/);
   assert.match(form,/\{error \? <section className="notice warning"/);
 });
@@ -70,11 +70,11 @@ test("cached/bundled offline guide names are presented and the mandatory name re
   assert.match(guide,/return mergeEntries\(\[\.\.\.BUNDLED_GUIDE_DIRECTORY, \.\.\.cached\]\)/);
   assert.match(form,/setDirectory\(loadOfflineGuideDirectory\(\)\)/);
   assert.match(form,/lifespace-guide-directory-updated/);
-  assert.match(form,/inferProjectGuide\(directory, title, category\)/);
+  assert.match(form,/resolveExactSystemNameCandidate\(options, customName\)/);
   assert.match(form,/guideInputActive && systemName\.trim\(\) && !selectedGuide/);
   assert.match(form,/directory\.filter\(\(candidate\) => candidate\.category === category/);
   assert.match(form,/setSelectedGuide\(candidate\)/);
-  assert.match(form,/if \(!systemName\.trim\(\)\)/);
+  assert.match(form,/if \(!systemName\.trim\(\) \|\| \(!archive && !selectedGuide && acceptedName !== systemName.trim\(\)\)\)/);
 });
 
 test("synced cache editing is closed in UI and database but historical legitimate pending remains",()=>{

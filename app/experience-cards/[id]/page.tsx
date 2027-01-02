@@ -448,7 +448,7 @@ export function ExperienceCardContent({ id, onBack, onDeleted, routerless, onMis
           <div data-app-card-metrics><CardMetrics /></div>
           <section style={heroStyle}>
             <div style={videoColumnStyle} data-app-owner-preview>
-              <ExperiencePreviewMedia cover={item?.thumbnailUrl || item?.coverUrl} />
+              <ExperiencePreviewMedia />
             </div>
             <article data-app-card-info style={infoColumnStyle}>
               <h1 style={titleStyle}>{item?.title || " "}</h1>

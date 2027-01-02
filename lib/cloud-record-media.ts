@@ -13,7 +13,8 @@ import type { MediaItem } from "@/lib/domain-types";
 
 // Existing-record uploads use the same reservation and reconciliation sequence
 // as the website controller. Fail closed: never remove an uncertain upload.
-export async function uploadCloudRecordImages({ recordId, files, userId, quality, qualities, progress }: {
+export async function uploadCloudRecordImages({ recordId, files, userId, quality, qualities, progress, confirmed }: {
+  confirmed?: (count:number, id:string)=>void;
   progress?: (completed: number) => void;
   quality?: PhotoQuality;
   qualities?: PhotoQuality[];
@@ -119,6 +120,7 @@ export async function uploadCloudRecordImages({ recordId, files, userId, quality
     }
     uploaded.push(row);
     progress?.(uploaded.length);
+    confirmed?.(uploaded.length, row.id);
   }
   return uploaded;
 }

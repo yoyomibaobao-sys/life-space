@@ -107,7 +107,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
 
   const retry = onRetry && <button type="button" style={backLinkStyle} onClick={onRetry}>{language === "zh" ? "重新加载" : "Reload"}</button>;
   if (loading) {
-    return <main data-market-detail-view="true" style={pageStyle}>{header}{android ? <section aria-busy="true" className="app-detail-frame">{t.market.loading}</section> : t.market.loading}</main>;
+    return <main data-market-detail-view="true" style={pageStyle}>{header}{android ? <section aria-busy="true" className="app-detail-frame" aria-label={t.market.loading} /> : t.market.loading}</main>;
   }
 
   if (!item) {
@@ -162,7 +162,7 @@ export default function MarketDetailView({ payload, loading, working, online, on
                 <span>{language === "zh" ? "发布" : "Posted"} {compactDate(item.published_at || item.created_at,false)}</span>
                 {updated && <span>{language === "zh" ? "更新" : "Updated"} {compactDate(updated,false)}</span>}
                 <span>{language === "zh" ? "浏览" : "Views"} {item.view_count ?? 0}</span>
-                {savedCount}
+                <span style={{minWidth:"4.5em",fontVariantNumeric:"tabular-nums"}}>{savedCount}</span>
                 {favorite && <span style={{marginInlineStart:"auto"}}>{favorite}</span>}
               </div>
               <div data-market-badges style={badgeRowStyle}>

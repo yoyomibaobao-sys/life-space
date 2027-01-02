@@ -113,14 +113,14 @@ test("public guide library has sections, reusable content, and openable details"
   assert.match(newProject, /searchParams\.get\("system_name"\)/);
 });
 
-test("web new project defaults to plant guide inference and requires a complete planting region", async () => {
+test("web new project defaults to exact plant guides and requires a complete planting region", async () => {
   const [newProject, mobileProject] = await Promise.all([
     source("app/archive/new/page.tsx"),
     source("mobile-offline-src/main.tsx"),
   ]);
 
   assert.match(newProject, /validPreselectedCategory && !preselectedSpeciesId\s*\?\s*validPreselectedCategory\s*:\s*"plant"/);
-  assert.match(newProject, /inferProjectGuide\(systemCandidates, title, category\)/);
+  assert.match(newProject, /resolveExactSystemNameCandidate\(categoryCandidates, suggestionQuery\)/);
   assert.match(newProject, /const \[guideEdited, setGuideEdited\] = useState\(Boolean\(preselectedSystemName\)\)/);
   assert.match(newProject, /suggestionsOpen=\{suggestionsOpen\}/);
   assert.match(newProject, /mode: "local"/);
@@ -265,13 +265,13 @@ test("project forms put category first and keep guide suggestions collapsed unti
   assert.match(web, /fontWeight: 650/);
   assert.ok(form.indexOf("{copy.category} *") < form.indexOf("{copy.title} *"));
   assert.ok(form.indexOf("{copy.title} *") < form.indexOf("{copy.systemName} *"));
-  assert.match(form, /inferProjectGuide\(directory, title, category\)/);
-  assert.match(form, /directory\.filter\(\(candidate\) => candidate\.category === category && candidate\.label\.toLowerCase\(\)\.includes\(guideKeyword\)\)/);
+  assert.match(form, /resolveExactSystemNameCandidate\(options, customName\)/);
+  assert.match(form, /directory\.filter\(item => item.category === category\)/);
   assert.match(form, /guideInputActive && systemName\.trim\(\) && !selectedGuide/);
   assert.ok(web.indexOf("label={copy.category_required}") < web.indexOf("label={copy.project_name_required}"));
   assert.ok(web.indexOf("label={copy.project_name_required}") < web.indexOf("label={systemNameLabel}"));
   assert.match(webPage, /mode: "local"/);
-  assert.match(webPage, /candidate\.label\.toLowerCase\(\)\.includes\(normalizedSuggestionQuery\)/);
+  assert.match(webPage, /const systemOptions = exactGuide \? \[exactGuide\] : \[\]/);
   assert.match(webPage, /suggestionsOpen=\{suggestionsOpen\}/);
   assert.match(web, /position: "static"/);
   assert.match(web, /\$\{copy\.source\}（选填）/);
@@ -370,11 +370,12 @@ test("new projects suggest without filling, reset after clearing, and offer an e
   assert.match(web, /<SystemNameSelector\s+inlineSuggestions/);
   assert.match(selector, /data-ls-dropdown=\{inlineSuggestions \? undefined : "suggestions"\}/);
   assert.doesNotMatch(app, /setSelectedGuide\(inferred|setSystemName\(inferred/);
-  assert.match(app, /if \(!archive && !event.target.value.trim\(\)\)[^}]*setGuideEdited\(false\)[^}]*setSelectedGuide\(undefined\)[^}]*setSystemName\(""\)/);
-  assert.doesNotMatch(app, /customConfirmed|setCustomConfirmed/);
+  assert.match(app, /if \(!archive && \(!event.target.value.trim\(\) \|\| acceptedName\)\)[^}]*setGuideEdited\(false\)[^}]*setSelectedGuide\(undefined\)[^}]*setSystemName\(""\)/);
+  assert.match(app, /acceptedName !== systemName.trim\(\)/);
+  assert.match(app, /setAcceptedName\(customName\)/);
   for (const form of [web, app]) {
     assert.doesNotMatch(form, /未找到匹配指引|作为备选名|作为指引候选名/);
-    assert.match(form, /无匹配，「.+」加入系统候选指引名。/);
-    assert.match(form, /aliases\?\.some\(\(alias\) => alias.toLowerCase\(\).includes/);
+    assert.match(form, /使用「.+」/);
+    assert.doesNotMatch(form, /inferProjectGuide\(/);
   }
 });

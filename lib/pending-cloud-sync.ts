@@ -179,6 +179,7 @@ export type PendingCloudSyncProgress = {
   batchTotal?: number;
   imageId?: string;
   imageFraction?: number;
+  confirmedImageIds?: readonly string[];
   completed: number;
   total: number;
   label: "archive" | "record" | "image";
@@ -189,6 +190,7 @@ export type PendingCloudSyncResult = {
   cloudArchiveId: string | null;
   archiveUpdated: boolean;
   confirmedRecords?: number;
+  cacheRefreshFailed?: boolean;
   recordCount: number;
   imageCount: number;
   failedCount: number;
@@ -1385,6 +1387,7 @@ async function syncPendingCloudArchiveUnlocked(params: {
   let imageCount = 0;
   let failedCount = 0;
   let lastError = "";
+  let cacheRefreshFailed = false;
   let taxonomyWarning: string | null = null;
 
   try {
@@ -1597,6 +1600,7 @@ async function syncPendingCloudArchiveUnlocked(params: {
       const photos = record.images.filter(candidate => isPendingCloudSyncStatus(candidate.sync.status));
       if (photos.length) confirmedRecords.delete(record.id);
       const failuresBefore = failedCount;
+      const confirmedImageIds:string[] = [];
       const imagesBefore = imageCount;
       for (const image of photos) {
         if (!isAndroidOnline()) {
@@ -1622,13 +1626,13 @@ async function syncPendingCloudArchiveUnlocked(params: {
             ).catch(() => undefined);
           }
           completed += 1;
-          params.onProgress?.({ completed, total, label: "image", recordId: record.id });
+          params.onProgress?.({ completed, total, label: "image", confirmedImageIds: [...confirmedImageIds], recordId: record.id });
           continue;
         }
         try {
-          params.onProgress?.({ completed, total, label: "image", recordId: record.id, imageId: image.id, imageFraction: 0 });
+          params.onProgress?.({ completed, total, label: "image", confirmedImageIds: [...confirmedImageIds], recordId: record.id, imageId: image.id, imageFraction: 0 });
           const mirrorOutcome = await syncImage({
-            onBytes: fraction => params.onProgress?.({ completed: completed + fraction, total, label: "image", recordId: record.id, imageId: image.id, imageFraction: fraction }),
+            onBytes: fraction => params.onProgress?.({ completed: completed + fraction, total, label: "image", confirmedImageIds: [...confirmedImageIds], recordId: record.id, imageId: image.id, imageFraction: fraction }),
             resumeVerifiedObjects: params.resumeVerifiedObjects,
             image,
             cloudArchiveId,
@@ -1636,6 +1640,7 @@ async function syncPendingCloudArchiveUnlocked(params: {
             userId,
           });
           imageCount += 1;
+          confirmedImageIds.push(image.id);
           // The cloud source is committed, but an R2 full/thumb journal
           // may still need user-directed verification. Never report PASS here.
           if (process.env.NEXT_PUBLIC_R2_MEDIA_MIRROR_ENABLED === "true" &&
@@ -1648,7 +1653,7 @@ async function syncPendingCloudArchiveUnlocked(params: {
           lastError = errorMessage(error, "照片上传失败。");
         }
         completed += 1;
-        params.onProgress?.({ completed, total, label: "image", recordId: record.id });
+        params.onProgress?.({ completed, total, label: "image", confirmedImageIds: [...confirmedImageIds], recordId: record.id });
       }
       // A retry with only photos pending counts once, after the last receipt.
       if (photos.length && imageCount - imagesBefore === photos.length && failedCount === failuresBefore &&
@@ -1687,6 +1692,7 @@ async function syncPendingCloudArchiveUnlocked(params: {
           await refreshCloudOfflineCacheForArchive(cloudArchiveId, params.ownerContext);
         } catch (error) {
           failedCount += 1;
+          cacheRefreshFailed = true;
           const cacheError = errorMessage(error, "离线缓存更新失败。");
           const cacheWarning = "云端已保存的成功内容未完成本机缓存替换，原始记录和照片已保留。";
           lastError = lastError
@@ -1725,6 +1731,7 @@ async function syncPendingCloudArchiveUnlocked(params: {
     }
     return {
       success,
+      cacheRefreshFailed: cacheRefreshFailed && !remaining && failedCount === 1,
       cloudArchiveId,
       archiveUpdated,
       confirmedRecords: confirmedRecords.size,

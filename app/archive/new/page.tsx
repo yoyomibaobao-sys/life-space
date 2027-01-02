@@ -26,7 +26,7 @@ import {
 } from "@/lib/archive-categories";
 import {
   getSystemNameCandidates,
-  inferProjectGuide,
+  resolveExactSystemNameCandidate,
   hasExactSystemNameCandidate,
   type SystemNameCandidate,
 } from "@/lib/system-name-candidates";
@@ -195,15 +195,8 @@ function NewArchiveContent() {
   const guideSearch = category === "plant" ? speciesSearch : systemSearch;
   const categoryCandidates = systemCandidates.filter((candidate) => candidate.category === category);
   const suggestionQuery = guideEdited ? guideSearch : title.trim();
-  const normalizedSuggestionQuery = suggestionQuery.trim().toLowerCase();
-  const matches = normalizedSuggestionQuery
-    ? categoryCandidates.filter((candidate) => candidate.label.toLowerCase().includes(normalizedSuggestionQuery) ||
-        candidate.aliases?.some((alias) => alias.toLowerCase().includes(normalizedSuggestionQuery)))
-    : [];
-  const best = guideEdited
-    ? inferProjectGuide(systemCandidates, guideSearch, category)
-    : inferProjectGuide(systemCandidates, title, category);
-  const systemOptions = best ? [best, ...matches.filter((item) => item !== best)] : matches;
+  const exactGuide = resolveExactSystemNameCandidate(categoryCandidates, suggestionQuery);
+  const systemOptions = exactGuide ? [exactGuide] : [];
   const suggestionsOpen = !guideEdited
     ? Boolean(title.trim()) && !systemName
     : Boolean(guideSearch.trim()) && (plantSuggestionsOpen || systemSuggestionsOpen);
@@ -256,8 +249,7 @@ function NewArchiveContent() {
       return;
     }
 
-    const cleanSystemName = systemName.trim() || (guideEdited && !candidatesLoading &&
-      !hasExactSystemNameCandidate(categoryCandidates, guideSearch) ? guideSearch.trim() : "");
+    const cleanSystemName = systemName.trim();
 
     if (!cleanSystemName) {
       setPlantSuggestionsOpen(true);
@@ -477,7 +469,7 @@ function NewArchiveContent() {
             }}
             emptyStyle={{ color: "#999", fontSize: 13, padding: 8 }}
             emptyText=""
-            customActionLabel={(value) => language === "zh" ? `无匹配，「${value}」加入系统候选指引名。` : `Use “${value}” as a custom name`}
+            customActionLabel={(value) => language === "zh" ? `使用「${value}」` : `Use “${value}” as a custom name`}
           />
         </>
       }

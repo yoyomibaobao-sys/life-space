@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { supabase } from "@/lib/supabase";
 
@@ -90,9 +90,55 @@ export default function SiteNotices({ manage = false, welcome = false }: { manag
     finally { setBusy(false); }
   }
 
+  const banner = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = banner.current;
+    if (!el || !welcome || manage || !notice) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let resumeAt = performance.now() + 1600;
+    let last = performance.now();
+    let position = 0;
+    let frame = 0;
+    el.scrollLeft = 0;
+    const pause = () => { resumeAt = performance.now() + 3500; };
+    const tick = (now:number) => {
+      const limit = el.scrollWidth - el.clientWidth;
+      if (reduced.matches || limit <= 0) return;
+      if (now < resumeAt || el.matches(":active") || document.activeElement === el && el.matches(":focus-visible")) {
+        position = el.scrollLeft;
+      } else if (position >= limit) {
+        el.scrollLeft = position = 0;
+        resumeAt = now + 1600;
+      } else {
+        position = Math.min(limit,position + Math.min(now-last,80)*0.03);
+        el.scrollLeft = position;
+        if (position >= limit) resumeAt = now + 1800;
+      }
+      last = now;
+      frame = requestAnimationFrame(tick);
+    };
+    el.addEventListener("pointerdown",pause);
+    el.addEventListener("touchmove",pause);
+    const restart = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(tick);
+    };
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(restart) : null;
+    observer?.observe(el);
+    reduced.addEventListener?.("change", restart);
+    restart();
+    return () => {
+      observer?.disconnect();
+      reduced.removeEventListener?.("change", restart);
+      cancelAnimationFrame(frame);
+      el.removeEventListener("pointerdown",pause);
+      el.removeEventListener("touchmove",pause);
+    };
+  },[notice,welcome,manage]);
+
   if (!manage && !notice) return null;
   if (welcome && !manage && notice) return (
-    <section aria-label={label} tabIndex={0} style={{
+    <section ref={banner} aria-label={label} tabIndex={0} style={{
       width:"100%", maxWidth:860, minWidth:0, margin:"0 auto", textAlign:"left",
       fontSize:13, lineHeight:1.55, whiteSpace:"nowrap", overflowX:"auto", overflowY:"hidden", scrollbarWidth:"none",
     }}>

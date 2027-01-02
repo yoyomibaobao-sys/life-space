@@ -1,4 +1,5 @@
 "use client";
+import { useOwnerCounts } from "@/lib/owner-project-counts";
 import DetailFrame from "@/components/mobile/DetailFrame";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -54,7 +55,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
   archiveId: string;
   userId: string;
   onReady?: () => void;
-  openingProject?: {id:string; updated_at?:string|null; title?:string|null; record_count?:number|null; display_cover_thumb_url?:string|null};
+  openingProject?: {id:string; updated_at?:string|null; title?:string|null; record_count?:number|null};
   onBack: () => void;
   onCacheChanged: (fields?: Record<string, unknown>) => Promise<void>;
   onStatusChanged: (help: string, isPublic: boolean) => void;
@@ -84,6 +85,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
   onCancelPendingRecord?: (id: string) => Promise<void>;
 }) {
   const { language, t } = useLanguage();
+  const counts = useOwnerCounts(userId,archiveId);
   const copy = t.archive;
   const recordCopy = t.record;
   const [resolved, setDetail] = useState<Detail | null>(null);
@@ -253,13 +255,13 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
     }
   }
 
-  async function addImages(recordId: string, files: File[], options?: Pick<Parameters<typeof uploadCloudRecordImages>[0], "quality" | "qualities" | "progress">, replaceId?: string) {
+  async function addImages(recordId: string, files: File[], options?: Pick<Parameters<typeof uploadCloudRecordImages>[0], "quality" | "qualities" | "progress" | "confirmed">, replaceId?: string) {
     const record = detail?.records.find(row => row.id === recordId);
     if (!record || !hasPublicationAccess() || mediaLocks.current.has(recordId)) throw new Error(recordCopy.save_failed);
     setError("");
     mediaLocks.current.add(recordId);
     try {
-      const uploaded = await uploadCloudRecordImages({ recordId, files, userId, quality: options?.quality, qualities: options?.qualities, progress: options?.progress });
+      const uploaded = await uploadCloudRecordImages({ recordId, files, userId, quality: options?.quality, qualities: options?.qualities, progress: options?.progress, confirmed: options?.confirmed });
       if (!hasVerifiedOwner()) { changed({}); return; }
       const media = await attachMediaDisplayUrls(supabase, uploaded);
       if (!hasVerifiedOwner()) { changed({}); return; }
@@ -560,7 +562,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
 
 
   if (status === "loading" && androidCompactChrome && !preview)
-    return <DetailFrame wrapTitle onBack={onBack} cover={!suspended && hasLiveAccess() && openingProject?.id === archiveId ? openingProject.display_cover_thumb_url : undefined} />;
+    return <DetailFrame wrapTitle onBack={onBack} />;
   if (status === "loading" && !preview) return <ArchiveProjectDetailLoading>{copy.loading}</ArchiveProjectDetailLoading>;
   if ((status !== "ready" && !preview) || !detail) return <ArchiveProjectDetailStatus
     status={status === "not-found" ? "not-found" : "error"}
@@ -728,7 +730,8 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
       encyclopediaHref={encyclopediaHref}
       systemNameCandidates={candidates} systemNameCandidatesLoading={loadingGuides} systemNameMode="candidate" latestUpdate={archive.last_record_time || records[0]?.record_time || null}
       recordCount={timeline.records.length} durationDays={getDurationDays(archive.created_at || null, archive.ended_at, archive.status)}
-      viewCount={Number(archive.view_count || 0)}
+      viewCount={Number(archive.view_count ?? counts?.views ?? 0)}
+      followerCount={counts?.followers ?? 0}
       activeTab={tab} onTabChange={next=>{if (!transferring) setTab(next);}} experienceTabLabel={
         language === "en"
           ? `${copy.experience_cards} (${experienceCardCount})`

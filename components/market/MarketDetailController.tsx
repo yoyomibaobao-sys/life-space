@@ -40,9 +40,7 @@ export default function MarketDetailController({ id, online, onBack, onDeleted, 
     let cancelled = false;
     setLoading(true);
     setFailed(false);
-    const request = android ? withDetailDeadline(loadMarketPostDetail(supabase, id, listing => {
-      if (!cancelled) { setPayload(listing); setLoading(false); }
-    })) : loadMarketPostDetail(supabase, id);
+    const request = android ? withDetailDeadline(loadMarketPostDetail(supabase, id)) : loadMarketPostDetail(supabase, id);
     void request.then((value) => {
       if (!cancelled) { setPayload(value); setLoading(false); onTitleChange?.(value?.item?.title || ""); }
     }).catch((error) => {
