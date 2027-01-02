@@ -36,7 +36,7 @@ export default function EditRecord({
   function autoResize() {
     const el = textareaRef.current;
     if (!el) return;
-    el.style.height = "auto";
+    el.style.height = "0px";
     el.style.height = el.scrollHeight + "px";
   }
 
@@ -129,7 +129,7 @@ export default function EditRecord({
   return (
     <div style={{ position: "relative" }}>
       <textarea
-        ref={textareaRef}
+        ref={textareaRef} rows={1}
         value={text}
         onChange={(e) => {
           setText(e.target.value);
@@ -147,7 +147,7 @@ export default function EditRecord({
           fontSize: "14px",
           lineHeight: "1.6",
           background: "transparent",
-          minHeight: compact ? 42 : undefined,
+          minHeight: "1.6em", padding: 0, display: "block", boxSizing: "border-box",
         }}
         onKeyDown={(e) => {
           // Enter 保存

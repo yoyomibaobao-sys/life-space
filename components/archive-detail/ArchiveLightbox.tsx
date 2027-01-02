@@ -445,6 +445,16 @@ export default function ArchiveLightbox({
             </div>
           ) : null}
           <div style={mobileImageFrameStyle}>
+            {!mobileToolbarVisible && <div style={{position:"absolute",inset:0,pointerEvents:"none",zIndex:2,color:"white"}}>
+              <span style={{position:"absolute",top:"max(12px, env(safe-area-inset-top))",right:14,borderRadius:18,padding:"3px 10px",fontSize:14,background:"#0007"}}>{index + 1}/{images.length}</span>
+              {images.length > 1 && [-1,1].map(step => <button key={step} type="button"
+                aria-label={step < 0 ? copy.previous_image : copy.next_image}
+                onTouchStart={event=>event.stopPropagation()} onTouchEnd={event=>event.stopPropagation()}
+                onClick={event=>{event.stopPropagation();go(step);}}
+                style={{position:"absolute",top:"50%",transform:"translateY(-50%)",left:step<0?4:undefined,right:step>0?4:undefined,pointerEvents:"auto",border:0,borderRadius:24,width:44,height:44,padding:0,color:"#fffd",background:"#0004",fontSize:30,lineHeight:1}}>
+                <UiIcon name={step < 0 ? "chevron-left" : "chevron-right"} size={24} />
+              </button>)}
+            </div>}
             <img
               src={currentImageUrl}
               alt={current.alt}

@@ -773,6 +773,13 @@ export default function AddRecord({
     return qualities.get(file) ?? defaultPhotoQuality(membershipScope.current.ownerId);
   }
 
+  const lastConfirmedAt = useRef(0);
+  const [confirmedPhotos,setConfirmedPhotos] = useState<File[]>([]);
+  function confirmPhoto(file:File) {
+    lastConfirmedAt.current = Date.now();
+    reportBytes(file,1);
+    setConfirmedPhotos(current=>[...current,file]);
+  }
   const [photoProgress, setPhotoProgress] = useState<number[]>([]);
   const transferring = Boolean(onTransferring && files.length && loading && !editorPaused && !identityBlocked);
   useLayoutEffect(() => {
@@ -1078,6 +1085,8 @@ export default function AddRecord({
       boundary: publicationAccessRef.current?.scope,
       authority: publicationAccessRef.current ? getAndroidAuthSnapshot() : null };
     setPhotoProgress([]);
+    setConfirmedPhotos([]);
+    lastConfirmedAt.current = 0;
     setLoading(true);
     try {
     if (files.length > 0 && (await isStorageUploadMaintenance())) {
@@ -1303,7 +1312,7 @@ export default function AddRecord({
           if (stagedSinglePhoto) {
             stagedSinglePhoto = await bindRecoveryRecord(stagedSinglePhoto, record);
             const completed = await completeRecovery(stagedSinglePhoto, fraction => reportBytes(files[0], fraction));
-            reportBytes(files[0], 1);
+            if (completed.photos.length) confirmPhoto(files[0]);
             uploadedPhotoCount += completed.photos.length;
             uploadedBytes += completed.photos.reduce(
               (total, photo) => total + photo.image.size + (photo.thumbnail?.size || 0), 0);
@@ -1319,7 +1328,7 @@ export default function AddRecord({
               selectedQuality(photo.file, freshMembership),
             );
             uploadedBytes += bytes;
-            if (bytes > 0) { uploadedPhotoCount += 1; reportBytes(photo.file, 1); }
+            if (bytes > 0) { uploadedPhotoCount += 1; confirmPhoto(photo.file); }
           }
         }
       } else {
@@ -1392,6 +1401,9 @@ export default function AddRecord({
         }
       }
 
+      // Let the last acknowledgement remain legible while storage refresh runs.
+      const remaining = lastConfirmedAt.current + 850 - Date.now();
+      if (onTransferring && remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
       assertPublicationCurrent();
       setText("");
       clearSelectedFiles();
@@ -1543,7 +1555,7 @@ export default function AddRecord({
   if (identityBlocked || membershipScope.current.revoked || membershipScope.current.archiveId !== archiveId ||
       (publicationAccess && membershipScope.current.ownerId && publicationAccess.ownerId !== membershipScope.current.ownerId)) return <p role="alert">{language === "zh" ? "请登录项目所属账号。" : "Sign in with the project owner account."}</p>;
 
-  if (transferring) return <PhotoTransfer files={files} progress={photoProgress} zh={language==="zh"} note={text} />;
+  if (transferring) return <PhotoTransfer files={files} confirmed={files.map(file=>confirmedPhotos.includes(file))} progress={photoProgress} zh={language==="zh"} note={text} />;
 
   return (
     <div hidden={editorPaused} aria-hidden={editorPaused || undefined}

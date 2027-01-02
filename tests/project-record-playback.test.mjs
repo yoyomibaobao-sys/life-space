@@ -126,3 +126,11 @@ test("project fullscreen reuses edge-to-edge experience-card styles and hides pr
   assert.match(p, /if \(!fullscreen \|\| !Capacitor\.isNativePlatform\(\) \|\| Capacitor\.getPlatform\(\) !== "android"\) return;/);
   assert.match(p, /setOverlaysWebView\(\{ overlay: true \}\)[^]*?SystemBars\.hide\(\)[^]*?return \(\) => \{\s*void SystemBars\.show\(\)[^]*?setOverlaysWebView\(\{ overlay: false \}\)/);
 });
+
+test("owner mobile header keeps playback beside the guide and gives counters the full next row", async () => {
+  const source = await import("node:fs").then(fs=>fs.readFileSync("components/archive-ui/ArchiveProjectDetailView.tsx","utf8"));
+  assert.match(source, /ownerHeader = mode === "owner" && isMobileViewport/);
+  assert.match(source, /gridColumn: "1 \/ -1", gridRow: 2, flexWrap: "wrap", whiteSpace: "nowrap"/);
+  assert.match(source, /gridColumn: "2",gridRow: 1/);
+  assert.doesNotMatch(source, /播放<br/);
+});

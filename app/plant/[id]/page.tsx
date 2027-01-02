@@ -47,6 +47,7 @@ import type {
   PlantSpeciesRow,
 } from "@/lib/plant-detail-types";
 import styles from "./page.module.css";
+import { plantGuideThumbnail } from "@/lib/plant-guide-thumbnail";
 
 type PlantGrowthCycleRow = {
   species_id: string;
@@ -1518,6 +1519,13 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
     plant?.common_name ||
     plant?.scientific_name ||
     copy.default_title;
+  const thumbnail = plantGuideThumbnail(plant?.scientific_name,plant?.common_name);
+  const guideImage = thumbnail ? <img width={60} height={60} alt={displayName} src={thumbnail}
+    title={language==="zh" ? "AI 植物示意图" : "AI plant illustration"}
+    style={{float:"right",marginLeft:8,borderRadius:12,objectFit:"cover"}} /> : null;
+  const subtype = subCategoryLabel(plant?.sub_category, t.plant.subcategories);
+  const showSubtype = !!subtype && subtype !== plant?.sub_category &&
+    subtype !== categoryLabel(plant?.category, t.plant.categories, t.plant.uncategorized);
   const displayFamily = localizedPlant?.family || plant?.family;
   const displayGrowthType = getPlantGrowthTypeLabel(plant?.growth_type, copy.growth_types);
   const guideHome = searchParams.get("from") === "planting-timing" ? "/planting-timing" : "/plant";
@@ -1815,14 +1823,14 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
             <UiIcon name="arrow-right" size={13} />
             <span>
               {categoryLabel(plant.category, t.plant.categories, t.plant.uncategorized)}
-              {plant.sub_category
-                ? ` · ${subCategoryLabel(plant.sub_category, t.plant.subcategories)}`
+              {showSubtype
+                ? ` · ${subtype}`
                 : ""}
             </span>
           </div>
           <div className={styles.mobileHeroTitleRow}>
             <h1 className={styles.mobileHeroTitle}>{displayName}</h1>
-            {interestAdded ? <SavedGuideStatus category="plant" /> : (
+            {interestAdded ? <Link className={styles.mobileSaveButton} href="/archive/interests?section=plant" style={{display:"inline-flex",alignItems:"center",textDecoration:"none"}}>{language==="zh"?"已收藏":"Saved"}</Link> : (
               <button
                 type="button"
                 onClick={handleAddInterest}
@@ -1865,6 +1873,7 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
         </div>
 
         <div className={styles.heroMeta}>
+          {guideImage}
           {plant.scientific_name && <div>{t.plant.scientific_name}{plant.scientific_name}</div>}
           {aliasNames.length > 0 && <div>{t.plant.aliases}{aliasNames.join(t.plant.alias_separator)}</div>}
           {displayFamily && <div>{copy.family}{displayFamily}</div>}
@@ -1874,8 +1883,8 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
               t.plant.categories,
               t.plant.uncategorized
             )}
-            {plant.sub_category
-              ? ` · ${subCategoryLabel(plant.sub_category, t.plant.subcategories)}`
+            {showSubtype
+              ? ` · ${subtype}`
               : ""}
           </div>
           {displayGrowthType && <div>{copy.growth_type}{displayGrowthType}</div>}

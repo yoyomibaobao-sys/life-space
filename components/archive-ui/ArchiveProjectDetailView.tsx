@@ -94,7 +94,7 @@ export default function ArchiveProjectDetailView({
   onTabChange,
   experienceTabLabel,
   experienceContent,
-  profileExtra,
+  profileExtra: authorInfo,
   mobileOwnerSettings,
   desktopOwnerSettings,
   onToggleArchiveVisibility,
@@ -241,6 +241,11 @@ export default function ArchiveProjectDetailView({
   const hasPlaybackRecords = playbackAllowed && records.some(record => mode === "owner" || record.visibility === "public");
   useEffect(() => { if (!playbackAllowed || (playingRecords && playingRecords !== playbackScope)) setPlayingRecords(null); }, [playbackAllowed, playbackScope, playingRecords]);
   const inApp = useContext(AppCardContext);
+  const ownerHeader = mode === "owner" && isMobileViewport;
+  const profileExtra = ownerHeader ? null : authorInfo;
+  const guideWrap: CSSProperties = ownerHeader ? {
+    gridColumn: "1", gridRow: 1, maxWidth: "100%", whiteSpace: "normal", overflowWrap: "anywhere", lineHeight: 1.25,
+  } : {};
   const endedInApp = inApp && archive.status === "ended";
   const endedDays = endedInApp ? getDurationDays(archive.created_at, archive.ended_at, archive.status) : undefined;
   const followButton = capabilities.canFollow && onToggleFollow ? (
@@ -312,10 +317,14 @@ export default function ArchiveProjectDetailView({
         </header> : null}
 
         <div
+          data-owner-project-summary={ownerHeader || undefined}
           data-android-sticky-project-chrome={stickyMobileChrome && isMobileViewport ? "true" : undefined}
           style={stickyMobileChrome && isMobileViewport ? mobileStickyProjectChromeStyle : undefined}
         >
-        <div style={profileExtra ? {...archiveProjectDetailStatsStyle, gap:"3px 8px", padding:"2px 8px", marginBottom:4} : archiveProjectDetailStatsStyle}>
+        <div style={ownerHeader ? {
+          ...archiveProjectDetailStatsStyle, display: "grid", gridTemplateColumns: "minmax(0,1fr) auto",
+          gap: "2px 8px", marginBottom: 2, padding: "1px 8px 5px", lineHeight: 1.3,
+        } : inApp || profileExtra ? {...archiveProjectDetailStatsStyle, gap:"1px 8px", padding:"1px 8px", marginBottom:2, lineHeight:1.3} : archiveProjectDetailStatsStyle}>
           {profileExtra ? (
             <div style={{ marginInlineEnd: "auto", minWidth: 0, display: "inline-flex", alignItems: "center", gap:6, flexWrap:"wrap" }}>
               {profileExtra}
@@ -324,11 +333,11 @@ export default function ArchiveProjectDetailView({
           ) : null}
           {archiveDisplayName ? (
             encyclopediaHref ? (
-              <InternalLink href={encyclopediaHref} style={archiveProjectDetailGuideLinkStyle}>
+              <InternalLink href={encyclopediaHref} style={{ ...archiveProjectDetailGuideLinkStyle, ...guideWrap }}>
                 {archiveDisplayName}
               </InternalLink>
             ) : (
-              <span style={archiveProjectDetailGuideTextStyle}>{archiveDisplayName}</span>
+              <span style={{ ...archiveProjectDetailGuideTextStyle, ...guideWrap }}>{archiveDisplayName}</span>
             )
           ) : null}
           {statusBadge ? (
@@ -341,8 +350,8 @@ export default function ArchiveProjectDetailView({
           ) : null}
           
           {profileExtra && !playbackAllowed && <span aria-hidden="true" style={{flexBasis:"100%",height:0}} />}
-          <div data-project-playback-row={playbackAllowed || undefined} style={playbackAllowed ? {
-            display: "flex", alignItems: "center", flex: profileExtra ? "1 1 100%" : "1 1 auto", minWidth: 0, flexWrap: "nowrap", gap: 6,
+          <div data-project-playback-row={playbackAllowed || undefined} style={playbackAllowed && !ownerHeader ? {
+            display: "flex", alignItems: "center", flex: profileExtra || inApp ? "1 1 100%" : "1 1 auto", minWidth: 0, flexWrap: "nowrap", gap: 6,
           } : { display: "contents" }}>
           <ProjectMetaLine
             followerCount={followerCount}
@@ -354,12 +363,12 @@ export default function ArchiveProjectDetailView({
             ended={archive.status === "ended"}
             order={["view", "follow", "record", "duration"]}
             style={{ minWidth: 0, flex: "1 1 auto", gap: "5px 10px", fontSize: 13,
-              ...(playbackAllowed ? { flexWrap: "nowrap", whiteSpace: "nowrap", gap: "clamp(4px, 1.7vw, 10px)",
+              ...(ownerHeader ? { gridColumn: "1 / -1", gridRow: 2, flexWrap: "wrap", whiteSpace: "nowrap", justifyContent: "space-between", fontVariantNumeric: "tabular-nums" } : playbackAllowed ? { flexWrap: "nowrap", whiteSpace: "nowrap", gap: "clamp(4px, 1.7vw, 10px)",
                 overflowX: "auto", scrollbarWidth: "none" } : {}) }}
           />
           {projectReview && <div style={{marginInlineStart:"auto"}}><ReviewButton control={projectReview} target="项目"/></div>}
-          {playbackAllowed && <button type="button" data-project-play-records="true" disabled={!hasPlaybackRecords}
-            onClick={() => setPlayingRecords(playbackScope)} style={{ marginInlineStart: "auto", display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap", flexShrink: 0, border: 0, background: "transparent", color: "#416b42", fontSize: 13, fontWeight: 600, padding: "4px 0", cursor: hasPlaybackRecords ? "pointer" : "default" }}>
+          {playbackAllowed && <button type="button" data-project-play-records="true" aria-label={language === "zh" ? "播放记录" : "Play records"} disabled={!hasPlaybackRecords}
+            onClick={() => setPlayingRecords(playbackScope)} style={{ ...(ownerHeader ? {gridColumn: "2",gridRow: 1,minHeight: 32} : {}), marginInlineStart: "auto", display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap", flexShrink: 0, border: 0, background: "transparent", color: "#416b42", fontSize: 13, fontWeight: 600, padding: "4px 0", cursor: hasPlaybackRecords ? "pointer" : "default" }}>
             <UiIcon name="play-circle" size={17} strokeWidth={1.8} />
             {language === "zh" ? "播放记录" : "Play records"}
           </button>}

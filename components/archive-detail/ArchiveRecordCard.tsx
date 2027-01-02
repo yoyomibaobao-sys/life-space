@@ -6,7 +6,7 @@ import { localDateTimeInputToIso, toLocalDateTimeInputValue } from "@/lib/date-t
 import { useEffect, useRef, useState, type RefObject } from "react";
 import InternalLink from "@/components/navigation/InternalLink";
 import DeleteRecordButton from "@/app/archive/[id]/DeleteRecordButton";
-import PhotoTransfer from "@/components/mobile/PhotoTransfer";
+import PhotoTransfer, { photoUploadLabel } from "@/components/mobile/PhotoTransfer";
 import EditRecord from "@/components/EditRecord";
 import TagList from "@/components/TagList";
 import ArchiveCommentsSection from "@/components/archive-detail/ArchiveCommentsSection";
@@ -74,6 +74,7 @@ type ArchiveRecordCardProps = {
   onRemoveTag: (recordId: string, tag: string) => void;
   onAddTag: (recordId: string, tag: string) => Promise<void>;
   onAddMedia?: (recordId: string, files: File[], options?: {
+    confirmed?: (count:number, id:string)=>void;
     progress?: (completed: number) => void;
     successMessage?: string | null;
     emptyMessage?: string | null;
@@ -93,7 +94,7 @@ type ArchiveRecordCardProps = {
   isMobileViewport?: boolean;
   canOpenMediaLightbox?: boolean;
   pendingActions?: Array<{ label: string; onClick: () => void; disabled?: boolean; danger?: boolean }>;
-  imageTransfer?: {imageId?:string; imageFraction?:number};
+  imageTransfer?: {imageId?:string;imageFraction?:number;confirmedImageIds?:readonly string[]};
   pendingUploadSlot?: React.ReactNode;
 };
 
@@ -154,6 +155,13 @@ export default function ArchiveRecordCard({
     web && plusPhotos && currentUserId ? defaultPhotoQuality(currentUserId) : "standard");
   const [addingMedia, setAddingMedia] = useState(false);
   const [previewFiles, setPreviewFiles] = useState<File[]>([]);
+  const [recentImages,setRecentImages] = useState<string[]>([]);
+  useEffect(() => {
+    if (addingMedia || !recentImages.length) return;
+    const timer = window.setTimeout(()=>setRecentImages([]),1200);
+    return () => window.clearTimeout(timer);
+  },[addingMedia,recentImages]);
+  const [confirmedCount, setConfirmedCount] = useState(0);
   const [completed, setCompleted] = useState(0);
   const [failedUpload, setFailedUpload] = useState(false);
   const [savingWithPhotos, setSavingWithPhotos] = useState(false);
@@ -163,7 +171,7 @@ export default function ArchiveRecordCard({
       {language === "zh" ? "上传未完成，请核对已上传照片" : "Check uploaded photos before retrying"}
       <button type="button" onClick={() => setPreviewFiles([])}>{language === "zh" ? "关闭" : "Close"}</button>
     </div> : <>
-      <PhotoTransfer files={previewFiles} zh={language==="zh"}
+      <PhotoTransfer confirmed={previewFiles.map((_,i)=>addingMedia && i<confirmedCount)} files={previewFiles} zh={language==="zh"}
         remove={!addingMedia && !savingWithPhotos ? index=>{setBatchFull(false);setPreviewFiles(files=>files.filter((_,i)=>i!==index));} : undefined}
         progress={savingWithPhotos ? [] : addingMedia ? previewFiles.map((_,i)=>Math.min(1,Math.max(0,completed-i))) : undefined}/>
       {batchFull && <small role="alert">{language==="zh"?"每次最多添加 10 张，请重新选择。":"Select up to 10 photos."}</small>}
@@ -215,6 +223,7 @@ export default function ArchiveRecordCard({
     setAddingMedia(true);
     try {
       if (androidAppMode && !web) {
+        setConfirmedCount(0);
         setCompleted(0);
         setFailedUpload(false);
         setPreviewFiles(nextFiles.slice(0, 10));
@@ -222,6 +231,10 @@ export default function ArchiveRecordCard({
           await onAddMedia(item.id, nextFiles, {
             quality: plusPhotos && editPanelOpen ? editQuality : undefined,
             progress: setCompleted,
+            confirmed: (count, id) => {
+              setConfirmedCount(count);
+              setRecentImages(previous => [...previous,id]);
+            },
           });
           setPreviewFiles([]);
         } catch { setFailedUpload(true); }
@@ -437,7 +450,7 @@ export default function ArchiveRecordCard({
             ) : null}
 
             {(mediaList.length > 0 || (webRecordLayout && addPhotosGridAction)) ? (
-              <MobileRecordMediaGrid imageTransfer={imageTransfer}
+              <MobileRecordMediaGrid imageTransfer={imageTransfer ?? (recentImages.length ? {confirmedImageIds:recentImages} : undefined)}
                 mediaList={mediaList}
                 mediaItems={item.media || []}
                 canOpen={canOpenMediaLightbox}
@@ -449,6 +462,7 @@ export default function ArchiveRecordCard({
               />
             ) : null}
 
+            {(!editPanelOpen || savingWithPhotos) && progressSlot}
             <div style={isLocalMode || webRecordLayout ? mobileRecordTextMenuRowStyle : { marginTop: 2 }}>
               <div style={mobileRecordTextWrapStyle}>
                 <EditRecord confirmEdit={androidEditPanel && !web}
@@ -473,7 +487,6 @@ export default function ArchiveRecordCard({
               </div>
               {isLocalMode || webRecordLayout ? recordMoreMenu : null}
             </div>
-            {(!editPanelOpen || savingWithPhotos) && progressSlot}
             {pendingUploadSlot}
 
             {!androidAppMode && canEditRecord && cycleOptions.length > 0 && onCycleChange ? (
@@ -1169,7 +1182,7 @@ function MobileRecordMediaGrid({
   webLayout = false,
   addPhotosAction,
 }: {
-  imageTransfer?: {imageId?:string;imageFraction?:number};
+  imageTransfer?: {imageId?:string;imageFraction?:number;confirmedImageIds?:readonly string[]};
   mediaList: Array<{ id?: string; url: string; alt: string }>;
   mediaItems: MediaItem[];
   canOpen?: boolean;
@@ -1177,7 +1190,7 @@ function MobileRecordMediaGrid({
   webLayout?: boolean;
   addPhotosAction?: React.ReactNode;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const itemCount = mediaList.length + (addPhotosAction ? 1 : 0);
   if (itemCount === 0) return null;
 
@@ -1194,7 +1207,8 @@ function MobileRecordMediaGrid({
     >
       {mediaList.map((media, mediaIndex) => {
         const target = mediaItems.find((item) => item.id === media.id);
-        const fraction = media.id && media.id === imageTransfer?.imageId ? imageTransfer.imageFraction : undefined;
+        const confirmed = !!media.id && !!imageTransfer?.confirmedImageIds?.includes(media.id);
+        const fraction = confirmed ? 1 : media.id && media.id === imageTransfer?.imageId ? imageTransfer.imageFraction : undefined;
         const image = (<>
           <GuardedRecordImage
             loading="lazy" decoding="async"
@@ -1211,7 +1225,7 @@ function MobileRecordMediaGrid({
             } : mobileRecordMediaImageStyle}
           />
           {fraction !== undefined && <span style={{position:"absolute",bottom:0,left:0,right:0,padding:5,color:"white",background:"#19351ccc"}}>
-            {Math.floor(fraction*100)}%<progress aria-label={media.alt} max={1} value={fraction} style={{display:"block",width:"100%",height:6,accentColor:"#9cce87"}}/>
+            {photoUploadLabel(language==="zh",fraction,confirmed)}<progress aria-label={media.alt} max={1} value={fraction} style={{display:"block",width:"100%",height:6,accentColor:"#9cce87"}}/>
           </span>}
           </>
         );

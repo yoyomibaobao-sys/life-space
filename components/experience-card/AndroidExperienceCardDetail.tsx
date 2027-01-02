@@ -94,7 +94,7 @@ export default function AndroidExperienceCardDetail({
       {loading ? (
         <main style={pageStyle} aria-busy="true">
           <div role="status" aria-label={t.experience.reading_card} data-app-card-metrics><CardMetrics androidDetail /></div>
-          <ExperiencePreviewMedia cover={item?.thumbnailUrl || item?.coverUrl || preview?.coverUrl} />
+          <ExperiencePreviewMedia />
           <section style={{...heroStyle, display: "grid", gap: 5, marginTop: 12}} data-app-overview>
             <ExperiencePreviewFields item={item} />
           </section>

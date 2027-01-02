@@ -24,10 +24,8 @@ export function ExperiencePreviewFields({ item }: { item?: ExperienceCardListIte
   </>;
 }
 
-export function ExperiencePreviewMedia({ cover }: { cover?: string | null }) {
-  return <div data-app-preview-media aria-hidden="true">
-    {cover && <img src={cover} alt="" fetchPriority="high" />}
-  </div>;
+export function ExperiencePreviewMedia() {
+  return <div data-app-preview-media aria-hidden="true" />;
 }
 
 export function OverviewItem({

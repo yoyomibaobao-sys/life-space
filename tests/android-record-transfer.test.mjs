@@ -33,7 +33,7 @@ test("Android edit keeps multiple picks in memory until the user saves once", as
   const handlers=evaluate('let previewFiles=[], addingMedia=false; const setPreviewFiles=x=>previewFiles=typeof x==="function"?x(previewFiles):x; const setAddingMedia=x=>addingMedia=x;'+code,
     '({pick:handleAddMediaFiles, save:()=>commitPhotos(previewFiles), cancel:()=>setPreviewFiles([]), count:()=>previewFiles.length})',
     {androidAppMode:true,web:false,savingWithPhotos:false,editPanelOpen:true,canUploadOrHelp:true,item:{id:"row"},plusPhotos:true,editQuality:"high",
-     cameraInputRef:{},chooseInputRef:{},setCompleted:()=>{},setFailedUpload:()=>{},setBatchFull:()=>{},onAddMedia:async(...args)=>calls.push(args)});
+     cameraInputRef:{},chooseInputRef:{},setCompleted:()=>{},setConfirmedCount:()=>{},setFailedUpload:()=>{},setBatchFull:()=>{},onAddMedia:async(...args)=>calls.push(args)});
   await handlers.pick(["cancelled"]);
   handlers.cancel();
   await handlers.save();
@@ -45,6 +45,7 @@ test("Android edit keeps multiple picks in memory until the user saves once", as
   assert.equal(calls.length,1);
   assert.deepEqual(calls[0][1],["first","second","third"]);
   assert.equal(calls[0][2].quality,"high");
+  assert.equal(typeof calls[0][2].confirmed, "function");
   assert.equal(handlers.count(),0);
   assert.match(component,/onSaved=\{\(patch\) => \{[^]*?void commitPhotos\(previewFiles\)/);
 });
@@ -97,4 +98,25 @@ test("manual sync receipt counts distinct projects and only fully confirmed reco
   assert.equal(partial.phase,"failed");
   assert.equal(receiptText(partial.receipt,true),"2 条记录、1 个项目已上传成功");
   assert.equal(describe([]),"");
+});
+
+test("photo completion requires confirmation for create, edit and offline transfer", () => {
+  const ui=read("components/mobile/PhotoTransfer.tsx");
+  const label=evaluate(ui.slice(ui.indexOf("export function photoUploadLabel"),ui.indexOf("function Photo(")).replace("export function","function"),"photoUploadLabel");
+  assert.equal(label(true,0.51,false),"上传中 51%");
+  assert.equal(label(true,1,false),"核对中");
+  assert.equal(label(true,1,true),"上传完成");
+  assert.match(read("app/archive/[id]/AddRecord.tsx"),/if \(bytes > 0\).*confirmPhoto\(photo.file\)/);
+  assert.match(read("lib/cloud-record-media.ts"),/uploaded.push\(row\);\s*progress.*\s*confirmed\?\.\(uploaded.length, row.id\)/);
+  assert.match(read("lib/pending-cloud-sync.ts"),/await syncImage\([^]*?confirmedImageIds.push\(image.id\)/);
+  const preview=component.indexOf("&& progressSlot}");
+  assert.ok(preview>=0 && preview<component.indexOf("<EditRecord confirmEdit"));
+});
+
+test("no interim project or experience cover, compact note editing, persistent clean-mode paging",()=>{
+  const project=read("components/archive-ui/CloudArchiveDetailController.tsx");
+  assert.doesNotMatch(project,/<DetailFrame[^>]*cover=/);
+  assert.doesNotMatch(read("components/experience-card/ExperienceOverview.tsx"),/<img.*src=\{cover\}/);
+  assert.match(read("components/EditRecord.tsx"),/ref=\{textareaRef\} rows=\{1\}/);
+  assert.match(read("components/archive-detail/ArchiveLightbox.tsx"),/!mobileToolbarVisible && <div[^]*?index \+ 1\}\/\{images.length[^]*?go\(step\)/);
 });

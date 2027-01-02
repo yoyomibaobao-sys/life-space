@@ -1,5 +1,6 @@
 import { getDurationDays } from "@/lib/project-duration";
 import { authNotice, connectionNotice } from "@/lib/user-notice";
+import { clearCounts, mergeCounts, readCounts, ProjectCountsContext, type OwnerCounts } from "@/lib/owner-project-counts";
 import { AppCardContext } from "@/components/ui/AppCardContext";
 import { installAppDropdowns } from "./app-dropdowns";
 import PlantingRegionField from "@/components/archive/PlantingRegionField";
@@ -149,7 +150,7 @@ import {
   findOfflineGuideEntry,
   type OfflineGuideDirectoryEntry,
 } from "@/lib/offline-guide-directory";
-import { inferProjectGuide, resolveExactSystemNameCandidate, type SystemNameCandidate } from "@/lib/system-name-candidates";
+import { resolveExactSystemNameCandidate, type SystemNameCandidate } from "@/lib/system-name-candidates";
 
 import { useLanguage } from "@/lib/i18n/useLanguage";
 import { getArchiveCycleTerminology } from "@/lib/archive-cycle-terminology";
@@ -349,6 +350,7 @@ function writeShellIdentityCache(userId: string, value: ShellIdentityCache) {
 function clearShellIdentityCache(userId?: string | null) {
   if (!userId) return;
   try {
+    clearCounts(userId);
     window.localStorage.removeItem(`${SHELL_IDENTITY_CACHE_PREFIX}${userId}`);
   } catch {
     // Explicit sign-out still clears in-memory identity even if storage is unavailable.
@@ -1095,10 +1097,17 @@ function App() {
   const loadedOwnerRef = useRef(loadedCloudOwner);
   loadedOwnerRef.current = loadedCloudOwner;
   const [cloudArchives, setCloudArchives] = useState<CloudArchiveSummary[]>([]);
-  const [ownerStats,setOwnerStats] = useState<{owner:string; followers:Map<string,number>}>();
+  const [ownerStats,setOwnerStats] = useState<{owner:string; counts:OwnerCounts}>();
   useEffect(() => {
     if (!online || !cloudUserId || loadedCloudOwner !== cloudUserId || !cloudArchives.length) return;
     let active = true;
+    const validOwner = () => {
+      const current = getAndroidAuthSnapshot();
+      return active && current.status === "signed-in" && !current.explicitSignedOut &&
+        current.verification === "verified" && current.sessionUserId === cloudUserId;
+    };
+    if (!validOwner()) return;
+    setOwnerStats({owner:cloudUserId,counts:mergeCounts(cloudUserId, cloudArchives)});
     const ids = cloudArchives.map(row => row.id);
     const batches = [];
     for (let offset=0; offset<ids.length; offset+=100) {
@@ -1106,13 +1115,13 @@ function App() {
         .eq("owner_id",cloudUserId).in("archive_id",ids.slice(offset,offset+100)));
     }
     void Promise.all(batches).then(results => {
-      if (!active || results.some(result=>result.error)) return;
+      if (!validOwner() || results.some(result=>result.error)) return;
       const followers = new Map<string,number>();
       for (const result of results) for (const row of result.data || []) followers.set(row.archive_id,Number(row.follower_count));
-      setOwnerStats({owner:cloudUserId,followers});
+      setOwnerStats({owner:cloudUserId,counts:mergeCounts(cloudUserId, cloudArchives, followers)});
     }).catch(()=>{ /* Preserve the last known totals on a transient failure. */ });
     return () => { active=false; };
-  }, [online,cloudUserId,loadedCloudOwner,cloudArchives]);
+  }, [online,cloudUserId,loadedCloudOwner,cloudArchives,auth.verification]);
   const [cloudTaxonomy, setCloudTaxonomy] = useState<ProjectTaxonomyEntry[]>([]);
   const [localTaxonomy, setLocalTaxonomy] = useState<ProjectTaxonomyEntry[]>([]);
   const [cloudDepths, setCloudDepths] = useState<ArchiveCategoryDepths>({ ...DEFAULT_ARCHIVE_CATEGORY_DEPTHS });
@@ -1180,6 +1189,9 @@ function App() {
     const trusted = resolveAndroidReadOwner(auth);
     return trusted ? { ...trusted, snapshotOnly: true } : null;
   }, [auth]);
+  const statsOwner = readOwnerContext?.userId;
+  const scopedCounts = useMemo(() => !statsOwner ? null : ownerStats?.owner === statsOwner
+    ? ownerStats : {owner:statsOwner,counts:readCounts(statsOwner)}, [statsOwner,ownerStats]);
   const offlineOwnerRead = !auth.explicitSignedOut && auth.status !== "signed-in" && Boolean(readOwnerContext?.userId) && (auth.status === "offline-owner-read" || auth.status === "checking");
   // A checking transition may keep an already mounted editor in quarantine.
   // This memory-only marker grants NO Owner, DB access or online permission.
@@ -1671,7 +1683,7 @@ function App() {
     lastRecoveryKey.current = "";
     cloudListRequestRef.current += 1;
     setCloudLoading(false);
-    setCloudArchives([]); setLoadedCloudOwner(null);
+    setCloudArchives([]); setLoadedCloudOwner(null); setOwnerStats(undefined);
     setCloudTaxonomy([]);
     experienceRequest.current++;
     experienceTime.current = { scope: "", time: 0 };
@@ -1715,7 +1727,7 @@ function App() {
     if (auth.status === "signed-in" && auth.sessionUserId) {
       if (owner?.userId !== auth.sessionUserId) {
         clearShellIdentityCache(owner?.userId);
-        setCloudArchives([]); setLoadedCloudOwner(null);
+        setCloudArchives([]); setLoadedCloudOwner(null); setOwnerStats(undefined);
         setCloudTaxonomy([]);
         setCloudCaches([]);
         setPendingSync([]);
@@ -1735,7 +1747,7 @@ function App() {
     }
 
     clearShellIdentityCache(owner?.userId);
-    setCloudArchives([]); setLoadedCloudOwner(null);
+    setCloudArchives([]); setLoadedCloudOwner(null); setOwnerStats(undefined);
     setCloudTaxonomy([]);
     setCloudCaches([]);
     setPendingSync([]);
@@ -2426,12 +2438,13 @@ function App() {
   async function finishUpload(feedback: UploadFeedback, results: Parameters<typeof uploadReceipt>[1], owner: LocalArchiveOwnerContext) {
     if (results.length && readOwnerRef.current?.userId === feedback.ownerId) {
       const receipt = uploadReceipt(feedback, results);
-      setUploadFeedback(receipt);
+      setUploadFeedback(current => current?.ownerId === feedback.ownerId && current.phase === "uploading"
+        ? { ...receipt, progress: current.progress } : current);
       // A late timer must never clear a newer upload or another account's feedback.
-      window.setTimeout(() => setUploadFeedback(current => current !== receipt ? current :
+      window.setTimeout(() => setUploadFeedback(current => !current || current.receipt !== receipt.receipt ? current :
         receipt.phase === "failed" ? { ...receipt, receipt: undefined } : undefined), 2000);
       // Keep the record's original rail mounted briefly before replacing its local row.
-      if (feedback.recordId && receipt.phase === "success") await new Promise(resolve => setTimeout(resolve, 2000));
+      if (feedback.recordId && (receipt.phase === "success" || receipt.cacheRefreshFailed)) await new Promise(resolve => setTimeout(resolve, 2000));
     }
     await refreshAfterUpload(owner, feedback.ownerId);
   }
@@ -2978,7 +2991,7 @@ function App() {
       <ArchiveProjectCard
         key={`cloud:${readOwnerContext?.userId}:${archive.id}`}
         stableCover={archive.coverPending && !view.cover ? "pending" : true}
-        project={{ ...view, recordCount: Number(view.recordCount || 0) + (pendingByProject.get(archive.id)?.summaries.reduce((n,s) => n + (s.new_record_count || 0), 0) || 0), followerCount: ownerStats && ownerStats.owner === cloudUserId ? ownerStats.followers.get(archive.id) ?? 0 : undefined, storageLabel: pendingRecordLabel(archive.id) }}
+        project={{ ...view, recordCount: Number(view.recordCount || 0) + (pendingByProject.get(archive.id)?.summaries.reduce((n,s) => n + (s.new_record_count || 0), 0) || 0), followerCount: scopedCounts?.counts.get(archive.id)?.followers, storageLabel: pendingRecordLabel(archive.id) }}
         mobileMode
         compactOwnerHeader
         mobileShowCategoryBadge={false}
@@ -3008,7 +3021,7 @@ function App() {
         latestText: archive.latest_record_note || "",
         latestTime: archive.latest_record_time || archive.created_at,
         storageLabel: pendingRecordLabel(archive.source_cloud_archive_id),
-        followerCount: ownerStats && ownerStats.owner === readOwnerContext?.userId ? ownerStats.followers.get(archive.source_cloud_archive_id || archive.id) ?? 0 : undefined,
+        followerCount: scopedCounts?.counts.get(archive.source_cloud_archive_id || archive.id)?.followers,
         href: undefined,
       }}
       onClick={() => openDetail(archive.id)}
@@ -3307,7 +3320,7 @@ function App() {
           message={language === "zh" ? "项目详情加载失败。" : "The project failed to render."}
           backLabel={copy.mySpace} onBack={() => goBackInShell({ kind: "list" })}>
           <ShellPageOptions detailPreview={previewProject ? { title: previewProject.title || copy.project } : undefined}>
-          <CloudProjectRuntime
+          <CloudProjectRuntime ownerLabel={spaceProfile?.username || undefined}
             key={screen.archiveId}
             archiveId={screen.archiveId}
             openingProject={openingProject}
@@ -3432,6 +3445,7 @@ function App() {
   const spaceSearch = projectSearchOpen && <PersonalSpaceSearchInput section={screen.kind === "my-experience" ? "experience" : screen.kind === "video-cards" ? "videos" : "projects"} language={language} value={projectQuery} onChange={setProjectQuery} />;
   const sharedSpaceControls = <><div className="ls-sticky-workspace-header">{spaceIdentity}</div>{spaceNavigation}{spaceSearch}</>;
   return (
+    <ProjectCountsContext.Provider value={scopedCounts}>
     <InternalNavigationProvider
       onNavigate={(href) => {
         try {
@@ -3561,7 +3575,7 @@ function App() {
           ) : null}
         >
           {(hasPendingWork || scopedUploadFeedback?.phase === "uploading" || scopedUploadFeedback?.receipt) && <div className="pending-upload-summary">
-            <span hidden={Boolean(scopedUploadFeedback?.receipt)} style={{ fontSize: 12, fontWeight: 400 }}>{[
+            <span hidden={Boolean(scopedUploadFeedback?.receipt || scopedUploadFeedback?.phase === "uploading")} style={{ fontSize: 12, fontWeight: 400 }}>{[
               workspace.pendingCounts.record > 0 && (language === "zh" ? "待上传记录 " : "Pending records ") + workspace.pendingCounts.record,
               workspace.pendingCounts.archive > 0 && (language === "zh" ? "待上传项目 " : "Pending projects ") + workspace.pendingCounts.archive,
             ].filter(Boolean).join(" · ")}</span>
@@ -3751,6 +3765,7 @@ function App() {
               <DeviceOwnedProjectDetail
                 view={ArchiveProjectDetailView}
                 showFloatingAdd={false}
+                ownerLabel={spaceProfile?.username || undefined}
                 androidCompactChrome
                 detail={detail}
                 pendingPhotos={cloudPendingDetail}
@@ -4106,7 +4121,7 @@ function App() {
       {screen.kind === "experience-detail" ? !online ? <>
         <MobilePageHeaderView title={language === "zh" ? "经验卡详情" : "Experience details"} onBack={() => goBackInShell({ kind: "experience" })} />
       </> : screen.returnTo === "my-experience" || (verifiedUserId && openingCard?.user_id === verifiedUserId) ? (
-        <ShellPageOptions detailPreview={openingCard ? { title: openingCard.title, cover: openingCard.thumbnailUrl || openingCard.coverUrl } : undefined}>
+        <ShellPageOptions detailPreview={openingCard ? { title: openingCard.title } : undefined}>
         <ExperienceCardContent key={screen.id} id={screen.id} routerless initialCard={openingCard}
           onBack={() => goBackInShell({ kind: screen.returnTo ?? "experience" })}
           onMissingUser={() => openCloudLogin("profile", undefined, "/experience-cards")}
@@ -4518,6 +4533,7 @@ function App() {
       <Toast />
     </main>
     </InternalNavigationProvider>
+    </ProjectCountsContext.Provider>
   );
 }
 
@@ -4777,9 +4793,10 @@ function subscribeMobileOverlayOpen(onStoreChange: () => void) {
   return () => observer.disconnect();
 }
 
-function CloudProjectRuntime({ openingProject, archiveId, onReady, online, readOwnerContext, authenticatedOwnerContext, onBack, onCacheChanged, onStatusChanged, onAddRecord, onDeleteArchive, onDeleteRecord, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, quickAddDraft, addRecordRequest = 0, onQuickAddSaved }: {
+function CloudProjectRuntime({ ownerLabel, openingProject, archiveId, onReady, online, readOwnerContext, authenticatedOwnerContext, onBack, onCacheChanged, onStatusChanged, onAddRecord, onDeleteArchive, onDeleteRecord, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, quickAddDraft, addRecordRequest = 0, onQuickAddSaved }: {
   onReady?: () => void;
   openingProject?: CloudArchiveSummary;
+  ownerLabel?: string;
   archiveId: string;
   online: boolean;
   authenticatedOwnerContext: LocalArchiveOwnerContext | null;
@@ -4901,7 +4918,7 @@ function CloudProjectRuntime({ openingProject, archiveId, onReady, online, readO
   if (status === "loading") return <DetailFrame onBack={onBack} wrapTitle />;
   if (status === "ready" && cached && cached.archive.source_cloud_archive_id === archiveId &&
       cached.archive.local_owner_user_id === readOwnerContext.userId) return <DeviceOwnedProjectDetail
-    detail={cached} loadingPreview={loadingPreview} pendingPhotos={pendingDetail} ownerContext={readOwnerContext} onBack={onBack} showFloatingAdd={false} androidCompactChrome
+    detail={cached} ownerLabel={ownerLabel} uploadFeedback={uploadFeedback?.archiveId === cached.archive.id ? uploadFeedback : undefined} loadingPreview={loadingPreview} pendingPhotos={pendingDetail} ownerContext={readOwnerContext} onBack={onBack} showFloatingAdd={false} androidCompactChrome
     onChanged={async () => {
       const result = await resolveLocalArchiveDetail(cached.archive.id, readOwnerContext);
       setCached(result.detail);
@@ -5202,19 +5219,11 @@ function ProjectForm({
   const [guideEdited, setGuideEdited] = useState(Boolean(archive || guide));
   const [guideInputActive, setGuideInputActive] = useState(false);
   const guideKeyword = (guideEdited ? systemName : title).trim().toLowerCase();
-  const best = archive ? null : guideEdited
-    ? inferProjectGuide(directory, systemName, category)
-    : inferProjectGuide(directory, title, category);
-  const customName = systemName.trim();
-  const matches = guideKeyword
-    ? directory.filter((candidate) => candidate.category === category && candidate.label.toLowerCase().includes(guideKeyword))
-    : [];
-  const aliasMatches = !archive && guideKeyword
-    ? directory.filter((item) => item.category === category && !item.label.toLowerCase().includes(guideKeyword)
-        && item.aliases?.some((alias) => alias.toLowerCase().includes(guideKeyword)))
-    : [];
-  const options = [...matches, ...aliasMatches];
-  const guideOptions = best ? [best, ...options.filter((item) => item !== best)] : options;
+  const [acceptedName, setAcceptedName] = useState("");
+  const customName = (guideEdited ? systemName : title).trim();
+  const options = directory.filter(item => item.category === category);
+  const exactGuide = resolveExactSystemNameCandidate(options, customName);
+  const guideOptions = archive ? options.filter(item => item.label.toLowerCase().includes(guideKeyword)) : exactGuide ? [exactGuide] : [];
   const [source, setSource] = useState(archive?.source || "");
   const [plantingRegion, setPlantingRegion] = useState<PlantingRegion | null>(archive ? archive.planting_region || null : loadDefaultPlantingRegion(owner?.userId));
   const [note, setNote] = useState(archive?.note || "");
@@ -5242,8 +5251,8 @@ function ProjectForm({
       setError(language === "zh" ? "请填写项目名称。" : "Project name is required.");
       return;
     }
-    if (!systemName.trim()) {
-      setError(language === "zh" ? "请选择或填写关联指引。" : "Choose or enter an associated guide.");
+    if (!systemName.trim() || (!archive && !selectedGuide && acceptedName !== systemName.trim())) {
+      setError(language === "zh" ? "请选择指引或点击使用。" : "Choose or enter an associated guide.");
       return;
     }
     const normalizedRegion = category === "plant" ? normalizePlantingRegionForWrite(plantingRegion) : normalizePlantingRegion(plantingRegion);
@@ -5353,6 +5362,7 @@ function ProjectForm({
             <label>{copy.category} *</label>
             <select value={category} onChange={(event) => {
               setCategory(event.target.value as ArchiveCategory);
+              setAcceptedName("");
               setGuideEdited(false);
               if (!archive) { setSystemName(""); }
               setSelectedGuide(undefined);
@@ -5369,7 +5379,8 @@ function ProjectForm({
           </div>
           <div className="field"><label>{copy.title} *</label><input value={title} onChange={(event) => {
             setTitle(event.target.value);
-            if (!archive && !event.target.value.trim()) {
+            setAcceptedName("");
+            if (!archive && (!event.target.value.trim() || acceptedName)) {
               setGuideEdited(false);
               setSelectedGuide(undefined);
               setSystemName("");
@@ -5378,6 +5389,7 @@ function ProjectForm({
           }} maxLength={120} placeholder={language === "zh" ? "输入项目名称" : "Enter project name"} /></div>
           <div className="field"><label>{copy.systemName} *</label><input value={systemName} onFocus={() => setGuideInputActive(true)} onBlur={() => setGuideInputActive(false)} onChange={(event) => {
             const value = event.target.value;
+            setAcceptedName("");
             setGuideEdited(Boolean(archive || value.trim()));
             setGuideInputActive(true);
             setSystemName(value);
@@ -5395,8 +5407,14 @@ function ProjectForm({
                       setGuideInputActive(false);
                     }}>{candidate.label}</button>
                 ))}
-                {!archive && customName && (
-                  <span>{language === "zh" ? `无匹配，「${customName}」加入系统候选指引名。` : "“" + customName + "” as a proposed guide name"}</span>
+                {!archive && customName && !exactGuide && acceptedName !== customName && (
+                  <button type="button" onPointerDown={event=>event.preventDefault()} onClick={()=>{
+                    setAcceptedName(customName);
+                    setGuideEdited(true);
+                    setSystemName(customName);
+                    setGuideInputActive(false);
+                    setError("");
+                  }}>{language === "zh" ? "使用「"+customName+"」" : "Use “"+customName+"”"}</button>
                 )}
               </div>
             ) : null}
