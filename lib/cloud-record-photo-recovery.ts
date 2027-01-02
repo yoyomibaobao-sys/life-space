@@ -1,7 +1,7 @@
 import type { PhotoQuality } from "./record-photo-quality";
 import { supabase } from "@/lib/supabase";
 import { standardizeRecordPhotoFile, createImageThumbnailFile } from "@/lib/image-compression";
-import { uploadMediaStorageObject, assertRecordPhotoAttachmentsVerified } from "@/lib/media-storage-upload";
+import { photoByteProgress, uploadMediaStorageObject, assertRecordPhotoAttachmentsVerified } from "@/lib/media-storage-upload";
 import { mirrorCommittedRecordMedia } from "@/lib/r2-business-media-mirror";
 import { reserveStorageUpload, settleStorageUploadReservation } from "@/lib/storage-usage";
 import { canCreateMembershipContent, normalizeMembershipRpcResult } from "@/lib/membership";
@@ -209,16 +209,16 @@ async function storageState(path: string, expectedHash: string) {
 
 // Idempotent media-only reconciliation: NEVER creates a record or deletes an
 // unconfirmed remote object. A missing file is uploaded at its original path.
-export function completeRecovery(original: RecoveryEntry) {
+export function completeRecovery(original: RecoveryEntry, onBytes?: (fraction:number)=>void) {
   const key = entryKey(original.ownerId, original.archiveId, original.requestId) + ":" + original.recordId;
   const active = activeRecoveries.get(key);
   if (active) return active;
-  const work = uploadMissingPhotos(original).finally(() => activeRecoveries.delete(key));
+  const work = uploadMissingPhotos(original, onBytes).finally(() => activeRecoveries.delete(key));
   activeRecoveries.set(key, work);
   return work;
 }
 
-async function uploadMissingPhotos(original: RecoveryEntry) {
+async function uploadMissingPhotos(original: RecoveryEntry, onBytes?: (fraction:number)=>void) {
   const entry = await readRecovery(original.ownerId, original.archiveId, original.requestId);
   if (!entry?.recordId || entry.recordProof !== "create-receipt" || entry.recordId !== original.recordId)
     throw new Error("recovery_record_id_not_confirmed");
@@ -243,11 +243,12 @@ async function uploadMissingPhotos(original: RecoveryEntry) {
     });
     if (!reserve.ok || reserve.reservation_mode !== "reservation")
       throw new Error("recovery_reservation_unconfirmed");
+    const bytes = onBytes ? photoByteProgress(photo.image, photo.thumbnail, onBytes) : {};
     if (existing === "missing") {
       await checkOwner(entry.ownerId, entry.archiveId, entry.recordId);
       const result = await uploadMediaStorageObject(photo.path,
         new File([photo.image], photo.originalName, { type: photo.image.type }),
-        { contentType: photo.image.type || "image/jpeg" });
+        { onBytes: bytes.primary, contentType: photo.image.type || "image/jpeg" });
       if (result.error || await storageState(photo.path, photo.imageHash) !== "present")
         throw new Error("recovery_upload_unknown");
     }
@@ -257,7 +258,7 @@ async function uploadMissingPhotos(original: RecoveryEntry) {
         await checkOwner(entry.ownerId, entry.archiveId, entry.recordId);
         const result = await uploadMediaStorageObject(photo.thumbPath,
           new File([photo.thumbnail], "thumb.jpg", { type: "image/jpeg" }),
-          { contentType: "image/jpeg" });
+          { onBytes: bytes.thumbnail, contentType: "image/jpeg" });
         if (result.error || await storageState(photo.thumbPath, photo.thumbHash) !== "present")
           throw new Error("recovery_thumbnail_upload_unknown");
       }

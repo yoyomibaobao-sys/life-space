@@ -25,7 +25,8 @@ import type { ArchiveCategory } from "@/lib/archive-categories";
 import { getArchiveCategoryLabel } from "@/lib/archive-categories";
 import { findOfflineGuideEntry, loadOfflineGuideDirectory } from "@/lib/offline-guide-directory";
 import type { MediaItem } from "@/lib/domain-types";
-import { loadCloudArchiveDetail } from "@/lib/cloud-archive-detail";
+import { DEFAULT_ARCHIVE_CATEGORY_DEPTHS } from "@/lib/archive-category-settings";
+import { loadCloudArchiveDetail, readOwnerPreview, invalidateOwnerPreview } from "@/lib/cloud-archive-detail";
 import { requestCloudTrash } from "@/lib/cloud-trash";
 import { supabase } from "@/lib/supabase";
 import { showToast } from "@/components/Toast";
@@ -49,11 +50,11 @@ type Detail = NonNullable<Awaited<ReturnType<typeof loadCloudArchiveDetail>>>;
 
 // Android's live owner controller shares the website timeline loader and the
 // single detail presentation. Offline cache is rendered by DeviceOwnedProjectDetail.
-export default function CloudArchiveDetailController({ archiveId, userId, onReady, loadingPreview, onBack, onCacheChanged, onStatusChanged, initialFiles, initialCapturedAt, initialNote, initialTimeMode, initialRecordTime, initialCustomTime, initialVisibility, initialSplitByDate, initialQualities, autoSubmit = false, hideCycleSelection = false, forceUnassignedCycle = false, onRecordCreated, onRecordCancelled, addRecordRequest = 0, showFloatingAdd = true, suspended = false, androidCompactChrome = false, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, onCancelPendingRecord }: {
+export default function CloudArchiveDetailController({ archiveId, userId, onReady, openingProject, onBack, onCacheChanged, onStatusChanged, initialFiles, initialCapturedAt, initialNote, initialTimeMode, initialRecordTime, initialCustomTime, initialVisibility, initialSplitByDate, initialQualities, autoSubmit = false, hideCycleSelection = false, forceUnassignedCycle = false, onRecordCreated, onRecordCancelled, addRecordRequest = 0, showFloatingAdd = true, suspended = false, androidCompactChrome = false, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, onCancelPendingRecord }: {
   archiveId: string;
   userId: string;
   onReady?: () => void;
-  loadingPreview?: React.ReactNode;
+  openingProject?: {id:string; updated_at?:string|null; title?:string|null; record_count?:number|null; display_cover_thumb_url?:string|null};
   onBack: () => void;
   onCacheChanged: (fields?: Record<string, unknown>) => Promise<void>;
   onStatusChanged: (help: string, isPublic: boolean) => void;
@@ -85,11 +86,12 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
   const { language, t } = useLanguage();
   const copy = t.archive;
   const recordCopy = t.record;
-  const [detail, setDetail] = useState<Detail | null>(null);
+  const [resolved, setDetail] = useState<Detail | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "not-found" | "error">("loading");
   const [error, setError] = useState("");
   const [tab, setTab] = useState<ArchiveProjectDetailTabId>("records");
   const [addOpen, setAddOpen] = useState(initialFiles !== undefined);
+  const [transferring, setTransferring] = useState(false);
   const [busy, setBusy] = useState(false);
   const [canWrite, setCanWrite] = useState(false);
   const [canCreateExperience, setCanCreateExperience] = useState(false);
@@ -114,9 +116,9 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
 
   useLayoutEffect(() => {
     // Only a committed, open, authorized composer may survive an unknown result.
-    if (!addOpen || status !== "ready" || !detail || tab !== "records") editorAuthorized.current = false;
+    if (!addOpen || status !== "ready" || !resolved || tab !== "records") editorAuthorized.current = false;
     else if (canWrite) editorAuthorized.current = true;
-  }, [addOpen, status, detail, tab, canWrite]);
+  }, [addOpen, status, resolved, tab, canWrite]);
 
   const auth = useAndroidAuthState();
   const mounted = useRef(true);
@@ -183,6 +185,13 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
       current !== pausedAuthority.current && current.sessionUserId === userId;
   }, [archiveId, userId]);
   const hasLiveAccess = useCallback(() => hasVerifiedOwner() && isAndroidOnline(), [hasVerifiedOwner]);
+  const warm = androidCompactChrome && status === "loading" && !suspended && !resolved && hasLiveAccess() &&
+    openingProject?.id === archiveId ? readOwnerPreview(archiveId,userId) : undefined;
+  const preview = warm && warm.archive.title === openingProject?.title &&
+    warm.archive.updated_at === openingProject?.updated_at &&
+    (openingProject?.record_count == null || openingProject.record_count === warm.records.length)
+    ? warm : undefined;
+  const detail: Detail | null = resolved || (preview ? { ...preview, username:"", subTags:[], groupTags:[], depths:DEFAULT_ARCHIVE_CATEGORY_DEPTHS } : null);
   const hasPublicationAccess = useCallback(() => {
     const proof = writeProof.current;
     return hasLiveAccess() && proof.allowed && proof.epoch === access.current.epoch &&
@@ -203,6 +212,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
   const [hiddenImages, setHiddenImages] = useState<string[]>([]);
   function changed(fields: Record<string, unknown>) {
     mutationId.current++;
+    invalidateOwnerPreview(archiveId,userId);
     void onCacheChanged(fields).catch(cause => console.warn("Owner card update", cause));
   }
   function patchRecord(id: string, patch: Partial<RecordItem>) {
@@ -549,11 +559,10 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
   }
 
 
-  if (status === "loading" && androidCompactChrome) return loadingPreview && !suspended && hasLiveAccess()
-    ? loadingPreview
-    : <div><DetailFrame onBack={onBack} /><p role="status" style={{textAlign:"center"}}>{copy.loading}</p></div>;
-  if (status === "loading") return <ArchiveProjectDetailLoading>{copy.loading}</ArchiveProjectDetailLoading>;
-  if (status !== "ready" || !detail) return <ArchiveProjectDetailStatus
+  if (status === "loading" && androidCompactChrome && !preview)
+    return <DetailFrame wrapTitle onBack={onBack} cover={!suspended && hasLiveAccess() && openingProject?.id === archiveId ? openingProject.display_cover_thumb_url : undefined} />;
+  if (status === "loading" && !preview) return <ArchiveProjectDetailLoading>{copy.loading}</ArchiveProjectDetailLoading>;
+  if ((status !== "ready" && !preview) || !detail) return <ArchiveProjectDetailStatus
     status={status === "not-found" ? "not-found" : "error"}
     title={status === "not-found" ? (language === "zh" ? "找不到项目" : "Project not found") : (language === "zh" ? "项目读取失败" : "Could not load project")}
     message={error || (language === "zh" ? "请联网重试。" : "Connect and retry.")}
@@ -697,16 +706,16 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
     }
   }
 
-  return <><fieldset disabled={quarantined || refreshing} aria-busy={refreshing} hidden={quarantined}
-    aria-hidden={quarantined || undefined}
+  return <><fieldset disabled={quarantined || refreshing} aria-busy={refreshing} hidden={quarantined && !preview}
+    aria-hidden={(quarantined && !preview) || undefined}
     data-cloud-owner-quarantined={quarantined ? "true" : "false"}
-    style={{ margin: 0, padding: 0, border: 0, minWidth: 0, display: quarantined ? "none" : undefined }}
+    style={{ margin: 0, padding: 0, border: 0, minWidth: 0, display: quarantined && !preview ? "none" : undefined }}
     onClickCapture={(event) => { if (!hasVerifiedOwner()) { event.preventDefault(); event.stopPropagation(); } }}
     onInputCapture={(event) => { if (!hasVerifiedOwner()) { event.preventDefault(); event.stopPropagation(); } }}
     onKeyDownCapture={(event) => { if (!hasVerifiedOwner()) { event.preventDefault(); event.stopPropagation(); } }}
     onSubmitCapture={(event) => { if (!hasVerifiedOwner()) { event.preventDefault(); event.stopPropagation(); } }}>
     {error ? <p role="alert" style={{ color: "#a33622", padding: "8px 16px" }}>{error}</p> : null}
-    <ArchiveProjectDetailView
+    <ArchiveProjectDetailView loadingPreview={Boolean(preview)}
       archive={archive} records={timeline.records} cycles={cycles} cycleEnabled={Boolean(archive.cycle_enabled)}
       cloudPlayback playbackAuthorized={!quarantined}
       mode="owner" capabilities={{ canWriteArchive: canWrite, canAddRecord: canWrite, retainRecordComposer: addOpen && editorAuthorized.current && membershipState !== "denied", canManageCycle: canWrite && Boolean(archive.cycle_enabled), canDeleteArchive: true, canToggleVisibility: true }}
@@ -720,7 +729,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
       systemNameCandidates={candidates} systemNameCandidatesLoading={loadingGuides} systemNameMode="candidate" latestUpdate={archive.last_record_time || records[0]?.record_time || null}
       recordCount={timeline.records.length} durationDays={getDurationDays(archive.created_at || null, archive.ended_at, archive.status)}
       viewCount={Number(archive.view_count || 0)}
-      activeTab={tab} onTabChange={setTab} experienceTabLabel={
+      activeTab={tab} onTabChange={next=>{if (!transferring) setTab(next);}} experienceTabLabel={
         language === "en"
           ? `${copy.experience_cards} (${experienceCardCount})`
           : `${copy.experience_cards}（${experienceCardCount}）`
@@ -762,7 +771,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
         <ArchiveCycleSettings enabled={Boolean(archive.cycle_enabled)} busy={busy}
           onSave={({ enabled }) => patchArchive({ cycle_enabled: enabled, next_cycle_name: null })} />
       </>}
-      recordComposer={<ArchiveAddRecordSection archiveId={archiveId} archiveCategory={archive.category}
+      recordComposer={<ArchiveAddRecordSection onTransferChange={setTransferring} archiveId={archiveId} archiveCategory={archive.category}
         projectTitle={archive.title} archiveIsPublic={archive.is_public} activeCycles={archive.cycle_enabled ? activeCycles : []} cycleEnabled={Boolean(archive.cycle_enabled)} mobileMode open={addOpen}
         initialFiles={initialFiles} initialCapturedAt={initialCapturedAt} initialNote={initialNote}
         initialTimeMode={initialTimeMode} initialRecordTime={initialRecordTime} initialCustomTime={initialCustomTime} initialVisibility={initialVisibility}
@@ -797,7 +806,7 @@ export default function CloudArchiveDetailController({ archiveId, userId, onRead
       renderRecord={(item, index) => {
         const pending = timeline.pending.get(item.id);
         if (pending) return <AndroidPendingTimelineRecord key={item.id} archive={archive as ArchiveDetailArchive} row={item} record={pending} index={index} language={language}
-          startTime={timeline.records.at(-1)?.record_time || archive.created_at} busy={pendingBusy} feedback={uploadFeedback?.recordId === pending.id ? uploadFeedback : undefined}
+          startTime={timeline.records.at(-1)?.record_time || archive.created_at} busy={pendingBusy} feedback={uploadFeedback && (uploadFeedback.recordId === pending.id || uploadFeedback.progress?.recordId === pending.id) ? uploadFeedback : undefined}
           onEdit={onEditPendingRecord ? () => onEditPendingRecord(pending.id) : undefined}
           onUpload={onUploadPendingRecord ? () => onUploadPendingRecord(pending.id) : undefined}
           onCancel={onCancelPendingRecord ? () => onCancelPendingRecord(pending.id) : undefined} />;

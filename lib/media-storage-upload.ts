@@ -3,6 +3,7 @@ import { Capacitor } from "@capacitor/core";
 import { requestAndroidRemoteApi } from "@/lib/android-remote-api";
 
 type MediaStorageUploadOptions = {
+  onBytes?: (fraction: number) => void;
   cacheControl?: string;
   contentType?: string;
   upsert?: boolean;
@@ -47,6 +48,32 @@ async function readStorageError(response: Response) {
  * exact file length to the storage.objects INSERT policy as
  * metadata.contentLength.
  */
+function sendWithProgress(url: string, init: RequestInit, onBytes: (fraction: number) => void) {
+  return new Promise<Response>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    new Headers(init.headers).forEach((value, name) => xhr.setRequestHeader(name, value));
+    xhr.upload.onprogress = event => {
+      if (event.lengthComputable && event.total) onBytes(Math.min(1, event.loaded / event.total));
+    };
+    xhr.onerror = xhr.onabort = xhr.ontimeout = () => reject(new Error("Upload interrupted"));
+    xhr.onload = () => {
+      if (!xhr.status) { reject(new Error("Upload not acknowledged")); return; }
+      resolve(new Response(xhr.status === 204 || xhr.status === 205 ? null : xhr.responseText, {status:xhr.status}));
+    };
+    xhr.send(init.body as Blob);
+  });
+}
+
+export function photoByteProgress(image:Blob, thumb:Blob | null | undefined, callback?: (fraction:number)=>void) {
+  const total = image.size + (thumb?.size || 0);
+  if (!callback || !total) return {};
+  return {
+    primary: (fraction:number) => callback(image.size * fraction / total),
+    thumbnail: (fraction:number) => callback((image.size + (thumb?.size || 0) * fraction) / total),
+  };
+}
+
 export async function uploadMediaStorageObject(
   path: string,
   file: Blob,
@@ -73,7 +100,9 @@ export async function uploadMediaStorageObject(
   }
 
   try {
-    const response = await fetch(
+    const send = options.onBytes && typeof XMLHttpRequest !== "undefined"
+      ? (url: string, init: RequestInit) => sendWithProgress(url, init, options.onBytes!) : fetch;
+    const response = await send(
       `${supabaseUrl.replace(/\/+$/, "")}/storage/v1/object/media/${encodeStoragePath(path)}`,
       {
         method: "POST",

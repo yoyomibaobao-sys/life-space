@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import UiIcon from "@/components/ui/UiIcon";
 import { supabase } from "@/lib/supabase";
 import { useLanguage } from "@/lib/i18n/useLanguage";
 
@@ -10,6 +11,7 @@ export default function EditRecord({
   readOnly = false,
   placeholder,
   compact = false,
+  confirmEdit = false,
   onSaved,
   onSaveOverride,
 }: {
@@ -18,10 +20,11 @@ export default function EditRecord({
   readOnly?: boolean;
   placeholder?: string;
   compact?: boolean;
+  confirmEdit?: boolean;
   onSaved?: (nextText: string) => void;
   onSaveOverride?: (nextText: string) => Promise<void> | void;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const resolvedPlaceholder = placeholder || t.record.click_add_content;
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(initialText);
@@ -132,7 +135,8 @@ export default function EditRecord({
           setText(e.target.value);
           autoResize();
         }}
-        onBlur={save}
+        onBlur={confirmEdit ? undefined : save}
+        disabled={loading}
         autoFocus
         placeholder={t.record.input_content}
         style={{
@@ -147,21 +151,28 @@ export default function EditRecord({
         }}
         onKeyDown={(e) => {
           // Enter 保存
-          if (e.key === "Enter" && !e.shiftKey) {
+          if (!confirmEdit && !e.nativeEvent.isComposing && e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
             save();
           }
 
           // ESC 取消
-          if (e.key === "Escape") {
+          if (!loading && e.key === "Escape") {
             e.preventDefault();
             cancel();
           }
         }}
       />
 
-      {/* 状态提示 */}
-      {loading && (
+      {confirmEdit && <div style={{display:"flex",justifyContent:"flex-end",gap:4}}>
+        {(["check","close"] as const).map(icon => <button type="button" key={icon}
+          disabled={loading} aria-label={icon === "check" ? language === "zh" ? "确认" : "Save" : language === "zh" ? "取消" : "Cancel"}
+          onClick={icon === "check" ? save : cancel}
+          style={{width:34,height:34,display:"grid",placeItems:"center",padding:0,background:"#fff",border:"1px solid #dce4d6",borderRadius:6,color:icon === "check" ? "#42663b" : "#757d74"}}>
+          {loading && icon === "check" ? "…" : <UiIcon name={icon} size={17} strokeWidth={1.8} />}
+        </button>)}
+      </div>}
+      {loading && !confirmEdit && (
         <div
           style={{
             position: "absolute",

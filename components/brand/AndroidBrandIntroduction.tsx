@@ -17,7 +17,7 @@ export default function AndroidBrandIntroduction({ language, onLanguageChange, o
 }) {
   const zh = language === "zh";
   return <section data-android-shell-page={onMembership ? "guest-space" : onBack ? "about" : "welcome"} style={pageStyle}>
-    {!onBack && !onMembership && <SiteNotices welcome />}
+    {!onBack && <SiteNotices welcome />}
     <header style={headerStyle}>
       {onBack ? <button type="button" className="secondary-button" onClick={onBack} aria-label={zh ? "返回" : "Back"}>{zh ? "返回" : "Back"}</button> : <span />}
       <div role="group" aria-label={zh ? "语言" : "Language"} style={languageStyle}>

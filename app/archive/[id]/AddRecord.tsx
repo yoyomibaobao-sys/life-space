@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import PhotoTransfer from "@/components/mobile/PhotoTransfer";
+import { useLayoutEffect, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { photoQualities, shortPhotoQualityLabel, defaultPhotoQuality, photoQualityLabel, type PhotoQuality } from "@/lib/record-photo-quality";
 import { supabase } from "@/lib/supabase";
 import { getAndroidAuthSnapshot, isConfirmedInvalidAndroidSession } from "@/lib/android-auth-state";
@@ -24,7 +25,7 @@ import {
   createImageThumbnailFile,
   standardizeRecordPhotoFile,
 } from "@/lib/image-compression";
-import { uploadMediaStorageObject, assertRecordPhotoAttachmentsVerified } from "@/lib/media-storage-upload";
+import { photoByteProgress, uploadMediaStorageObject, assertRecordPhotoAttachmentsVerified } from "@/lib/media-storage-upload";
 import { mirrorCommittedRecordMedia } from "@/lib/r2-business-media-mirror";
 import {
   bindRecoveryRecord, completeRecovery, eraseRecovery, markRecoveryUnknown,
@@ -79,6 +80,7 @@ type RecordVisibility = "public" | "private";
 type Props = {
   cycleEnabled?: boolean;
   onCancel?: () => void;
+  onTransferring?: (active:boolean)=>void;
   publicationAccess?: {
     plusPreview?: boolean;
     ownerId: string;
@@ -124,6 +126,7 @@ function getCurrentLocalDateTimeInputValue() {
 }
 
 export default function AddRecord({
+  onTransferring,
   archiveId,
   archiveCategory,
   archiveIsPublic,
@@ -770,6 +773,22 @@ export default function AddRecord({
     return qualities.get(file) ?? defaultPhotoQuality(membershipScope.current.ownerId);
   }
 
+  const [photoProgress, setPhotoProgress] = useState<number[]>([]);
+  const transferring = Boolean(onTransferring && files.length && loading && !editorPaused && !identityBlocked);
+  useLayoutEffect(() => {
+    onTransferring?.(transferring);
+    return () => onTransferring?.(false);
+  }, [onTransferring, transferring]);
+  function reportBytes(file: File, fraction:number) {
+    const index = files.indexOf(file);
+    if (!onTransferring || index < 0) return;
+    setPhotoProgress(previous => {
+      const next = [...previous];
+      next[index] = Math.max(next[index] || 0, fraction);
+      return next;
+    });
+  }
+
   async function uploadMedia(
     recordId: string,
     userId: string,
@@ -835,10 +854,12 @@ export default function AddRecord({
     setStorageUsedBytes(reserveResult.storage_used);
 
     assertPublicationCurrent();
+    const bytes = onTransferring ? photoByteProgress(uploadFile, thumbFile, fraction => reportBytes(file, fraction)) : {};
     const { error: uploadError } = await uploadMediaStorageObject(
       fileName,
       uploadFile,
       {
+        onBytes: bytes.primary,
         contentType: uploadFile.type || "image/jpeg",
       }
     );
@@ -867,6 +888,7 @@ export default function AddRecord({
         thumbName,
         thumbFile,
         {
+          onBytes: bytes.thumbnail,
           contentType: thumbFile.type || "image/jpeg",
         }
       );
@@ -1055,6 +1077,8 @@ export default function AddRecord({
     writeAttempt.current = { epoch: membershipScope.current.epoch,
       boundary: publicationAccessRef.current?.scope,
       authority: publicationAccessRef.current ? getAndroidAuthSnapshot() : null };
+    setPhotoProgress([]);
+    setLoading(true);
     try {
     if (files.length > 0 && (await isStorageUploadMaintenance())) {
       showToast(copy.maintenance_record_not_saved);
@@ -1078,7 +1102,7 @@ export default function AddRecord({
       return;
     }
 
-    setLoading(true);
+
     let submissionRequestId: string | null = null;
     let submissionOwnerId: string | null = null;
     let stagedSinglePhoto: RecoveryEntry | null = null;
@@ -1278,7 +1302,8 @@ export default function AddRecord({
 
           if (stagedSinglePhoto) {
             stagedSinglePhoto = await bindRecoveryRecord(stagedSinglePhoto, record);
-            const completed = await completeRecovery(stagedSinglePhoto);
+            const completed = await completeRecovery(stagedSinglePhoto, fraction => reportBytes(files[0], fraction));
+            reportBytes(files[0], 1);
             uploadedPhotoCount += completed.photos.length;
             uploadedBytes += completed.photos.reduce(
               (total, photo) => total + photo.image.size + (photo.thumbnail?.size || 0), 0);
@@ -1294,7 +1319,7 @@ export default function AddRecord({
               selectedQuality(photo.file, freshMembership),
             );
             uploadedBytes += bytes;
-            if (bytes > 0) uploadedPhotoCount += 1;
+            if (bytes > 0) { uploadedPhotoCount += 1; reportBytes(photo.file, 1); }
           }
         }
       } else {
@@ -1395,8 +1420,8 @@ export default function AddRecord({
       showToast(t.error);
     }
 
-    setLoading(false);
     } finally {
+      setLoading(false);
       publicationBusy.current = false;
       writeAttempt.current = null;
     }
@@ -1517,6 +1542,8 @@ export default function AddRecord({
 
   if (identityBlocked || membershipScope.current.revoked || membershipScope.current.archiveId !== archiveId ||
       (publicationAccess && membershipScope.current.ownerId && publicationAccess.ownerId !== membershipScope.current.ownerId)) return <p role="alert">{language === "zh" ? "请登录项目所属账号。" : "Sign in with the project owner account."}</p>;
+
+  if (transferring) return <PhotoTransfer files={files} progress={photoProgress} zh={language==="zh"} note={text} />;
 
   return (
     <div hidden={editorPaused} aria-hidden={editorPaused || undefined}

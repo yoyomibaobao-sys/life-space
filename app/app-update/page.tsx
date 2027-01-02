@@ -101,7 +101,6 @@ export default function AndroidAppUpdatePage({ onBack }: { onBack?: () => void }
       )}
       <section className={styles.card}>
         <h1>{t.app_update.title}</h1>
-        <p className={styles.intro}>{t.app_update.intro}</p>
         <div className={styles.versionRow}>
           <span>{t.app_update.current_version}</span>
           <strong>{update.currentVersion?.versionName || (unsupported ? t.app_update.legacy_version : androidOnly ? "—" : t.app_update.reading_version)}</strong>

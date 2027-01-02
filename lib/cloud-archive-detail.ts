@@ -146,9 +146,26 @@ type Entry = [string, string, TimelineRow | null];
 type Snapshot = { archive: ArchiveDetailArchive; cycles: ArchiveCycle[]; entries: Entry[] };
 type CachedRow = { version: string; row: TimelineRow };
 const unavailable = new WeakSet<typeof supabase>();
+// Snapshot lifetime follows the exact owner RPC result, including row and media versions.
+type OwnerPreview = { archive: ArchiveDetailArchive; records: RecordItem[]; cycles: ArchiveCycle[]; until: number };
+let previews = new WeakMap<Map<string, CachedRow>, OwnerPreview>();
+
+export function readOwnerPreview(archiveId:string, userId:string, client:typeof supabase = supabase) {
+  const rows = sessions.get(client)?.get(userId + ":" + archiveId);
+  const preview = rows && previews.get(rows);
+  return preview && preview.until > Date.now() && preview.archive.id === archiveId &&
+    preview.archive.user_id === userId && !preview.archive.trashed_at ? preview : undefined;
+}
+
+export function invalidateOwnerPreview(archiveId:string, userId:string) {
+  const rows = sessions.get(supabase)?.get(userId + ":" + archiveId);
+  if (rows) previews.delete(rows);
+}
+
 let sessions = new WeakMap<typeof supabase, Map<string, Map<string, CachedRow>>>();
 
 export function clearOwnerTimelineCache() {
+  previews = new WeakMap();
   sessions = new WeakMap();
   prepared = new WeakMap();
 }
@@ -197,7 +214,11 @@ async function readDelta(client: typeof supabase, archiveId: string, userId: str
   cache.delete(key);
   if (current.size <= 1000) cache.set(key, current);
   if (cache.size > 5) cache.delete(cache.keys().next().value!);
-  return { archive: snapshot.archive, ...await formatTimeline(client, rows, snapshot.cycles, Boolean(signal)) };
+  const timeline = { archive: snapshot.archive, ...await formatTimeline(client, rows, snapshot.cycles, Boolean(signal)) };
+  if (signal && !signal.aborted && cache.get(key) === current && sessions.get(client) === cache) {
+    previews.set(current, { ...timeline, until: Date.now() + 10000 });
+  }
+  return timeline;
 }
 
 // Read children through their owner-scoped parent, under the same RLS snapshot.

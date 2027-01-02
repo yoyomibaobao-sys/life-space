@@ -40,6 +40,7 @@ export default function AndroidPendingTimelineRecord({ archive, row, record, ind
       startTime={startTime||archive.created_at} isHighlighted={false} sameTagLinks={[]}
       onOpenLightbox={(media,i,current)=>{const images=media.map(m=>({id:m.id,recordId:m.record_id,url:m.display_url||m.url||"",alt:m.original_filename||""})).filter(m=>m.url);if(images.length)setLightbox({images,index:i,note:current.note||""});}}
       onDeleteMedia={async()=>{}} onVisibilityChange={async()=>{}} onSetHelpStatus={async()=>{}} onRemoveTag={()=>{}} onAddTag={async()=>{}}
+      imageTransfer={feedback?.progress}
       pendingUploadSlot={<PendingUploadRail language={language} label={zh?"上传":"Upload"} pendingLabel={zh?"记录待上传":"Record pending upload"} busy={blocked} onUpload={onUpload} feedback={feedback}/>}
       pendingActions={[
         {label:zh?"编辑":"Edit",disabled:blocked||!onEdit||record.sync.status!=="pending-cloud-sync"||Boolean(record.sync.attempt_count),onClick:()=>onEdit?.()},

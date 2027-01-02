@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useState } from "react";
 import AddRecord from "@/app/archive/[id]/AddRecord";
 import ArchiveRecordComposer from "@/components/archive-ui/ArchiveRecordComposer";
 import type { ArchiveCycle } from "@/lib/archive-detail-types";
@@ -29,6 +30,7 @@ export default function ArchiveAddRecordSection({
   autoSubmit = false,
   hideCycleSelection = false,
   forceUnassignedCycle = false,
+  onTransferChange,
   publicationAccess,
 }: {
   projectTitle?: string;
@@ -53,19 +55,25 @@ export default function ArchiveAddRecordSection({
   autoSubmit?: boolean;
   hideCycleSelection?: boolean;
   forceUnassignedCycle?: boolean;
+  onTransferChange?: (active:boolean)=>void;
   publicationAccess?: Parameters<typeof AddRecord>[0]["publicationAccess"];
 }) {
+  const [transferring, setTransferring] = useState(false);
+  useLayoutEffect(() => {
+    onTransferChange?.(transferring && open);
+    return () => onTransferChange?.(false);
+  }, [transferring, open, onTransferChange]);
   const { t } = useLanguage();
 
   if (mobileMode && !open) return null;
 
   return (
-    <ArchiveRecordComposer title={projectTitle}
+    <ArchiveRecordComposer transferring={transferring && open} title={projectTitle}
       mobileMode={mobileMode}
       open={open}
       onClose={onClose}
     >
-      <AddRecord onCancel={projectTitle ? onClose : undefined} cycleEnabled={cycleEnabled}
+      <AddRecord onTransferring={mobileMode && publicationAccess ? setTransferring : undefined} onCancel={projectTitle ? onClose : undefined} cycleEnabled={cycleEnabled}
         archiveId={archiveId}
         archiveCategory={archiveCategory}
         archiveIsPublic={archiveIsPublic}

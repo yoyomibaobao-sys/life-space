@@ -2,7 +2,7 @@ import { supabase } from "@/lib/supabase";
 import { createImageThumbnailFile, standardizeRecordPhotoFile } from "@/lib/image-compression";
 import { readImageCapturedAt } from "@/lib/photo-metadata";
 import { limitRecordPhotoBatch } from "@/lib/record-photo-batches";
-import { uploadMediaStorageObject, assertRecordPhotoAttachmentsVerified } from "@/lib/media-storage-upload";
+import { photoByteProgress, uploadMediaStorageObject, assertRecordPhotoAttachmentsVerified } from "@/lib/media-storage-upload";
 import { mirrorCommittedRecordMedia } from "@/lib/r2-business-media-mirror";
 import { isStorageUploadMaintenance } from "@/lib/storage-upload-maintenance";
 import type { PhotoQuality } from "@/lib/record-photo-quality";
@@ -68,7 +68,8 @@ export async function uploadCloudRecordImages({ recordId, files, userId, quality
       reservation_mode: reservationResult.reservation_mode,
       reserved_bytes: file.size + (thumb?.size || 0),
     } as const;
-    const primary = await uploadMediaStorageObject(path, file, { contentType: file.type || "image/jpeg" });
+    const bytes = progress ? photoByteProgress(file, thumb, fraction => progress(index + fraction)) : {};
+    const primary = await uploadMediaStorageObject(path, file, { onBytes: bytes.primary, contentType: file.type || "image/jpeg" });
     if (primary.error) {
       await supabase.storage.from("media").remove([path]);
       await cancelStorageUploadReservation(reservation);
@@ -76,7 +77,7 @@ export async function uploadCloudRecordImages({ recordId, files, userId, quality
     }
     let committedThumb: string | null = null;
     if (thumb && thumbPath) {
-      const thumbResult = await uploadMediaStorageObject(thumbPath, thumb, { contentType: thumb.type || "image/jpeg" });
+      const thumbResult = await uploadMediaStorageObject(thumbPath, thumb, { onBytes: bytes.thumbnail, contentType: thumb.type || "image/jpeg" });
       if (!thumbResult.error) committedThumb = thumbPath;
     }
     await assertRecordPhotoAttachmentsVerified([path, committedThumb]);

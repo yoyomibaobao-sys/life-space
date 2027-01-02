@@ -99,7 +99,7 @@ import GuideDetailView from "@/components/plant-detail/GuideDetailView";
 import ArchiveWorkspaceTemplate from "@/components/archive-ui/ArchiveWorkspaceTemplate";
 import DeviceOwnedProjectDetail from "@/components/archive-ui/DeviceOwnedProjectDetail";
 import { watchOwnerTimelines } from "@/lib/android-owner-preload";
-import { clearOwnerTimelineCache, prepareOwnerTimeline } from "@/lib/cloud-archive-detail";
+import { clearOwnerTimelineCache, prepareOwnerTimeline, invalidateOwnerPreview } from "@/lib/cloud-archive-detail";
 import CloudArchiveDetailController from "@/components/archive-ui/CloudArchiveDetailController";
 import PublicCloudArchiveRouteController from "@/components/archive-ui/PublicCloudArchiveRouteController";
 import ArchiveProjectDetailView from "@/components/archive-ui/ArchiveProjectDetailView";
@@ -119,7 +119,7 @@ import MobileBottomNavigationView, {
 } from "@/components/mobile/MobileBottomNavigationView";
 import AndroidQuickCamera from "@/components/mobile/AndroidQuickCamera";
 import { canCancelPendingTimelineRecord } from "@/lib/android-pending-timeline";
-import PendingUploadRail, { type UploadFeedback } from "@/components/mobile/PendingUploadRail";
+import PendingUploadRail, { uploadReceipt, type UploadFeedback } from "@/components/mobile/PendingUploadRail";
 import AppConfirmDialog from "@/components/mobile/AppConfirmDialog";
 import Toast, { showToast } from "@/components/Toast";
 import { getMobilePrimaryNavigationDescriptors } from "@/components/mobile/mobilePrimaryNavigation";
@@ -1295,6 +1295,7 @@ function App() {
         session.sessionUserId === owner && !session.explicitSignedOut;
     };
     if (!current()) return;
+    invalidateOwnerPreview(id, owner);
     if (loadedOwnerRef.current === owner) {
       const updates = catalogChanges.current;
       updates.set(id, { ...updates.get(id), ...fields });
@@ -2414,11 +2415,25 @@ function App() {
 
   async function refreshAfterUpload(context: LocalArchiveOwnerContext, ownerId: string) {
     if (readOwnerRef.current?.userId !== ownerId) return;
+    clearOwnerTimelineCache();
     setSyncRevision(value => value + 1);
     // A refresh failure does not undo a committed upload.
     window.dispatchEvent(new Event("lifespace-cloud-sync-complete"));
     const results = await Promise.allSettled([loadList(context), loadCloudList(ownerId)]);
     if (results[0].status === "rejected" && readOwnerRef.current?.userId === ownerId) refreshListSafely();
+  }
+
+  async function finishUpload(feedback: UploadFeedback, results: Parameters<typeof uploadReceipt>[1], owner: LocalArchiveOwnerContext) {
+    if (results.length && readOwnerRef.current?.userId === feedback.ownerId) {
+      const receipt = uploadReceipt(feedback, results);
+      setUploadFeedback(receipt);
+      // A late timer must never clear a newer upload or another account's feedback.
+      window.setTimeout(() => setUploadFeedback(current => current !== receipt ? current :
+        receipt.phase === "failed" ? { ...receipt, receipt: undefined } : undefined), 2000);
+      // Keep the record's original rail mounted briefly before replacing its local row.
+      if (feedback.recordId && receipt.phase === "success") await new Promise(resolve => setTimeout(resolve, 2000));
+    }
+    await refreshAfterUpload(owner, feedback.ownerId);
   }
 
   async function uploadPending(localArchiveId: string) {
@@ -2438,13 +2453,11 @@ function App() {
         ownerContext: authenticatedOwnerContext,
         onProgress: progress => setUploadFeedback({ ...feedback, progress }),
       });
-      if (result.success) { setUploadFeedback({ ...feedback, phase: "success" }); await new Promise(resolve => setTimeout(resolve, 700)); }
-      await refreshAfterUpload(authenticatedOwnerContext, cloudUserId);
-      if (!result.success) setUploadFeedback({ ...feedback, phase: "failed" });
+      await finishUpload(feedback, [result], authenticatedOwnerContext);
     } catch (error) {
       setUploadFeedback({ ...feedback, phase: "failed" });
     } finally {
-      setUploadFeedback(current => current?.phase === "failed" ? current : undefined);
+      setUploadFeedback(current => current?.phase === "uploading" ? undefined : current);
       setSyncingArchiveId(null);
     }
   }
@@ -2464,12 +2477,10 @@ function App() {
         ownerContext: authenticatedOwnerContext,
         onProgress: progress => setUploadFeedback({ ...feedback, progress }),
       });
-      if (result.success) { setUploadFeedback({ ...feedback, phase: "success" }); await new Promise(resolve => setTimeout(resolve, 700)); }
-      await refreshAfterUpload(authenticatedOwnerContext, cloudUserId);
-      if (!result.success) setUploadFeedback({ ...feedback, phase: "failed" });
+      await finishUpload(feedback, [result], authenticatedOwnerContext);
     } catch (error) {
       setUploadFeedback({ ...feedback, phase: "failed" });
-    } finally { setUploadFeedback(current => current?.phase === "failed" ? current : undefined); setSyncingArchiveId(null); }
+    } finally { setUploadFeedback(current => current?.phase === "uploading" ? undefined : current); setSyncingArchiveId(null); }
   }
 
   async function uploadAllPending() {
@@ -2481,13 +2492,11 @@ function App() {
     setUploadFeedback(feedback);
     try {
       const results = await syncAndroidAllPendingCloudArchives({ ownerContext: authenticatedOwnerContext, onProgress: (archiveId, progress) => setUploadFeedback({ ...feedback, archiveId, progress }) });
-      if (results.length && results.every(result => result.success)) { setUploadFeedback({ ...feedback, phase: "success" }); await new Promise(resolve => setTimeout(resolve, 700)); }
-      await refreshAfterUpload(authenticatedOwnerContext, cloudUserId);
-      if (results.some(result => !result.success)) setUploadFeedback({ ...feedback, phase: "failed" });
+      await finishUpload(feedback, results, authenticatedOwnerContext);
     } catch (error) {
       setUploadFeedback({ ...feedback, phase: "failed" });
     } finally {
-      setUploadFeedback(current => current?.phase === "failed" ? current : undefined);
+      setUploadFeedback(current => current?.phase === "uploading" ? undefined : current);
       setSyncingArchiveId(null);
     }
   }
@@ -2507,13 +2516,11 @@ function App() {
         setUploadFeedback({ ...feedback, archiveId: summary.local_archive_id });
         results.push(await syncAndroidPendingCloudArchive({ localArchiveId: summary.local_archive_id, ownerContext: authenticatedOwnerContext, onProgress: progress => setUploadFeedback({ ...feedback, archiveId: summary.local_archive_id, progress }) }));
       }
-      if (results.length && results.every(result => result.success)) { setUploadFeedback({ ...feedback, phase: "success" }); await new Promise(resolve => setTimeout(resolve, 700)); }
-      await refreshAfterUpload(authenticatedOwnerContext, cloudUserId);
-      if (results.some(result => !result.success)) setUploadFeedback({ ...feedback, phase: "failed" });
+      await finishUpload(feedback, results, authenticatedOwnerContext);
     } catch (error) {
       setUploadFeedback({ ...feedback, phase: "failed" });
     } finally {
-      setUploadFeedback(current => current?.phase === "failed" ? current : undefined);
+      setUploadFeedback(current => current?.phase === "uploading" ? undefined : current);
       setSyncingArchiveId(null);
     }
   }
@@ -2535,17 +2542,11 @@ function App() {
           onProgress: progress => setUploadFeedback({ ...feedback, archiveId: summary.local_archive_id, progress }),
         }));
       }
-      if (results.length && results.every(result => result.success)) {
-        setUploadFeedback({ ...feedback, phase: "success" });
-        await new Promise(resolve => setTimeout(resolve, 700));
-      }
-      await refreshAfterUpload(authenticatedOwnerContext, cloudUserId);
-      const failed = results.find(result => !result.success);
-      if (failed) setUploadFeedback({ ...feedback, phase: "failed" });
+      await finishUpload(feedback, results, authenticatedOwnerContext);
     } catch (error) {
       setUploadFeedback({ ...feedback, phase: "failed" });
     } finally {
-      setUploadFeedback(current => current?.phase === "failed" ? current : undefined);
+      setUploadFeedback(current => current?.phase === "uploading" ? undefined : current);
       setSyncingArchiveId(null);
     }
   }
@@ -2669,6 +2670,7 @@ function App() {
       confirmedCloudIds: readConfirmedCloudArchiveIds(readOwnerContext?.userId),
     });
   }, [archives, cloudCaches, pendingSync, cloudArchives, liveCloudWorkspace, readOwnerContext?.userId, authenticatedOwnerContext?.userId, cloudLoading]);
+  const hasPendingWork = readOwnerContext && workspace.pending.length > 0 && (workspace.pendingCounts.record > 0 || workspace.pendingCounts.archive > 0 || workspace.pendingCounts.image > 0 || workspace.pending.some(p => p.summaries.some(s => s.archive_update_pending)));
   function canDiscardProject(item: PendingCloudProject<LocalArchiveSummary, CloudArchiveSummary>) {
     const summary = item.summaries[0];
     const archive = item.local || item.cache;
@@ -3308,6 +3310,7 @@ function App() {
           <CloudProjectRuntime
             key={screen.archiveId}
             archiveId={screen.archiveId}
+            openingProject={openingProject}
             online={online && Boolean(authenticatedOwnerContext)}
             readOwnerContext={readOwnerContext}
             authenticatedOwnerContext={authenticatedOwnerContext}
@@ -3557,12 +3560,12 @@ function App() {
             </section>
           ) : null}
         >
-          {readOwnerContext && workspace.pending.length > 0 && (workspace.pendingCounts.record > 0 || workspace.pendingCounts.archive > 0 || workspace.pendingCounts.image > 0 || workspace.pending.some(p => p.summaries.some(s => s.archive_update_pending))) && <div className="pending-upload-summary">
-            <span style={{ fontSize: 12, fontWeight: 400 }}>{[
+          {(hasPendingWork || scopedUploadFeedback?.phase === "uploading" || scopedUploadFeedback?.receipt) && <div className="pending-upload-summary">
+            <span hidden={Boolean(scopedUploadFeedback?.receipt)} style={{ fontSize: 12, fontWeight: 400 }}>{[
               workspace.pendingCounts.record > 0 && (language === "zh" ? "待上传记录 " : "Pending records ") + workspace.pendingCounts.record,
               workspace.pendingCounts.archive > 0 && (language === "zh" ? "待上传项目 " : "Pending projects ") + workspace.pendingCounts.archive,
             ].filter(Boolean).join(" · ")}</span>
-            {online && authenticatedOwnerContext && cloudUserId ? <PendingUploadRail language={language} label={language === "zh" ? "一键上传" : "Upload all"} pendingLabel="" busy={Boolean(syncingArchiveId)} onUpload={() => void uploadAllPending()} feedback={syncingArchiveId === "all" || scopedUploadFeedback?.archiveId === "all" ? scopedUploadFeedback : undefined} /> : null}
+            {online && authenticatedOwnerContext && cloudUserId ? <PendingUploadRail aggregate language={language} label={language === "zh" ? "一键上传" : "Upload all"} pendingLabel="" busy={Boolean(syncingArchiveId)} onUpload={() => void uploadAllPending()} feedback={scopedUploadFeedback?.receipt || scopedUploadFeedback?.phase === "uploading" || syncingArchiveId === "all" || scopedUploadFeedback?.archiveId === "all" ? scopedUploadFeedback : undefined} /> : null}
           </div>}
           {readOwnerContext && cloudReadable && sourceFilter !== "local" ? (
             <>
@@ -3741,7 +3744,7 @@ function App() {
           }}
         >
           {detailStatus === "loading" || detailStatus === "idle" || (detailStatus === "ready" && (resolvedDetailScreen.current !== screen || detail?.archive.id !== screen.archiveId)) ? (
-            <DetailFrame onBack={() => goBackInShell({ kind: "list" })} title={archives.find(row => row.id === screen.archiveId && row.local_owner_user_id === readOwnerContext?.userId)?.title} />
+            <DetailFrame wrapTitle onBack={() => goBackInShell({ kind: "list" })} title={archives.find(row => row.id === screen.archiveId && row.local_owner_user_id === readOwnerContext?.userId)?.title} />
           ) : detailStatus === "ready" && detail &&
             readOwnerContext?.userId === detail.archive.local_owner_user_id ? (
             <>
@@ -4774,8 +4777,9 @@ function subscribeMobileOverlayOpen(onStoreChange: () => void) {
   return () => observer.disconnect();
 }
 
-function CloudProjectRuntime({ archiveId, onReady, online, readOwnerContext, authenticatedOwnerContext, onBack, onCacheChanged, onStatusChanged, onAddRecord, onDeleteArchive, onDeleteRecord, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, quickAddDraft, addRecordRequest = 0, onQuickAddSaved }: {
+function CloudProjectRuntime({ openingProject, archiveId, onReady, online, readOwnerContext, authenticatedOwnerContext, onBack, onCacheChanged, onStatusChanged, onAddRecord, onDeleteArchive, onDeleteRecord, pendingDetail, pendingBusy, uploadFeedback, onEditPendingRecord, onUploadPendingRecord, quickAddDraft, addRecordRequest = 0, onQuickAddSaved }: {
   onReady?: () => void;
+  openingProject?: CloudArchiveSummary;
   archiveId: string;
   online: boolean;
   authenticatedOwnerContext: LocalArchiveOwnerContext | null;
@@ -4865,6 +4869,7 @@ function CloudProjectRuntime({ archiveId, onReady, online, readOwnerContext, aut
   }
   const controller = showLiveCloud && cloudControllerOwnerId ? <CloudArchiveDetailController
     key={`${archiveId}:${cloudControllerOwnerId}`}
+    openingProject={openingProject}
     onReady={onReady} archiveId={archiveId} userId={cloudControllerOwnerId} suspended={!showVerifiedCloud} androidCompactChrome
     onBack={onBack} onCacheChanged={onCacheChanged} onStatusChanged={onStatusChanged}
     pendingDetail={pendingDetail} pendingBusy={pendingBusy}
@@ -4893,7 +4898,7 @@ function CloudProjectRuntime({ archiveId, onReady, online, readOwnerContext, aut
     backLabel={language === "zh" ? "返回我的空间" : "Back to My Space"}
     onBack={onBack} />;
 
-  if (status === "loading") return <DetailFrame onBack={onBack} />;
+  if (status === "loading") return <DetailFrame onBack={onBack} wrapTitle />;
   if (status === "ready" && cached && cached.archive.source_cloud_archive_id === archiveId &&
       cached.archive.local_owner_user_id === readOwnerContext.userId) return <DeviceOwnedProjectDetail
     detail={cached} loadingPreview={loadingPreview} pendingPhotos={pendingDetail} ownerContext={readOwnerContext} onBack={onBack} showFloatingAdd={false} androidCompactChrome
