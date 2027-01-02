@@ -1,4 +1,5 @@
 "use client";
+import { useOwnerCounts } from "@/lib/owner-project-counts";
 import { getDurationDays } from "@/lib/project-duration";
 
 import { useLayoutEffect, useEffect, useState, type ReactNode } from "react";
@@ -97,6 +98,7 @@ export default function DeviceOwnedProjectDetail({
       ? `/plant/${encodeURIComponent(archive.plant_slug)}`
       : relatedPlant ? `/plant/${encodeURIComponent(relatedPlant.plantId || relatedPlant.plantSlug || relatedPlant.label)}` : null;
   const isCloudCache = isCloudOfflineCacheArchive(archive);
+  const counts = useOwnerCounts(ownerContext?.userId, isCloudCache && archive.local_owner_user_id === ownerContext?.userId ? archive.source_cloud_archive_id : null);
   const pendingCreate = archive.sync?.operation_kind === "create-archive" && !archive.source_cloud_archive_id;
   const projectBadge = pendingCreate ? (language === "zh" ? "项目待上传" : "Project pending upload")
     : isCloudCache ? workspaceCopy.cloud_cache_copy : archiveCopy.local_project;
@@ -266,8 +268,8 @@ export default function DeviceOwnedProjectDetail({
       systemNameMode="text"
       latestUpdate={latestUpdate}
       recordCount={detail.records.length}
-      viewCount={0}
-      followerCount={0}
+      viewCount={counts?.views ?? 0}
+      followerCount={counts?.followers ?? 0}
       durationDays={ongoingDays}
       statusDetail={pendingRecordCount > 0
         ? (language === "zh" ? `${pendingRecordCount}条记录待上传` : `${pendingRecordCount} ${pendingRecordCount === 1 ? "record" : "records"} pending upload`)
