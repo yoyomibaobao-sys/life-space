@@ -205,22 +205,14 @@ function buildPlantNameTerms(
   ]).slice(0, 8);
 }
 
-function sanitizeArchiveMatchTerm(value: string) {
-  return value.replace(/[,%()]/g, " ").replace(/\s+/g, " ").trim();
-}
-
 function buildArchiveMatchFilter(plantId: string, terms: string[]) {
-  const filters = [`species_id.eq.${plantId}`];
-
-  terms
-    .map(sanitizeArchiveMatchTerm)
-    .filter((term) => term.length >= 2)
-    .slice(0, 6)
-    .forEach((term) => {
-      filters.push(`species_name_snapshot.ilike.%${term}%`);
-      filters.push(`system_name.ilike.%${term}%`);
-    });
-
+  const filters = ["species_id.eq." + plantId];
+  for (const term of new Set(terms.map(name => name.trim()).filter(Boolean))) {
+    // Only legacy projects without a species ID may use an exact guide name.
+    const value = JSON.stringify(term);
+    filters.push("and(species_id.is.null,system_name.eq." + value + ")");
+    filters.push("and(species_id.is.null,system_name.is.null,species_name_snapshot.eq." + value + ")");
+  }
   return filters.join(",");
 }
 
@@ -1407,7 +1399,7 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
       // This is the common source for both guide record and card collections.
       const publicScan = await scanGuidePages<RelatedArchiveSourceRow>({
         loadPage: async (from, to) => {
-          const result = await supabase.from("archives").select(archiveSelect)
+          const result = await supabase.from("archives").select(archiveSelect).eq("category", "plant")
             .eq("is_public", true).is("trashed_at", null)
             .or(archiveMatchFilter)
             .order("last_record_time", { ascending: false, nullsFirst: false })
@@ -1421,8 +1413,8 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
       if (canReadFullGuide) {
         const ownRows = user ? (await scanGuidePages<RelatedArchiveSourceRow>({
           loadPage: async (from, to) => {
-            const result = await supabase.from("archives").select(archiveSelect)
-              .eq("user_id", user.id).or(archiveMatchFilter)
+            const result = await supabase.from("archives").select(archiveSelect).eq("category", "plant")
+              .eq("user_id", user.id).is("trashed_at", null).or(archiveMatchFilter)
               .order("last_record_time", { ascending: false, nullsFirst: false })
               .order("created_at", { ascending: false, nullsFirst: false })
               .order("id", { ascending: true }).range(from, to);
@@ -2116,12 +2108,12 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
           <>
             <PlantRecordsSection parameters={parameters} ownArchives={ownArchives}
               publicArchives={relatedArchives.slice(0, visibleRecords)} isLoggedIn={isSignedIn} copy={copy} />
-            {freeRelatedRecords.slice(0, visibleRecords).map((record) => (
-              <Link key={record.id} href={`/archive/${record.archive_id}?mode=viewer`}>
+            {!hasCloudAccess && freeRelatedRecords.slice(0, visibleRecords).map((record) => (
+              <Link style={{display:"block",padding:"10px 0",textDecoration:"none",color:"var(--accent-strong)"}} key={record.id} href={`/archive/${record.archive_id}?mode=viewer`}>
                 {record.note?.trim() || (language === "zh" ? "查看公开种植记录" : "View public growing record")}
               </Link>
             ))}
-            {Math.max(relatedArchives.length, freeRelatedRecords.length) > visibleRecords ? <button type="button"
+            {(hasCloudAccess ? relatedArchives.length : freeRelatedRecords.length) > visibleRecords ? <button type="button"
               onClick={() => setVisibleRecords((n) => n + RELATED_ARCHIVE_LIMIT)}>
               {language === "zh" ? "加载更多种植记录" : "Load more growing records"}
             </button> : null}
@@ -2130,7 +2122,7 @@ export function PlantDetailContent({ id, search = "", onBack, offline = false, o
           <section className={styles.sectionCard}>
             <h2>{copy.related_growing_records}</h2>
             {freeRelatedRecords.length ? freeRelatedRecords.map((record) => (
-              <Link key={record.id} href={`/archive/${record.archive_id}?mode=viewer`}>
+              <Link style={{display:"block",padding:"10px 0",textDecoration:"none",color:"var(--accent-strong)"}} key={record.id} href={`/archive/${record.archive_id}?mode=viewer`}>
                 {record.note?.trim() || (language === "zh" ? "查看公开种植记录" : "View public growing record")}
               </Link>
             )) : <p>{copy.public_records_empty}</p>}

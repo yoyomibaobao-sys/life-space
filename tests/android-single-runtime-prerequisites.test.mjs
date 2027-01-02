@@ -474,6 +474,8 @@ test("owner delta reconciles edits, missing IDs and media under the current owne
     const open = () => module.loadCloudArchiveDetail(id,owner,client);
     const warm = () => module.prepareOwnerTimeline(id,owner,new AbortController().signal,client);
     await warm();
+    assert.equal(module.readOwnerPreview(id,owner,client).records.length,2);
+    assert.equal(module.readOwnerPreview(id,'someone-else',client),undefined);
     assert.equal(sent.length,2);
     const first = await open();
     assert.equal(first.records.length,2);
@@ -493,6 +495,7 @@ test("owner delta reconciles edits, missing IDs and media under the current owne
     await db.exec(`delete from records where id=2; insert into records values (3,'${id}',now(),'new'); insert into record_tags values(1,'tag','behavior','user',true)`);
     const next = await open();
     assert.deepEqual(next.records.map(row=>row.id).sort(),[1,3]);
+    assert.equal(module.readOwnerPreview(id,owner,client),undefined);
     assert.deepEqual(next.records.find(row=>row.id===1).display_tags,["tag"]);
     module.clearOwnerTimelineCache();
     await open();

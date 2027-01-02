@@ -208,7 +208,7 @@ test("non-plant guides keep their browsing hierarchy with shared global search a
   assert.match(detailPage, /GuideTab = "guide" \| "experience" \| "projects"/);
   assert.match(detailPage, /hydrateExperienceCardListItems/);
   assert.match(detailPage, /is_experience_card_public/);
-  assert.match(detailPage, /<PlantRelatedArchives archives=\{relatedArchives\}/);
+  assert.match(detailPage, /<PlantRelatedArchives archives=\{relatedArchives\.slice\(0,\s*visibleRecords\)\}/);
   assert.match(detailPage, /\.eq\("category", entry\.category\)/);
   assert.match(detailPage, /\.eq\("system_name", entry\.name\)/);
 });

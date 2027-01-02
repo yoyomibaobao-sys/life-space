@@ -402,6 +402,7 @@ export default function DeviceOwnedProjectDetail({
       emptyRecordsText={pendingCreate || isCloudCache ? (language === "zh" ? "还没有记录，添加第一条记录。" : "Add the first record.") : recordCopy.no_local_records}
       renderRecord={(record, index) => {
         const source = detail.records.find((item) => item.id === record.id);
+        const feedback = uploadFeedback && (uploadFeedback.recordId === record.id || uploadFeedback.progress?.recordId === record.id) ? uploadFeedback : undefined;
         const editable = source ? canEditLocalArchiveRecord(archive, source, ownerContext) : false;
         const pending = source && (isPendingCloudSyncStatus(source.sync.status) || source.images.some(image => isPendingCloudSyncStatus(image.sync.status)));
         const unattempted = pending && source.sync.status === "pending-cloud-sync" && !source.sync.attempt_count;
@@ -416,7 +417,8 @@ export default function DeviceOwnedProjectDetail({
             index={index}
             latestProgressLabel={androidCompactChrome ? (language === "zh" ? "最新" : "Latest") : undefined}
             mode={editable && !pending ? "owner" : "viewer"}
-            pendingUploadSlot={pending ? <PendingUploadRail language={language} label={language === "zh" ? "上传" : "Upload"} pendingLabel={language === "zh" ? "记录待上传" : "Record pending upload"} busy={uploadingPending} onUpload={onUploadPendingRecord ? () => void onUploadPendingRecord(record.id) : undefined} feedback={uploadFeedback?.recordId === record.id ? uploadFeedback : undefined} /> : undefined}
+            imageTransfer={feedback?.progress}
+            pendingUploadSlot={pending ? <PendingUploadRail language={language} label={language === "zh" ? "上传" : "Upload"} pendingLabel={language === "zh" ? "记录待上传" : "Record pending upload"} busy={uploadingPending} onUpload={onUploadPendingRecord ? () => void onUploadPendingRecord(record.id) : undefined} feedback={feedback} /> : undefined}
             pendingActions={pending && onEditPendingRecord ? [
               {label: language === "zh" ? "编辑" : "Edit", disabled: !unattempted || uploadingPending, onClick: () => onEditPendingRecord(record.id)},
               {label: language === "zh" ? "删除" : "Delete", danger: true, disabled: !unattempted || source.sync.operation_kind !== "create-record" || uploadingPending,

@@ -176,16 +176,7 @@ export async function syncAndroidAllPendingCloudArchives(params: {
     const results: PendingCloudSyncResult[] = blockedPending.map(() => failure("原云端项目已不可用，待上传资料已保留。"));
     // Preflight all candidates before ANY queue mutation. A foreign or
     // malformed linked row never partially uploads earlier projects.
-    for (const localArchiveId of ids) {
-      await confirmTarget(localArchiveId, params.ownerContext, owner);
-    }
-    for (const localArchiveId of ids) {
-      // No queue preparation until both Session and the authenticated
-      // server Owner have been checked for THIS item.
-      await confirmVerifiedOwner(params.ownerContext);
-      const detail = await confirmTarget(
-        localArchiveId, params.ownerContext, owner
-      );
+    function queueState(detail: Awaited<ReturnType<typeof confirmTarget>>) {
       const containsUnqueued = detail.records.some((record) =>
         (record.sync.status === "local-only" && !record.sync.cloud_record_id) ||
         record.images.some((image) =>
@@ -196,6 +187,24 @@ export async function syncAndroidAllPendingCloudArchives(params: {
         ...detail.records.flatMap((record) => record.images)].some((item) =>
         ["pending-cloud-sync", "failed", "uploading"].includes(item.sync.status)
       );
+      return { containsUnqueued, hasQueued };
+    }
+    const queued: string[] = [];
+    for (const localArchiveId of ids) {
+      const detail = await confirmTarget(localArchiveId, params.ownerContext, owner);
+      const { containsUnqueued, hasQueued } = queueState(detail);
+      if (containsUnqueued || hasQueued) queued.push(localArchiveId);
+    }
+    let batchIndex = 0;
+    for (const localArchiveId of queued) {
+      batchIndex++;
+      // No queue preparation until both Session and the authenticated
+      // server Owner have been checked for THIS item.
+      await confirmVerifiedOwner(params.ownerContext);
+      const detail = await confirmTarget(
+        localArchiveId, params.ownerContext, owner
+      );
+      const { containsUnqueued, hasQueued } = queueState(detail);
       if (!containsUnqueued && !hasQueued) continue;
       // Scoped preparation cannot touch sibling projects or foreign Owner
       // rows. It is skipped for already queued/UNKNOWN-only projects.
@@ -207,7 +216,7 @@ export async function syncAndroidAllPendingCloudArchives(params: {
       await confirmTarget(localArchiveId, params.ownerContext, owner);
       results.push(await runOne({
         localArchiveId, ownerContext: params.ownerContext,
-        onProgress: (progress) => params.onProgress?.(localArchiveId, progress),
+        onProgress: (progress) => params.onProgress?.(localArchiveId, { ...progress, batchIndex, batchTotal: queued.length }),
       }, true));
     }
     return results;

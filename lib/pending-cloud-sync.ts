@@ -26,7 +26,7 @@ import { getAndroidConnectivitySnapshot, isAndroidOnline, recheckAndroidConnecti
 import {
   assertRecordPhotoAttachmentsVerified,
   isDefiniteStorageUploadRejection,
-  uploadMediaStorageObject,
+  photoByteProgress, uploadMediaStorageObject,
 } from "@/lib/media-storage-upload";
 import {
   reserveStorageUpload,
@@ -174,6 +174,11 @@ export const PENDING_CLOUD_SYNC_UPDATED_EVENT =
   "lifespace:pending-cloud-sync-updated";
 
 export type PendingCloudSyncProgress = {
+  recordId?: string;
+  batchIndex?: number;
+  batchTotal?: number;
+  imageId?: string;
+  imageFraction?: number;
   completed: number;
   total: number;
   label: "archive" | "record" | "image";
@@ -183,6 +188,7 @@ export type PendingCloudSyncResult = {
   success: boolean;
   cloudArchiveId: string | null;
   archiveUpdated: boolean;
+  confirmedRecords?: number;
   recordCount: number;
   imageCount: number;
   failedCount: number;
@@ -787,6 +793,7 @@ async function requireMatchingPhoto(path: string, local: Blob) {
 }
 
 async function syncImage(params: {
+  onBytes?: (fraction: number) => void;
   resumeVerifiedObjects?: boolean;
   image: LocalImage;
   cloudArchiveId: string;
@@ -939,7 +946,9 @@ async function syncImage(params: {
     let uploadedThumbPath: string | null = verifyOnly ? thumbPath : null;
     let uploadedThumbBytes = verifyOnly ? thumbFile?.size || 0 : 0;
     if (!verifyOnly) {
+      const bytes = params.onBytes ? photoByteProgress(uploadFile, thumbFile, params.onBytes) : {};
       const mainUpload = await uploadMediaStorageObject(storagePath, uploadFile, {
+        onBytes: bytes.primary,
         contentType: uploadFile.type || "image/jpeg",
         upsert: !isFailedRetry,
       });
@@ -955,6 +964,7 @@ async function syncImage(params: {
 
       if (thumbFile && thumbPath) {
         const thumbUpload = await uploadMediaStorageObject(thumbPath, thumbFile, {
+          onBytes: bytes.thumbnail,
           contentType: thumbFile.type || "image/jpeg",
           upsert: !isFailedRetry,
         });
@@ -1370,6 +1380,7 @@ async function syncPendingCloudArchiveUnlocked(params: {
 
   let cloudArchiveId = cleanText(detail.archive.source_cloud_archive_id);
   let archiveUpdated = false;
+  const confirmedRecords = new Set<string>();
   let recordCount = 0;
   let imageCount = 0;
   let failedCount = 0;
@@ -1562,14 +1573,16 @@ async function syncPendingCloudArchiveUnlocked(params: {
         break;
       }
       try {
+        params.onProgress?.({ completed, total, label: "record", recordId: record.id });
         await syncRecord({ record, cloudArchive, userId, cycleMap });
         recordCount += 1;
+        if (!record.images.some(image => isPendingCloudSyncStatus(image.sync.status))) confirmedRecords.add(record.id);
       } catch (error) {
         failedCount += 1;
         lastError = errorMessage(error, "记录上传失败。");
       }
       completed += 1;
-      params.onProgress?.({ completed, total, label: "record" });
+      params.onProgress?.({ completed, total, label: "record", recordId: record.id });
     }
 
     const refreshed = await getLocalArchiveDetail(
@@ -1581,9 +1594,11 @@ async function syncPendingCloudArchiveUnlocked(params: {
       .filter((record) => !params.targetRecordId || record.id === params.targetRecordId)) {
       // A reserved ID alone does not mean the server accepted the parent record.
       if (params.resumeVerifiedObjects && record.sync.operation_kind === "create-record" && record.sync.status !== "synced") continue;
-      for (const image of record.images.filter((candidate) =>
-        isPendingCloudSyncStatus(candidate.sync.status)
-      )) {
+      const photos = record.images.filter(candidate => isPendingCloudSyncStatus(candidate.sync.status));
+      if (photos.length) confirmedRecords.delete(record.id);
+      const failuresBefore = failedCount;
+      const imagesBefore = imageCount;
+      for (const image of photos) {
         if (!isAndroidOnline()) {
           lastError = "网络已断开，剩余照片保留在本机。";
           break;
@@ -1607,11 +1622,13 @@ async function syncPendingCloudArchiveUnlocked(params: {
             ).catch(() => undefined);
           }
           completed += 1;
-          params.onProgress?.({ completed, total, label: "image" });
+          params.onProgress?.({ completed, total, label: "image", recordId: record.id });
           continue;
         }
         try {
+          params.onProgress?.({ completed, total, label: "image", recordId: record.id, imageId: image.id, imageFraction: 0 });
           const mirrorOutcome = await syncImage({
+            onBytes: fraction => params.onProgress?.({ completed: completed + fraction, total, label: "image", recordId: record.id, imageId: image.id, imageFraction: fraction }),
             resumeVerifiedObjects: params.resumeVerifiedObjects,
             image,
             cloudArchiveId,
@@ -1631,8 +1648,11 @@ async function syncPendingCloudArchiveUnlocked(params: {
           lastError = errorMessage(error, "照片上传失败。");
         }
         completed += 1;
-        params.onProgress?.({ completed, total, label: "image" });
+        params.onProgress?.({ completed, total, label: "image", recordId: record.id });
       }
+      // A retry with only photos pending counts once, after the last receipt.
+      if (photos.length && imageCount - imagesBefore === photos.length && failedCount === failuresBefore &&
+          !isPendingCloudSyncStatus(record.sync.status)) confirmedRecords.add(record.id);
     }
 
     if (detail.archive.local_role === "cloud-offline-cache" && cloudArchiveId) {
@@ -1707,6 +1727,7 @@ async function syncPendingCloudArchiveUnlocked(params: {
       success,
       cloudArchiveId,
       archiveUpdated,
+      confirmedRecords: confirmedRecords.size,
       recordCount,
       imageCount,
       failedCount,
@@ -1720,6 +1741,7 @@ async function syncPendingCloudArchiveUnlocked(params: {
       success: false,
       cloudArchiveId,
       archiveUpdated,
+      confirmedRecords: confirmedRecords.size,
       recordCount,
       imageCount,
       failedCount: Math.max(1, failedCount),

@@ -656,7 +656,7 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
     {
       key: "projects",
       label: copy.relatedProjects,
-      count: relatedRecords.length,
+      count: canReadFull ? relatedArchives.length : relatedRecords.length,
     },
   ];
 
@@ -851,19 +851,19 @@ export default function GuideDetailView({ id, search = "", offline = false, offl
           <div className={styles.stateCard}>{language === "zh" ? "联网后查看种植记录" : "Connect to view related records"}</div>
         ) : (
           <>
-            {relatedRecords.length ? <section className={styles.relatedList}>
-              {relatedRecords.slice(0, canReadFull ? visibleRecords : undefined).map((record) => (
+            {!canReadFull && (relatedRecords.length ? <section className={styles.relatedList}>
+              {relatedRecords.map((record) => (
                 <InternalLink key={record.id} href={`/archive/${record.archive_id}?mode=viewer`}
-                  className={styles.sectionCard}>
+                  className={styles.sectionCard} style={{display:"grid",gap:6,color:"inherit",textDecoration:"none"}}>
                   <strong>{record.note?.trim() || (language === "zh" ? "查看公开种植记录" : "View public growing record")}</strong>
-                  <small>{record.record_time || record.created_at || ""}</small>
+                  <small>{(record.record_time || record.created_at || "").slice(0,10).replaceAll("-", "/")}</small>
                 </InternalLink>
               ))}
-            </section> : <div className={styles.stateCard}>{relatedState === "loading" ? copy.loading : relatedState === "unavailable" ? (language === "zh" ? "暂未加载成功，请重试" : "Unable to load; try again") : (language === "zh" ? "暂无关联的公开种植记录" : "No related public growing records")}{relatedState === "unavailable" ? <button type="button" className={styles.saveButton} onClick={() => setRetryRevision((value) => value + 1)}>{language === "zh" ? "重试" : "Retry"}</button> : null}</div>}
+            </section> : <div className={styles.stateCard}>{relatedState === "loading" ? copy.loading : relatedState === "unavailable" ? (language === "zh" ? "暂未加载成功，请重试" : "Unable to load; try again") : (language === "zh" ? "暂无关联的公开种植记录" : "No related public growing records")}{relatedState === "unavailable" ? <button type="button" className={styles.saveButton} onClick={() => setRetryRevision((value) => value + 1)}>{language === "zh" ? "重试" : "Retry"}</button> : null}</div>)}
             {hasMoreRecords && !canReadFull ? <AccessNotice /> : null}
-            {canReadFull && relatedRecords.length > visibleRecords ? <button type="button" className={styles.saveButton}
+            {canReadFull && (relatedArchives.length ? <PlantRelatedArchives archives={relatedArchives.slice(0,visibleRecords)} /> : <div className={styles.stateCard}>{relatedState === "loading" ? copy.loading : language === "zh" ? "暂无关联项目" : "No related projects"}</div>)}
+            {canReadFull && relatedArchives.length > visibleRecords ? <button type="button" className={styles.saveButton}
               onClick={() => setVisibleRecords((n) => n + RELATED_LIMIT)}>{language === "zh" ? "加载更多种植记录" : "Load more growing records"}</button> : null}
-            {canReadFull && relatedArchives.length ? <PlantRelatedArchives archives={relatedArchives} /> : null}
           </>
         )}
 

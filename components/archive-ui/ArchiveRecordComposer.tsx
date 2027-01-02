@@ -6,6 +6,7 @@ import { useLanguage } from "@/lib/i18n/useLanguage";
 
 type Props = {
   title?: string;
+  transferring?: boolean;
   mobileMode?: boolean;
   open?: boolean;
   onClose?: () => void;
@@ -14,6 +15,7 @@ type Props = {
 
 export default function ArchiveRecordComposer({
   title,
+  transferring,
   mobileMode = false,
   open = true,
   onClose,
@@ -26,8 +28,8 @@ export default function ArchiveRecordComposer({
 
   if (mobileMode) {
     return (
-      <div style={mobilePageStyle}>
-        <header style={mobileHeaderStyle}>
+      <div style={transferring ? {display:"contents"} : mobilePageStyle}>
+        <header style={transferring ? {display:"none"} : mobileHeaderStyle}>
           {onClose ? (
             <button type="button" onClick={onClose} style={mobileBackButtonStyle} aria-label={t.nav.back}>
               <UiIcon name="arrow-left" size={23} />
@@ -36,7 +38,7 @@ export default function ArchiveRecordComposer({
           <div style={mobileTitleStyle}>{resolvedTitle}</div>
           {title ? <small style={{ textAlign: "right", color: "#657263", fontSize: 11, whiteSpace: "nowrap" }}>{language === "zh" ? "新建记录" : "New record"}</small> : <span />}
         </header>
-        <section id="add-record" style={mobileContentStyle} aria-label={resolvedTitle}>
+        <section id="add-record" style={transferring ? {display:"contents"} : mobileContentStyle} aria-label={resolvedTitle}>
           {children}
         </section>
       </div>

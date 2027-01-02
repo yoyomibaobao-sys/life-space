@@ -152,6 +152,7 @@ export default function AndroidPendingRecordReview({
           const opened = focused || selectedId === record.id;
           const outstandingPhotos = record.images.filter((image) =>
             isPendingCloudSyncStatus(image.sync.status)).length;
+          const feedback = uploadFeedback && (uploadFeedback.recordId === record.id || uploadFeedback.progress?.recordId === record.id) ? uploadFeedback : undefined;
           return <div key={record.id} data-w5-pending-record-id={record.id}
             style={focused ? undefined : { borderTop: "1px solid #dfe7dc", padding: "9px 0" }}>
             {!focused && <button type="button" onClick={() => setSelectedId(opened ? null : record.id)}
@@ -173,7 +174,8 @@ export default function AndroidPendingRecordReview({
               }}
               onDeleteMedia={async () => {}} onVisibilityChange={async () => {}} onSetHelpStatus={async () => {}}
               onRemoveTag={() => {}} onAddTag={async () => {}}
-              pendingUploadSlot={<PendingUploadRail language={language} label={language === "zh" ? "上传" : "Upload"} pendingLabel={language === "zh" ? "记录待上传" : "Record pending upload"} busy={Boolean(busyId)} onUpload={onUploadRecord ? () => void upload(record) : undefined} feedback={uploadFeedback?.recordId === record.id ? uploadFeedback : undefined} />}
+              imageTransfer={feedback?.progress}
+              pendingUploadSlot={<PendingUploadRail language={language} label={language === "zh" ? "上传" : "Upload"} pendingLabel={language === "zh" ? "记录待上传" : "Record pending upload"} busy={Boolean(busyId)} onUpload={onUploadRecord ? () => void upload(record) : undefined} feedback={feedback} />}
               pendingActions={[
                 {label: language === "zh" ? "编辑" : "Edit", disabled: !onEditRecord || record.sync.status !== "pending-cloud-sync" || Boolean(record.sync.attempt_count) || Boolean(busyId), onClick: () => onEditRecord?.(record.id)},
                 {label: language === "zh" ? "删除" : "Delete", danger: true, disabled: !safelyCancelable(record) || Boolean(busyId), onClick: () => {
