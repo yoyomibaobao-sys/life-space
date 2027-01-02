@@ -94,7 +94,7 @@ export default function ArchiveProjectDetailView({
   onTabChange,
   experienceTabLabel,
   experienceContent,
-  profileExtra,
+  profileExtra: authorInfo,
   mobileOwnerSettings,
   desktopOwnerSettings,
   onToggleArchiveVisibility,
@@ -241,6 +241,11 @@ export default function ArchiveProjectDetailView({
   const hasPlaybackRecords = playbackAllowed && records.some(record => mode === "owner" || record.visibility === "public");
   useEffect(() => { if (!playbackAllowed || (playingRecords && playingRecords !== playbackScope)) setPlayingRecords(null); }, [playbackAllowed, playbackScope, playingRecords]);
   const inApp = useContext(AppCardContext);
+  const ownerHeader = mode === "owner" && isMobileViewport;
+  const profileExtra = ownerHeader ? null : authorInfo;
+  const guideWrap: CSSProperties = ownerHeader ? {
+    maxWidth: "28%", whiteSpace: "normal", overflowWrap: "anywhere", lineHeight: 1.25,
+  } : {};
   const endedInApp = inApp && archive.status === "ended";
   const endedDays = endedInApp ? getDurationDays(archive.created_at, archive.ended_at, archive.status) : undefined;
   const followButton = capabilities.canFollow && onToggleFollow ? (
@@ -312,6 +317,7 @@ export default function ArchiveProjectDetailView({
         </header> : null}
 
         <div
+          data-owner-project-summary={ownerHeader || undefined}
           data-android-sticky-project-chrome={stickyMobileChrome && isMobileViewport ? "true" : undefined}
           style={stickyMobileChrome && isMobileViewport ? mobileStickyProjectChromeStyle : undefined}
         >
@@ -324,13 +330,18 @@ export default function ArchiveProjectDetailView({
           ) : null}
           {archiveDisplayName ? (
             encyclopediaHref ? (
-              <InternalLink href={encyclopediaHref} style={archiveProjectDetailGuideLinkStyle}>
+              <InternalLink href={encyclopediaHref} style={{ ...archiveProjectDetailGuideLinkStyle, ...guideWrap }}>
                 {archiveDisplayName}
               </InternalLink>
             ) : (
-              <span style={archiveProjectDetailGuideTextStyle}>{archiveDisplayName}</span>
+              <span style={{ ...archiveProjectDetailGuideTextStyle, ...guideWrap }}>{archiveDisplayName}</span>
             )
           ) : null}
+          {ownerHeader && <style>{`
+            [data-owner-project-summary] > div:first-child { gap: 2px 6px !important; padding: 1px 8px !important; margin-bottom: 2px !important; }
+            [data-owner-project-summary] [data-project-playback-row] { flex: 1 1 60% !important; }
+            [data-owner-project-summary] [data-project-playback-row] > [data-statistics] { gap: 2px 8px !important; }
+          `}</style>}
           {statusBadge ? (
             statusDetail ? <span style={{display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap", maxWidth: "100%"}}>
               <span style={archiveProjectDetailBadgeStyle}>{statusBadge}</span>
@@ -354,14 +365,16 @@ export default function ArchiveProjectDetailView({
             ended={archive.status === "ended"}
             order={["view", "follow", "record", "duration"]}
             style={{ minWidth: 0, flex: "1 1 auto", gap: "5px 10px", fontSize: 13,
-              ...(playbackAllowed ? { flexWrap: "nowrap", whiteSpace: "nowrap", gap: "clamp(4px, 1.7vw, 10px)",
+              ...(ownerHeader ? { flexWrap: "wrap", whiteSpace: "nowrap", justifyContent: "center" } : playbackAllowed ? { flexWrap: "nowrap", whiteSpace: "nowrap", gap: "clamp(4px, 1.7vw, 10px)",
                 overflowX: "auto", scrollbarWidth: "none" } : {}) }}
           />
           {projectReview && <div style={{marginInlineStart:"auto"}}><ReviewButton control={projectReview} target="项目"/></div>}
-          {playbackAllowed && <button type="button" data-project-play-records="true" disabled={!hasPlaybackRecords}
+          {playbackAllowed && <button type="button" data-project-play-records="true" aria-label={language === "zh" ? "播放记录" : "Play records"} disabled={!hasPlaybackRecords}
             onClick={() => setPlayingRecords(playbackScope)} style={{ marginInlineStart: "auto", display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap", flexShrink: 0, border: 0, background: "transparent", color: "#416b42", fontSize: 13, fontWeight: 600, padding: "4px 0", cursor: hasPlaybackRecords ? "pointer" : "default" }}>
             <UiIcon name="play-circle" size={17} strokeWidth={1.8} />
-            {language === "zh" ? "播放记录" : "Play records"}
+            {ownerHeader ? <span style={{lineHeight:1.15,textAlign:"center"}}>
+              {language === "zh" ? <>播放<br/>记录</> : <>Play<br/>records</>}
+            </span> : language === "zh" ? "播放记录" : "Play records"}
           </button>}
           </div>
         </div>
